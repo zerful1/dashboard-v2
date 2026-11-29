@@ -22,5 +22,5 @@ export const nutritionApi = {
 };
 
 export const foodApi = {
-  search: (q: string) => api<FoodSearchResult>(`/api/food/search?q=${encodeURIComponent(q)}`),
+  search: (q: string) => api<FoodSearchResult>(`/api/food/search?q=${encodeURIComponent(q)}&bare=1`),
 };

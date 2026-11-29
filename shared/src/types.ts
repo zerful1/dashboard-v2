@@ -224,7 +224,7 @@ export interface FoodHit {
   externalId: string;
   name: string;
   brand?: string;
-  /** Set when the hit came from a barcode lookup. */
+  /** Set by a barcode lookup, and on a search hit listed without nutrients. */
   barcode?: string;
   /** Empty for a branded search hit listed without nutrients: the client reads it by `barcode` when picked. */
   servings: FoodHitServing[];

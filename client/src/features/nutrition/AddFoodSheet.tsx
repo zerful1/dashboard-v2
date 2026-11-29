@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { customToChoice, entryToChoice, hitToChoice, itemToChoice, type FoodChoice } from "@dashboard/shared";
-import { nutritionApi } from "@/api/nutrition";
 import { ApiError } from "@/lib/api";
 import type { FoodHit, FoodLogUnit, RecentFood } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
@@ -15,7 +14,7 @@ import type { useDiary } from "@/hooks/useDiary";
 import { AmountStep } from "./AmountStep";
 import { CustomFoodForm } from "./CustomFoodForm";
 import { amountOf } from "./DiaryList";
-import { ScanTab } from "./ScanTab";
+import { barcodeChoice, ScanTab } from "./ScanTab";
 
 type Tab = "search" | "recent" | "scan" | "custom";
 const TABS: { id: Tab; label: string }[] = [
@@ -140,8 +139,8 @@ function SearchTab({ q, setQ, onPick }: { q: string; setQ: (q: string) => void; 
     const ask = ++latest.current;
     setLookup({ id: h.externalId });
     try {
-      const r = await nutritionApi.barcode(h.barcode ?? h.externalId);
-      if (ask === latest.current) onPick(r.source === "library" ? itemToChoice(r.item) : hitToChoice(r.hit));
+      const choice = await barcodeChoice(h.barcode ?? h.externalId);
+      if (ask === latest.current) onPick(choice);
     } catch (err) {
       if (ask !== latest.current) return;
       const failed = err instanceof ApiError && err.status === 404 ? "Open Food Facts has no nutrition for that product"
@@ -159,7 +158,7 @@ function SearchTab({ q, setQ, onPick }: { q: string; setQ: (q: string) => void; 
     const { hits, warnings } = search.data;
     body = (
       <div className="space-y-2">
-        {lookup?.failed && <p className="text-xs text-caution">{lookup.failed}</p>}
+        {lookup?.failed && hits.some((h) => h.externalId === lookup.id) && <p className="text-xs text-caution">{lookup.failed}</p>}
         {warnings?.map((w) => (
           <p key={w} className="text-xs text-caution">
             {w}
