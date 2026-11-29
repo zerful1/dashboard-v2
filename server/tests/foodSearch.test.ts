@@ -107,13 +107,25 @@ describe("food search", () => {
   it("tops sparse UK results up with unfiltered ones, without duplicates", async () => {
     const agent = await signedIn();
     stubOff((url) =>
-      url.includes("countries_tags")
+      url.includes("countries")
         ? { hits: [product("1", "UK oats")] }
         : { hits: [product("1", "UK oats"), product("2", "Other oats")] },
     );
     const res = await agent.get("/api/food/search?q=oats").expect(200);
     const off = res.body.hits.filter((h: { source: string }) => h.source === "off");
     expect(off.map((h: { externalId: string }) => h.externalId)).toEqual(["1", "2"]);
+  });
+
+  // Since Search-a-licious 2.0 almost no hit carries nutrients; dropping those emptied branded search.
+  it("lists a hit without nutrients by its barcode, reading no product page", async () => {
+    const agent = await signedIn();
+    const calls = stubOff(() => ({ hits: [{ code: "5000157145529", product_name: "Heinz Beans", brands: ["xx:heinz"] }, { code: "x1", product_name: "No barcode" }] }));
+    const res = await agent.get("/api/food/search?q=beans").expect(200);
+    const off = res.body.hits.filter((h: { source: string }) => h.source === "off");
+    expect(off).toEqual([
+      { source: "off", externalId: "5000157145529", name: "Heinz Beans", brand: "heinz", barcode: "5000157145529", servings: [], per100g: null },
+    ]);
+    for (const c of calls) expect(c.url.startsWith(OFF_SEARCH_URL)).toBe(true);
   });
 
   it("still answers with CoFID when Open Food Facts is down", async () => {
@@ -145,6 +157,7 @@ describe("Open Food Facts", () => {
       .toBe("Oatly, Oatly AB");
     expect(mapSearchHit({ code: "1", product_name: "Oat drink", brands: "Oatly", nutriments: n })!.brand).toBe("Oatly");
     expect(mapSearchHit({ code: "1", product_name: "Oat drink", brands: [], nutriments: n })!.brand).toBeUndefined();
+    expect(mapSearchHit({ code: "1", product_name: "Beans", brands: ["xx:heinz"], nutriments: n })!.brand).toBe("heinz");
   });
 
   it("drops products that cannot be logged", () => {
@@ -200,7 +213,7 @@ describe("Open Food Facts query text", () => {
   it("sends the user's words as text, not query syntax", async () => {
     const calls = stubOff(() => ({ hits: [] }));
     await searchOpenFoodFacts("(light brand:x");
-    expect(new URL(calls[0]!.url).searchParams.get("q")).toBe('countries_tags:"en:united-kingdom" \\(light brand\\:x');
+    expect(new URL(calls[0]!.url).searchParams.get("q")).toBe('states:"en:nutrition-facts-completed" countries:"en:united-kingdom" \\(light brand\\:x');
   });
 });
 

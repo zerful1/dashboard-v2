@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { customToChoice, entryToChoice, hitToChoice, itemToChoice, type FoodChoice } from "@dashboard/shared";
+import { nutritionApi } from "@/api/nutrition";
+import { ApiError } from "@/lib/api";
 import type { FoodHit, FoodLogUnit, RecentFood } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { Input } from "@/components/ui/Input";
@@ -79,7 +81,15 @@ export function AddFoodSheet({
           <>
             <Tabs tabs={TABS} value={shown} onChange={setTab} className="mb-3" />
             {shown === null && <Spinner label="Loading" />}
-            {shown === "search" && <SearchTab q={q} setQ={setQ} onPick={(hit) => setChosen({ choice: hitToChoice(hit) })} />}
+            {shown === "search" && (
+              <SearchTab
+                q={q}
+                setQ={setQ}
+                onPick={(choice) => {
+                  if (openRef.current) setChosen({ choice });
+                }}
+              />
+            )}
             {shown === "recent" && (
               <RecentTab
                 onPick={(r) =>
@@ -115,10 +125,30 @@ export function AddFoodSheet({
   );
 }
 
-function SearchTab({ q, setQ, onPick }: { q: string; setQ: (q: string) => void; onPick: (hit: FoodHit) => void }) {
+function SearchTab({ q, setQ, onPick }: { q: string; setQ: (q: string) => void; onPick: (choice: FoodChoice) => void }) {
   const debounced = useDebouncedValue(q, 300);
   const online = useOnline();
   const search = useFoodSearch(online ? debounced : "");
+  const [lookup, setLookup] = useState<{ id: string; failed?: string } | null>(null);
+  // An answer belongs to the pick that asked: a newer pick, or leaving the tab, makes it stale.
+  const latest = useRef(0);
+  useEffect(() => () => void latest.current++, []);
+
+  // A branded hit listed without nutrients is read by its barcode when picked, as a scan is.
+  async function pick(h: FoodHit) {
+    if (h.servings.length > 0) return onPick(hitToChoice(h));
+    const ask = ++latest.current;
+    setLookup({ id: h.externalId });
+    try {
+      const r = await nutritionApi.barcode(h.barcode ?? h.externalId);
+      if (ask === latest.current) onPick(r.source === "library" ? itemToChoice(r.item) : hitToChoice(r.hit));
+    } catch (err) {
+      if (ask !== latest.current) return;
+      const failed = err instanceof ApiError && err.status === 404 ? "Open Food Facts has no nutrition for that product"
+        : err instanceof ApiError ? err.message : "Product lookup is unavailable right now";
+      setLookup({ id: h.externalId, failed });
+    }
+  }
 
   let body: ReactNode;
   if (!online) body = <p className="text-sm text-muted">Search needs a connection.</p>;
@@ -129,6 +159,7 @@ function SearchTab({ q, setQ, onPick }: { q: string; setQ: (q: string) => void; 
     const { hits, warnings } = search.data;
     body = (
       <div className="space-y-2">
+        {lookup?.failed && <p className="text-xs text-caution">{lookup.failed}</p>}
         {warnings?.map((w) => (
           <p key={w} className="text-xs text-caution">
             {w}
@@ -138,23 +169,27 @@ function SearchTab({ q, setQ, onPick }: { q: string; setQ: (q: string) => void; 
           <p className="text-sm text-muted">No matches.</p>
         ) : (
           <List>
-            {hits.map((h) => (
-              <button
-                key={`${h.source}-${h.externalId}`}
-                onClick={() => onPick(h)}
-                className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-accent/5"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm">{h.name}</span>
-                  <span className="block truncate text-xs text-muted">
-                    {h.brand ?? (h.source === "cofid" ? "UK food table" : "Open Food Facts")}
+            {hits.map((h) => {
+              const kcal = h.per100g?.kcal ?? h.servings[0]?.kcal;
+              const loading = lookup?.id === h.externalId && !lookup.failed;
+              return (
+                <button
+                  key={`${h.source}-${h.externalId}`}
+                  onClick={() => void pick(h)}
+                  className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-accent/5"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">{h.name}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {h.brand ?? (h.source === "cofid" ? "UK food table" : "Open Food Facts")}
+                    </span>
                   </span>
-                </span>
-                <span className="tnum shrink-0 text-xs text-muted">
-                  {Math.round(h.per100g?.kcal ?? h.servings[0]!.kcal)} kcal/100 g
-                </span>
-              </button>
-            ))}
+                  <span className="tnum shrink-0 text-xs text-muted">
+                    {loading ? "Loading…" : kcal !== undefined && `${Math.round(kcal)} kcal/100 g`}
+                  </span>
+                </button>
+              );
+            })}
           </List>
         )}
       </div>

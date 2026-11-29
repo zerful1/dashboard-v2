@@ -226,6 +226,7 @@ export interface FoodHit {
   brand?: string;
   /** Set when the hit came from a barcode lookup. */
   barcode?: string;
+  /** Empty for a branded search hit listed without nutrients: the client reads it by `barcode` when picked. */
   servings: FoodHitServing[];
   per100g: ({ kcal: number; p: number; f: number; c: number } & LabelValues) | null;
 }
