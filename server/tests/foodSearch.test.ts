@@ -3,7 +3,7 @@ import request from "supertest";
 import { createApp } from "../src/app";
 import { pool } from "../src/db/pool";
 import { T } from "../src/config";
-import { mapSearchHit, searchOpenFoodFacts, OFF_SEARCH_URL } from "../src/services/openFoodFacts";
+import { mapListing, mapSearchHit, searchOpenFoodFacts, OFF_SEARCH_URL } from "../src/services/openFoodFacts";
 import { searchCofid } from "../src/repositories/cofid";
 
 const app = createApp();
@@ -120,7 +120,9 @@ describe("food search", () => {
   it("lists a hit without nutrients by its barcode, reading no product page", async () => {
     const agent = await signedIn();
     const calls = stubOff(() => ({ hits: [{ code: "5000157145529", product_name: "Heinz Beans", brands: ["xx:heinz"] }, { code: "x1", product_name: "No barcode" }] }));
-    const res = await agent.get("/api/food/search?q=beans").expect(200);
+    const old = await agent.get("/api/food/search?q=beans").expect(200);
+    expect(old.body.hits.filter((h: { source: string }) => h.source === "off")).toEqual([]);
+    const res = await agent.get("/api/food/search?q=beans&bare=1").expect(200);
     const off = res.body.hits.filter((h: { source: string }) => h.source === "off");
     expect(off).toEqual([
       { source: "off", externalId: "5000157145529", name: "Heinz Beans", brand: "heinz", barcode: "5000157145529", servings: [], per100g: null },
@@ -158,6 +160,12 @@ describe("Open Food Facts", () => {
     expect(mapSearchHit({ code: "1", product_name: "Oat drink", brands: "Oatly", nutriments: n })!.brand).toBe("Oatly");
     expect(mapSearchHit({ code: "1", product_name: "Oat drink", brands: [], nutriments: n })!.brand).toBeUndefined();
     expect(mapSearchHit({ code: "1", product_name: "Beans", brands: ["xx:heinz"], nutriments: n })!.brand).toBe("heinz");
+    expect(mapSearchHit({ code: "1", product_name: "Beans", brands: [null, "xx:heinz"] as never, nutriments: n })!.brand).toBe("heinz");
+  });
+
+  it("lists a product without nutrients, but not one whose nutrients are impossible", () => {
+    expect(mapListing({ code: "50000001", product_name: "Beans" })).toMatchObject({ servings: [], per100g: null });
+    expect(mapListing({ code: "50000001", product_name: "Bolognese", nutriments: { "energy-kcal_100g": 59000 } })).toBeNull();
   });
 
   it("drops products that cannot be logged", () => {

@@ -23,7 +23,9 @@ export interface OffProduct {
 /** One display string from either shape of `brands`, or undefined when there is none. */
 function brandOf(brands: OffProduct["brands"]): string | undefined {
   // Search sends taxonomy ids such as "xx:heinz"; the language prefix is not part of the name.
-  const s = Array.isArray(brands) ? brands.map((b) => b.replace(/^[a-z]{2}:/, "")).filter(Boolean).join(", ") : brands;
+  const s = Array.isArray(brands)
+    ? brands.filter((b): b is string => typeof b === "string").map((b) => b.replace(/^[a-z]{2}:/, "")).filter(Boolean).join(", ")
+    : brands;
   return s || undefined;
 }
 
@@ -92,7 +94,8 @@ export function mapSearchHit(p: OffProduct): FoodHit | null {
 /** A hit to list; since Search-a-licious 2.0 most have no nutrients, so those carry none and are read by barcode when picked. */
 export function mapListing(p: OffProduct): FoodHit | null {
   const hit = mapSearchHit(p);
-  if (hit) return hit;
+  // Nutrients present but unusable (impossible values) stay out: the product page would refuse them too.
+  if (hit || Object.keys(p.nutriments ?? {}).length > 0) return hit;
   const name = p.product_name?.trim().slice(0, MAX_NAME);
   const code = String(p.code ?? "");
   if (!name || !/^\d{8,14}$/.test(code)) return null;

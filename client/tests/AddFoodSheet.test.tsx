@@ -89,13 +89,15 @@ describe("AddFoodSheet", () => {
     await userEvent.click(await screen.findByText("Heinz Beans"));
     await userEvent.click(await screen.findByRole("button", { name: "Add" }));
     expect(calls).toContain("/api/food/barcode/5000157145529");
+    expect(calls.find((p) => p.startsWith("/api/food/search"))).toContain("&bare=1");
     expect(addEntry.mutate).toHaveBeenCalledWith(expect.objectContaining({ calories: 380, food: expect.objectContaining({ external_id: "5000157145529" }) }));
   });
 
   it("says so when a picked product has no nutrition after all", async () => {
     const bare = { source: "off" as const, externalId: "5000157145529", name: "Heinz Beans", barcode: "5000157145529", servings: [], per100g: null };
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
-      if (path.startsWith("/api/food/search")) return { hits: [bare] } as never;
+      if (path.startsWith("/api/food/search?q=beans")) return { hits: [bare] } as never;
+      if (path.startsWith("/api/food/search")) return SEARCH as never;
       if (path.startsWith("/api/food/barcode/")) throw new apiModule.ApiError(404, "That barcode isn't in Open Food Facts");
       if (path.startsWith("/api/nutrition/recents")) return [] as never;
       throw new Error(`unexpected ${path}`);
@@ -104,7 +106,11 @@ describe("AddFoodSheet", () => {
     await userEvent.type(await screen.findByLabelText("Search foods"), "beans");
     await userEvent.click(await screen.findByText("Heinz Beans"));
     expect(await screen.findByText("Open Food Facts has no nutrition for that product")).toBeInTheDocument();
-    expect(screen.getByLabelText("Search foods")).toBeInTheDocument();
+    // A new search's results don't carry the old failure.
+    await userEvent.clear(screen.getByLabelText("Search foods"));
+    await userEvent.type(screen.getByLabelText("Search foods"), "oats");
+    await screen.findByText("Oat bar");
+    expect(screen.queryByText("Open Food Facts has no nutrition for that product")).toBeNull();
   });
 
   it("does not search offline, and says why", async () => {

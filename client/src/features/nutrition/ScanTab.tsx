@@ -22,6 +22,12 @@ type Status =
   | { kind: "missing"; code: string }
   | { kind: "failed"; message: string };
 
+/** A barcode's food as a choice; one already in the library comes back as saved. */
+export async function barcodeChoice(code: string): Promise<FoodChoice> {
+  const r = await nutritionApi.barcode(code);
+  return r.source === "library" ? itemToChoice(r.item) : hitToChoice(r.hit);
+}
+
 /** The camera lives only while scanning: unmounting it releases the stream. */
 function CameraView({ onCode }: { onCode: (code: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -52,9 +58,9 @@ export function ScanTab({ onFound, onAddYourself }: {
     const ask = ++latest.current;
     setStatus({ kind: "looking" });
     try {
-      const r = await nutritionApi.barcode(code);
+      const choice = await barcodeChoice(code);
       if (ask !== latest.current) return;
-      onFound(r.source === "library" ? itemToChoice(r.item) : hitToChoice(r.hit));
+      onFound(choice);
     } catch (err) {
       if (ask !== latest.current) return;
       if (err instanceof ApiError && err.status === 404) setStatus({ kind: "missing", code });
