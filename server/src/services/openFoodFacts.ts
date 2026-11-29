@@ -3,7 +3,10 @@ import type { FoodHit } from "@dashboard/shared";
 export const OFF_SEARCH_URL = "https://search.openfoodfacts.org/search";
 export const OFF_TIMEOUT_MS = 4000;
 
-const UK_CLAUSE = 'countries_tags:"en:united-kingdom"';
+const UK_CLAUSE = 'countries:"en:united-kingdom"';
+/** Only products whose label has been entered, so a hit picked for its barcode has nutrients to read. */
+const COMPLETE_CLAUSE = 'states:"en:nutrition-facts-completed"';
+const SEARCH_FIELDS = "code,product_name,brands,nutriments";
 /** Below this many UK-tagged hits, an unfiltered query tops the results up. */
 const MIN_UK_HITS = 5;
 // Open Food Facts asks every API client to identify itself.
@@ -19,7 +22,8 @@ export interface OffProduct {
 
 /** One display string from either shape of `brands`, or undefined when there is none. */
 function brandOf(brands: OffProduct["brands"]): string | undefined {
-  const s = Array.isArray(brands) ? brands.filter(Boolean).join(", ") : brands;
+  // Search sends taxonomy ids such as "xx:heinz"; the language prefix is not part of the name.
+  const s = Array.isArray(brands) ? brands.map((b) => b.replace(/^[a-z]{2}:/, "")).filter(Boolean).join(", ") : brands;
   return s || undefined;
 }
 
@@ -85,14 +89,24 @@ export function mapSearchHit(p: OffProduct): FoodHit | null {
   };
 }
 
+/** A hit to list; since Search-a-licious 2.0 most have no nutrients, so those carry none and are read by barcode when picked. */
+export function mapListing(p: OffProduct): FoodHit | null {
+  const hit = mapSearchHit(p);
+  if (hit) return hit;
+  const name = p.product_name?.trim().slice(0, MAX_NAME);
+  const code = String(p.code ?? "");
+  if (!name || !/^\d{8,14}$/.test(code)) return null;
+  return { source: "off", externalId: code, name, brand: brandOf(p.brands)?.slice(0, MAX_NAME), barcode: code, servings: [], per100g: null };
+}
+
 async function searchOnce(q: string, signal: AbortSignal): Promise<FoodHit[]> {
-  const res = await fetch(`${OFF_SEARCH_URL}?q=${encodeURIComponent(q)}&page_size=20&langs=en`, {
+  const res = await fetch(`${OFF_SEARCH_URL}?q=${encodeURIComponent(`${COMPLETE_CLAUSE} ${q}`)}&page_size=20&langs=en&fields=${SEARCH_FIELDS}`, {
     headers: { "User-Agent": USER_AGENT },
     signal,
   });
   if (!res.ok) throw new Error(`Open Food Facts search ${res.status}`);
   const body = (await res.json()) as { hits?: OffProduct[] };
-  return (body.hits ?? []).map(mapSearchHit).filter((h): h is FoodHit => h !== null);
+  return (body.hits ?? []).map(mapListing).filter((h): h is FoodHit => h !== null);
 }
 
 /** UK-tagged products first, topped up with unfiltered hits under MIN_UK_HITS; one deadline covers both. */

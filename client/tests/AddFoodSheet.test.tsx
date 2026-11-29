@@ -72,6 +72,41 @@ describe("AddFoodSheet", () => {
     );
   });
 
+  // Search-a-licious 2.0 lists most branded products without nutrients; a pick reads them by barcode, as a scan does.
+  it("reads a hit listed without nutrients by its barcode when picked", async () => {
+    const bare = { source: "off" as const, externalId: "5000157145529", name: "Heinz Beans", brand: "Heinz", barcode: "5000157145529", servings: [], per100g: null };
+    const full = { ...bare, servings: [{ label: "100 g", grams: 100, ...per100g }], per100g };
+    const calls: string[] = [];
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      calls.push(path);
+      if (path.startsWith("/api/food/search")) return { hits: [bare] } as never;
+      if (path.startsWith("/api/food/barcode/")) return { source: "off", hit: full } as never;
+      if (path.startsWith("/api/nutrition/recents")) return [] as never;
+      throw new Error(`unexpected ${path}`);
+    });
+    const addEntry = renderSheet();
+    await userEvent.type(await screen.findByLabelText("Search foods"), "beans");
+    await userEvent.click(await screen.findByText("Heinz Beans"));
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    expect(calls).toContain("/api/food/barcode/5000157145529");
+    expect(addEntry.mutate).toHaveBeenCalledWith(expect.objectContaining({ calories: 380, food: expect.objectContaining({ external_id: "5000157145529" }) }));
+  });
+
+  it("says so when a picked product has no nutrition after all", async () => {
+    const bare = { source: "off" as const, externalId: "5000157145529", name: "Heinz Beans", barcode: "5000157145529", servings: [], per100g: null };
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/food/search")) return { hits: [bare] } as never;
+      if (path.startsWith("/api/food/barcode/")) throw new apiModule.ApiError(404, "That barcode isn't in Open Food Facts");
+      if (path.startsWith("/api/nutrition/recents")) return [] as never;
+      throw new Error(`unexpected ${path}`);
+    });
+    renderSheet();
+    await userEvent.type(await screen.findByLabelText("Search foods"), "beans");
+    await userEvent.click(await screen.findByText("Heinz Beans"));
+    expect(await screen.findByText("Open Food Facts has no nutrition for that product")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search foods")).toBeInTheDocument();
+  });
+
   it("does not search offline, and says why", async () => {
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
     const calls = mockApi();
