@@ -372,6 +372,18 @@ failure gives one message. It lives on the **`MutationCache`** in
 options over `defaultOptions.mutations`, so a handler there is replaced by every
 hook's rollback `onError`. (A plain option such as `networkMode` is safe there.)
 
+**Undo is a new write, and only fills an empty place.** A delete happens at once;
+its hook's `onSuccess` calls `offerUndo` (`lib/undoToast.ts`), and Undo posts the
+row to an `undo-delete` route (food: `POST /diary` with `logged_at`). Those
+routes insert and never replace, so a slot logged again since answers 409. A
+session that went with its last entry comes back under the `day_name` it had;
+the ordinary POST would name it from today's split.
+
+**Back closes the open sheet**, through the router's one `useBlocker`
+(`useBackClosesSheet`). React Router allows one blocker at a time, so a second
+breaks it. `Sheet` registers itself; an overlay that isn't a `Sheet` calls
+`useOpenSheet`.
+
 **A query or mutation whose screen shows its own failure** opts out of the toast
 with `meta: { errorToast: false }`; otherwise the failure goes unreported. A
 query shows its error card only when it has no data: a failed refetch keeps the
