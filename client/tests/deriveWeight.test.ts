@@ -25,6 +25,11 @@ describe("deriveWeightSummary", () => {
     expect(s.points.map((p) => p.date)).toEqual(["2026-08-01", "2026-08-15"]);
   });
 
+  it("keeps a weigh-in's note on its point, for the chart", () => {
+    const s = deriveWeightSummary([{ ...e("2026-08-15", 80.4), notes: "after a run" }, e("2026-08-01", 81)], TODAY);
+    expect(s.points.map((p) => p.note)).toEqual([undefined, "after a run"]);
+  });
+
   it("is unaffected by the machine timezone", () => {
     // Dates are strings and `today` is an argument, so nothing shifts; 26 September is inside BST.
     const s = deriveWeightSummary([e("2025-09-26", 84), e("2025-09-27", 83.8)], "2025-09-27");

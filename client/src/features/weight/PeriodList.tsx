@@ -101,10 +101,13 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
                       key={e.id}
                       type="button"
                       onClick={() => onSelect(e)}
-                      className="flex w-full items-center justify-between py-2 pl-3 text-left text-sm hover:bg-accent/5"
+                      className="block w-full py-2 pl-3 text-left text-sm hover:bg-accent/5"
                     >
-                      <span className="text-muted">{listDate(e.date, today)}</span>
-                      <span className="tnum">{e.weight_kg.toFixed(1)} kg</span>
+                      <span className="flex items-center justify-between">
+                        <span className="text-muted">{listDate(e.date, today)}</span>
+                        <span className="tnum">{e.weight_kg.toFixed(1)} kg</span>
+                      </span>
+                      {e.notes && <span className="mt-0.5 block text-xs text-muted wrap-anywhere">{e.notes}</span>}
                     </button>
                   ))}
                 </div>

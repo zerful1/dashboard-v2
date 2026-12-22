@@ -21,7 +21,7 @@ export function deriveWeightSummary(entries: BodyWeightEntry[], today: string): 
   // localeCompare on YYYY-MM-DD sorts chronologically, so no Date is needed.
   const points: ChartPoint[] = [...entries]
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((e) => ({ date: e.date, kg: e.weight_kg }));
+    .map((e) => ({ date: e.date, kg: e.weight_kg, ...(e.notes && { note: e.notes }) }));
   const latest = points[points.length - 1] ?? null;
   return {
     latest: latest?.kg ?? null,

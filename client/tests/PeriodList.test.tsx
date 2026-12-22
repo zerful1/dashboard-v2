@@ -109,4 +109,14 @@ describe("PeriodList", () => {
     await userEvent.click(newer);
     expect(onSelect).toHaveBeenCalledWith(inside);
   });
+
+  it("shows a weigh-in's note under it, and nothing under one without", async () => {
+    const noted = { ...entry("2026-10-07", 82.2), notes: "after a run" };
+    const { onSelect } = renderList([week()], { open: "2026-10-05", entries: [noted, entry("2026-10-05", 82.4)] });
+    const note = screen.getByText("after a run");
+    expect(note.closest("button")).toHaveTextContent("82.2 kg");
+    expect(screen.getByText("82.4 kg").closest("button")!.textContent).toMatch(/82\.4 kg$/);
+    await userEvent.click(note);
+    expect(onSelect).toHaveBeenCalledWith(noted);
+  });
 });

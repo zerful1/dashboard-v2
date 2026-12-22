@@ -14,7 +14,7 @@ import {
   usePlotArea,
   type PlotArea,
 } from "recharts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { daysBetweenISO, nextMonthStart, setCell, shiftISO, type AveragePoint, type LiftChartPoint } from "@dashboard/shared";
 import { useMotionSafe } from "@/lib/motion";
 import { listDate, monthTick } from "@/lib/dates";
@@ -27,6 +27,8 @@ export interface ChartPoint {
   /** YYYY-MM-DD, a string end to end: a Date round trip shifts BST-month weigh-ins by a day. */
   date: string;
   kg: number;
+  /** The weigh-in's note, for the tooltip. */
+  note?: string;
 }
 
 /** One plotted day: x is days since the range's start. A null row is where the line breaks. */
@@ -35,6 +37,7 @@ export interface WeightRow {
   date: string;
   kg: number | null;
   avg: number | null;
+  note?: string;
 }
 
 /** Weigh-ins from `start` as day-axis rows with 7-day average; a null row breaks the line over gaps > 7 d. */
@@ -46,7 +49,7 @@ export function weightRows(points: ChartPoint[], line: AveragePoint[], start: st
     const a = byDate.get(p.date)!;
     const x = daysBetweenISO(start, p.date);
     if (a.gapBefore && rows.length > 0) rows.push({ x: x - 0.5, date: "", kg: null, avg: null });
-    rows.push({ x, date: p.date, kg: p.kg, avg: a.kg });
+    rows.push({ x, date: p.date, kg: p.kg, avg: a.kg, ...(p.note && { note: p.note }) });
   }
   return rows;
 }
@@ -66,6 +69,16 @@ export function weightTicks(start: string, today: string, weekly: boolean): { x:
   return ticks;
 }
 
+/** The tooltip's heading: the day, and its note wrapped narrow, as Recharts' nowrap would run it past the screen. */
+export function weightTooltipLabel(row: WeightRow | undefined, today: string): ReactNode {
+  if (!row?.date) return "";
+  return (
+    <>
+      {listDate(row.date, today)}
+      {row.note && <span className="line-clamp-3 max-w-40 whitespace-normal wrap-anywhere text-text">{row.note}</span>}
+    </>
+  );
+}
 
 interface Props {
   /** Every weigh-in, oldest first. */
@@ -143,10 +156,7 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly }
                 fontSize: "12px",
               }}
               labelStyle={{ color: "var(--color-muted)" }}
-              labelFormatter={(_label, payload) => {
-                const date = (payload?.[0]?.payload as WeightRow | undefined)?.date;
-                return date ? listDate(date, today) : "";
-              }}
+              labelFormatter={(_label, payload) => weightTooltipLabel(payload?.[0]?.payload as WeightRow | undefined, today)}
               formatter={(value, name) => [`${Number(value).toFixed(1)} kg`, name === "kg" ? "Weight" : "Average"]}
             />
             {goal === "in" && (
