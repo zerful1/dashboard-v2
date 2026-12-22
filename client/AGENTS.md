@@ -9,7 +9,7 @@ Run from the repo root, not here:
 
 - `npm run dev:web` — client dev server on :5173 (proxies `/api` to :3001)
 - `npm run dev:api` — Express API on :3001, needed for anything authenticated
-- `npm run typecheck` / `npm test` — all workspaces
+- `npm run lint` / `npm run typecheck` / `npm test` — all workspaces
 
 ## Conventions
 

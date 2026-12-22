@@ -165,10 +165,7 @@ describe("useHomeDay", () => {
     freeze(WED);
     mockApi({ weights: () => [weighIn(WED)] });
     const { result } = run(WED);
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 50));
-    });
-    expect(result.current.isPending).toBe(false);
+    await waitFor(() => expect(result.current.isPending).toBe(false));
   });
 
   // TanStack keeps the data when a refetch fails and still sets isError.

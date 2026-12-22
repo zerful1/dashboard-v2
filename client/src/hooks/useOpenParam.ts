@@ -11,5 +11,6 @@ export function useOpenParam(name: "split" | "targets" | "goals", open: () => vo
     next.delete("open");
     setParams(next, { replace: true });
     // Once, on mount: later changes to the URL are not a request to open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

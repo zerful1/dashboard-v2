@@ -40,7 +40,7 @@ export function ResetPasswordPage() {
         body: JSON.stringify({ token, newPassword: password }),
       });
       // Every session was invalidated server-side, so sign in fresh.
-      navigate("/login", { replace: true });
+      void navigate("/login", { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reset your password");
     } finally {

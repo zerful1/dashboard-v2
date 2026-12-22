@@ -38,7 +38,7 @@ export function AboutPage() {
     try {
       await enterDemo();
       // Pushed, not replaced as the login page does: Back returns here.
-      navigate("/");
+      void navigate("/");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not open the demo");
     } finally {

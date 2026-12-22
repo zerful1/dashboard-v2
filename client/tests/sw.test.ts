@@ -41,7 +41,6 @@ function loadWorker(opts: { response?: () => Response } = {}) {
   };
   const fetchStub = vi.fn(async () => (opts.response ? opts.response() : new Response("ok")));
 
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval
   new Function("self", "caches", "fetch", src)(scope, caches, fetchStub);
 
   return { listeners, caches, cache, fetchStub };

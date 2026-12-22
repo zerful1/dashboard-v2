@@ -86,6 +86,28 @@ describe("change password", () => {
 
     await bob.get("/api/auth/me").expect(200);
   });
+
+  it("cancels the caller's unused reset links, and nobody else's", async () => {
+    const alice = request.agent(app);
+    await alice.post("/api/auth/register").send(creds);
+    await request(app).post("/api/auth/register").send(other);
+    const aliceLink = await createResetToken((await findUserByEmail(creds.email))!.id);
+    const bobLink = await createResetToken((await findUserByEmail(other.email))!.id);
+
+    await alice
+      .post("/api/auth/change-password")
+      .send({ currentPassword: creds.password, newPassword: "brand-new-pw-1" })
+      .expect(204);
+
+    await request(app)
+      .post("/api/auth/reset-password")
+      .send({ token: aliceLink, newPassword: "somebody-elses-1" })
+      .expect(400);
+    await request(app)
+      .post("/api/auth/reset-password")
+      .send({ token: bobLink, newPassword: "reset-password-7" })
+      .expect(204);
+  });
 });
 
 describe("forgot password", () => {
@@ -159,6 +181,27 @@ describe("reset password", () => {
       .expect(204);
 
     await device.get("/api/auth/me").expect(401);
+  });
+
+  it("cancels every other reset link once one is used", async () => {
+    await request(app).post("/api/auth/register").send(creds);
+    const user = (await findUserByEmail(creds.email))!;
+    const older = await createResetToken(user.id);
+    const newer = await createResetToken(user.id);
+
+    await request(app)
+      .post("/api/auth/reset-password")
+      .send({ token: newer, newPassword: "reset-password-7" })
+      .expect(204);
+
+    await request(app)
+      .post("/api/auth/reset-password")
+      .send({ token: older, newPassword: "somebody-elses-1" })
+      .expect(400);
+    await request(app)
+      .post("/api/auth/login")
+      .send({ email: creds.email, password: "reset-password-7" })
+      .expect(200);
   });
 
   it("refuses to reuse a token", async () => {

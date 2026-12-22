@@ -168,6 +168,10 @@ DB_SCHEMA=app npm run migrate
 `dotenv` does not overwrite an existing process variable, so isolation returns
 when the command ends. An edited `.env` is inherited by the next test run.
 
+**The API runs in London (`regions` in `vercel.json`) because the database is
+there.** Vercel's default is Washington, which put an Atlantic crossing on every
+query. If the database moves, move both.
+
 **A migration's shape decides its side of the deploy**, because merging
 auto-deploys. An additive one runs on production **before** the merge: the old
 code ignores a new column and the new code needs it. A dropping one runs
@@ -406,8 +410,14 @@ silently loses its picture. `public/og.png` is rendered from
 into the build (`output.copy`) under zxing-wasm's own version. Remove the copy
 and the URL is a 404, so scanning fails on every iPhone (it no longer comes
 back as `index.html` to be cached as the decoder: see Offline). Remove
-`locateFile` and the ponyfill fetches from jsDelivr at scan time. A future
-Content Security Policy must allow `'wasm-unsafe-eval'`.
+`locateFile` and the ponyfill fetches from jsDelivr at scan time.
+
+**The Content Security Policy is in `vercel.json`, so only the deployed site has
+it.** `npm run dev:web` sends no such header: something loaded from another
+origin works locally and is refused in production. `'wasm-unsafe-eval'` is for
+the barcode decoder and `style-src 'unsafe-inline'` for the `<style>` elements
+libraries add at run time (sonner's toasts). `tests/shellHeaders.test.ts` pins
+the policy.
 
 ---
 
@@ -426,8 +436,10 @@ satisfied by a handler that does nothing, so it sits beside "does serve hashed
 build output".
 
 **CI runs on Linux; the suites were written on Windows.** Every PR and push to
-`main` runs typecheck, build and all three suites, the server's against a
-throwaway Postgres 17 (`.github/workflows/ci.yml`). supertest starts and closes a
+`main` runs lint, typecheck, build and all three suites, the server's against a
+throwaway Postgres 17 (`.github/workflows/ci.yml`). Vercel runs the highest Node
+major that `engines` in `package.json` allows, whatever its own project setting
+says, so raise that cap and CI's `node-version` together. supertest starts and closes a
 server per request, and several fired at once reset a connection now and then
 on Linux, so send a test's requests one at a time unless concurrency is the
 point.

@@ -73,7 +73,7 @@ export function AppLayout() {
                 key={to}
                 onClick={() => {
                   setMoreOpen(false);
-                  navigate(to);
+                  void navigate(to);
                 }}
                 className="flex w-full items-center justify-between border-b border-raised py-3.5 text-left text-base last:border-0"
               >

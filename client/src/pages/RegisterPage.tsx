@@ -27,7 +27,7 @@ export function RegisterPage() {
     setBusy(true);
     try {
       await register(email, password);
-      navigate("/", { replace: true });
+      void navigate("/", { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.details) setFieldErrors(err.details);
       setError(err instanceof ApiError ? err.message : "Could not create that account");

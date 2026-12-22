@@ -66,7 +66,7 @@ export async function findUserByIdWithPassword(id: string): Promise<UserRow | nu
   return rows[0] ?? null;
 }
 
-/** Changes the password and invalidates all the user's sessions; the caller must regenerate its own. */
+/** Changes the password, ending every session and unused reset link; the caller must regenerate its own session. */
 export async function updatePasswordHash(userId: string, passwordHash: string): Promise<void> {
   await withTransaction(async (client) => {
     await client.query(`UPDATE ${T.users} SET password_hash = $2 WHERE id = $1`, [
@@ -74,5 +74,7 @@ export async function updatePasswordHash(userId: string, passwordHash: string): 
       passwordHash,
     ]);
     await client.query(`DELETE FROM ${T.session} WHERE sess->>'userId' = $1`, [userId]);
+    // An older emailed link would otherwise still change the password just set.
+    await client.query(`DELETE FROM ${T.passwordResetTokens} WHERE user_id = $1`, [userId]);
   });
 }

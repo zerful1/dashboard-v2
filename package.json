@@ -8,11 +8,12 @@
     "client"
   ],
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.12.0 <27"
   },
   "scripts": {
     "build": "npm run build -w @dashboard/shared && npm run build -w @dashboard/client",
     "typecheck": "npm run build -w @dashboard/shared && npm run typecheck --workspaces --if-present && tsc -p tsconfig.json --noEmit",
+    "lint": "eslint . --max-warnings 0",
     "test": "npm run build -w @dashboard/shared && npm run test --workspaces --if-present",
     "dev:api": "npm run dev -w @dashboard/server",
     "dev:web": "npm run dev -w @dashboard/client",
@@ -22,6 +23,13 @@
     "import-workouts": "tsx server/src/db/importWorkouts.ts"
   },
   "devDependencies": {
-    "typescript": "^6.0.3"
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0"
+  },
+  "overrides": {
+    "unzipper": "^0.12.5",
+    "uuid": "^11.1.1"
   }
 }
