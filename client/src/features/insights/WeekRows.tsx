@@ -30,7 +30,7 @@ function Row({ label, figure, sub, spoken, strip }: { label: string; figure: Rea
   );
 }
 
-/** Last week's training, food and weight, each beside its strip. */
+/** Last week's training, food and weight, each beside its strip, then the days each habit was kept. */
 export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: number | null }) {
   const { current: c, previous: p, trainingTarget, foodTarget: t } = review;
   const small = (s: string) => <span className="ml-1.5 text-sm font-normal tracking-normal text-muted">{s}</span>;
@@ -106,6 +106,22 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
           </div>
         }
       />
+      {review.habits.length > 0 && (
+        <section aria-label="Habits" className="border-t border-raised py-3">
+          <div className="lbl">Habits</div>
+          <ul className="mt-1 space-y-1">
+            {review.habits.map((h) => (
+              <li key={h.id} className="flex items-baseline gap-3 text-sm">
+                <span className="min-w-0 flex-1 truncate">
+                  {h.emoji && <span className="mr-1.5">{h.emoji}</span>}
+                  {h.name}
+                </span>
+                <span className="tnum shrink-0 text-muted">{`${h.done} of ${h.target}`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

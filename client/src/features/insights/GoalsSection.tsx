@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useOpenParam } from "@/hooks/useOpenParam";
-import type { Goal, Projection } from "@dashboard/shared";
+import { goalProgress, type Goal, type Projection } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
@@ -10,10 +10,21 @@ import { GoalsSheet } from "./GoalsSheet";
 
 function GoalRow({ goal, projection, today }: { goal: Goal; projection?: Projection; today: string }) {
   const title = goal.kind === "weight" ? `Weight → ${goal.target_kg} kg` : `${goal.exercise_name} → ${goal.target_kg} kg`;
+  const progress = projection ? goalProgress(goal, projection) : null;
+  // Rounded down, so nearly there never reads as there.
+  const percent = progress === null ? null : Math.floor(progress * 100);
   return (
     <div className="py-2.5">
       <div className="text-sm font-semibold">{title}</div>
       <div className="tnum text-xs text-muted">{projection ? projectionText(projection, goal.kind, today) : "…"}</div>
+      {percent !== null && (
+        <>
+          <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-full bg-raised">
+            <div data-part="progress" className="h-full bg-accent" style={{ width: `${percent}%` }} />
+          </div>
+          <p className="sr-only">{`${percent}% of the way from ${goal.start_kg} kg to ${goal.target_kg} kg`}</p>
+        </>
+      )}
     </div>
   );
 }

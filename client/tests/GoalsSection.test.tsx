@@ -65,6 +65,35 @@ describe("GoalsSection", () => {
     expect(screen.getByText("Not enough data yet (4 of 6 sessions)")).toBeInTheDocument();
   });
 
+  it("draws how far each goal has come, in words too", async () => {
+    mockApi(
+      [
+        goal({ target_kg: 70, start_kg: 80 }),
+        goal({ id: "g2", kind: "lift", exercise_name: "Row", target_kg: 75, start_kg: 66 }),
+        goal({ id: "g3", kind: "lift", exercise_name: "Squat", target_kg: 100, start_kg: 90 }),
+      ],
+      [
+        { goalId: "g1", status: "projected", date: "2026-11-09", ratePerWeek: -0.4, current: 77.5 },
+        { goalId: "g2", status: "reached", current: 75 },
+        { goalId: "g3", status: "away", ratePerWeek: -0.5, current: 88 },
+      ],
+    );
+    renderSection();
+    expect(await screen.findByText("25% of the way from 80 kg to 70 kg")).toHaveClass("sr-only");
+    expect(screen.getByText("100% of the way from 66 kg to 75 kg")).toBeInTheDocument();
+    expect(screen.getByText("0% of the way from 90 kg to 100 kg")).toBeInTheDocument();
+    const widths = [...document.querySelectorAll<HTMLElement>('[data-part="progress"]')].map((b) => b.style.width);
+    expect(widths).toEqual(["25%", "100%", "0%"]);
+  });
+
+  it("draws no bar for a goal with no starting value", async () => {
+    mockApi([goal({ start_kg: null })], [{ goalId: "g1", status: "flat", ratePerWeek: 0, current: 78 }]);
+    renderSection();
+    expect(await screen.findByText("Flat at this rate")).toBeInTheDocument();
+    expect(document.querySelector('[data-part="progress"]')).toBeNull();
+    expect(screen.queryByText(/of the way/)).toBeNull();
+  });
+
   // The projections query opts out of the toast, so the section must show its failure itself.
   it("says when projections could not load, and retries", async () => {
     let fail = true;

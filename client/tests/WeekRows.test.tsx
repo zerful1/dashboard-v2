@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import type { ReviewDay, WeekNumbers, WeeklyReview } from "@dashboard/shared";
 import { WeekRows } from "../src/features/insights/WeekRows";
 import { FoodBars, foodBar, weightPoints } from "../src/features/insights/WeekStrips";
@@ -18,6 +18,7 @@ const review = (over: Partial<WeeklyReview> = {}): WeeklyReview => ({
   week: MON, current: numbers(), trainingTarget: 5, foodTarget: { calories: 2402, proteinG: 180 },
   previous: numbers({ training: { days: 3, sets: 30, volume: 8600 }, weight: { average: 77.8, weighIns: 3 } }),
   days: [0, 1, 2, 3, 4, 5, 6].map((i) => day(i, { trained: [0, 1, 3, 4].includes(i), kcal: i < 3 ? 2310 : null, weightKg: i % 2 ? 78.6 : null })),
+  habits: [],
   ...over,
 });
 
@@ -76,6 +77,21 @@ describe("WeekRows", () => {
   it("says there were no weigh-ins", () => {
     render(<WeekRows review={review({ current: numbers({ weight: { average: null, weighIns: 0 } }) })} goalKg={null} />);
     expect(screen.getByText("No weigh-ins")).toBeInTheDocument();
+  });
+
+  it("lists each habit's days of its target", () => {
+    render(<WeekRows review={review({ habits: [
+      { id: "h1", name: "Stretch 10 min", emoji: null, done: 6, target: 7 },
+      { id: "h2", name: "Run", emoji: "🏃", done: 2, target: 3 },
+    ] })} goalKg={null} />);
+    const rows = within(screen.getByRole("region", { name: "Habits" })).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual(["Stretch 10 min6 of 7", "🏃Run2 of 3"]);
+  });
+
+  it("has no habits section without habits", () => {
+    render(<WeekRows review={review()} goalKg={null} />);
+    expect(screen.getByRole("region", { name: "Weight" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Habits" })).toBeNull();
   });
 
   it("marks the days trained and rings the others", () => {
