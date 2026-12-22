@@ -598,6 +598,18 @@ describe("ExerciseSheet, added weight", () => {
     expect(added()).toHaveValue(15);
   });
 
+  // The correction: logged earlier with the wrong reps, deleted and logged again.
+  it("does not move the field when an earlier set is deleted", async () => {
+    mockCoaching(null);
+    const last = lastTime([bw(1, 10)]);
+    const { onLogSet, update } = renderSheet({ last, todaySets: [bw(1, 15)] });
+    await userEvent.click(screen.getByRole("button", { name: "Delete set 1" }));
+    update({ last, todaySets: [] });
+    expect(added()).toHaveValue(15);
+    await userEvent.click(add());
+    expect(onLogSet).toHaveBeenCalledWith(15, 8, true, 1);
+  });
+
   it("refuses a negative added weight", async () => {
     mockCoaching(null);
     renderSheet({ last: lastTime([bw(1, 0)]) });

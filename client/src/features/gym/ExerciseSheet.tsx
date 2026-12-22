@@ -292,7 +292,11 @@ export function ExerciseSheet({
                     <td className="py-2 text-right">
                     {row.today && (
                       <button
-                        onClick={() => onDeleteSet(row.today!.id)}
+                        onClick={() => {
+                          // As the weight does, Added stays put when a set goes: it is often logged again.
+                          addedTouched.current = true;
+                          onDeleteSet(row.today!.id);
+                        }}
                         // A set still saving has an id the server never issued.
                         disabled={row.today.id.startsWith("optimistic-")}
                         aria-label={`Delete set ${row.n}`}
