@@ -35,9 +35,10 @@ export function LiftDetailView({ name, today, onBack }: { name: string; today: s
             <div className="min-w-0">
               <div className="lbl">Best</div>
               {detail.progress.best ? (
-                <div className="figure mt-1 text-4xl">
+                // "BW+12.5 × 5" at full size broke before its reps at 320 px, so it is smaller and the date wraps first.
+                <div className={cn("figure mt-1 flex flex-wrap items-baseline gap-x-1.5", detail.progress.best.is_bodyweight && detail.progress.best.weight_kg > 0 ? "text-3xl" : "text-4xl")}>
                   {setCell(detail.progress.best)}
-                  <span className="ml-1.5 text-sm font-normal tracking-normal text-muted">
+                  <span className="text-sm font-normal tracking-normal text-muted">
                     {shortDate(detail.progress.best.date, today)}
                   </span>
                 </div>
