@@ -157,7 +157,7 @@ export function ExerciseSheet({
       <col className="w-[18%]" />
       {last && <col />}
       <col />
-      <col className="w-8" />
+      <col className="w-10" />
     </colgroup>
   );
 
@@ -274,14 +274,15 @@ export function ExerciseSheet({
                     <td className={cn("tnum py-2", row.today ? "text-text" : "text-muted")}>
                       {row.today ? setCell(row.today) : "—"}
                     </td>
-                    <td className="py-2 text-right">
+                    <td>
                     {row.today && (
                       <button
                         onClick={() => onDeleteSet(row.today!.id)}
                         // A set still saving has an id the server never issued.
                         disabled={row.today.id.startsWith("optimistic-")}
                         aria-label={`Delete set ${row.n}`}
-                        className="p-1 text-negative disabled:opacity-40"
+                        // 40px to tap, with the icon kept at the row's end.
+                        className="flex h-10 w-10 items-center justify-end pr-1 text-negative disabled:opacity-40"
                       >
                         <Trash2 size={13} />
                       </button>

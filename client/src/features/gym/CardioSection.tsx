@@ -59,7 +59,8 @@ export function CardioSection({
           <button
             onClick={() => deleteCardio.mutate(e.id)}
             aria-label={`Delete ${e.exercise}`}
-            className="shrink-0 p-1 text-negative"
+            // 40px to tap; the negative margin keeps the row its own height.
+            className="-my-2.5 flex h-10 w-10 shrink-0 items-center justify-end pr-1 text-negative"
           >
             <Trash2 size={13} />
           </button>

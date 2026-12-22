@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import { STANDARD_PLATES_KG } from "@dashboard/shared";
 import { PlateSleeve } from "../src/features/gym/PlateSleeve";
 
 describe("PlateSleeve", () => {
@@ -41,6 +42,17 @@ describe("PlateSleeve", () => {
     const height = (label: string) => parseFloat(within(img).getByText(label).style.height);
     expect(height("25")).toBeGreaterThan(height("10"));
     expect(height("1.25")).toBeGreaterThanOrEqual(20);
+  });
+
+  // 5, 2.5 and 1.25 kg were all 24px.
+  it("draws every standard plate at its own height, clearly taller than the next one down", () => {
+    render(<PlateSleeve inner={[...STANDARD_PLATES_KG]} />);
+    const img = screen.getByRole("img");
+    const heights = STANDARD_PLATES_KG.map((kg) => parseFloat(within(img).getByText(String(kg)).style.height));
+    expect(heights).toHaveLength(7);
+    for (let i = 1; i < heights.length; i++) {
+      expect(heights[i - 1]! - heights[i]!, `${STANDARD_PLATES_KG[i]} kg`).toBeGreaterThanOrEqual(10);
+    }
   });
 
   it("scrolls inside its own box rather than pushing the page wider than the screen", () => {
