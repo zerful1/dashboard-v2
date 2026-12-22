@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { shiftISO, toLocalISO, type HabitSummary } from "@dashboard/shared";
 import { createQueryClient } from "../src/lib/queryClient";
@@ -41,7 +42,7 @@ function client(): QueryClient {
 }
 
 function renderCard(qc = client()) {
-  return { qc, ...render(<QueryClientProvider client={qc}><TodayHabitsCard /></QueryClientProvider>) };
+  return { qc, ...render(<QueryClientProvider client={qc}><MemoryRouter><TodayHabitsCard /></MemoryRouter></QueryClientProvider>) };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -57,6 +58,21 @@ describe("TodayHabitsCard", () => {
     expect(screen.getByText("Today's habits")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mark Skincare done" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "Mark Put on retainer done" })).toBeInTheDocument();
+  });
+
+  it("ticks only a done habit", async () => {
+    mockApi([async () => [habit({ recent: [today] }), habit({ id: "h2", name: "Read", sort_order: 2 })]]);
+    renderCard();
+    expect((await screen.findByRole("button", { name: "Mark Skincare not done" })).querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Mark Read done" }).querySelector("svg")).toBeNull();
+  });
+
+  it("links its heading to the Habits page, with no button inside the link", async () => {
+    mockApi([async () => [habit({})]]);
+    renderCard();
+    const link = await screen.findByRole("link", { name: "Today's habits" });
+    expect(link).toHaveAttribute("href", "/habits");
+    expect(link.querySelector("button")).toBeNull();
   });
 
   it("marks today done at once, before the server answers", async () => {

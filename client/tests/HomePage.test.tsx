@@ -169,6 +169,37 @@ describe("HomePage, today at a glance", () => {
   });
 
   // The failure is held until the field has unmounted, or an instant rollback passes with no fix.
+  it("logs a weight typed with a comma, and refuses one with letters in it", async () => {
+    freeze(WED);
+    const calls = mockApi({ weights: [weighIn("2026-08-25")] });
+    renderPage();
+    const field = await screen.findByLabelText("Today's weight (kg)");
+    await userEvent.type(field, "80.4kg");
+    expect(screen.getByRole("button", { name: "Log" })).toBeDisabled();
+    await userEvent.clear(field);
+    await userEvent.type(field, "80,4");
+    await userEvent.click(screen.getByRole("button", { name: "Log" }));
+    await waitFor(() => expect(calls.find((c) => c.key === "POST /api/weight")?.body).toEqual({ date: WED, weight_kg: 80.4 }));
+  });
+
+  it("links the food figure to the Food page, on top or below, with Add food outside the link", async () => {
+    freeze(WED);
+    mockApi({ weights: [weighIn("2026-08-25")] });
+    renderPage();
+    const compact = await screen.findByRole("link", { name: /^Food/ });
+    expect(compact).toHaveAttribute("href", "/nutrition");
+    expect(compact).toHaveTextContent("2,300kcal left");
+    expect(compact.querySelector("button")).toBeNull();
+    cleanup();
+    vi.restoreAllMocks();
+    mockApi({ weights: [weighIn(WED)], sets: [set("Squat"), set("Lunge")] });
+    renderPage();
+    const prominent = await screen.findByRole("link", { name: /^Food/ });
+    expect(prominent.querySelector(".text-5xl")).not.toBeNull();
+    expect(prominent).toHaveAttribute("href", "/nutrition");
+    expect(prominent.querySelector("button")).toBeNull();
+  });
+
   it("gives a failed weigh-in its typed value back", async () => {
     freeze(WED);
     let fail!: () => void;
