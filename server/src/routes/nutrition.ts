@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { isoDate } from "../validation";
+import { isoDate, isoInstant } from "../validation";
 import { isRealDate } from "@dashboard/shared";
 import { listTargets, insertTarget } from "../repositories/nutritionTargets";
 import { NotFound } from "../errors";
@@ -98,6 +98,8 @@ const entryBody = z
     salt_g: label,
     food_item_id: z.string().uuid().optional(),
     food: foodBody.optional(),
+    // Sent by Undo only: a deleted entry goes back at the time it was eaten.
+    logged_at: isoInstant.optional(),
   })
   .refine((b) => !(b.food_item_id && b.food), { message: "Send food_item_id or food, not both" });
 

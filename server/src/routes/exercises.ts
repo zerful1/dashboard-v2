@@ -8,6 +8,7 @@ import {
   listAllExerciseNames,
   addExercise,
   deleteExercise,
+  putBackExercise,
   reorderExercises,
   renameExercise,
 } from "../repositories/exercises";
@@ -44,6 +45,23 @@ exercisesRouter.post("/", validate({ body: addBody }), async (req, res, next) =>
     }
 
     res.status(201).json(await addExercise(req.userId, day_type, exercise_name));
+  } catch (err) {
+    next(err);
+  }
+});
+
+const undoBody = addBody.extend({ sort_order: z.number().int().min(0).max(30000) });
+
+/** Undo: back at its old position, where POST / would append it. */
+exercisesRouter.post("/undo-delete", validate({ body: undoBody }), async (req, res, next) => {
+  try {
+    const { day_type, exercise_name, sort_order } = req.body as z.infer<typeof undoBody>;
+    const existing = await listExercises(req.userId, day_type);
+    if (existing.some((e) => e.exercise_name.toLowerCase() === exercise_name.toLowerCase())) {
+      next(new Conflict("That exercise is already on this day"));
+      return;
+    }
+    res.status(201).json(await putBackExercise(req.userId, day_type, exercise_name, sort_order));
   } catch (err) {
     next(err);
   }

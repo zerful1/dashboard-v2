@@ -48,6 +48,30 @@ export async function deleteExercise(userId: string, id: string): Promise<boolea
   return (res.rowCount ?? 0) > 0;
 }
 
+/** Undoes a delete at its old position, moving the later rows down only if one now holds it. */
+export async function putBackExercise(
+  userId: string,
+  dayType: number,
+  name: string,
+  sortOrder: number,
+): Promise<Exercise> {
+  return withTransaction(async (client) => {
+    await client.query(
+      `UPDATE ${T.exercises} SET sort_order = sort_order + 1
+        WHERE user_id = $1 AND day_type = $2 AND sort_order >= $3
+          AND EXISTS (SELECT 1 FROM ${T.exercises} WHERE user_id = $1 AND day_type = $2 AND sort_order = $3)`,
+      [userId, dayType, sortOrder],
+    );
+    const { rows } = await client.query<Exercise>(
+      `INSERT INTO ${T.exercises} (user_id, day_type, exercise_name, sort_order)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, user_id, day_type, exercise_name, sort_order`,
+      [userId, dayType, name, sortOrder],
+    );
+    return rows[0]!;
+  });
+}
+
 /** Rewrites the day's order from explicit ids; each UPDATE is scoped by user_id and day_type. */
 export async function reorderExercises(
   userId: string,

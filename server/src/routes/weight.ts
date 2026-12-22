@@ -2,9 +2,9 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { isoDate } from "../validation";
-import { listWeights, upsertWeight, deleteWeight } from "../repositories/bodyWeight";
-import { NotFound } from "../errors";
+import { isoDate, isoInstant } from "../validation";
+import { listWeights, upsertWeight, deleteWeight, putBackWeight } from "../repositories/bodyWeight";
+import { Conflict, NotFound } from "../errors";
 import { fillWeightGoalStart } from "../repositories/goals";
 
 export const weightRouter = Router();
@@ -32,6 +32,23 @@ weightRouter.post("/", validate({ body: entryBody }), async (req, res, next) => 
   try {
     const entry = await upsertWeight(req.userId, req.body as z.infer<typeof entryBody>);
     // A weight goal set before any weigh-in takes this one as its start.
+    await fillWeightGoalStart(req.userId, entry.weight_kg);
+    res.status(201).json(entry);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const undoBody = entryBody.extend({ created_at: isoInstant });
+
+/** Undo: unlike POST /, never replaces a weigh-in logged for that day since. */
+weightRouter.post("/undo-delete", validate({ body: undoBody }), async (req, res, next) => {
+  try {
+    const entry = await putBackWeight(req.userId, req.body as z.infer<typeof undoBody>);
+    if (!entry) {
+      next(new Conflict("That day has a new weigh-in, so the old one stays deleted"));
+      return;
+    }
     await fillWeightGoalStart(req.userId, entry.weight_kg);
     res.status(201).json(entry);
   } catch (err) {

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { isoDate } from "../validation";
+import { isoDate, sessionSnapshot } from "../validation";
 import {
   findSession,
   listSessions,
@@ -10,11 +10,11 @@ import {
   getOrCreateSession,
 } from "../repositories/sessions";
 import { getSplit } from "../repositories/split";
-import { listSets, upsertSet, deleteSet, lastTimes } from "../repositories/sets";
+import { listSets, upsertSet, deleteSet, lastTimes, putBackSet } from "../repositories/sets";
 import { computeRecommendation, liftProgress } from "@dashboard/shared";
 import { recentSessionGroups } from "../repositories/coaching";
 import { liftRows, sessionDetail, historyExerciseNames } from "../repositories/stats";
-import { NotFound } from "../errors";
+import { Conflict, NotFound } from "../errors";
 
 export const workoutsRouter = Router();
 workoutsRouter.use(requireAuth);
@@ -120,6 +120,49 @@ workoutsRouter.post("/sets", validate({ body: setBody }), async (req, res, next)
         isBodyweight: b.is_bodyweight,
       }),
     );
+  } catch (err) {
+    next(err);
+  }
+});
+
+const undoSetBody = z
+  .object({
+    session: sessionSnapshot,
+    exercise_name: z.string().min(1).max(80),
+    set_number: z.number().int().min(1).max(30000),
+    weight_kg: z.number().min(0),
+    reps: z.number().int().min(1).max(30000),
+    reps_left: repsCount.nullable(),
+    reps_right: repsCount.nullable(),
+    is_bodyweight: z.boolean(),
+  })
+  // The table's own rule (005), so a bad body is a 400 and not a 500.
+  .refine(
+    (b) =>
+      b.reps_left === null || b.reps_right === null
+        ? b.reps_left === b.reps_right
+        : b.reps === Math.min(b.reps_left, b.reps_right),
+    { message: "Send both sides with the lower as reps, or neither", path: ["reps"] },
+  );
+
+/** Undo: never replaces a set, and the session goes back under its own name, not one from today's split. */
+workoutsRouter.post("/sets/undo-delete", validate({ body: undoSetBody }), async (req, res, next) => {
+  try {
+    const b = req.body as z.infer<typeof undoSetBody>;
+    const set = await putBackSet(req.userId, b.session, {
+      exerciseName: b.exercise_name,
+      setNumber: b.set_number,
+      weightKg: b.weight_kg,
+      reps: b.reps,
+      repsLeft: b.reps_left,
+      repsRight: b.reps_right,
+      isBodyweight: b.is_bodyweight,
+    });
+    if (!set) {
+      next(new Conflict(`Set ${b.set_number} has been logged again, so the old one stays deleted`));
+      return;
+    }
+    res.status(201).json(set);
   } catch (err) {
     next(err);
   }

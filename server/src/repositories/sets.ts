@@ -1,7 +1,7 @@
-import { pool } from "../db/pool";
+import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
 import type { LastTime, WorkoutSet } from "@dashboard/shared";
-import { deleteFromSession } from "./sessions";
+import { deleteFromSession, putBackSession, type SessionSnapshot } from "./sessions";
 
 const COLS = `id, user_id, session_id, exercise_name, set_number,
               weight_kg::float8 AS weight_kg, reps, reps_left, reps_right, is_bodyweight`;
@@ -59,6 +59,29 @@ export async function upsertSet(userId: string, input: SetInput): Promise<Workou
 /** Takes the session with it when this was the last thing in it (deleteFromSession). */
 export function deleteSet(userId: string, id: string): Promise<boolean> {
   return deleteFromSession(userId, T.workoutSets, id);
+}
+
+/** Undoes a delete; null when that set number has been logged again since, which must not be overwritten. */
+export async function putBackSet(
+  userId: string,
+  session: SessionSnapshot,
+  s: Omit<SetInput, "sessionId">,
+): Promise<WorkoutSet | null> {
+  return withTransaction(async (client) => {
+    const sessionId = await putBackSession(client, userId, session);
+    const { rows } = await client.query<WorkoutSet>(
+      `INSERT INTO ${T.workoutSets}
+         (user_id, session_id, exercise_name, set_number, weight_kg, reps, reps_left, reps_right, is_bodyweight)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (session_id, exercise_name, set_number) DO NOTHING
+       RETURNING ${COLS}`,
+      [
+        userId, sessionId, s.exerciseName, s.setNumber, s.isBodyweight ? 0 : s.weightKg, s.reps,
+        s.repsLeft ?? null, s.repsRight ?? null, s.isBodyweight,
+      ],
+    );
+    return rows[0] ?? null;
+  });
 }
 
 /** "Last time" per exercise: newest earlier session with a set of it on ANY day type (day_type is reused). */
