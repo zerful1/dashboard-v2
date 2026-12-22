@@ -4,6 +4,8 @@ import { NAV_ITEMS } from "./navItems";
 import { NavRail } from "./NavRail";
 import { BottomTabs } from "./BottomTabs";
 import { useAuth } from "@/auth/AuthProvider";
+import { useOpenSheet } from "@/lib/openSheets";
+import { useBackClosesSheet } from "./useBackClosesSheet";
 import { Spinner } from "@/components/ui/Spinner";
 import { OfflineBanner } from "@/components/ui/OfflineBanner";
 import { DemoBanner } from "@/components/ui/DemoBanner";
@@ -12,6 +14,8 @@ export function AppLayout() {
   const [moreOpen, setMoreOpen] = useState(false);
   const navigate = useNavigate();
   const { logout } = useAuth();
+  useBackClosesSheet();
+  useOpenSheet(moreOpen, () => setMoreOpen(false));
 
   // The sheet's only pointer dismissal is the backdrop, so Escape gives keyboard users a way out.
   useEffect(() => {
