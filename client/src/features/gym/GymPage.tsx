@@ -75,7 +75,12 @@ export function GymPage() {
     return { exercise_name: v.exercise_name, reps: "reps" in v ? v.reps : { left: v.reps_left, right: v.reps_right } };
   }, [logSet.isError, logSet.variables]);
 
-  const [tab, setTab] = useState<SubTab>("log");
+  // Insights links to a lift's detail: Stats opens on it once, and any tab tap spends it.
+  const [sentLift, setSentLift] = useState(() => {
+    const lift = (location.state as { lift?: unknown } | null)?.lift;
+    return typeof lift === "string" && lift ? lift : null;
+  });
+  const [tab, setTab] = useState<SubTab>(sentLift === null ? "log" : "stats");
   const [editMode, setEditMode] = useState(false);
   const [active, setActive] = useState<Exercise | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -118,7 +123,10 @@ export function GymPage() {
         {SUB_TABS.map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => {
+              setSentLift(null);
+              setTab(t.key);
+            }}
             aria-pressed={tab === t.key}
             className={cn(
               "flex-1 rounded-full py-1.5 text-xs font-medium",
@@ -131,7 +139,7 @@ export function GymPage() {
         ))}
       </div>
 
-      {tab === "stats" && <StatsTab />}
+      {tab === "stats" && <StatsTab initialLift={sentLift} />}
 
       {tab === "plates" && <PlatesTab />}
 
