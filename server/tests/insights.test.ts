@@ -109,6 +109,8 @@ describe("insights ownership scoping", () => {
 
     const h = await a.post("/api/habits").send({ name: "Stretch" }).expect(201);
     await a.put(`/api/habits/${h.body.id}/days/2026-09-22`).expect(204);
+    // Older than the week, or its age alone would keep it out of Bob's review.
+    await pool.query(`UPDATE ${T.habits} SET created_at = '2026-09-01T12:00:00Z'`);
 
     const review = await b.get("/api/insights/review?week=2026-09-21").expect(200);
     expect(review.body.current).toEqual({
