@@ -1,9 +1,9 @@
-import { calculateStreak, shiftISO, MAX_HABITS, type Habit, type HabitSummary } from "@dashboard/shared";
+import { bestStreak, habitStreak, shiftISO, MAX_HABITS, type Habit, type HabitMonth, type HabitSummary } from "@dashboard/shared";
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
 
 // created_at as an ISO string, as the type says (see nutritionTargets.ts).
-const COLS = `id, user_id, name, emoji, sort_order,
+const COLS = `id, user_id, name, emoji, per_week, sort_order,
               to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at`;
 
 /** Each habit with its streak and its days in the strip, both counted from the caller's `today`. */
@@ -21,38 +21,63 @@ export async function listHabits(userId: string, today: string): Promise<HabitSu
   const from = shiftISO(today, -6);
   return habits.rows.map((h) => {
     const dates = days.rows.filter((d) => d.habit_id === h.id).map((d) => d.date);
-    return { ...h, streak: calculateStreak(dates, today), recent: dates.filter((d) => d >= from).sort() };
+    return { ...h, streak: habitStreak(dates, h.per_week, today), recent: dates.filter((d) => d >= from).sort() };
   });
 }
 
-export async function addHabit(userId: string, name: string, emoji: string | null): Promise<Habit | "full"> {
+/** One habit's days in `month` ('YYYY-MM') up to `today`, with its best streak. Null for another user's habit. */
+export async function habitMonth(userId: string, id: string, month: string, today: string): Promise<HabitMonth | null> {
+  // The whole history, not the month: the best streak can be years back.
+  const { rows } = await pool.query<{ per_week: number | null; dates: string[] }>(
+    `SELECT h.per_week,
+            ARRAY(SELECT c.completed_date::text FROM ${T.habitCompletions} c
+                   WHERE c.habit_id = h.id AND c.user_id = $1 AND c.completed_date <= $3::date
+                   ORDER BY c.completed_date) AS dates
+       FROM ${T.habits} h WHERE h.id = $2 AND h.user_id = $1`,
+    [userId, id, today],
+  );
+  const h = rows[0];
+  if (!h) return null;
+  return { days: h.dates.filter((d) => d.startsWith(month)), best: bestStreak(h.dates, h.per_week, today) };
+}
+
+export async function addHabit(
+  userId: string,
+  name: string,
+  emoji: string | null,
+  perWeek: number | null,
+): Promise<Habit | "full"> {
   const count = await pool.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM ${T.habits} WHERE user_id = $1`,
     [userId],
   );
   if (count.rows[0]!.n >= MAX_HABITS) return "full";
   const { rows } = await pool.query<Habit>(
-    `INSERT INTO ${T.habits} (user_id, name, emoji, sort_order)
-     VALUES ($1, $2, $3, (SELECT coalesce(max(sort_order), 0) + 1 FROM ${T.habits} WHERE user_id = $1))
+    `INSERT INTO ${T.habits} (user_id, name, emoji, per_week, sort_order)
+     VALUES ($1, $2, $3, $4, (SELECT coalesce(max(sort_order), 0) + 1 FROM ${T.habits} WHERE user_id = $1))
      RETURNING ${COLS}`,
-    [userId, name, emoji],
+    [userId, name, emoji, perWeek],
   );
   return rows[0]!;
 }
 
-/** `emoji: null` clears it; an absent field is left as it is. Null for another user's habit. */
+/** `emoji: null` clears it and `per_week: null` is every day; an absent field is left as it is. Null for another user's habit. */
 export async function updateHabit(
   userId: string,
   id: string,
-  patch: { name?: string; emoji?: string | null },
+  patch: { name?: string; emoji?: string | null; per_week?: number | null },
 ): Promise<Habit | null> {
   const { rows } = await pool.query<Habit>(
     `UPDATE ${T.habits}
         SET name = coalesce($3, name),
-            emoji = CASE WHEN $4::boolean THEN $5 ELSE emoji END
+            emoji = CASE WHEN $4::boolean THEN $5 ELSE emoji END,
+            per_week = CASE WHEN $6::boolean THEN $7::smallint ELSE per_week END
       WHERE id = $2 AND user_id = $1
       RETURNING ${COLS}`,
-    [userId, id, patch.name ?? null, patch.emoji !== undefined, patch.emoji ?? null],
+    [
+      userId, id, patch.name ?? null, patch.emoji !== undefined, patch.emoji ?? null,
+      patch.per_week !== undefined, patch.per_week ?? null,
+    ],
   );
   return rows[0] ?? null;
 }

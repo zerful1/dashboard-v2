@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import request from "supertest";
-import type { Habit, HabitSummary } from "@dashboard/shared";
+import type { Habit, HabitMonth, HabitSummary } from "@dashboard/shared";
 import { createApp } from "../src/app";
 import { pool } from "../src/db/pool";
 import { T } from "../src/config";
@@ -120,18 +120,80 @@ describe("habits", () => {
     await mark(a, h.id, "2026-10-03").expect(204);
     const b = await signedIn(bob);
     expect(await list(b)).toEqual([]);
+    await b.get(`/api/habits/${h.id}/days?month=2026-10&today=2026-10-04`).expect(404);
+    await b.patch(`/api/habits/${h.id}`).send({ per_week: 2 }).expect(404);
     await b.patch(`/api/habits/${h.id}`).send({ name: "Mine now" }).expect(404);
     await mark(b, h.id, "2026-10-04").expect(404);
     await unmark(b, h.id, "2026-10-03").expect(404);
     await b.post("/api/habits/reorder").send({ ids: [h.id] }).expect(400);
     await b.delete(`/api/habits/${h.id}`).expect(404);
     expect(await completions(h.id)).toBe(1);
-    expect((await list(a, "2026-10-04"))[0]).toMatchObject({ name: "Skincare", streak: 1 });
+    expect((await list(a, "2026-10-04"))[0]).toMatchObject({ name: "Skincare", per_week: null, streak: 1 });
   });
 
   it("is for signed-in users, and needs the caller's date", async () => {
     await request(app).get("/api/habits?today=2026-10-04").expect(401);
     const agent = await signedIn(alice);
     await agent.get("/api/habits").expect(400);
+  });
+});
+
+describe("a habit's month", () => {
+  const month = async (agent: Agent, id: string, m: string, today = "2026-10-04") =>
+    (await agent.get(`/api/habits/${id}/days?month=${m}&today=${today}`).expect(200)).body as HabitMonth;
+
+  it("lists the month's days up to today, with the best streak of the whole history", async () => {
+    const agent = await signedIn(alice);
+    const h = await add(agent, "Skincare");
+    const other = await add(agent, "Read");
+    await mark(agent, other.id, "2026-10-03").expect(204);
+    for (const d of ["2026-08-30", "2026-08-31", "2026-09-01", "2026-09-30", "2026-10-02", "2026-10-05"]) {
+      await mark(agent, h.id, d).expect(204);
+    }
+    expect(await month(agent, h.id, "2026-10")).toEqual({ days: ["2026-10-02"], best: 3 });
+    expect(await month(agent, h.id, "2026-09")).toEqual({ days: ["2026-09-01", "2026-09-30"], best: 3 });
+    expect(await month(agent, h.id, "2025-01")).toEqual({ days: [], best: 3 });
+  });
+
+  it("refuses a month or a today that isn't one, and anyone signed out", async () => {
+    const agent = await signedIn(alice);
+    const h = await add(agent, "Skincare");
+    await agent.get(`/api/habits/${h.id}/days?month=2026-13&today=2026-10-04`).expect(400);
+    await agent.get(`/api/habits/${h.id}/days?month=2026-10-01&today=2026-10-04`).expect(400);
+    await agent.get(`/api/habits/${h.id}/days?month=2026-10`).expect(400);
+    await request(app).get(`/api/habits/${h.id}/days?month=2026-10&today=2026-10-04`).expect(401);
+  });
+});
+
+describe("habits a number of times a week", () => {
+  it("are daily unless asked, and take 1 to 6", async () => {
+    const agent = await signedIn(alice);
+    expect((await add(agent, "Skincare")).per_week).toBeNull();
+    const run = await agent.post("/api/habits").send({ name: "Run", emoji: null, per_week: 3 }).expect(201);
+    expect(run.body.per_week).toBe(3);
+    for (const per_week of [0, 7, 2.5]) await agent.post("/api/habits").send({ name: "Run", per_week }).expect(400);
+  });
+
+  it("change and go back to every day, leaving the name alone", async () => {
+    const agent = await signedIn(alice);
+    const h = await add(agent, "Run", "🏃");
+    const patch = async (body: object) => (await agent.patch(`/api/habits/${h.id}`).send(body).expect(200)).body as Habit;
+    expect(await patch({ per_week: 2 })).toMatchObject({ name: "Run", emoji: "🏃", per_week: 2 });
+    // An absent field is left as it is.
+    expect(await patch({ name: "Jog" })).toMatchObject({ name: "Jog", per_week: 2 });
+    expect(await patch({ per_week: null })).toMatchObject({ name: "Jog", per_week: null });
+    await agent.patch(`/api/habits/${h.id}`).send({ per_week: 7 }).expect(400);
+  });
+
+  it("count their streaks in weeks", async () => {
+    const agent = await signedIn(alice);
+    const h = (await agent.post("/api/habits").send({ name: "Run", per_week: 2 }).expect(201)).body as Habit;
+    // Sunday 4 October. Two in each of the weeks from 14 and 21 September; one so far this week.
+    for (const d of ["2026-09-14", "2026-09-16", "2026-09-22", "2026-09-27", "2026-09-29"]) await mark(agent, h.id, d).expect(204);
+    expect((await list(agent))[0]!.streak).toBe(2);
+    await mark(agent, h.id, "2026-10-04").expect(204);
+    expect((await list(agent))[0]!.streak).toBe(3);
+    const res = await agent.get(`/api/habits/${h.id}/days?month=2026-10&today=2026-10-04`).expect(200);
+    expect(res.body.best).toBe(3);
   });
 });

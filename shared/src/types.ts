@@ -113,16 +113,26 @@ export interface Habit {
   user_id: string;
   name: string;
   emoji: string | null;
+  /** Days a week it is meant for, 1 to 6; null is every day (010_habit_per_week). */
+  per_week: number | null;
   sort_order: number;
   created_at: string;
 }
 
 /** GET /api/habits: a habit with what the screens show of it. */
 export interface HabitSummary extends Habit {
-  /** Consecutive days ending today or yesterday (calculateStreak). */
+  /** Consecutive days, or weeks for a habit with a `per_week`, up to now (habitStreak). */
   streak: number;
   /** Days done within the 7 days ending today, ascending. */
   recent: string[];
+}
+
+/** GET /api/habits/:id/days: one habit's month. */
+export interface HabitMonth {
+  /** Days done in the month, ascending; none after the caller's today. */
+  days: string[];
+  /** The longest streak ever, in the same unit as `streak`. */
+  best: number;
 }
 
 // Nutrition

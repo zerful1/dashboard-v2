@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { lastSevenDays, markDay, weekdayInitial } from '../src/domain/habits'
+import {
+  doneThisWeek, lastSevenDays, markDay, markMonthDay, monthGrid, shiftMonth, streakText, weekdayInitial, weekText,
+} from '../src/domain/habits'
 import type { HabitSummary } from '../src/types'
 
 const habit = (streak: number, recent: string[]): HabitSummary => ({
-  id: 'h', user_id: 'u', name: 'Skincare', emoji: null, sort_order: 1, created_at: '', streak, recent,
+  id: 'h', user_id: 'u', name: 'Skincare', emoji: null, per_week: null, sort_order: 1, created_at: '', streak, recent,
 })
 
 describe('lastSevenDays', () => {
@@ -47,5 +49,78 @@ describe('markDay', () => {
   it('changes nothing when the day is already as asked', () => {
     const h = habit(1, ['2026-10-04'])
     expect(markDay(h, '2026-10-04', true, '2026-10-04')).toBe(h)
+  })
+})
+
+describe('markDay with a day older than the strip', () => {
+  // The month view ticks any day; the list must not grow one it doesn't show.
+  it('leaves the summary alone', () => {
+    const h = habit(1, ['2026-10-04'])
+    expect(markDay(h, '2026-09-27', true, '2026-10-04')).toBe(h)
+    expect(markDay(h, '2026-09-28', true, '2026-10-04').recent).toEqual(['2026-09-28', '2026-10-04'])
+  })
+})
+
+// Sunday 2026-10-04: its week began on Monday 28 September.
+describe('markDay for a weekly habit', () => {
+  const weekly = (streak: number, recent: string[]) => ({ ...habit(streak, recent), per_week: 3 })
+  const two = ['2026-09-28', '2026-09-30']
+
+  it('moves the streak only when a tick meets the week', () => {
+    expect(markDay(weekly(2, ['2026-09-28']), '2026-10-04', true, '2026-10-04').streak).toBe(2)
+    expect(markDay(weekly(2, two), '2026-10-04', true, '2026-10-04').streak).toBe(3)
+    // Any day of this week can be the one that meets it.
+    expect(markDay(weekly(2, two), '2026-10-01', true, '2026-10-04').streak).toBe(3)
+    expect(markDay(weekly(3, [...two, '2026-10-01']), '2026-10-04', true, '2026-10-04').streak).toBe(3)
+  })
+
+  it('takes the week back off when a tick is undone', () => {
+    const met = weekly(3, [...two, '2026-10-04'])
+    expect(markDay(met, '2026-09-30', false, '2026-10-04').streak).toBe(2)
+  })
+
+  it("doesn't count last week's days, which the strip also shows", () => {
+    // Tuesday: the strip reaches back to Wednesday 30 September.
+    const h = weekly(1, ['2026-09-30', '2026-10-01', '2026-10-05'])
+    expect(doneThisWeek(h, '2026-10-06')).toBe(1)
+    expect(markDay(h, '2026-10-06', true, '2026-10-06').streak).toBe(1)
+  })
+})
+
+describe('markMonthDay', () => {
+  it('adds and removes a day, in order, leaving the best streak to the refetch', () => {
+    const m = { days: ['2026-10-04'], best: 2 }
+    expect(markMonthDay(m, '2026-10-02', true)).toEqual({ days: ['2026-10-02', '2026-10-04'], best: 2 })
+    expect(markMonthDay(m, '2026-10-04', false)).toEqual({ days: [], best: 2 })
+    expect(markMonthDay(m, '2026-10-04', true)).toBe(m)
+  })
+})
+
+describe('habit words', () => {
+  it('names the streak by its unit', () => {
+    expect(streakText(3, null)).toBe('3-day streak')
+    expect(streakText(3, 2)).toBe('3-week streak')
+  })
+
+  it('counts this week for a weekly habit only', () => {
+    const h = habit(0, ['2026-10-01', '2026-10-05', '2026-10-06'])
+    expect(weekText({ ...h, per_week: 3 }, '2026-10-06')).toBe('2 of 3 this week')
+    expect(weekText(h, '2026-10-06')).toBeNull()
+  })
+})
+
+describe('months', () => {
+  it('steps across a year end', () => {
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+    expect(shiftMonth('2025-12', 1)).toBe('2026-01')
+  })
+
+  it('lays a month out Monday first', () => {
+    // 1 December 2026 is a Tuesday, 1 February 2027 a Monday, 1 November 2026 a Sunday.
+    expect(monthGrid('2026-12').blanks).toBe(1)
+    expect(monthGrid('2026-12').days).toHaveLength(31)
+    expect(monthGrid('2027-02')).toMatchObject({ blanks: 0 })
+    expect(monthGrid('2027-02').days.at(-1)).toBe('2027-02-28')
+    expect(monthGrid('2026-11').blanks).toBe(6)
   })
 })

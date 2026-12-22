@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
+import { pool } from "../src/db/pool";
+import { T } from "../src/config";
 
 const app = createApp();
 const alice = { email: "alice@example.com", password: "correct-horse-9" };
@@ -105,12 +107,17 @@ describe("insights ownership scoping", () => {
     await logFood(a, "2026-09-23", 2000, 150);
     await a.post("/api/weight").send({ date: "2026-09-22", weight_kg: 78 }).expect(201);
 
+    const h = await a.post("/api/habits").send({ name: "Stretch" }).expect(201);
+    await a.put(`/api/habits/${h.body.id}/days/2026-09-22`).expect(204);
+
     const review = await b.get("/api/insights/review?week=2026-09-21").expect(200);
     expect(review.body.current).toEqual({
       training: { days: 0, sets: 0, volume: 0 },
       food: { daysLogged: 0, avgKcal: null, avgProteinG: null },
       weight: { average: null, weighIns: 0 },
     });
+    expect(review.body.habits).toEqual([]);
+    expect((await a.get("/api/insights/review?week=2026-09-21").expect(200)).body.habits).toHaveLength(1);
     expect((await b.get("/api/insights/records").expect(200)).body).toEqual([]);
     // Positive complement: Alice sees her own.
     expect((await a.get("/api/insights/records").expect(200)).body).toHaveLength(1);
@@ -118,5 +125,30 @@ describe("insights ownership scoping", () => {
 
   it("requires a session", async () => {
     await request(app).get("/api/insights/records").expect(401);
+  });
+});
+
+describe("habits in the weekly review", () => {
+  it("counts each habit's days that week, in the user's order", async () => {
+    const agent = await signedIn(alice);
+    const stretch = (await agent.post("/api/habits").send({ name: "Stretch" }).expect(201)).body.id as string;
+    const run = (await agent.post("/api/habits").send({ name: "Run", per_week: 3 }).expect(201)).body.id as string;
+    for (const d of ["2026-09-20", "2026-09-21", "2026-09-27"]) await agent.put(`/api/habits/${stretch}/days/${d}`).expect(204);
+    await agent.put(`/api/habits/${run}/days/2026-09-23`).expect(204);
+    const res = await agent.get("/api/insights/review?week=2026-09-21").expect(200);
+    expect(res.body.habits).toEqual([
+      { id: stretch, name: "Stretch", emoji: null, done: 2, target: 7 },
+      { id: run, name: "Run", emoji: null, done: 1, target: 3 },
+    ]);
+  });
+
+  // 00:30 on Monday 28 September in London is still Sunday in UTC.
+  it("dates a habit's first week by the user's own clock", async () => {
+    const agent = await signedIn(alice);
+    await agent.patch("/api/profile").send({ timezone: "Europe/London" }).expect(200);
+    await agent.post("/api/habits").send({ name: "Stretch" }).expect(201);
+    await pool.query(`UPDATE ${T.habits} SET created_at = '2026-09-27T23:30:00Z'`);
+    expect((await agent.get("/api/insights/review?week=2026-09-21").expect(200)).body.habits).toEqual([]);
+    expect((await agent.get("/api/insights/review?week=2026-09-28").expect(200)).body.habits).toMatchObject([{ done: 0 }]);
   });
 });
