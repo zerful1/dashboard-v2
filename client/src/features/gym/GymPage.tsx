@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getDayName, toLocalISO } from "@dashboard/shared";
 import type { Exercise } from "@dashboard/shared";
@@ -80,6 +80,12 @@ export function GymPage() {
     const lift = (location.state as { lift?: unknown } | null)?.lift;
     return typeof lift === "string" && lift ? lift : null;
   });
+  // The history entry forgets the lift too: Back to Gym and a reload bring its state with them.
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (sentLift !== null) void navigate(location.pathname + location.search, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
   const [tab, setTab] = useState<SubTab>(sentLift === null ? "log" : "stats");
   const [editMode, setEditMode] = useState(false);
   const [active, setActive] = useState<Exercise | null>(null);
