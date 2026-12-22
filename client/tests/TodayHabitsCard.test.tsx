@@ -15,7 +15,7 @@ vi.mock("@/auth/AuthProvider", () => ({
 
 const today = toLocalISO();
 const habit = (over: Partial<HabitSummary>): HabitSummary => ({
-  id: "h1", user_id: "u1", name: "Skincare", emoji: "🫧", sort_order: 1, created_at: "", streak: 0, recent: [], ...over,
+  id: "h1", user_id: "u1", name: "Skincare", emoji: "🫧", per_week: null, sort_order: 1, created_at: "", streak: 0, recent: [], ...over,
 });
 
 /** By method and path. `lists` answers the GETs in turn; the last one repeats. */
@@ -57,6 +57,16 @@ describe("TodayHabitsCard", () => {
     expect(screen.getByText("Today's habits")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mark Skincare done" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "Mark Put on retainer done" })).toBeInTheDocument();
+  });
+
+  it("shows a weekly habit's count until the week is met, then its streak in weeks", async () => {
+    mockApi([async () => [habit({ per_week: 1, streak: 2 })]], () => new Promise(() => {}));
+    renderCard();
+    expect(await screen.findByText("0 of 1 this week")).toBeInTheDocument();
+    expect(screen.queryByText(/streak/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Mark Skincare done" }));
+    expect(await screen.findByText("3-week streak")).toBeInTheDocument();
+    expect(screen.queryByText(/this week/)).toBeNull();
   });
 
   it("marks today done at once, before the server answers", async () => {

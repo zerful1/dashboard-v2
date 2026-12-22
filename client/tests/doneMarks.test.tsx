@@ -18,7 +18,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const today = toLocalISO();
 const habit: HabitSummary = {
-  id: "h1", user_id: "u1", name: "Skincare", emoji: null, sort_order: 1, created_at: "", streak: 0, recent: [],
+  id: "h1", user_id: "u1", name: "Skincare", emoji: null, per_week: null, sort_order: 1, created_at: "", streak: 0, recent: [],
 };
 
 /** The resting "not done" mark must be findable on black, outdoors: one ring colour everywhere, `dim`. */
@@ -34,7 +34,7 @@ describe("unticked done marks", () => {
 
   it("rings an unticked day on the habit strip in dim, with its letter in grey", () => {
     const { container } = render(
-      <div role="list"><HabitRow habit={habit} days={[today]} today={today} locked={false} onToggle={() => {}} /></div>,
+      <div role="list"><HabitRow habit={habit} days={[today]} today={today} locked={false} onToggle={() => {}} onOpen={() => {}} /></div>,
     );
     expect(container.querySelector('[data-part="mark"]')).toHaveClass("border-dim", "text-muted");
   });

@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { doneThisWeek, streakText, weekText } from "@dashboard/shared";
 import { isUnsaved, useHabits } from "@/hooks/useHabits";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/cn";
@@ -37,7 +38,12 @@ export function TodayHabitsCard() {
                 {h.emoji && <span className="mr-1.5">{h.emoji}</span>}
                 {h.name}
               </span>
-              {h.streak > 0 && <span className="text-xs text-muted">{h.streak}-day streak</span>}
+              {/* A weekly habit shows its count until the week is met, then its streak: there isn't room for both. */}
+              {h.per_week !== null && doneThisWeek(h, today) < h.per_week ? (
+                <span className="shrink-0 text-xs text-muted">{weekText(h, today)}</span>
+              ) : (
+                h.streak > 0 && <span className="shrink-0 text-xs text-muted">{streakText(h.streak, h.per_week)}</span>
+              )}
               <button
                 type="button"
                 aria-label={done ? `Mark ${h.name} not done` : `Mark ${h.name} done`}
