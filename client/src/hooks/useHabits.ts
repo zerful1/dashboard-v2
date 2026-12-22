@@ -9,6 +9,9 @@ type Snapshot = { previous?: HabitSummary[] };
 /** A habit added optimistically, not yet saved: no server id, so nothing acts on it until the refetch. */
 export const isUnsaved = (h: HabitSummary) => h.id.startsWith("optimistic-");
 
+/** Shared by Home and the Habits page, so ticks made on either count as one run. */
+const tickKey = ["tickHabit"];
+
 /** Its own prefix: the list's cache entry holds another shape. */
 const monthKey = (userId: string | undefined, id: string, month: string, today: string) =>
   ["habitMonth", userId ?? "anon", id, month, today] as const;
@@ -40,6 +43,11 @@ export function useHabits() {
     meta: { errorToast: false },
   });
 
+  // The weekly review counts each habit's days, so it is stale too.
+  const refresh = () => {
+    for (const prefix of ["habits", "habitMonth", "insightsReview"]) void qc.invalidateQueries({ queryKey: [prefix] });
+  };
+
   /** CLAUDE.md's optimistic shape: onMutate snapshots, onError rolls back only, onSettled refetches. */
   function optimistic<V>(
     run: (v: V) => Promise<unknown>,
@@ -60,10 +68,7 @@ export function useHabits() {
         if (undo && current) qc.setQueryData<HabitSummary[]>(key, undo(current, v));
         else if (ctx?.previous) qc.setQueryData(key, ctx.previous);
       },
-      onSettled: () => {
-        // The weekly review counts each habit's days, so it is stale too.
-        for (const prefix of ["habits", "habitMonth", "insightsReview"]) void qc.invalidateQueries({ queryKey: [prefix] });
-      },
+      onSettled: refresh,
     };
   }
 
@@ -79,6 +84,7 @@ export function useHabits() {
   );
   const setDone = useMutation({
     ...tick,
+    mutationKey: tickKey,
     onMutate: async (v: Tick) => {
       await qc.cancelQueries({ queryKey: ["habitMonth"] });
       const ctx = await tick.onMutate(v);
@@ -88,6 +94,10 @@ export function useHabits() {
     onError: (e: unknown, v: Tick, ctx: Snapshot | undefined) => {
       tick.onError(e, v, ctx);
       markMonth(v, !v.done);
+    },
+    // Only the last tick of a run refetches: an earlier refetch reads the server before later ticks land.
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: tickKey }) === 1) refresh();
     },
   });
   const add = useMutation(

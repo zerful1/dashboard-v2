@@ -133,6 +133,8 @@ export interface HabitMonth {
   days: string[];
   /** The longest streak ever, in the same unit as `streak`. */
   best: number;
+  /** What `best` was counted by, since a cached month can outlive an edit; null is days. */
+  per_week: number | null;
 }
 
 // Nutrition

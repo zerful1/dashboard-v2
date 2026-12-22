@@ -36,10 +36,14 @@ function HabitMonth({ habit, today, onToggle }: Props & { habit: HabitSummary })
   const monday = mondayOf(today);
   const label = monthLabel(`${month}-01`, today);
   const week = weekText(habit, today);
+  // At least the current one: a tick just made is in the streak before the refetch brings the best. Left out while
+  // it still counts the way the habit did before an edit: 30 days are not 30 weeks.
+  const best = data && data.per_week === habit.per_week ? Math.max(data.best, habit.streak) : 0;
   const arrow = "flex h-9 w-9 items-center justify-center rounded-full text-muted hover:text-text disabled:opacity-30";
 
   return (
-    <div className="space-y-3">
+    // Scrolls on a phone held sideways, where the arrows would sit off the top.
+    <div className="max-h-[70vh] space-y-3 overflow-y-auto">
       <div className="flex items-center justify-between">
         <button type="button" aria-label="Previous month" onClick={() => step(-1)} className={arrow}>
           <ChevronLeft size={18} aria-hidden />
@@ -109,10 +113,7 @@ function HabitMonth({ habit, today, onToggle }: Props & { habit: HabitSummary })
           {[
             week,
             habit.streak > 0 ? streakText(habit.streak, habit.per_week) : "No streak yet",
-            // At least the current one: a tick just made is in the streak before the refetch brings the best.
-            data.best > 0 || habit.streak > 0
-              ? `Best ${streakText(Math.max(data.best, habit.streak), habit.per_week)}`
-              : null,
+            best > 0 ? `Best ${streakText(best, habit.per_week)}` : null,
           ].filter(Boolean).join(" · ")}
         </p>
       )}

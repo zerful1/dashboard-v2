@@ -38,7 +38,7 @@ export async function habitMonth(userId: string, id: string, month: string, toda
   );
   const h = rows[0];
   if (!h) return null;
-  return { days: h.dates.filter((d) => d.startsWith(month)), best: bestStreak(h.dates, h.per_week, today) };
+  return { days: h.dates.filter((d) => d.startsWith(month)), best: bestStreak(h.dates, h.per_week, today), per_week: h.per_week };
 }
 
 export async function addHabit(

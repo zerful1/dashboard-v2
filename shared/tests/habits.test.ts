@@ -89,9 +89,9 @@ describe('markDay for a weekly habit', () => {
 
 describe('markMonthDay', () => {
   it('adds and removes a day, in order, leaving the best streak to the refetch', () => {
-    const m = { days: ['2026-10-04'], best: 2 }
-    expect(markMonthDay(m, '2026-10-02', true)).toEqual({ days: ['2026-10-02', '2026-10-04'], best: 2 })
-    expect(markMonthDay(m, '2026-10-04', false)).toEqual({ days: [], best: 2 })
+    const m = { days: ['2026-10-04'], best: 2, per_week: null }
+    expect(markMonthDay(m, '2026-10-02', true)).toEqual({ days: ['2026-10-02', '2026-10-04'], best: 2, per_week: null })
+    expect(markMonthDay(m, '2026-10-04', false)).toEqual({ days: [], best: 2, per_week: null })
     expect(markMonthDay(m, '2026-10-04', true)).toBe(m)
   })
 })

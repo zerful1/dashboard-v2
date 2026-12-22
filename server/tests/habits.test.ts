@@ -150,9 +150,9 @@ describe("a habit's month", () => {
     for (const d of ["2026-08-30", "2026-08-31", "2026-09-01", "2026-09-30", "2026-10-02", "2026-10-05"]) {
       await mark(agent, h.id, d).expect(204);
     }
-    expect(await month(agent, h.id, "2026-10")).toEqual({ days: ["2026-10-02"], best: 3 });
-    expect(await month(agent, h.id, "2026-09")).toEqual({ days: ["2026-09-01", "2026-09-30"], best: 3 });
-    expect(await month(agent, h.id, "2025-01")).toEqual({ days: [], best: 3 });
+    expect(await month(agent, h.id, "2026-10")).toEqual({ days: ["2026-10-02"], best: 3, per_week: null });
+    expect(await month(agent, h.id, "2026-09")).toEqual({ days: ["2026-09-01", "2026-09-30"], best: 3, per_week: null });
+    expect(await month(agent, h.id, "2025-01")).toEqual({ days: [], best: 3, per_week: null });
   });
 
   it("refuses a month or a today that isn't one, and anyone signed out", async () => {
@@ -194,6 +194,6 @@ describe("habits a number of times a week", () => {
     await mark(agent, h.id, "2026-10-04").expect(204);
     expect((await list(agent))[0]!.streak).toBe(3);
     const res = await agent.get(`/api/habits/${h.id}/days?month=2026-10&today=2026-10-04`).expect(200);
-    expect(res.body.best).toBe(3);
+    expect(res.body).toMatchObject({ best: 3, per_week: 2 });
   });
 });
