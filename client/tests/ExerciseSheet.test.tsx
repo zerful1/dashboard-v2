@@ -54,6 +54,7 @@ function renderSheet(props: Partial<Props> = {}) {
 /** A table row, found by its row header ("Set 2"). */
 const row = (n: number) => within(screen.getByRole("rowheader", { name: `Set ${n}` }).closest("tr")!);
 const weight = () => screen.getByLabelText(/weight/i);
+const added = () => screen.getByLabelText("Added (kg)");
 const reps = () => screen.getByLabelText(/reps/i);
 const sidesToggle = () => screen.getByRole("button", { name: /left \/ right/i });
 
@@ -80,11 +81,11 @@ describe("ExerciseSheet, logging", () => {
     expect(onLogSet).toHaveBeenCalledWith(100, 5, false, 4);
   });
 
-  it("disables weight and logs 0 for a bodyweight set", async () => {
+  it("logs plain bodyweight when nothing is added", async () => {
     mockCoaching(null);
     const { onLogSet } = renderSheet();
     await userEvent.click(screen.getByRole("button", { name: /mark as bodyweight/i }));
-    expect(weight()).toBeDisabled();
+    expect(added()).toHaveValue(null);
     await userEvent.type(reps(), "9");
     await userEvent.click(screen.getByRole("button", { name: /add bw set 1/i }));
     expect(onLogSet).toHaveBeenCalledWith(0, 9, true, 1);
@@ -513,5 +514,95 @@ describe("ExerciseSheet, left / right", () => {
     mockCoaching(null);
     renderSheet({ todaySets: [sidedSet()] });
     expect(row(1).getByText("100 × L7 R8")).toBeInTheDocument();
+  });
+});
+
+describe("ExerciseSheet, added weight", () => {
+  const bw = (n: number, kg: number, over: Partial<WorkoutSet> = {}) => aSet(n, { is_bodyweight: true, weight_kg: kg, reps: 8, ...over });
+  const bwToggle = () => screen.getByRole("button", { name: /bodyweight/i });
+  const add = () => screen.getByRole("button", { name: /^add/i });
+
+  it("logs the weight added to a bodyweight set, and keeps it for the next", async () => {
+    mockCoaching(null);
+    const { onLogSet } = renderSheet();
+    await userEvent.click(bwToggle());
+    await userEvent.type(added(), "10");
+    await userEvent.type(reps(), "6");
+    await userEvent.click(add());
+    expect(onLogSet).toHaveBeenCalledWith(10, 6, true, 1);
+    expect(added()).toHaveValue(10);
+  });
+
+  it("never carries a typed weight over as added weight, nor back", async () => {
+    mockCoaching(null);
+    const { onLogSet } = renderSheet({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
+    await userEvent.type(weight(), "90");
+    await userEvent.click(bwToggle());
+    expect(added()).toHaveValue(null);
+    // Nor last time's ordinary weight, as a hint would.
+    expect(added()).toHaveAttribute("placeholder", "0");
+    await userEvent.click(add());
+    expect(onLogSet).toHaveBeenLastCalledWith(0, 8, true, 1);
+    await userEvent.type(added(), "5");
+    await userEvent.click(bwToggle());
+    expect(weight()).toHaveValue(90);
+  });
+
+  it("starts from last time's added weight, and from today's once there is one", () => {
+    mockCoaching(null);
+    const last = lastTime([bw(1, 10), bw(2, 10)]);
+    const { update } = renderSheet({ last });
+    expect(added()).toHaveValue(10);
+    update({ last, todaySets: [bw(1, 12.5)] });
+    expect(added()).toHaveValue(12.5);
+  });
+
+  it("logs plain bodyweight once last time's added weight is cleared", async () => {
+    mockCoaching(null);
+    const last = lastTime([bw(1, 10)]);
+    const { onLogSet, update } = renderSheet({ last });
+    await userEvent.clear(added());
+    // Cleared is a choice: data arriving again does not refill it.
+    update({ last: null });
+    update({ last });
+    expect(added()).toHaveValue(null);
+    await userEvent.click(add());
+    expect(onLogSet).toHaveBeenCalledWith(0, 8, true, 1);
+  });
+
+  it("fills in a last time that loads late, unless something was typed", async () => {
+    mockCoaching(null);
+    const { update } = renderSheet({ lastPending: true });
+    update({ lastPending: false, last: lastTime([bw(1, 10)]) });
+    expect(added()).toHaveValue(10);
+  });
+
+  it("keeps a typed added weight, and bodyweight on, when last time loads late", async () => {
+    mockCoaching(null);
+    const { update } = renderSheet({ lastPending: true, todaySets: [] });
+    await userEvent.click(bwToggle());
+    await userEvent.type(added(), "5");
+    update({ lastPending: false, last: lastTime([bw(1, 10)]) });
+    expect(added()).toHaveValue(5);
+    update({ last: lastTime([aSet(1)]) });
+    expect(added()).toHaveValue(5);
+  });
+
+  it("does not move the field when the set logged from it is deleted", async () => {
+    mockCoaching(null);
+    const last = lastTime([bw(1, 10)]);
+    const { update } = renderSheet({ last, todaySets: [bw(1, 15)] });
+    expect(added()).toHaveValue(15);
+    await userEvent.click(add());
+    update({ last, todaySets: [] });
+    expect(added()).toHaveValue(15);
+  });
+
+  it("refuses a negative added weight", async () => {
+    mockCoaching(null);
+    renderSheet({ last: lastTime([bw(1, 0)]) });
+    expect(add()).toBeEnabled();
+    await userEvent.type(added(), "-5");
+    expect(add()).toBeDisabled();
   });
 });

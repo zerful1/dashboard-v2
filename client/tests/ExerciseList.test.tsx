@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Exercise } from "@dashboard/shared";
+import type { Exercise, WorkoutSet } from "@dashboard/shared";
 import { ExerciseList } from "../src/features/gym/ExerciseList";
 
 const ex = (name: string, i = 0): Exercise => ({ id: `e${i}`, user_id: "u1", day_type: 2, exercise_name: name, sort_order: i });
@@ -125,5 +125,27 @@ describe("ExerciseList, dragging to reorder", () => {
         onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={vi.fn()} />,
     );
     expect(screen.queryByRole("button", { name: /^Drag / })).toBeNull();
+  });
+});
+
+describe("ExerciseList, a row's top set", () => {
+  const bw = (n: number, weight_kg: number, reps: number): WorkoutSet => ({
+    id: `s${n}`, user_id: "u1", session_id: "x", exercise_name: "Pull Ups", set_number: n, weight_kg, reps,
+    reps_left: null, reps_right: null, is_bodyweight: true,
+  });
+  const renderRow = (sets: WorkoutSet[]) =>
+    render(
+      <ExerciseList exercises={[ex("Pull Ups")]} sets={sets} lastSets={{}} editMode={false} historyNames={[]}
+        onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={vi.fn()} />,
+    );
+
+  it("is the bodyweight set with the most added, then the most reps", () => {
+    renderRow([bw(1, 0, 12), bw(2, 10, 5), bw(3, 10, 6)]);
+    expect(screen.getByText("3 sets · top BW+10 × 6")).toBeInTheDocument();
+  });
+
+  it("is the most reps when nothing was added", () => {
+    renderRow([bw(1, 0, 9), bw(2, 0, 11)]);
+    expect(screen.getByText("2 sets · top BW × 11")).toBeInTheDocument();
   });
 });

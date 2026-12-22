@@ -20,6 +20,7 @@ export interface SetInput {
   sessionId: string;
   exerciseName: string;
   setNumber: number;
+  /** On a bodyweight set, the added weight: 0 is plain bodyweight. */
   weightKg: number;
   reps: number;
   /** Both or neither, on a single-sided set; `reps` must then be the lower. */
@@ -28,7 +29,7 @@ export interface SetInput {
   isBodyweight: boolean;
 }
 
-/** Insert or replace one set (UNIQUE makes it race-proof); weight_kg is forced to 0 when is_bodyweight. */
+/** Insert or replace one set (UNIQUE makes it race-proof). */
 export async function upsertSet(userId: string, input: SetInput): Promise<WorkoutSet> {
   const { rows } = await pool.query<WorkoutSet>(
     `INSERT INTO ${T.workoutSets}
@@ -46,7 +47,7 @@ export async function upsertSet(userId: string, input: SetInput): Promise<Workou
       input.sessionId,
       input.exerciseName,
       input.setNumber,
-      input.isBodyweight ? 0 : input.weightKg,
+      input.weightKg,
       input.reps,
       input.repsLeft ?? null,
       input.repsRight ?? null,

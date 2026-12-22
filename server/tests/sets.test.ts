@@ -49,14 +49,19 @@ describe("sets", () => {
     expect(rows[0].reps).toBe(8);
   });
 
-  it("forces weight to 0 for a bodyweight set even if one is sent", async () => {
+  it("keeps the weight added to a bodyweight set, and 0 for a plain one", async () => {
     const agent = await signedIn(alice);
     const res = await agent
       .post("/api/workouts/sets")
-      .send(set({ exercise_name: "Pull Up", is_bodyweight: true, weight_kg: 80 }))
+      .send(set({ exercise_name: "Pull Up", is_bodyweight: true, weight_kg: 10 }))
       .expect(201);
-    expect(res.body.weight_kg).toBe(0);
-    expect(res.body.is_bodyweight).toBe(true);
+    expect(res.body).toMatchObject({ weight_kg: 10, is_bodyweight: true });
+    // Logged again without it, the added weight goes.
+    const plain = await agent
+      .post("/api/workouts/sets")
+      .send(set({ exercise_name: "Pull Up", is_bodyweight: true, weight_kg: 0 }))
+      .expect(201);
+    expect(plain.body).toMatchObject({ id: res.body.id, weight_kg: 0 });
   });
 
   it("returns weight as a number, not a numeric string", async () => {

@@ -75,17 +75,19 @@ export interface SessionListOptions {
   since?: string;
 }
 
-/** Newest first with distinct exercises and set count; pg returns COUNT (bigint) as a string, hence casts. */
+/** Newest first with distinct exercises, set count and volume (the weekly review's rule); pg returns COUNT (bigint) as a string, hence casts. */
 export async function listSessions(
   userId: string,
   opts: SessionListOptions,
 ): Promise<SessionSummary[]> {
   const { rows } = await pool.query<SessionSummary>(
     `SELECT ws.id, ws.user_id, ws.date::text AS date, ws.day_type, ws.day_name, ws.notes, ws.created_at,
-            COALESCE(c.lifts, 0)::int AS lifts, COALESCE(c.sets, 0)::int AS sets
+            COALESCE(c.lifts, 0)::int AS lifts, COALESCE(c.sets, 0)::int AS sets,
+            COALESCE(c.volume, 0)::float8 AS volume_kg
        FROM ${T.workoutSessions} ws
        LEFT JOIN (
-         SELECT session_id, COUNT(DISTINCT exercise_name) AS lifts, COUNT(*) AS sets
+         SELECT session_id, COUNT(DISTINCT exercise_name) AS lifts, COUNT(*) AS sets,
+                SUM(weight_kg * reps) FILTER (WHERE NOT is_bodyweight) AS volume
            FROM ${T.workoutSets}
           WHERE user_id = $1
           GROUP BY session_id

@@ -28,9 +28,9 @@ describe('weekNumbers', () => {
     const n = weekNumbers({
       ...empty,
       sessionDates: ['2026-09-22', '2026-09-24', '2026-09-24', '2026-09-28'],
-      sets: [set('2026-09-22', 60, 5), set('2026-09-24', 62.5, 4), set('2026-09-24', 0, 10, true), set('2026-09-28', 70, 5)],
+      sets: [set('2026-09-22', 60, 5), set('2026-09-24', 62.5, 4), set('2026-09-24', 0, 10, true), set('2026-09-24', 10, 6, true), set('2026-09-28', 70, 5)],
     }, '2026-09-21')
-    expect(n.training).toEqual({ days: 2, sets: 3, volume: 550 })
+    expect(n.training).toEqual({ days: 2, sets: 4, volume: 550 })
   })
 
   it('reads a week with no food as not logged, never as zero', () => {

@@ -253,3 +253,16 @@ describe('computeRecommendation', () => {
     })
   })
 })
+
+describe('a bodyweight lift with weight added', () => {
+  const added = (kg: number, reps: number) => ({ weight_kg: kg, reps, is_bodyweight: true })
+
+  it('asks for a rep at the most added weight, and never names a total', () => {
+    const r = computeRecommendation([[bw(12), added(10, 6), added(10, 7)], [bw(12)]])
+    expect(r).toEqual({ tag: 'ADD A REP', color: 'amber', headline: 'Stay at BW+10 kg — push for 8 reps' })
+  })
+
+  it('goes back to plain reps when the latest session had none', () => {
+    expect(computeRecommendation([[bw(12)], [added(10, 6)]])?.headline).toBe('Push for 13 reps')
+  })
+})

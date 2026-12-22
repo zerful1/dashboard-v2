@@ -1,3 +1,5 @@
+import { outranks } from '../bodyweight'
+
 /** One set with the date of its session: all a record needs. */
 export interface RecordSetRow {
   date: string
@@ -12,7 +14,10 @@ export interface RecordEvent {
   exercise_name: string
   heaviest?: { weightKg: number; reps: number; previousKg: number }
   e1rm?: { valueKg: number; previousKg: number }
-  reps?: { reps: number; previous: number }
+  /** The most weight ever added to a bodyweight set; previousKg is 0 from plain bodyweight. */
+  added?: { addedKg: number; reps: number; previousKg: number }
+  /** `addedKg` when the reps were done with weight added, against the same added weight. */
+  reps?: { reps: number; previous: number; addedKg?: number }
 }
 
 // Compared at the 0.5 kg it is shown at, so a "record" always reads as one.
@@ -33,7 +38,7 @@ export function recordEvents(rows: RecordSetRow[]): RecordEvent[] {
   for (const [exercise_name, days] of byExercise) {
     let heaviest: number | null = null
     let e1rm: number | null = null
-    let reps: number | null = null
+    let bodyweightBest: RecordSetRow | null = null
     for (const date of [...days.keys()].sort()) {
       const sets = days.get(date)!
       const weighted = sets.filter((s) => !s.is_bodyweight)
@@ -55,11 +60,18 @@ export function recordEvents(rows: RecordSetRow[]): RecordEvent[] {
       }
       const bodyweight = sets.filter((s) => s.is_bodyweight)
       if (bodyweight.length) {
-        const best = Math.max(...bodyweight.map((s) => s.reps))
-        if (reps !== null && best > reps) event.reps = { reps: best, previous: reps }
-        if (reps === null || best > reps) reps = best
+        // More added weight beats more reps; reps only compare at the same added weight.
+        const best = bodyweight.reduce((a, b) => (outranks(b, a) ? b : a))
+        if (bodyweightBest && best.weight_kg > bodyweightBest.weight_kg) {
+          event.added = { addedKg: best.weight_kg, reps: best.reps, previousKg: bodyweightBest.weight_kg }
+        } else if (bodyweightBest && outranks(best, bodyweightBest)) {
+          event.reps = {
+            reps: best.reps, previous: bodyweightBest.reps, ...(best.weight_kg > 0 ? { addedKg: best.weight_kg } : {}),
+          }
+        }
+        if (!bodyweightBest || outranks(best, bodyweightBest)) bodyweightBest = best
       }
-      if (event.heaviest || event.e1rm || event.reps) events.push(event)
+      if (event.heaviest || event.e1rm || event.added || event.reps) events.push(event)
     }
   }
   return events.sort((a, b) => b.date.localeCompare(a.date) || a.exercise_name.localeCompare(b.exercise_name))

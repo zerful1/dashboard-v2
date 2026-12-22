@@ -69,6 +69,7 @@ describe('sheetDefaults', () => {
   it('hints nothing with no last time', () => {
     expect(sheetDefaults([], [], 1)).toEqual({
       weight: '',
+      added: '',
       weightHint: null,
       repsHint: null,
       leftHint: null,
@@ -91,5 +92,21 @@ describe('sheetDefaults', () => {
     expect(sheetDefaults([], [bw], 1)).toMatchObject({ bodyweight: true, weightHint: null, repsHint: '10' })
     // The previous set today outranks last time.
     expect(sheetDefaults([s(1, 20, 10)], [bw, { ...bw, set_number: 2 }], 2).bodyweight).toBe(false)
+  })
+})
+
+describe('sheetDefaults, added weight', () => {
+  const bw = (n: number, added: number) => s(n, added, 8, { is_bodyweight: true })
+
+  it("starts from today's previous bodyweight set, else last time's matching one", () => {
+    expect(sheetDefaults([], [bw(1, 10), bw(2, 5)], 2).added).toBe('5')
+    expect(sheetDefaults([bw(1, 12.5)], [bw(1, 10), bw(2, 5)], 2).added).toBe('12.5')
+    // Plain today outranks added last time.
+    expect(sheetDefaults([bw(1, 0)], [bw(1, 10), bw(2, 5)], 2).added).toBe('')
+  })
+
+  it('keeps added and ordinary weight apart', () => {
+    expect(sheetDefaults([s(1, 80)], [s(1, 80)], 2)).toMatchObject({ weight: '80', added: '' })
+    expect(sheetDefaults([bw(1, 10)], [bw(1, 10)], 2)).toMatchObject({ weight: '', weightHint: null, added: '10' })
   })
 })

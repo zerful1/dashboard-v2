@@ -5,6 +5,7 @@ export * from "./domain/trend";
 export * from "./domain/weight";
 export * from "./domain/streak";
 export * from "./domain/habits";
+export * from "./domain/bodyweight";
 export * from "./domain/format";
 export * from "./domain/insights/review";
 export * from "./domain/insights/records";

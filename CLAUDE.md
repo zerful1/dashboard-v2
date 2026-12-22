@@ -202,6 +202,12 @@ which would relabel history plausibly enough that nobody notices.
 pruned and the sets outlive it. Anything listing exercises for stats reads
 `DISTINCT exercise_name` from `workout_sets`, not the template.
 
+**On a bodyweight set, `weight_kg` is the added weight** and 0 is plain
+bodyweight, so it is never a weight lifted: volume, lift goals and estimated 1RM
+leave these sets out. Among themselves, more added weight beats more reps
+(`outranks` in shared). The comment in `002_domain.sql` saying it is forced to 0
+and ignored is out of date.
+
 **"Last time" is per exercise, across day types** (`/api/workouts/last-times`).
 Comparing against the last session of the same `day_type` reached into another
 split era, and showed nothing when that session skipped the exercise.

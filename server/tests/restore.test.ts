@@ -81,6 +81,16 @@ describe("restoreUserData", () => {
     expect((await exportUserData(a.id)).tables).toEqual(before.tables);
   });
 
+  it("brings back the weight added to a bodyweight set", async () => {
+    const a = await aliceWithData();
+    await q(`UPDATE ${T.workoutSets} SET weight_kg = 12.5, is_bodyweight = true WHERE session_id = $1 AND set_number = 1`, [a.s]);
+    const file = await exportUserData(a.id);
+    await q(`DELETE FROM ${T.workoutSessions} WHERE id = $1`, [a.s]);
+    await restoreUserData(a.id, file.tables, { dryRun: false });
+    const { rows } = await q(`SELECT weight_kg::float AS kg, is_bodyweight FROM ${T.workoutSets} WHERE user_id = $1 AND set_number = 1`, [a.id]);
+    expect(rows).toEqual([{ kg: 12.5, is_bodyweight: true }]);
+  });
+
   it("changes nothing that's already there", async () => {
     const a = await aliceWithData();
     const file = await exportUserData(a.id);
