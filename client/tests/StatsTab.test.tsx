@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager, QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import type { LiftProgress, LiftSetRow } from "@dashboard/shared";
+import { DEFAULT_SPLIT, type LiftProgress, type LiftSetRow } from "@dashboard/shared";
 import { StatsTab } from "../src/features/gym/StatsTab";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
@@ -16,7 +16,7 @@ vi.mock("@/auth/AuthProvider", () => ({
 const best = (weight_kg: number, reps: number, date = "2026-10-02") =>
   ({ date, weight_kg, reps, reps_left: null, reps_right: null, is_bodyweight: false });
 const lift = (name: string, over: Partial<LiftProgress>): LiftProgress => ({
-  name, status: "stalled", best: best(70, 8), change: null, weeksSinceBest: null, lastDate: "2026-10-02", ...over,
+  name, status: "stalled", best: best(70, 8), change: null, weeksSinceBest: null, lastDate: "2026-10-02", days: [], ...over,
 });
 const LIFTS: LiftProgress[] = [
   lift("Lat Pulldown", { status: "moving", change: 0.04, best: best(75, 8) }),
@@ -26,7 +26,7 @@ const LIFTS: LiftProgress[] = [
   lift("Seated Row (old)", { status: "old", best: null, lastDate: "2025-03-02" }),
 ];
 const row = (date: string, weight: number, reps: number, set_number = 1, session = date): LiftSetRow => ({
-  session_id: session, date, exercise_name: "Lat Pulldown", set_number, weight_kg: weight, reps,
+  session_id: session, date, day_name: "Pull", exercise_name: "Lat Pulldown", set_number, weight_kg: weight, reps,
   reps_left: null, reps_right: null, is_bodyweight: false,
 });
 
@@ -34,6 +34,7 @@ const row = (date: string, weight: number, reps: number, set_number = 1, session
 function mockApi(routes: Record<string, unknown | (() => unknown)>) {
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
     const hit = Object.entries(routes).find(([p]) => path.startsWith(p));
+    if (!hit && path.startsWith("/api/split")) return DEFAULT_SPLIT as never;
     if (!hit) throw new Error(`unmocked path: ${path}`);
     return (typeof hit[1] === "function" ? await (hit[1] as () => unknown)() : hit[1]) as never;
   });
@@ -234,6 +235,81 @@ describe("Stats, a lift's detail", () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: /Lat Pulldown/ }));
     await waitFor(() => expect(screen.getByText("Couldn't load this lift.")).toBeInTheDocument());
+  });
+});
+
+describe("Stats, the training-day filter", () => {
+  const BY_DAY: LiftProgress[] = [
+    lift("Lat Pulldown", { status: "moving", change: 0.04, days: ["Pull"] }),
+    lift("Barbell Row", { days: ["Pull", "Upper A"] }),
+    lift("Squat", { days: ["Legs"] }),
+    lift("Old Curl", { status: "old", lastDate: "2025-03-02", days: [] }),
+  ];
+  const chips = () => within(screen.getByRole("group", { name: "Training day" }));
+
+  it("offers All and the split's days that have lifts, in the split's order", async () => {
+    mockApi({ "/api/workouts/progress": BY_DAY });
+    renderTab();
+    await screen.findByRole("group", { name: "Training day" });
+    const inSplit = DEFAULT_SPLIT.days.map((d) => d.label).filter((l) => l === "Pull" || l === "Legs");
+    expect(chips().getAllByRole("button").map((b) => b.textContent)).toEqual(["All", ...inSplit]);
+    expect(chips().getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("narrows to a day's lifts, and together with search", async () => {
+    mockApi({ "/api/workouts/progress": BY_DAY });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Pull" }));
+    expect(screen.getByText("Lat Pulldown")).toBeInTheDocument();
+    expect(screen.getByText("Barbell Row")).toBeInTheDocument();
+    expect(screen.queryByText("Squat")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Not lately" })).toBeNull();
+    await userEvent.type(screen.getByRole("textbox", { name: "Search lifts" }), "row");
+    expect(screen.queryByText("Lat Pulldown")).toBeNull();
+    expect(screen.getByText("Barbell Row")).toBeInTheDocument();
+    await userEvent.clear(screen.getByRole("textbox", { name: "Search lifts" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Search lifts" }), "squat");
+    expect(screen.getByText("No Pull lifts match “squat”.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByText("Squat")).toBeInTheDocument();
+  });
+
+  it("keeps the day after opening a lift and coming back", async () => {
+    mockApi({ "/api/workouts/progress": BY_DAY, "/api/workouts/stats": [row("2026-10-02", 75, 8)] });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Pull" }));
+    await userEvent.click(screen.getByRole("button", { name: /Lat Pulldown/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /All lifts/ }));
+    expect(await screen.findByRole("button", { name: "Pull" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Squat")).toBeNull();
+  });
+
+  it("has no chips when no lift belongs to one of the split's days", async () => {
+    mockApi({ "/api/workouts/progress": [lift("Row", { days: ["Upper A"] })] });
+    renderTab();
+    expect(await screen.findByText("Row")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Training day" })).toBeNull();
+  });
+
+  // The default split's names would be wrong ones.
+  it("has no chips when the split fails to load", async () => {
+    mockApi({ "/api/split": () => { throw new ApiError(500, "boom"); }, "/api/workouts/progress": BY_DAY });
+    renderTab();
+    expect(await screen.findByText("Squat")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Training day" })).toBeNull();
+  });
+});
+
+describe("Stats, a lift with weight added", () => {
+  it("reads in added kg, set by set and on the chart", async () => {
+    freeze();
+    const bw = (date: string, kg: number, reps: number) => ({ ...row(date, kg, reps), is_bodyweight: true });
+    mockApi({ "/api/workouts/progress": LIFTS, "/api/workouts/stats": [bw("2026-09-01", 0, 12), bw("2026-10-02", 10, 5)] });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: /Lat Pulldown/ }));
+    const bestOf = within(await screen.findByRole("region", { name: "Best" }));
+    expect(bestOf.getByText("BW+10 × 5")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Most added weight/ })).toBeInTheDocument();
   });
 });
 
