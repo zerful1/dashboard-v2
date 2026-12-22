@@ -5,6 +5,7 @@ import { clientPath } from "./clientRoot";
 
 /** The pages are static files Vercel serves, never through Express/helmet. */
 const vercel = JSON.parse(readFileSync(resolve(clientPath(".."), "vercel.json"), "utf8")) as {
+  regions?: string[];
   headers?: { source: string; headers: { key: string; value: string }[] }[];
 };
 
@@ -38,9 +39,33 @@ describe("the app shell's headers", () => {
     expect(headersFor("/nutrition")["permissions-policy"]).toContain("camera=(self)");
   });
 
-  it("sets no policy the app can't yet meet", () => {
-    // Inline style attributes and the WebAssembly decoder mean script-src.
-    const csp = headersFor("/")["content-security-policy"]!;
-    for (const directive of ["default-src", "script-src", "style-src"]) expect(csp).not.toContain(directive);
+  it("runs only this app's own scripts, plus the WebAssembly barcode decoder", () => {
+    const csp = policy("/");
+    expect(csp["default-src"]).toEqual(["'self'"]);
+    // 'wasm-unsafe-eval' alone: without it scanning breaks on every iPhone; 'unsafe-inline' or 'unsafe-eval' would undo the policy.
+    expect(csp["script-src"]).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+  });
+
+  it("lets the toasts add their stylesheet", () => {
+    // sonner writes a <style> element at run time, which has no fixed hash to allow.
+    expect(policy("/")["style-src"]).toEqual(["'self'", "'unsafe-inline'"]);
+  });
+});
+
+/** The content policy a path is served with, by directive. */
+function policy(path: string): Record<string, string[]> {
+  const csp = headersFor(path)["content-security-policy"] ?? "";
+  return Object.fromEntries(
+    csp.split(";").map((d) => {
+      const [name = "", ...values] = d.trim().split(/\s+/);
+      return [name, values];
+    }),
+  );
+}
+
+describe("where the API runs", () => {
+  it("is beside the database, in London", () => {
+    // Vercel's default is Washington DC, an ocean from a database every request queries several times.
+    expect(vercel.regions).toEqual(["lhr1"]);
   });
 });
