@@ -9,11 +9,17 @@ import { List } from "@/components/ui/List";
 import { Spinner } from "@/components/ui/Spinner";
 import { listDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
+import { filterChip } from "./filterChip";
 import { TrainingGrid } from "./TrainingGrid";
 import { SessionDetailSheet } from "./SessionDetailSheet";
 
-const counts = (s: SessionSummary) =>
-  s.sets === 0 ? "Cardio" : `${s.lifts} lift${s.lifts === 1 ? "" : "s"} · ${s.sets} set${s.sets === 1 ? "" : "s"}`;
+/** "15 sets · 7,420 kg"; a session with no weight to total (bodyweight only) counts its lifts instead. */
+function counts(s: SessionSummary): string {
+  if (s.sets === 0) return "Cardio";
+  const sets = `${s.sets} set${s.sets === 1 ? "" : "s"}`;
+  const kg = Math.round(s.volume_kg);
+  return kg > 0 ? `${sets} · ${kg.toLocaleString("en-GB")} kg` : `${s.lifts} lift${s.lifts === 1 ? "" : "s"} · ${sets}`;
+}
 
 /** History: how regularly you train, then every session. */
 export function HistoryTab({ onEditInLog }: { onEditInLog: (s: WorkoutSession) => void }) {
@@ -31,12 +37,6 @@ export function HistoryTab({ onEditInLog }: { onEditInLog: (s: WorkoutSession) =
 
   // Current split labels first, then retired names still present in the data, with no hardcoded legacy list.
   const chips = historyFilterNames(split.days.map((d) => d.label), historicalNames);
-  const chipClass = (on: boolean) =>
-    cn(
-      "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium",
-      // Tinted, not filled: a filter is a selection within a set.
-      on ? "border border-transparent bg-accent/10 text-accent" : "border border-edge text-muted",
-    );
   const pick = (name: string | null) => {
     setOnDay(null);
     setDayName(name);
@@ -68,17 +68,17 @@ export function HistoryTab({ onEditInLog }: { onEditInLog: (s: WorkoutSession) =
 
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
         {onDay ? (
-          <button type="button" onClick={() => setOnDay(null)} aria-label={`Show every day, not just ${listDate(onDay.date, today)}`} className={cn(chipClass(true), "inline-flex items-center gap-1")}>
+          <button type="button" onClick={() => setOnDay(null)} aria-label={`Show every day, not just ${listDate(onDay.date, today)}`} className={cn(filterChip(true), "inline-flex items-center gap-1")}>
             {listDate(onDay.date, today)}
             <X size={12} aria-hidden="true" />
           </button>
         ) : (
           <>
-            <button onClick={() => pick(null)} className={chipClass(dayName === null)}>
+            <button onClick={() => pick(null)} className={filterChip(dayName === null)}>
               All
             </button>
             {chips.map((name) => (
-              <button key={name} onClick={() => pick(name)} className={chipClass(dayName === name)}>
+              <button key={name} onClick={() => pick(name)} className={filterChip(dayName === name)}>
                 {name}
               </button>
             ))}
