@@ -28,7 +28,7 @@ export function LoginPage() {
     setBusy(true);
     try {
       await login(email, password);
-      navigate("/", { replace: true });
+      void navigate("/", { replace: true });
     } catch (err) {
       // The API gives one message for wrong password and unknown email on purpose; don't be more helpful.
       setError(err instanceof ApiError ? err.message : "Could not sign in");
@@ -42,7 +42,7 @@ export function LoginPage() {
     setDemoBusy(true);
     try {
       await enterDemo();
-      navigate("/", { replace: true });
+      void navigate("/", { replace: true });
     } catch (err) {
       setDemoError(err instanceof ApiError ? err.message : "Could not open the demo");
     } finally {

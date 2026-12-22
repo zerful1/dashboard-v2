@@ -97,6 +97,7 @@ export function ExerciseSheet({
   // Weight starts from today's previous set, which can arrive late: on open and once they load, unless typed.
   useEffect(() => {
     if (exercise && !weightTouched.current) setWeight(defaults.weight);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the default is read when they load; a later one must not move the field
   }, [exercise, todayPending]);
 
   // Separate from the reset: last time can arrive after open, and the switches follow it until touched.

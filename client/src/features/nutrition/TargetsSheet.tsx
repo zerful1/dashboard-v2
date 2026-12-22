@@ -61,6 +61,7 @@ export function TargetsSheet({
     setProtein(t ? String(t.protein_g) : "");
     setFat(t ? String(t.fat_g) : "");
     setCarbs(t ? String(t.carbs_g) : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on latestId, as above
   }, [open, latestId, today]);
 
   const values = { calories: int(kcal), protein_g: int(protein), fat_g: int(fat), carbs_g: int(carbs) };
