@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import type { WorkoutSession, WorkoutSet } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi, type SetFields } from "@/api/gym";
+import { offerUndo } from "@/lib/undoToast";
 import { invalidateSessionReaders } from "./invalidate";
 
 export const workoutDayKey = (userId: string, dayType: number, date: string) =>
@@ -71,16 +72,27 @@ export function useWorkoutDay(dayType: number, date: string) {
     onSettled: () => invalidateSessionReaders(qc),
   });
 
+  // Not optimistic: the server refuses if the set number has been logged again since.
+  const undoDelete = useMutation({
+    mutationFn: ({ session, set }: { session: WorkoutSession; set: WorkoutSet }) => gymApi.undoDeleteSet(session, set),
+    onSettled: () => invalidateSessionReaders(qc),
+  });
+
   const deleteSet = useMutation({
     mutationFn: gymApi.deleteSet,
     onMutate: async (id: string) => {
       await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueryData<{ session: unknown; sets: WorkoutSet[] }>(key);
+      const previous = qc.getQueryData<{ session: WorkoutSession | null; sets: WorkoutSet[] }>(key);
       qc.setQueryData(key, {
         session: previous?.session ?? null,
         sets: (previous?.sets ?? []).filter((s) => s.id !== id),
       });
       return { previous };
+    },
+    onSuccess: (_d, id, { previous }) => {
+      const set = previous?.sets.find((s) => s.id === id);
+      const session = previous?.session;
+      if (set && session) offerUndo(`Set ${set.set_number}`, () => undoDelete.mutate({ session, set }));
     },
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous);

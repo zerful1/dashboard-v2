@@ -9,7 +9,8 @@ import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+// Callable too: a delete offers Undo through toast() itself.
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }),
 }));

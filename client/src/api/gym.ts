@@ -35,6 +35,13 @@ export interface CardioInput {
   calories_burned: number | null;
 }
 
+/** The session a deleted entry was in: it may go with it, and must come back under the name it had. */
+export type SessionSnapshot = Pick<WorkoutSession, "date" | "day_type" | "day_name" | "created_at">;
+
+const snapshot = ({ date, day_type, day_name, created_at }: WorkoutSession): SessionSnapshot => ({
+  date, day_type, day_name, created_at,
+});
+
 /** The only module that names a gym path. */
 export const gymApi = {
   getSplit: () => api<SplitConfig>("/api/split"),
@@ -49,6 +56,11 @@ export const gymApi = {
       body: JSON.stringify({ day_type: dayType, exercise_name: name }),
     }),
   deleteExercise: (id: string) => api<void>(`/api/exercises/${id}`, { method: "DELETE" }),
+  undoDeleteExercise: ({ day_type, exercise_name, sort_order }: Exercise) =>
+    api<Exercise>("/api/exercises/undo-delete", {
+      method: "POST",
+      body: JSON.stringify({ day_type, exercise_name, sort_order }),
+    }),
   reorderExercises: (dayType: number, orderedIds: string[]) =>
     api<Exercise[]>("/api/exercises/reorder", {
       method: "POST",
@@ -77,6 +89,15 @@ export const gymApi = {
   logSet: (input: SetInput) =>
     api<WorkoutSet>("/api/workouts/sets", { method: "POST", body: JSON.stringify(input) }),
   deleteSet: (id: string) => api<void>(`/api/workouts/sets/${id}`, { method: "DELETE" }),
+  undoDeleteSet: (session: WorkoutSession, s: WorkoutSet) =>
+    api<WorkoutSet>("/api/workouts/sets/undo-delete", {
+      method: "POST",
+      body: JSON.stringify({
+        session: snapshot(session),
+        exercise_name: s.exercise_name, set_number: s.set_number, weight_kg: s.weight_kg, reps: s.reps,
+        reps_left: s.reps_left, reps_right: s.reps_right, is_bodyweight: s.is_bodyweight,
+      }),
+    }),
   lastTimes: (names: string[], before: string) =>
     api<Record<string, LastTime>>(
       `/api/workouts/last-times?before=${before}&${names.map((n) => `name=${encodeURIComponent(n)}`).join("&")}`,
@@ -105,4 +126,15 @@ export const gymApi = {
   updateCardio: (id: string, fields: CardioInput) =>
     api<CardioEntry>(`/api/cardio/${id}`, { method: "PATCH", body: JSON.stringify(fields) }),
   deleteCardio: (id: string) => api<void>(`/api/cardio/${id}`, { method: "DELETE" }),
+  undoDeleteCardio: (session: WorkoutSession, e: CardioEntry) =>
+    api<CardioEntry>("/api/cardio/undo-delete", {
+      method: "POST",
+      body: JSON.stringify({
+        session: snapshot(session),
+        exercise: e.exercise, distance_miles: e.distance_miles, duration_minutes: e.duration_minutes,
+        speed: e.speed, incline: e.incline, calories_burned: e.calories_burned,
+        // The list always has it (the session detail does not, and offers no delete); without one it goes last.
+        created_at: e.created_at === undefined ? new Date().toISOString() : e.created_at,
+      }),
+    }),
 };

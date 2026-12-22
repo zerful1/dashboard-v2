@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { persister } from "@/lib/persister";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
+import { dismissUndos } from "@/lib/undoToast";
 import { forgetSavedUser, readSavedUser, saveUser } from "./savedUser";
 
 /** The check never reached the server (no signal, or api() timed out); a 5xx is an answer, not this. */
@@ -64,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         qc.clear();
         void persister.removeClient();
         forgetSavedUser();
+        dismissUndos();
         setUser(null);
         setSessionError(null);
       } else if (unreachable(err) && (signedIn.current || readSavedUser())) {
@@ -125,6 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // clear() empties memory only; the persisted copy must go too, or one user's data stays on disk.
     void persister.removeClient();
     forgetSavedUser();
+    dismissUndos();
     signedIn.current = false;
     unconfirmed.current = false;
     setUser(null);
@@ -134,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Forget the remembered user on the way into a new identity, so a dropped signal can't open as them.
   const forgetIdentity = useCallback(() => {
     forgetSavedUser();
+    dismissUndos();
     signedIn.current = false;
     unconfirmed.current = false;
   }, []);

@@ -56,6 +56,8 @@ export function Sheet({ open, onClose, title, children }: Props) {
       const first = stops[0];
       const last = stops[stops.length - 1];
       const at = document.activeElement;
+      // A toast over the sheet (Alt+T) keeps its focus, or the keyboard could never reach its Undo.
+      if (at?.closest("[data-sonner-toaster]")) return;
       if (!first || !last) {
         // Nothing to move to: stay on the sheet rather than fall behind it.
         e.preventDefault();

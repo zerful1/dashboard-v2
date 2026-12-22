@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import type { Exercise } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
+import { offerUndo } from "@/lib/undoToast";
 import { invalidateSessionReaders } from "./invalidate";
 
 export const exercisesKey = (userId: string, dayType: number) =>
@@ -28,6 +29,13 @@ export function useExercises(dayType: number) {
     onSettled: () => void qc.invalidateQueries({ queryKey: key }),
   });
 
+  // Not optimistic: the server finds the place, which a reorder or a new exercise may have taken.
+  const undoDelete = useMutation({
+    mutationFn: gymApi.undoDeleteExercise,
+    // Every day's list: the page may be on another day by now.
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["exercises"] }),
+  });
+
   const deleteExercise = useMutation({
     mutationFn: gymApi.deleteExercise,
     onMutate: async (id: string) => {
@@ -38,6 +46,10 @@ export function useExercises(dayType: number) {
         previous.filter((e) => e.id !== id),
       );
       return { previous };
+    },
+    onSuccess: (_d, id, ctx) => {
+      const gone = ctx.previous.find((e) => e.id === id);
+      if (gone) offerUndo(gone.exercise_name, () => undoDelete.mutate(gone));
     },
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous);
