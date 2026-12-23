@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef } from "react";
-import type { Viewport } from "@/hooks/useViewport";
+import { useEffect, useRef } from "react";
 import { useLand } from "./LandProvider";
 import { drawDeskLand, type Solid } from "./draw";
-import { boxOf } from "./places";
+import type { Box } from "./places";
 
 /** Drawn only once a change has settled, so logging never waits for it. */
 const SETTLE_MS = 380;
@@ -34,9 +33,8 @@ function solidsIn(page: HTMLElement): Solid[] {
 }
 
 /** The survey on the empty ground of a desktop page. It redraws when the page's words move. */
-export function DeskLand({ index, view }: { index: number; view: Viewport }) {
+export function DeskLand({ box }: { box: Box }) {
   const land = useLand();
-  const box = useMemo(() => boxOf(index, { ...view, wide: true }), [index, view]);
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -63,6 +61,7 @@ export function DeskLand({ index, view }: { index: number; view: Viewport }) {
       timer = window.setTimeout(draw, SETTLE_MS);
     };
     draw();
+    if (typeof ResizeObserver === "undefined") return;
     const moved = new ResizeObserver(settle);
     moved.observe(page);
     const changed = new MutationObserver((list) => {

@@ -8,7 +8,7 @@ import { LandProvider } from "@/land/LandProvider";
 import { PhoneLand, SLIDE } from "@/land/PhoneLand";
 import { DeskLand } from "@/land/DeskLand";
 import { PlaceName } from "@/land/PlaceName";
-import { hasPlace, placeIndex, stepBetween } from "@/land/places";
+import { boxOf, hasPlace, placeIndex, stepBetween } from "@/land/places";
 import { Spinner } from "@/components/ui/Spinner";
 import { OfflineBanner } from "@/components/ui/OfflineBanner";
 import { DemoBanner } from "@/components/ui/DemoBanner";
@@ -66,7 +66,7 @@ export function AppLayout() {
               <OfflineBanner />
             </div>
             <div className="relative lg:min-h-full">
-              {wide && <DeskLand key={index} index={index} view={view} />}
+              {wide && <DeskLand key={index} box={boxOf(index, { ...view, wide })} />}
               {/* No z-index here: a sheet opened inside a page has to rise above the trail. */}
               <div
                 ref={page}

@@ -9,6 +9,10 @@ const LandContext = createContext<Land | null>(null);
 /** The land, or null while the weigh-ins are still on their way. */
 export const useLand = (): Land | null => useContext(LandContext);
 
+/** The land for a page with nobody signed in: the same invented hills every time. */
+const STAND_IN = landFrom([], "2026-01-05");
+export const StandInLand = ({ children }: { children: ReactNode }) => <LandContext.Provider value={STAND_IN}>{children}</LandContext.Provider>;
+
 /** Shapes the land once per visit: a new weigh-in shows in it the next time the app opens, so nothing moves while logging. */
 export function LandProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();

@@ -5,6 +5,9 @@ const SPOTS = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]] as const;
 /** On a desktop the pages are stretches of one country, far enough apart to look different. */
 const DESK = [[0, 1500], [700, 700], [1400, 200], [200, 900], [900, 1700], [1300, 1100], [400, 300]] as const;
 export const DESK_WORLD = { w: 3024, h: 2970 };
+const DESK_BOXES: readonly Box[] = DESK.map(([x, y]) => ({ x, y, world: DESK_WORLD }));
+/** Where the pages outside the app stand. */
+export const GATE_BOX: Box = { x: 1200, y: 480, world: DESK_WORLD };
 
 /** Open country between two pages, so the land slides past between them. */
 export const GAP_X = 250;
@@ -25,7 +28,7 @@ export interface Box {
 }
 
 export function boxOf(index: number, view: { w: number; h: number; wide: boolean }): Box {
-  if (view.wide) return { x: DESK[index]![0], y: DESK[index]![1], world: DESK_WORLD };
+  if (view.wide) return DESK_BOXES[index]!;
   const px = view.w + GAP_X;
   const py = view.h + GAP_Y;
   const [c, r] = SPOTS[index]!;

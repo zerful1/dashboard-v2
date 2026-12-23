@@ -13,6 +13,7 @@ import { Band } from "@/components/ui/Band";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
+import { pageEdge } from "@/layout/edge";
 import { deriveWeightSummary, RANGES, rangeStart, type RangeId } from "./deriveWeight";
 import { WeightAverage, WeightFacts } from "./WeightHeadline";
 import { WeightChart } from "./WeightChart";
@@ -32,9 +33,6 @@ function RangePicker({ value, onChange }: { value: RangeId; onChange: (id: Range
     </div>
   );
 }
-
-/** How far the page's column stands in from the window's edge: --m in styles.css, and half of what is past 1680 px. */
-const edgeOf = (w: number) => Math.min(88, Math.max(40, w * 0.044)) + Math.max(0, (w - 1680) / 2);
 
 export function WeightPage() {
   // One clock for the page: its today goes to every child (CLAUDE.md).
@@ -144,7 +142,7 @@ export function WeightPage() {
               goalKg={goal?.target_kg ?? null}
               span={spec.span}
               weekly={spec.id === "1M"}
-              margin={wide ? edgeOf(view.w) : 0}
+              margin={wide ? pageEdge(view.w) : 0}
             />
           </div>
           <div className="mt-8 grid items-start gap-x-[clamp(48px,6vw,110px)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">

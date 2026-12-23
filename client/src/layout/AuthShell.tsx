@@ -1,30 +1,34 @@
 import type { ReactNode } from "react";
-import { Mark } from "@/components/ui/Mark";
+import { Beside, Gate } from "./Gate";
 
-/** Centred single-column frame shared by every unauthenticated screen. */
+/** The frame of every screen outside the app: the name, one line of what this is, and what to do about it. */
 export function AuthShell({
   title,
   subtitle,
+  alert = false,
   children,
   footer,
 }: {
   title: string;
   subtitle?: string;
+  /** The title reports a failure: said again each time, so a retry that fails too is heard. */
+  alert?: boolean;
   children?: ReactNode;
   footer?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh items-center justify-center px-5 py-10">
-      <div className="w-full max-w-sm">
-        <div className="flex items-center gap-2 text-sm font-semibold text-accent">
-          <Mark size={18} />
-          Dashboard
-        </div>
-        <h1 className="mt-3 text-2xl font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-1.5 text-sm leading-relaxed text-muted">{subtitle}</p>}
-        {children && <div className="mt-7">{children}</div>}
-        {footer && <div className="mt-6 text-sm text-muted">{footer}</div>}
+    <Gate>
+      <div className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col px-6 pt-[max(46px,env(safe-area-inset-top))] pb-10 lg:justify-center lg:px-(--m) lg:py-[60px]">
+        <Beside rows={["Dash", "board"]}>
+          <p className="sr-only">Dashboard</p>
+          <div role={alert ? "alert" : undefined}>
+            <h1 className="place text-[21px] leading-[1.15] text-balance lg:text-[28px]">{title}</h1>
+            {subtitle && <p className="mt-2 text-muted">{subtitle}</p>}
+          </div>
+          {children && <div className="mt-[22px]">{children}</div>}
+          {footer && <div className="mt-6 text-muted">{footer}</div>}
+        </Beside>
       </div>
-    </div>
+    </Gate>
   );
 }

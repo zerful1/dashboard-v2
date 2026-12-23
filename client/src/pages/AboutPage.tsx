@@ -1,10 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
 import { ApiError } from "@/lib/api";
 import { Button, buttonClass } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { Decor } from "@/components/ui/Decor";
 import { FormError } from "@/components/ui/FormError";
+import { useViewport } from "@/hooks/useViewport";
+import { useWide } from "@/hooks/useWide";
+import { CutTitle } from "@/land/CutTitle";
+import { GATE_BOX } from "@/land/places";
+import { pageEdge } from "@/layout/edge";
+import { Gate } from "@/layout/Gate";
+import { cn } from "@/lib/cn";
 
 const DOES = [
   "Logs gym sessions set by set, and suggests the next set from your history",
@@ -13,7 +20,7 @@ const DOES = [
   "Reviews each week, and keeps daily habits",
 ];
 
-const STACK = ["TypeScript", "React 19", "TanStack Query", "Tailwind 4", "Node · Express", "PostgreSQL · Supabase", "Vercel"];
+const STACK = ["TypeScript", "React 19", "TanStack Query", "Tailwind 4", "Node, Express", "PostgreSQL, Supabase", "Vercel"];
 
 const WORTH_A_LOOK = [
   "Every query is scoped to its user, with an ownership test per table",
@@ -26,6 +33,8 @@ const WORTH_A_LOOK = [
 export function AboutPage() {
   const { user, loading, enterDemo } = useAuth();
   const navigate = useNavigate();
+  const view = useViewport();
+  const wide = useWide();
   const [demoBusy, setDemoBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,86 +59,97 @@ export function AboutPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-md px-5 py-10">
-      <div className="lbl text-accent">Project info</div>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight">Dashboard</h1>
-      <p className="mt-2 text-sm leading-relaxed text-text">
-        A personal tracker for training, body weight, food and habits: my own single-user app, rebuilt as a full-stack,
-        multi-user web app.
-      </p>
+    <Gate>
+      <div className="relative mx-auto w-full max-w-[1680px] px-6 pt-[max(46px,env(safe-area-inset-top))] pb-16 lg:px-(--m) lg:pt-[70px]">
+        <h1 className="sr-only">Dashboard</h1>
+        <Decor>
+          <CutTitle rows={["Dashboard"]} box={GATE_BOX} width={wide ? Math.min(view.w, 1680) - 2 * pageEdge(Math.min(view.w, 1680)) : view.w - 48} most={wide ? 128 : 110} />
+        </Decor>
 
-      {/* Only a quiet spinner while the session is checked, at the row's own
-          height: a signed-in visitor must not see the demo flash before "Open
-          the app". A check that failed outright offers the signed-out actions,
-          as /login does. */}
-      <div className="mt-5 flex min-h-11 flex-wrap gap-2">
-        {loading ? (
-          <span
-            role="status"
-            aria-label="Checking your session"
-            className="h-4 w-4 self-center animate-spin rounded-full border-2 border-muted border-t-transparent"
-          />
-        ) : user ? (
-          <Link to="/" className={buttonClass("primary")}>
-            Open the app
-          </Link>
-        ) : (
-          <>
-            <Button loading={demoBusy} onClick={onDemo}>
-              Try the demo
-            </Button>
-            <Link to="/login" className={buttonClass("ghost")}>
-              Sign in
-            </Link>
-          </>
-        )}
-      </div>
-      {error && (
-        <div className="mt-3">
-          <FormError>{error}</FormError>
+        {/* On a phone the parts are stops down one road, as Home's are; on a desktop, columns. */}
+        <div className="relative mt-[30px] grid gap-10 before:absolute before:-top-6 before:-bottom-16 before:left-[10.5px] before:w-[1.5px] before:bg-muted lg:grid-cols-4 lg:gap-x-[clamp(36px,4vw,72px)] lg:gap-y-[54px] lg:before:hidden">
+          <Stop here className="lg:col-span-4 lg:max-w-[860px]">
+            <p className="text-[21px] leading-tight font-[650] font-stretch-[108%] lg:text-[30px]">
+              A personal tracker for training, body weight, food and habits: my own single-user app, rebuilt as a full-stack,
+              multi-user web app.
+            </p>
+
+            {/* Only a quiet spinner while the session is checked, at the row's own height: a signed-in visitor must not
+                see the demo flash before "Open the app". A check that failed outright offers the signed-out actions, as
+                /login does. */}
+            <div className="mt-5 flex min-h-14 flex-wrap items-center gap-x-6 gap-y-2">
+              {loading ? (
+                <span
+                  role="status"
+                  aria-label="Checking your session"
+                  className="h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-transparent"
+                />
+              ) : user ? (
+                <Link to="/" className={buttonClass("primary")}>
+                  Open the app
+                </Link>
+              ) : (
+                <>
+                  <Button loading={demoBusy} onClick={onDemo}>
+                    Try the demo
+                  </Button>
+                  <Link to="/login" className={buttonClass("ghost")}>
+                    Sign in
+                  </Link>
+                </>
+              )}
+            </div>
+            {error && (
+              <div className="mt-3">
+                <FormError>{error}</FormError>
+              </div>
+            )}
+          </Stop>
+
+          <Stop title="What it does">
+            <Points items={DOES} />
+          </Stop>
+          <Stop title="Built with">
+            <ul className="figure text-[26px] leading-[1.2] font-[350]">
+              {STACK.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </Stop>
+          <Stop title="Worth a look">
+            <Points items={WORTH_A_LOOK} />
+          </Stop>
+          <Stop title="How it was built">
+            <p>
+              Designed and directed by me, built with Claude Code as an AI pair programmer. Every change started as a written
+              spec, was built test-first and reviewed before merging.
+            </p>
+          </Stop>
         </div>
-      )}
-
-      <Card className="mt-6">
-        <h2 className="lbl">What it does</h2>
-        <Bullets items={DOES} />
-      </Card>
-
-      <Card className="mt-6">
-        <h2 className="lbl">Built with</h2>
-        <ul className="mt-2 flex flex-wrap gap-1.5">
-          {STACK.map((s) => (
-            <li key={s} className="rounded-full border border-edge px-3 py-1 text-xs text-text">
-              {s}
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      <Card className="mt-6">
-        <h2 className="lbl">Worth a look</h2>
-        <Bullets items={WORTH_A_LOOK} />
-      </Card>
-
-      <Card className="mt-6">
-        <h2 className="lbl">How it was built</h2>
-        <p className="mt-2 text-sm leading-relaxed text-text">
-          Designed and directed by me, built with Claude Code as an AI pair programmer. Every change started as a written
-          spec, was built test-first and reviewed before merging.
-        </p>
-      </Card>
-    </main>
+      </div>
+    </Gate>
   );
 }
 
-function Bullets({ items }: { items: string[] }) {
+/** One part of the page, with its stop on the phone's road; `here` is the first, filled as the current stop is on Home. */
+function Stop({ title, here = false, className, children }: { title?: string; here?: boolean; className?: string; children: ReactNode }) {
   return (
-    <ul className="mt-2 space-y-1.5">
+    <section className={cn("relative pl-11 lg:pl-0", className)}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" className="absolute top-1 left-[3.25px] lg:hidden">
+        <circle cx="8" cy="8" r="7" fill={here ? "var(--color-text)" : "var(--color-bg)"} stroke={here ? "var(--color-text)" : "var(--color-muted)"} strokeWidth="1.5" />
+      </svg>
+      {title && <h2 className="place mb-2.5 text-[19px]">{title}</h2>}
+      {children}
+    </section>
+  );
+}
+
+function Points({ items }: { items: string[] }) {
+  return (
+    <ul>
       {items.map((t) => (
-        <li key={t} className="flex gap-2.5 text-sm leading-relaxed text-text">
-          {/* Decoration: a 4 px dot, centred on the first line. */}
-          <span aria-hidden className="mt-[0.6em] h-1 w-1 shrink-0 rounded-full bg-dim" />
-          <span>{t}</span>
+        <li key={t} className="py-[7px] lg:border-t lg:border-raised lg:py-[11px]">
+          {t}
         </li>
       ))}
     </ul>
