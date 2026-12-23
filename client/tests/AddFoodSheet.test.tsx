@@ -154,8 +154,8 @@ describe("AddFoodSheet", () => {
   it("credits the food data", () => {
     mockApi();
     renderSheet();
-    expect(screen.getByText(/Open Food Facts \(ODbL\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Open Government Licence v3\.0/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Food Facts" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Government Licence v3.0" })).toBeInTheDocument();
   });
 
   // Most adds are a repeat, but the sheet always opened on Search.

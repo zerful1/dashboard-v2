@@ -20,6 +20,7 @@ import { CustomFoodForm } from "./CustomFoodForm";
 import { deriveDay } from "./deriveDay";
 import { amountOf } from "./DiaryList";
 import { barcodeChoice, ScanTab } from "./ScanTab";
+import { FoodCredits } from "./FoodCredits";
 
 type Tab = "search" | "recent" | "scan" | "custom";
 const TABS: { id: Tab; label: string }[] = [
@@ -193,10 +194,7 @@ export function AddFood({
           )}
         </>
       )}
-      {/* Required by the data licences. */}
-      <p className="mt-6 text-[13px] leading-snug text-muted">
-        Food data: Open Food Facts (ODbL), CoFID 2021 (Open Government Licence v3.0)
-      </p>
+      <FoodCredits />
     </div>
   );
 }
