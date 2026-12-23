@@ -610,6 +610,18 @@ describe("ExerciseSheet, added weight", () => {
     expect(onLogSet).toHaveBeenCalledWith(15, 8, true, 1);
   });
 
+  // Deleting the one ordinary set turns bodyweight on, so Added must be the bodyweight set's, not blank.
+  it("follows the set before when an ordinary set is deleted", async () => {
+    mockCoaching(null);
+    const { onLogSet, update } = renderSheet({ todaySets: [bw(1, 10), aSet(2)] });
+    await userEvent.click(screen.getByRole("button", { name: "Delete set 2" }));
+    update({ todaySets: [bw(1, 10)] });
+    expect(added()).toHaveValue(10);
+    await userEvent.type(reps(), "6");
+    await userEvent.click(add());
+    expect(onLogSet).toHaveBeenCalledWith(10, 6, true, 2);
+  });
+
   it("refuses a negative added weight", async () => {
     mockCoaching(null);
     renderSheet({ last: lastTime([bw(1, 0)]) });

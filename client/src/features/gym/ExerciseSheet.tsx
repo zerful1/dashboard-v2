@@ -293,8 +293,8 @@ export function ExerciseSheet({
                     {row.today && (
                       <button
                         onClick={() => {
-                          // As the weight does, Added stays put when a set goes: it is often logged again.
-                          addedTouched.current = true;
+                          // As the weight does, a showing Added stays put when a set goes: it is often logged again.
+                          if (isBodyweight) addedTouched.current = true;
                           onDeleteSet(row.today!.id);
                         }}
                         // A set still saving has an id the server never issued.
