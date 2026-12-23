@@ -334,6 +334,28 @@ describe("AddFoodSheet, after an add", () => {
     expect(screen.getByRole("tab", { name: "Search" })).toHaveAttribute("aria-selected", "true");
   });
 
+  // The closing sheet can still be tapped, after its reset has run.
+  it("opens clean after an add made while it was closing", async () => {
+    mockApi();
+    const addEntry = { mutate: vi.fn() };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = (open: boolean) => (
+      <QueryClientProvider client={client}>
+        <AddFoodSheet open={open} onClose={() => {}} date="2026-09-23" addEntry={addEntry as never} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(ui(true));
+    await userEvent.click(await screen.findByText("Oats, rolled"));
+    const add = screen.getByRole("button", { name: "Add" });
+    rerender(ui(false));
+    fireEvent.click(add);
+    expect(addEntry.mutate).toHaveBeenCalledTimes(1);
+    rerender(ui(true));
+    expect(await screen.findByRole("tab", { name: "Recent" })).toBeInTheDocument();
+    expect(status()).toHaveTextContent("");
+    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+  });
+
   it("still closes with Escape and by the backdrop", async () => {
     mockApi();
     const { onClose } = renderClosable();

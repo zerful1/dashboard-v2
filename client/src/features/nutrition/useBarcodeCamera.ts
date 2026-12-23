@@ -4,11 +4,17 @@ import { createDetector } from "./barcodeDetector";
 export type CameraState = "starting" | "scanning" | "denied" | "unavailable";
 const SCAN_EVERY_MS = 250;
 
-/** Back camera into `video`, read every 250 ms until a code turns up; the stream must stop (camera light). */
-export function useBarcodeCamera(video: RefObject<HTMLVideoElement | null>, onCode: (code: string) => void): CameraState {
+/** Back camera into `video`, read every 250 ms until a code other than `ignore` turns up; the stream must stop (camera light). */
+export function useBarcodeCamera(
+  video: RefObject<HTMLVideoElement | null>,
+  onCode: (code: string) => void,
+  ignore: string | null = null,
+): CameraState {
   const [state, setState] = useState<CameraState>("starting");
   const onCodeRef = useRef(onCode);
   onCodeRef.current = onCode;
+  const ignoreRef = useRef(ignore);
+  ignoreRef.current = ignore;
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -58,7 +64,7 @@ export function useBarcodeCamera(video: RefObject<HTMLVideoElement | null>, onCo
         if (busy || stopped || el.readyState < 2) return;
         busy = true;
         try {
-          const found = (await detector.detect(el)).find((b) => /^\d{8,14}$/.test(b.rawValue));
+          const found = (await detector.detect(el)).find((b) => /^\d{8,14}$/.test(b.rawValue) && b.rawValue !== ignoreRef.current);
           if (found && !stopped) {
             stop();
             onCodeRef.current(found.rawValue);

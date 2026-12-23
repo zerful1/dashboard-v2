@@ -104,6 +104,30 @@ describe("Scan tab", () => {
     expect(sent.food).toBeUndefined();
   });
 
+  // The camera starts again after an add, still pointed at the packet: that opened the same food as if nothing had been added.
+  it("doesn't read the packet just added again, until Scan is picked", async () => {
+    const seen = [CODE];
+    stubCamera(seen);
+    const calls = mockApi(async () => ({ source: "off", hit: COKE }));
+    renderSheet();
+    const lookups = () => calls.filter((c) => c.startsWith("/api/food/barcode/"));
+    await userEvent.click(await screen.findByRole("tab", { name: "Scan" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    await screen.findByText("Point the camera at a barcode.");
+    await act(async () => void (await new Promise((r) => setTimeout(r, 700))));
+    expect(lookups()).toHaveLength(1);
+    expect(screen.getByText("Added Coca-Cola Light")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Scan" }));
+    await screen.findByRole("button", { name: "Add" });
+    expect(lookups()).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    // The next packet is read as usual.
+    seen.push("5012345678900");
+    await waitFor(() => expect(lookups()[2]).toBe("/api/food/barcode/5012345678900"));
+  });
+
   it("offers to add an unknown food, with its barcode attached", async () => {
     stubCamera([CODE]);
     mockApi(async () => {

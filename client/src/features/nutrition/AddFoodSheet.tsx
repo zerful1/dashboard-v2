@@ -34,6 +34,8 @@ const FILTER_ABOVE = 6;
 interface Chosen {
   choice: FoodChoice;
   initial?: { quantity: number; unit: FoodLogUnit };
+  /** The barcode it was found by, from Scan. */
+  scanned?: string;
 }
 
 export function AddFoodSheet({
@@ -53,6 +55,8 @@ export function AddFoodSheet({
   const [q, setQ] = useState("");
   // A scanned code nobody has filed, carried into Custom so it is saved with the food.
   const [customBarcode, setCustomBarcode] = useState<string | null>(null);
+  // The barcode just added: the camera is still pointed at it, and would offer it again as if nothing had been added.
+  const [justScanned, setJustScanned] = useState<string | null>(null);
   // Recent's filter, lifted for the same reason.
   const [recentQ, setRecentQ] = useState("");
   // The food last added. Its message goes while the next is chosen, so the same food twice is announced twice.
@@ -70,16 +74,16 @@ export function AddFoodSheet({
   const shown: Tab | null =
     tab ?? (recents.isPending ? null : recents.data && recents.data.length > 0 ? "recent" : "search");
 
+  // On opening as well as closing: the closing sheet can still be tapped, and an add then left its message for next time.
   useEffect(() => {
-    if (!open) {
-      setChosen(null);
-      setTab(null);
-      setQ("");
-      setCustomBarcode(null);
-      setRecentQ("");
-      setAdded(null);
-      setFocusTick(0);
-    }
+    setChosen(null);
+    setTab(null);
+    setQ("");
+    setCustomBarcode(null);
+    setJustScanned(null);
+    setRecentQ("");
+    setAdded(null);
+    setFocusTick(0);
   }, [open]);
 
   useEffect(() => {
@@ -132,6 +136,7 @@ export function AddFoodSheet({
                 setChosen(null);
                 // That barcode belonged to the food just added.
                 setCustomBarcode(null);
+                setJustScanned(chosen.scanned ?? null);
                 setRecentQ("");
                 setFocusTick((n) => n + 1);
               }}
@@ -143,6 +148,8 @@ export function AddFoodSheet({
                 value={shown}
                 onChange={(next) => {
                   setTab(next);
+                  // Picking a tab is asking afresh, so Scan reads the same packet again.
+                  setJustScanned(null);
                   if (next === "search") setFocusTick((n) => n + 1);
                 }}
                 className="mb-3"
@@ -172,8 +179,9 @@ export function AddFoodSheet({
               )}
               {shown === "scan" && (
                 <ScanTab
-                  onFound={(choice) => {
-                    if (openRef.current) choose({ choice });
+                  ignore={justScanned}
+                  onFound={(choice, code) => {
+                    if (openRef.current) choose({ choice, scanned: code });
                   }}
                   onAddYourself={(barcode) => {
                     setCustomBarcode(barcode);
