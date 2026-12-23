@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DayFigure } from "../src/features/nutrition/DayFigure";
 import { DiaryList, timeOf } from "../src/features/nutrition/DiaryList";
@@ -68,6 +68,26 @@ describe("DiaryList", () => {
     expect(screen.getByText("Oats")).toBeInTheDocument();
     expect(screen.getByText("· 60 g")).toBeInTheDocument();
     expect(screen.getByText("225")).toBeInTheDocument();
+    expect(screen.getByText("P 7 · C 36 · F 4")).toBeInTheDocument();
+  });
+
+  it("groups the day by meal, each with its calories, and draws no empty meal", () => {
+    const at = (h: number) => new Date(2026, 8, 23, h).toISOString();
+    render(
+      <DiaryList
+        entries={[
+          entry({ logged_at: at(8), calories: 1000.4 }),
+          entry({ id: "e2", name: "Eggs", logged_at: at(9), calories: 200.4 }),
+          entry({ id: "e3", name: "Curry", logged_at: at(19), calories: 700 }),
+        ]}
+        onSelect={() => {}}
+      />,
+    );
+    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Breakfast", "Dinner"]);
+    const breakfast = within(screen.getByRole("region", { name: "Breakfast" }));
+    expect(breakfast.getByText("1,201 kcal")).toBeInTheDocument();
+    expect(breakfast.getAllByRole("button")).toHaveLength(2);
+    expect(within(screen.getByRole("region", { name: "Dinner" })).getByText("Curry")).toBeInTheDocument();
   });
 
   it("does not let an unsaved entry be opened", () => {

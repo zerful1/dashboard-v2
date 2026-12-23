@@ -124,7 +124,7 @@ export function NutritionPage() {
       <EditEntrySheet
         entry={editing}
         onClose={() => setEditing(null)}
-        rescale={diary.rescaleEntry}
+        update={diary.updateEntry}
         remove={diary.removeEntry}
       />
       <CopyDaySheet open={copying} onClose={() => setCopying(false)} to={open} copy={diary.copyDay} />
