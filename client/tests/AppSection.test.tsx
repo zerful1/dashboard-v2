@@ -20,7 +20,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("versionText", () => {
   it("gives the build's date and short commit, or dev", () => {
-    expect(versionText("201d09b3c1f2e4", "2026-10-16")).toBe("Version 16 Oct · 201d09b");
+    expect(versionText("201d09b3c1f2e4", "2026-10-16")).toBe("Version 16 Oct, 201d09b");
     expect(versionText("", "")).toBe("Version dev");
   });
 });
@@ -60,9 +60,9 @@ describe("AppSection, the project page", () => {
     expect(screen.getByRole("link", { name: "About this project" })).toHaveAttribute("href", "/about");
   });
 
-  // ShortcutList's rows are py-3 (44 px); this one was 32 px to tap.
-  it("gives the row a full-height tap area", () => {
+  // It was once 32 px to tap.
+  it("gives the link a full-height tap area", () => {
     renderSection();
-    expect(screen.getByRole("link", { name: "About this project" })).toHaveClass("py-3");
+    expect(screen.getByRole("link", { name: "About this project" })).toHaveClass("min-h-11");
   });
 });

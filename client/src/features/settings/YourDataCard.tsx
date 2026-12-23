@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { toLocalISO, type DataSummary } from "@dashboard/shared";
 import { exportApi } from "@/api/export";
-import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { Arrow } from "@/components/ui/Arrow";
+import { Ticks } from "@/components/ui/Ticks";
 import { useDataSummary } from "@/hooks/useDataSummary";
+import { useSize } from "@/hooks/useSize";
 import { dayMonthYear } from "@/lib/dates";
 import { RestoreSheet } from "./RestoreSheet";
 
@@ -23,33 +25,46 @@ function saveJson(filename: string, data: unknown) {
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
-/** "Since 24 Jun 2026: 108 weigh-ins · 71 sessions · …", numbers white and words muted; zero parts left out. */
-function SummaryLine({ s }: { s: DataSummary }) {
-  const parts = [
+/** How many things one line stands for: 1 until the longest row would run out of room, and the same in every row. */
+const perTick = (biggest: number, width: number) =>
+  [1, 2, 5, 10, 20, 50, 100, 200, 500].find((each) => Math.round(biggest / each) * 2.7 + 1 <= width) ?? 1000;
+
+/** What is stored, as big figures; zero parts left out. */
+function Stored({ s }: { s: DataSummary }) {
+  const [room, { w }] = useSize<HTMLSpanElement>({ w: 240, h: 0 });
+  const rows = [
     [s.weighIns, plural(s.weighIns, "weigh-in", "weigh-ins")],
     [s.sessions, plural(s.sessions, "session", "sessions")],
     [s.foodDays, plural(s.foodDays, "day of food", "days of food")],
     [s.habits, plural(s.habits, "habit", "habits")],
   ].filter(([n]) => (n as number) > 0) as [number, string][];
-  if (parts.length === 0) return <p className="text-sm text-muted">Nothing logged yet.</p>;
+  if (rows.length === 0) return <p className="text-muted">Nothing logged yet.</p>;
+  const each = perTick(Math.max(...rows.map(([n]) => n)), w);
   return (
-    <p className="tnum text-sm text-muted">
-      {s.since && `Since ${dayMonthYear(s.since)}: `}
-      {parts.map(([n, word], i) => (
-        <span key={word}>
-          {i > 0 && " · "}
-          {/* A count keeps its words on one line. */}
-          <span className="whitespace-nowrap">
-            <span className="text-text">{n.toLocaleString("en-GB")}</span> {word}
-          </span>
-        </span>
-      ))}
-    </p>
+    <div className="grid grid-cols-[minmax(78px,max-content)_minmax(0,1fr)] gap-x-4 gap-y-5 xl:grid-cols-[minmax(104px,max-content)_minmax(0,1fr)] xl:gap-x-[22px] xl:gap-y-[26px]">
+      <ul className="contents">
+        {rows.map(([n, word], i) => (
+          <li key={word} className="col-span-2 grid grid-cols-subgrid items-end">
+            <span className="figure text-right text-[78px] xl:text-[112px]">{n.toLocaleString("en-GB")}</span>{" "}
+            <span ref={i === 0 ? room : undefined} className="min-w-0 leading-none">
+              <span className="block whitespace-nowrap xl:text-[17px]">{word}</span>
+              <span className="mt-[9px] block overflow-hidden">
+                <Ticks value={n} each={each} tall={10} height={14} />
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {s.since && <p className="col-start-2 text-muted">stored since {dayMonthYear(s.since)}</p>}
+    </div>
   );
 }
 
-/** Everything the user owns as one JSON file, their only backup; not a query or mutation, so no toast. */
-export function YourDataCard() {
+/**
+ * The stored figures, then the actions on them: two blocks, so a desktop can set them side by side.
+ * The download is the user's only backup; it is not a query or mutation, so no toast of its own.
+ */
+export function YourDataCard({ beside, children }: { beside?: ReactNode; children?: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const summary = useDataSummary();
@@ -66,17 +81,26 @@ export function YourDataCard() {
   }
 
   return (
-    <Card className="space-y-3">
-      <h2 className="lbl">Your data</h2>
-      {/* Absent while loading or failed: the download doesn't depend on it. */}
-      {summary.data && <SummaryLine s={summary.data} />}
-      <Button variant="ghost" loading={busy} onClick={() => void onDownload()} className="w-full">
-        Download my data
-      </Button>
-      <Button variant="ghost" onClick={() => setRestoring(true)} className="w-full">
-        Restore…
-      </Button>
-      <RestoreSheet open={restoring} onClose={() => setRestoring(false)} />
-    </Card>
+    <>
+      <div className="mt-8 lg:mt-0">
+        <h2 className="sr-only">Your data</h2>
+        {/* Absent while loading or failed: the download doesn't depend on it. */}
+        {summary.data && <Stored s={summary.data} />}
+      </div>
+      <div className="mt-7 flex flex-col items-start lg:mt-0">
+        <Button variant="ghost" loading={busy} onClick={() => void onDownload()}>
+          Download my data
+          <Arrow />
+        </Button>
+        <div className="flex flex-wrap gap-x-[34px] lg:flex-col">
+          <Button variant="ghost" className="no-underline" onClick={() => setRestoring(true)}>
+            Restore…
+          </Button>
+          {beside}
+        </div>
+        <RestoreSheet open={restoring} onClose={() => setRestoring(false)} />
+        {children && <div className="mt-5 flex w-full flex-col items-start">{children}</div>}
+      </div>
+    </>
   );
 }

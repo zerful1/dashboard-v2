@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cardioLine, type CardioEntry } from "@dashboard/shared";
+import { cardioFacts } from "@dashboard/shared";
 import { Arrow } from "@/components/ui/Arrow";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -22,9 +22,6 @@ const NAMES: Record<(typeof FIELDS)[number]["key"], string> = {
   incline: "Incline",
   calories_burned: "Calories",
 };
-
-/** An entry's figures without its name, which has its own line. */
-const figures = (e: CardioEntry) => cardioLine({ ...e, exercise: "" }).split(" · ").filter(Boolean).join(", ");
 
 /** The last stops on the day's road: what was done, then adding more. */
 export function CardioSection({
@@ -74,7 +71,7 @@ export function CardioSection({
           </svg>
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
             <span className="block font-bold">{e.exercise}</span>
-            <span className="text-muted tnum">{figures(e)}</span>
+            <span className="text-muted tnum">{cardioFacts(e)}</span>
           </span>
           <button
             type="button"

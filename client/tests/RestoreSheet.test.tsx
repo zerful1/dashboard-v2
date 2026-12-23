@@ -40,6 +40,9 @@ function renderSheet(open = true) {
   return { qc, onClose, reopen };
 }
 
+/** Each thing to be added, as figure and word. */
+const rows = () => screen.queryAllByRole("listitem").map((li) => li.textContent);
+
 const pick = async (file = download()) => userEvent.upload(screen.getByLabelText("Your download"), file);
 
 beforeEach(() => {
@@ -58,7 +61,8 @@ describe("RestoreSheet", () => {
     const invalidate = vi.spyOn(qc, "invalidateQueries");
 
     await pick();
-    expect(await screen.findByText("Weigh-ins 2 · Gym sessions 1")).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Add them back" });
+    expect(rows()).toEqual(["2 weigh-ins", "1 gym session"]);
     expect(
       screen.getByText("Everything else in the file is already here. Nothing in your account will change or be removed."),
     ).toBeInTheDocument();
@@ -70,6 +74,16 @@ describe("RestoreSheet", () => {
     expect(restoreApi.restore).toHaveBeenCalledWith(PACKED);
     expect(invalidate).toHaveBeenCalledWith();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("names the picked file, and puts the one white action in the sheet's bar", async () => {
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 } });
+    renderSheet();
+    expect(screen.getByText("Choose a file")).toBeInTheDocument();
+    await pick();
+    const add = await screen.findByRole("button", { name: "Add them back" });
+    expect(add.closest("[data-action]")).not.toBeNull();
+    expect(screen.getByText("download.json")).toBeInTheDocument();
   });
 
   it("says 'Added back 1 thing' for one", async () => {
@@ -192,11 +206,10 @@ describe("RestoreSheet", () => {
     await pick(download(older));
     await waitFor(() => expect(packBody).toHaveBeenCalledWith(older));
     await pick();
-    expect(await screen.findByText("Habits 1")).toBeInTheDocument();
+    await waitFor(() => expect(rows()).toEqual(["1 habit"]));
 
     await act(async () => release());
-    expect(screen.getByText("Habits 1")).toBeInTheDocument();
-    expect(screen.queryByText("Weigh-ins 5")).toBeNull();
+    expect(rows()).toEqual(["1 habit"]);
     expect(restoreApi.preview).toHaveBeenCalledTimes(1);
   });
 
@@ -214,13 +227,14 @@ describe("RestoreSheet", () => {
     vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 } });
     const { reopen } = renderSheet();
     await pick();
-    await screen.findByText("Weigh-ins 1");
+    await waitFor(() => expect(rows()).toEqual(["1 weigh-in"]));
 
     reopen(false);
     // The sheet's exit animation keeps it mounted for a moment.
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     reopen(true);
     expect(await screen.findByLabelText("Your download")).toBeInTheDocument();
-    expect(screen.queryByText("Weigh-ins 1")).toBeNull();
+    expect(rows()).toEqual([]);
+    expect(screen.queryByText("download.json")).toBeNull();
   });
 });

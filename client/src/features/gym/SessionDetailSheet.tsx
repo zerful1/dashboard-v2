@@ -1,4 +1,4 @@
-import { bodyweightLabel, cardioLine, setCell, type WorkoutSession, type WorkoutSet } from "@dashboard/shared";
+import { bodyweightLabel, cardioFacts, setCell, type WorkoutSession, type WorkoutSet } from "@dashboard/shared";
 import { listDate } from "@/lib/dates";
 import { useToday } from "@/hooks/useToday";
 import { useSessionDetail } from "@/hooks/useSessionDetail";
@@ -76,14 +76,11 @@ export function SessionDetail({ session, onEditInLog }: { session: WorkoutSessio
         </div>
       )}
 
-      {cardio.map((e) => {
-        const [exercise, ...facts] = cardioLine(e).split(" · ");
-        return (
-          <p key={e.id} className="mt-4">
-            <b>{exercise}</b> <span className="text-muted">{facts.join(", ")}</span>
-          </p>
-        );
-      })}
+      {cardio.map((e) => (
+        <p key={e.id} className="mt-4">
+          <b>{e.exercise}</b> <span className="text-muted">{cardioFacts(e)}</span>
+        </p>
+      ))}
 
       <SheetAction>
         <div className="flex flex-1 justify-center lg:mt-5 lg:justify-start">

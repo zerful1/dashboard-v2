@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { latestActiveTarget } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
@@ -7,8 +6,7 @@ import { useSplit } from "@/hooks/useSplit";
 import { useTargets } from "@/hooks/useTargets";
 import { goalsQueryOptions } from "@/hooks/useGoals";
 import { useHabits } from "@/hooks/useHabits";
-import { Card } from "@/components/ui/Card";
-import { List } from "@/components/ui/List";
+import { Dots } from "@/components/ui/Dots";
 import { goalsText, habitsText, splitText, targetText } from "./shortcutText";
 
 /** Settings living on other pages, blank until their source answers: useSplit answers DEFAULT_SPLIT while loading. */
@@ -31,19 +29,19 @@ export function ShortcutList({ today }: { today: string }) {
   ];
 
   return (
-    <Card>
-      <h2 className="lbl">Set on other pages</h2>
-      {/* No closing line: the next section's hairline follows. */}
-      <List className="mt-2 border-b-0">
+    <div>
+      <h2 className="sr-only">Set on other pages</h2>
+      <ul>
         {rows.map((r) => (
-          <Link key={r.name} to={r.to} className="flex items-center gap-3 py-3">
-            <span className="text-sm">{r.name}</span>
-            {r.value && <span className="min-w-0 flex-1 truncate text-right text-xs text-muted">{r.value}</span>}
-            {/* Decoration: the row is the link. */}
-            <ChevronRight size={16} aria-hidden className={`shrink-0 text-dim ${r.value ? "" : "ml-auto"}`} />
-          </Link>
+          <li key={r.name}>
+            <Link to={r.to} className="group flex min-h-[54px] items-baseline py-[15px] lg:min-h-[60px] lg:py-[18px]">
+              <span className="place text-base whitespace-nowrap group-hover:underline xl:text-[19px]">{r.name}</span>{" "}
+              <Dots />
+              {r.value && <span className="tnum min-w-0 text-right text-[15px] font-stretch-[88%] xl:text-[17px]">{r.value}</span>}
+            </Link>
+          </li>
         ))}
-      </List>
-    </Card>
+      </ul>
+    </div>
   );
 }
