@@ -7,9 +7,9 @@ import { isRealDate } from "@dashboard/shared";
 import { listTargets, insertTarget } from "../repositories/nutritionTargets";
 import { NotFound } from "../errors";
 import {
-  addEntry, copyDay, dayTotals, deleteEntry, listDiary, listEntryCalories, listRecents, rescaleEntry,
+  addEntry, copyDay, dayTotals, deleteEntry, listDiary, listEntryCalories, listRecents, updateEntry,
 } from "../repositories/foodLog";
-import type { DiaryEntryInput } from "@dashboard/shared";
+import type { DiaryEntryInput, DiaryEntryPatch } from "@dashboard/shared";
 import {
   distinctLoggedDates, mifflinStJeor, plausibleAdaptive, shiftISO, tdeeFromLog, TDEE_WINDOW_DAYS,
 } from "@dashboard/shared";
@@ -107,8 +107,13 @@ const entryBody = z
 
 const idParam = z.object({ id: z.string().uuid() });
 
+const entryPatch = z
+  .object({ quantity: amount.optional(), logged_at: isoInstant.optional() })
+  .refine((b) => b.quantity !== undefined || b.logged_at !== undefined, { message: "Send an amount or a time" });
+
 const copyBody = z
-  .object({ from: isoDate, to: isoDate })
+  // `ids` copies part of the day, one meal; absent, all of it. Never empty, which would read as either.
+  .object({ from: isoDate, to: isoDate, ids: z.array(z.string().uuid()).min(1).max(500).optional() })
   .refine((b) => b.from !== b.to, { message: "Pick a different day to copy from" });
 
 nutritionRouter.get("/diary", validate({ query: z.object({ date: isoDate }) }), async (req, res, next) => {
@@ -150,8 +155,8 @@ nutritionRouter.post("/diary", validate({ body: entryBody }), async (req, res, n
 
 nutritionRouter.post("/diary/copy", validate({ body: copyBody }), async (req, res, next) => {
   try {
-    const { from, to } = req.body as z.infer<typeof copyBody>;
-    res.status(201).json(await copyDay(req.userId, from, to));
+    const { from, to, ids } = req.body as z.infer<typeof copyBody>;
+    res.status(201).json(await copyDay(req.userId, from, to, ids));
   } catch (err) {
     next(err);
   }
@@ -159,10 +164,10 @@ nutritionRouter.post("/diary/copy", validate({ body: copyBody }), async (req, re
 
 nutritionRouter.patch(
   "/diary/:id",
-  validate({ params: idParam, body: z.object({ quantity: amount }) }),
+  validate({ params: idParam, body: entryPatch }),
   async (req, res, next) => {
     try {
-      const entry = await rescaleEntry(req.userId, req.params.id!, (req.body as { quantity: number }).quantity);
+      const entry = await updateEntry(req.userId, req.params.id!, req.body as DiaryEntryPatch);
       if (!entry) {
         next(new NotFound("Entry not found"));
         return;

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CopyDaySheet } from "../src/features/nutrition/CopyDaySheet";
@@ -40,6 +40,64 @@ describe("CopyDaySheet", () => {
     const button = await screen.findByRole("button", { name: `Copy 2 foods from ${prettyDate("2026-09-22")}` });
     await userEvent.click(button);
     expect(copy.mutate).toHaveBeenCalledWith({ from: "2026-09-22", to: "2026-09-23" }, expect.anything());
+  });
+
+  const at = (h: number) => new Date(2026, 8, 22, h).toISOString();
+  const meals = [
+    { ...row("a"), logged_at: at(8) }, { ...row("b"), logged_at: at(12) }, { ...row("c"), logged_at: at(13) },
+  ];
+
+  it("copies one meal by its entries' ids", async () => {
+    mockDiary({ "2026-09-22": meals });
+    const copy = renderSheet();
+    await userEvent.click(await screen.findByRole("button", { name: "Lunch" }));
+    expect(screen.getByRole("button", { name: "Lunch" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: /^Copy 2 foods/ }));
+    expect(copy.mutate).toHaveBeenCalledWith({ from: "2026-09-22", to: "2026-09-23", ids: ["b", "c"] }, expect.anything());
+  });
+
+  it("offers only the meals on that day, with the whole day chosen, and sends no ids for it", async () => {
+    mockDiary({ "2026-09-22": meals });
+    const copy = renderSheet();
+    const choices = within(await screen.findByRole("group", { name: "What to copy" }));
+    expect(choices.getAllByRole("button").map((b) => b.textContent)).toEqual(["Whole day", "Breakfast", "Lunch"]);
+    expect(choices.getByRole("button", { name: "Whole day" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(choices.getByRole("button", { name: "Lunch" }));
+    await userEvent.click(choices.getByRole("button", { name: "Whole day" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Copy 3 foods/ }));
+    expect(copy.mutate.mock.calls[0]![0]).not.toHaveProperty("ids");
+  });
+
+  // A meal picked for one day, or one opening, would otherwise quietly narrow the next copy.
+  it("goes back to the whole day on another day, and when reopened", async () => {
+    mockDiary({ "2026-09-22": meals, "2026-09-21": meals });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = (open: boolean) => (
+      <QueryClientProvider client={client}>
+        <CopyDaySheet open={open} onClose={() => {}} to="2026-09-23" copy={{ mutate: vi.fn(), isPending: false } as never} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(ui(true));
+    await userEvent.click(await screen.findByRole("button", { name: "Lunch" }));
+    fireEvent.change(screen.getByLabelText(/^Change date/), { target: { value: "2026-09-21" } });
+    expect(await screen.findByRole("button", { name: `Copy 3 foods from ${prettyDate("2026-09-21")}` })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Lunch" }));
+    rerender(ui(false));
+    rerender(ui(true));
+    expect(await screen.findByRole("button", { name: `Copy 3 foods from ${prettyDate("2026-09-22")}` })).toBeEnabled();
+  });
+
+  // The server has no such id, and would refuse the lot.
+  it("leaves a food still saving out of a meal", async () => {
+    mockDiary({
+      "2026-09-22": [...meals, { ...row("optimistic-1"), logged_at: at(12) }, { ...row("optimistic-2"), logged_at: at(20) }],
+    });
+    const copy = renderSheet();
+    await userEvent.click(await screen.findByRole("button", { name: "Lunch" }));
+    expect(screen.queryByRole("button", { name: "Dinner" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Copy 2 foods/ }));
+    expect(copy.mutate.mock.calls[0]![0].ids).toEqual(["b", "c"]);
   });
 
   // Nothing to copy, or a copy already on its way.

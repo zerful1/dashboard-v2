@@ -104,6 +104,30 @@ describe("Scan tab", () => {
     expect(sent.food).toBeUndefined();
   });
 
+  // The camera starts again after an add, still pointed at the packet: that opened the same food as if nothing had been added.
+  it("doesn't read the packet just added again, until Scan is picked", async () => {
+    const seen = [CODE];
+    stubCamera(seen);
+    const calls = mockApi(async () => ({ source: "off", hit: COKE }));
+    renderSheet();
+    const lookups = () => calls.filter((c) => c.startsWith("/api/food/barcode/"));
+    await userEvent.click(await screen.findByRole("tab", { name: "Scan" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    await screen.findByText("Point the camera at a barcode.");
+    await act(async () => void (await new Promise((r) => setTimeout(r, 700))));
+    expect(lookups()).toHaveLength(1);
+    expect(screen.getByText("Added Coca-Cola Light")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Scan" }));
+    await screen.findByRole("button", { name: "Add" });
+    expect(lookups()).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    // The next packet is read as usual.
+    seen.push("5012345678900");
+    await waitFor(() => expect(lookups()[2]).toBe("/api/food/barcode/5012345678900"));
+  });
+
   it("offers to add an unknown food, with its barcode attached", async () => {
     stubCamera([CODE]);
     mockApi(async () => {
@@ -119,6 +143,9 @@ describe("Scan tab", () => {
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(addEntry.mutate.mock.calls[0]![0].food).toMatchObject({ source: "manual", barcode: CODE, name: "Diet cola" });
+    // The sheet stays on Custom, and the next food must not be saved under this one's barcode.
+    expect(screen.getByRole("tab", { name: "Custom" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText(new RegExp(`Barcode ${CODE}`))).not.toBeInTheDocument();
   });
 
   it("offers a box to type the code when the camera is refused", async () => {

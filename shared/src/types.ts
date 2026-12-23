@@ -282,6 +282,12 @@ export interface DiaryEntryInput extends LabelTotals {
   food?: FoodInput;
 }
 
+/** PATCH /api/nutrition/diary/:id. At least one; a new time alone leaves the nutrients as they are. */
+export interface DiaryEntryPatch {
+  quantity?: number;
+  logged_at?: string;
+}
+
 export type TargetInput = Pick<
   NutritionTarget,
   "effective_from" | "goal_mode" | "calories" | "protein_g" | "fat_g" | "carbs_g"

@@ -129,7 +129,7 @@ describe("useDiary", () => {
       });
       await waitFor(() => expect(result.current.entries).toHaveLength(1));
       act(() => {
-        if (op === "rescale") result.current.rescaleEntry.mutate({ id: "e1", quantity: 160 });
+        if (op === "rescale") result.current.updateEntry.mutate({ id: "e1", quantity: 160 });
         else result.current.removeEntry.mutate("e1");
       });
       rerender({ date: "2026-09-22" });
@@ -139,4 +139,156 @@ describe("useDiary", () => {
       expect(client.getQueryData(diaryKey("u1", "2026-09-22"))).toEqual([]);
     });
   }
+});
+
+/** Writes the test answers one at a time, by the food's name for an add and by method for the rest. */
+function heldWrites(diary: () => FoodLogEntry[] | Promise<FoodLogEntry[]>) {
+  const held = new Map<string, { ok: () => void; fail: () => void }>();
+  let reads = 0;
+  vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    if (method === "GET" && path.startsWith("/api/nutrition/diary?")) {
+      reads++;
+      return (await diary()) as never;
+    }
+    const name = method === "POST" ? (JSON.parse(String(init!.body)) as { name: string }).name : method;
+    return new Promise((resolve, reject) => {
+      held.set(name, { ok: () => resolve({} as never), fail: () => reject(new ApiError(500, "boom")) });
+    }) as never;
+  });
+  return { held, reads: () => reads };
+}
+
+describe("useDiary, writes that overlap", () => {
+  const DAY = "2026-09-21";
+  const names = (r: { current: ReturnType<typeof useDiary> }) => r.current.entries.map((e) => e.name);
+  async function setup(diary: () => FoodLogEntry[] | Promise<FoodLogEntry[]> = () => [saved]) {
+    const { held, reads } = heldWrites(diary);
+    const client = fresh();
+    const { result } = renderHook(() => useDiary(DAY), { wrapper: wrapper(client) });
+    return { held, reads, client, result };
+  }
+  const ready = (r: { current: ReturnType<typeof useDiary> }) => waitFor(() => expect(names(r)).toEqual(["Oats"]));
+
+  it("keeps a later add when an earlier one fails", async () => {
+    const { held, result } = await setup();
+    await ready(result);
+    act(() => {
+      result.current.addEntry.mutate(input);
+      result.current.addEntry.mutate({ ...input, name: "Eggs" });
+    });
+    await waitFor(() => expect(held.size).toBe(2));
+    expect(names(result)).toEqual(["Oats", "Banana", "Eggs"]);
+    await act(async () => held.get("Banana")!.fail());
+    await waitFor(() => expect(names(result)).toEqual(["Oats", "Eggs"]));
+  });
+
+  it("gives rows added in the same millisecond their own ids", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
+    const { held, result } = await setup();
+    await ready(result);
+    act(() => {
+      result.current.addEntry.mutate(input);
+      result.current.addEntry.mutate(input);
+    });
+    await waitFor(() => expect(held.size).toBe(1));
+    await waitFor(() => expect(result.current.entries).toHaveLength(3));
+    expect(new Set(result.current.entries.map((e) => e.id)).size).toBe(3);
+  });
+
+  // A refetch after the first would answer without the second, and its row would vanish until it saved.
+  it("refetches only when the last add settles", async () => {
+    const { held, reads, result } = await setup();
+    await ready(result);
+    act(() => {
+      result.current.addEntry.mutate(input);
+      result.current.addEntry.mutate({ ...input, name: "Eggs" });
+    });
+    await waitFor(() => expect(held.size).toBe(2));
+    await act(async () => held.get("Banana")!.ok());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+    expect(reads()).toBe(1);
+    expect(names(result)).toEqual(["Oats", "Banana", "Eggs"]);
+    await act(async () => held.get("Eggs")!.ok());
+    await waitFor(() => expect(reads()).toBe(2));
+  });
+
+  it("keeps an add made since when an edit or a delete fails", async () => {
+    for (const op of ["PATCH", "DELETE"] as const) {
+      const { held, client, result } = await setup();
+      await ready(result);
+      act(() => {
+        if (op === "PATCH") result.current.updateEntry.mutate({ id: "e1", quantity: 160 });
+        else result.current.removeEntry.mutate("e1");
+      });
+      await waitFor(() => expect(held.has(op)).toBe(true));
+      act(() => result.current.addEntry.mutate(input));
+      await waitFor(() => expect(held.has("Banana")).toBe(true));
+      await act(async () => held.get(op)!.fail());
+      await waitFor(() => expect(names(result), op).toEqual(["Oats", "Banana"]));
+      expect(result.current.entries[0]).toEqual(saved);
+      client.clear();
+    }
+  });
+
+  // Coming back to the app refetches, and the server still has a row whose delete hasn't landed.
+  it("shows a row once when its delete fails after a refetch brought it back", async () => {
+    const { held, reads, client, result } = await setup();
+    await ready(result);
+    act(() => result.current.removeEntry.mutate("e1"));
+    await waitFor(() => expect(held.has("DELETE")).toBe(true));
+    await act(async () => void (await client.refetchQueries({ queryKey: diaryKey("u1", DAY) })));
+    await waitFor(() => expect(names(result)).toEqual(["Oats"]));
+    // Held open by another write, so no refetch tidies up after the rollback.
+    act(() => result.current.addEntry.mutate(input));
+    await waitFor(() => expect(held.has("Banana")).toBe(true));
+    await act(async () => held.get("DELETE")!.fail());
+    await waitFor(() => expect(result.current.removeEntry.isError).toBe(true));
+    expect(names(result)).toEqual(["Oats", "Banana"]);
+    expect(reads()).toBe(2);
+  });
+
+  // The day's first read can be older than the add, and invalidating doesn't replace a read with no data yet.
+  it("shows an add made while the day was still loading", async () => {
+    const answers: ((rows: FoodLogEntry[]) => void)[] = [];
+    const { held, result } = await setup(() => new Promise((resolve) => answers.push(resolve)));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    act(() => result.current.addEntry.mutate(input));
+    await waitFor(() => expect(held.size).toBe(1));
+    await act(async () => held.get("Banana")!.ok());
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await act(async () => {
+      answers[0]!([]);
+      answers[1]!([{ ...saved, name: "Banana" }]);
+    });
+    await waitFor(() => expect(names(result)).toEqual(["Banana"]));
+  });
+
+  // One row on a day not yet read would pass for the whole day.
+  it("leaves a day that hasn't loaded alone, whether the add saves or fails", async () => {
+    const { held, client, result } = await setup(() => new Promise(() => {}));
+    act(() => result.current.addEntry.mutate(input));
+    await waitFor(() => expect(held.size).toBe(1));
+    expect(client.getQueryData(diaryKey("u1", DAY))).toBeUndefined();
+    await act(async () => held.get("Banana")!.fail());
+    await waitFor(() => expect(result.current.addEntry.isError).toBe(true));
+    expect(client.getQueryData(diaryKey("u1", DAY))).toBeUndefined();
+    expect(result.current.isPending).toBe(true);
+  });
+});
+
+describe("useDiary, editing the time", () => {
+  const eggs = { ...saved, id: "e2", name: "Eggs", logged_at: "2026-09-21T09:00:00.000Z" };
+
+  it("re-sorts the day at once, and leaves the nutrients alone", async () => {
+    const { held } = heldWrites(() => [saved, eggs]);
+    const { result } = renderHook(() => useDiary("2026-09-21"), { wrapper: wrapper(fresh()) });
+    await waitFor(() => expect(result.current.entries).toHaveLength(2));
+    act(() => result.current.updateEntry.mutate({ id: "e1", logged_at: "2026-09-21T12:00:00.000Z" }));
+    await waitFor(() => expect(result.current.entries.map((e) => e.name)).toEqual(["Eggs", "Oats"]));
+    expect(result.current.entries[1]).toEqual({ ...saved, logged_at: "2026-09-21T12:00:00.000Z" });
+    await waitFor(() => expect(held.has("PATCH")).toBe(true));
+    await act(async () => held.get("PATCH")!.fail());
+    await waitFor(() => expect(result.current.entries).toEqual([saved, eggs]));
+  });
 });

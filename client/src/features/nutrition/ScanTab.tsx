@@ -29,9 +29,9 @@ export async function barcodeChoice(code: string): Promise<FoodChoice> {
 }
 
 /** The camera lives only while scanning: unmounting it releases the stream. */
-function CameraView({ onCode }: { onCode: (code: string) => void }) {
+function CameraView({ onCode, ignore }: { onCode: (code: string) => void; ignore: string | null }) {
   const video = useRef<HTMLVideoElement>(null);
-  const state = useBarcodeCamera(video, onCode);
+  const state = useBarcodeCamera(video, onCode, ignore);
   return (
     <div className="space-y-2">
       {(state === "starting" || state === "scanning") && (
@@ -43,9 +43,11 @@ function CameraView({ onCode }: { onCode: (code: string) => void }) {
 }
 
 /** Scan or type a barcode, then go to the amount step; an unknown code offers the Custom form with it attached. */
-export function ScanTab({ onFound, onAddYourself }: {
-  onFound: (choice: FoodChoice) => void;
+export function ScanTab({ onFound, onAddYourself, ignore = null }: {
+  onFound: (choice: FoodChoice, code: string) => void;
   onAddYourself: (barcode: string) => void;
+  /** The packet just added, which the camera may still be pointed at. Typing its code still works. */
+  ignore?: string | null;
 }) {
   const online = useOnline();
   const [status, setStatus] = useState<Status>({ kind: "scanning" });
@@ -60,7 +62,7 @@ export function ScanTab({ onFound, onAddYourself }: {
     try {
       const choice = await barcodeChoice(code);
       if (ask !== latest.current) return;
-      onFound(choice);
+      onFound(choice, code);
     } catch (err) {
       if (ask !== latest.current) return;
       if (err instanceof ApiError && err.status === 404) setStatus({ kind: "missing", code });
@@ -78,7 +80,7 @@ export function ScanTab({ onFound, onAddYourself }: {
 
   return (
     <div className="space-y-3">
-      {status.kind === "scanning" && <CameraView onCode={(code) => void lookUp(code)} />}
+      {status.kind === "scanning" && <CameraView ignore={ignore} onCode={(code) => void lookUp(code)} />}
       {status.kind === "looking" && <Spinner label="Looking up the barcode" />}
       {status.kind === "missing" && (
         <div className="space-y-2">

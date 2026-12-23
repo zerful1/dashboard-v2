@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AddFoodSheet } from "../src/features/nutrition/AddFoodSheet";
@@ -189,6 +189,23 @@ describe("AddFoodSheet", () => {
     expect(screen.getByLabelText("Search foods")).toHaveValue("oa");
   });
 
+  it("tidies a brand slug for display, and stores the brand as it came", async () => {
+    const hit = { ...SEARCH.hits[0]!, brand: "aldi, ashfield-farm" };
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/food/search")) return { hits: [hit] } as never;
+      if (path.startsWith("/api/nutrition/recents")) return [] as never;
+      throw new Error(`unexpected ${path}`);
+    });
+    const addEntry = renderSheet();
+    await userEvent.type(await screen.findByLabelText("Search foods"), "oats");
+    await userEvent.click(await screen.findByText("Oat bar"));
+    expect(screen.getByText("Aldi")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(addEntry.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ food: expect.objectContaining({ brand: "aldi, ashfield-farm" }) }),
+    );
+  });
+
   // The search text was lost on Back from the amount step.
   it("keeps the search text when stepping back from the amount step", async () => {
     mockApi();
@@ -198,5 +215,203 @@ describe("AddFoodSheet", () => {
     await userEvent.click(await screen.findByText("Oat bar"));
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByLabelText("Search foods")).toHaveValue("oats");
+    // Not focused: the keyboard would cover the results being gone back to.
+    expect(screen.getByLabelText("Search foods")).not.toHaveFocus();
+  });
+});
+
+/** Moves the double-tap clock on without waiting for it. */
+function clock() {
+  const real = performance.now.bind(performance);
+  let ahead = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => real() + ahead);
+  return { pass: (ms: number) => (ahead += ms) };
+}
+const status = () => screen.getByText((_t, el) => el?.getAttribute("role") === "status" && el.tagName === "P");
+
+function renderClosable(addEntry: { mutate: ReturnType<typeof vi.fn>; isError?: boolean } = { mutate: vi.fn() }) {
+  const onClose = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const ui = (entry: typeof addEntry) => (
+    <QueryClientProvider client={client}>
+      <AddFoodSheet open onClose={onClose} date="2026-09-23" addEntry={entry as never} />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(ui(addEntry));
+  return { addEntry, onClose, fail: () => rerender(ui({ ...addEntry, isError: true })) };
+}
+
+describe("AddFoodSheet, after an add", () => {
+  const addOats = async () => {
+    await userEvent.click(await screen.findByText("Oats, rolled"));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  };
+
+  it("stays open on the tab it came from, says what was added, and closes with Done", async () => {
+    const time = clock();
+    mockApi();
+    const { onClose } = renderClosable();
+    expect(status()).toHaveTextContent("");
+    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    await addOats();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("tab", { name: "Recent" })).toHaveAttribute("aria-selected", "true");
+    expect(status()).toHaveTextContent("Added Oats, rolled");
+    expect(screen.getByRole("button", { name: "Done" })).toHaveFocus();
+    time.pass(400);
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // The Add button gives way to the list, so a double tap's second half would land on a food or on Done.
+  it("ignores taps for a moment after an add, then takes them", async () => {
+    const time = clock();
+    mockApi();
+    const { addEntry, onClose } = renderClosable();
+    await addOats();
+    fireEvent.click(screen.getByText("Oats, rolled"));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("button", { name: "Add" })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    time.pass(400);
+    await addOats();
+    expect(addEntry.mutate).toHaveBeenCalledTimes(2);
+  });
+
+  // A live region that doesn't change isn't read out.
+  it("empties the message while the next food is chosen, so the same food is announced again", async () => {
+    const time = clock();
+    mockApi();
+    renderClosable();
+    await addOats();
+    time.pass(400);
+    await userEvent.click(screen.getByText("Oats, rolled"));
+    expect(status()).toHaveTextContent("");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(status()).toHaveTextContent("Added Oats, rolled");
+  });
+
+  it("does not claim a food was added when the add failed", async () => {
+    mockApi();
+    const { fail } = renderClosable();
+    await addOats();
+    fail();
+    expect(status()).toHaveTextContent("");
+    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+  });
+
+  it("goes back to Search with the text kept and selected", async () => {
+    mockApi();
+    renderClosable();
+    await userEvent.click(await screen.findByRole("tab", { name: "Search" }));
+    await userEvent.type(screen.getByLabelText("Search foods"), "oats");
+    await userEvent.click(await screen.findByText("Oat bar"));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    const box = screen.getByLabelText<HTMLInputElement>("Search foods");
+    expect(box).toHaveValue("oats");
+    expect(box).toHaveFocus();
+    expect([box.selectionStart, box.selectionEnd]).toEqual([0, 4]);
+  });
+
+  // The first food ever logged puts one in Recent, which would have moved a search there.
+  it("stays on Search after the first food ever logged", async () => {
+    let logged = false;
+    mockApi(async () => (logged ? RECENT : []));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <AddFoodSheet open onClose={() => {}} date="2026-09-23" addEntry={{ mutate: vi.fn() } as never} />
+      </QueryClientProvider>,
+    );
+    await userEvent.type(await screen.findByLabelText("Search foods"), "oats");
+    await userEvent.click(await screen.findByText("Oat bar"));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    logged = true;
+    await act(async () => client.invalidateQueries({ queryKey: ["recents"] }));
+    expect(client.getQueryData(["recents", "u1"])).toEqual(RECENT);
+    // Judge only once React has rendered the new list.
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+    expect(screen.getByRole("tab", { name: "Search" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  // The closing sheet can still be tapped, after its reset has run.
+  it("opens clean after an add made while it was closing", async () => {
+    mockApi();
+    const addEntry = { mutate: vi.fn() };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = (open: boolean) => (
+      <QueryClientProvider client={client}>
+        <AddFoodSheet open={open} onClose={() => {}} date="2026-09-23" addEntry={addEntry as never} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(ui(true));
+    await userEvent.click(await screen.findByText("Oats, rolled"));
+    const add = screen.getByRole("button", { name: "Add" });
+    rerender(ui(false));
+    fireEvent.click(add);
+    expect(addEntry.mutate).toHaveBeenCalledTimes(1);
+    rerender(ui(true));
+    expect(await screen.findByRole("tab", { name: "Recent" })).toBeInTheDocument();
+    expect(status()).toHaveTextContent("");
+    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+  });
+
+  it("still closes with Escape and by the backdrop", async () => {
+    mockApi();
+    const { onClose } = renderClosable();
+    await addOats();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(document.querySelector(".fixed.inset-0")!);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("AddFoodSheet, finding a food", () => {
+  it("focuses the field when Search is picked, but not when the sheet opens on Recent", async () => {
+    mockApi();
+    renderSheet();
+    await screen.findByText("Oats, rolled");
+    expect(document.activeElement?.tagName).not.toBe("INPUT");
+    await userEvent.click(screen.getByRole("tab", { name: "Search" }));
+    expect(screen.getByLabelText("Search foods")).toHaveFocus();
+  });
+
+  const many = (n: number): RecentFood[] =>
+    Array.from({ length: n }, (_, i) => ({
+      entry: { ...RECENT[0]!.entry, id: `r${i}`, name: i === 0 ? "Greek yoghurt, plain" : `Food ${i}`, calories: 100 + i },
+      item: null,
+    }));
+
+  it("filters Recent by name once there are more than a handful", async () => {
+    mockApi(async () => many(7));
+    renderSheet();
+    const box = await screen.findByLabelText("Filter recent foods");
+    expect(screen.getByText("Food 3")).toBeInTheDocument();
+    expect(screen.getByText("103 kcal")).toBeInTheDocument();
+    await userEvent.type(box, "PLAIN greek");
+    expect(screen.getByText("Greek yoghurt, plain")).toBeInTheDocument();
+    expect(screen.queryByText("Food 3")).not.toBeInTheDocument();
+    await userEvent.type(box, "x");
+    expect(screen.getByText("No recent foods match.")).toBeInTheDocument();
+  });
+
+  it("keeps the filter on Back, and clears it after an add", async () => {
+    mockApi(async () => many(7));
+    renderSheet();
+    await userEvent.type(await screen.findByLabelText("Filter recent foods"), "greek");
+    await userEvent.click(screen.getByText("Greek yoghurt, plain"));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByLabelText("Filter recent foods")).toHaveValue("greek");
+    await userEvent.click(screen.getByText("Greek yoghurt, plain"));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByLabelText("Filter recent foods")).toHaveValue("");
+  });
+
+  it("shows no filter over a handful of foods", async () => {
+    mockApi(async () => many(6));
+    renderSheet();
+    await screen.findByText("Food 5");
+    expect(screen.queryByLabelText("Filter recent foods")).not.toBeInTheDocument();
   });
 });
