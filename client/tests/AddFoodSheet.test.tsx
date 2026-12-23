@@ -329,6 +329,8 @@ describe("AddFoodSheet, after an add", () => {
     logged = true;
     await act(async () => client.invalidateQueries({ queryKey: ["recents"] }));
     expect(client.getQueryData(["recents", "u1"])).toEqual(RECENT);
+    // Judge only once React has rendered the new list.
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
     expect(screen.getByRole("tab", { name: "Search" })).toHaveAttribute("aria-selected", "true");
   });
 

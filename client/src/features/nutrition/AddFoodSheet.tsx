@@ -55,7 +55,7 @@ export function AddFoodSheet({
   const [customBarcode, setCustomBarcode] = useState<string | null>(null);
   // Recent's filter, lifted for the same reason.
   const [recentQ, setRecentQ] = useState("");
-  // The food just added; null until the first add, "" once another is picked, so the same food twice is announced twice.
+  // The food last added. Its message goes while the next is chosen, so the same food twice is announced twice.
   const [added, setAdded] = useState<string | null>(null);
   // Bumped to move focus after a tab pick or an add. Not on Back, where the keyboard would cover the results.
   const [focusTick, setFocusTick] = useState(0);
@@ -94,7 +94,6 @@ export function AddFoodSheet({
   const choose = (next: Chosen) => {
     // Kept, or the first food ever logged would send a search back to Recent.
     setTab(shown);
-    setAdded((a) => (a === null ? null : ""));
     setChosen(next);
   };
 
