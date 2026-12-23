@@ -71,7 +71,11 @@ function renderPage(client = new QueryClient({ defaultOptions: { queries: { retr
 
 /** The day's figure, e.g. "762 kcal left". */
 async function findFigure(text: string) {
-  await waitFor(() => expect(screen.getByText(/^kcal (left|over|eaten)$/).parentElement).toHaveTextContent(text));
+  const [figure, ...unit] = text.split(" ");
+  await waitFor(() => {
+    expect(document.querySelector('[data-part="figure"]')).toHaveTextContent(new RegExp(`^${figure}$`));
+    expect(screen.getByText(unit.join(" "))).toBeInTheDocument();
+  });
 }
 const bar = (name: RegExp) => screen.getByRole("button", { name });
 
@@ -324,6 +328,20 @@ describe("NutritionPage, the last 7 days", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(asked(calls, "GET /api/nutrition/diary?date=2026-09-24")).toBe(false);
     expect(bar(/^Tuesday 22 September/)).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+// From 1024 px the add panel is part of the page, so there is nothing to open.
+describe("NutritionPage on a desktop", () => {
+  it("has the add panel open, with no Add food button and no sheet", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    mockApi({ diary: () => [e({})] });
+    renderPage();
+    expect(await screen.findByRole("tab", { name: "Search" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Copy day" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add food/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });
 

@@ -1,7 +1,13 @@
 /** An atlas's scale bar: lengths of `unit` by turns, white as far as `value`; past the target it turns to amber stripes. */
-export function ScaleBar({ value, target, unit, label }: { value: number; target: number; unit: number; label: string }) {
-  const max = Math.max(value, target);
-  const over = value > target;
+export function ScaleBar({ value, target, unit, label, over = value > target }: {
+  value: number;
+  target: number;
+  unit: number;
+  label: string;
+  /** False where more is no warning (protein): the bar is then full at the target. */
+  over?: boolean;
+}) {
+  const max = over ? Math.max(value, target) : target;
   const x = (v: number) => (v / max) * 1000;
   const lengths = Array.from({ length: Math.ceil(max / unit - 1e-9) }, (_, i) => [i * unit, Math.min((i + 1) * unit, max)] as const);
   return (

@@ -4,6 +4,7 @@ import { latestActiveTarget } from "@dashboard/shared";
 import type { ActivityLevel, GoalMode, NutritionTarget, Profile, Sex, TdeeHint } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
+import { SheetAction } from "@/components/ui/SheetAction";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { FormError } from "@/components/ui/FormError";
@@ -88,56 +89,80 @@ export function TargetsSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title="Targets">
-      <div className="max-h-[70vh] space-y-4 overflow-y-auto">
+      <div className="space-y-4">
         <HintCard hint={hint.data} />
 
-        <div className="flex gap-2">
+        <div role="group" aria-label="Goal" className="-mx-2.5 flex flex-wrap">
           {GOALS.map((g) => (
-            <Button key={g.id} variant={goal === g.id ? "selected" : "subtle"} onClick={() => setGoal(g.id)}>
+            <Button key={g.id} variant={goal === g.id ? "selected" : "subtle"} aria-pressed={goal === g.id} onClick={() => setGoal(g.id)}>
               {g.label}
             </Button>
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Calories (kcal)" htmlFor="t-kcal">
-            <Input id="t-kcal" inputMode="numeric" value={kcal} onChange={(e) => setKcal(e.target.value)} />
-          </Field>
-          <Field label="Protein (g)" htmlFor="t-protein">
-            <Input id="t-protein" inputMode="numeric" value={protein} onChange={(e) => setProtein(e.target.value)} />
-          </Field>
-          <Field label="Carbs (g)" htmlFor="t-carbs">
-            <Input id="t-carbs" inputMode="numeric" value={carbs} onChange={(e) => setCarbs(e.target.value)} />
-          </Field>
-          <Field label="Fat (g)" htmlFor="t-fat">
-            <Input id="t-fat" inputMode="numeric" value={fat} onChange={(e) => setFat(e.target.value)} />
-          </Field>
+        {mismatch && <p className="tnum text-caution">{mismatch}</p>}
+        <Amount id="t-kcal" label="Calories" unit="kcal" value={kcal} onChange={setKcal} big />
+        <div className="grid grid-cols-3 gap-4">
+          <Amount id="t-protein" label="Protein" unit="g" value={protein} onChange={setProtein} />
+          <Amount id="t-carbs" label="Carbs" unit="g" value={carbs} onChange={setCarbs} />
+          <Amount id="t-fat" label="Fat" unit="g" value={fat} onChange={setFat} />
         </div>
-        {mismatch && <p className="tnum text-xs text-caution">{mismatch}</p>}
-        <p className={cn("tnum text-xs", macrosOff ? "text-caution" : "text-muted")}>
+        <p className={cn("tnum", macrosOff ? "text-caution" : "text-muted")}>
           Macros add up to {fromMacros.toLocaleString()} kcal
         </p>
-        <Button
-          className="w-full"
-          disabled={!valid}
-          onClick={() => {
-            if (!valid) return;
-            addTarget.mutate({
-              effective_from: today,
-              goal_mode: goal,
-              calories: values.calories!,
-              protein_g: values.protein_g!,
-              fat_g: values.fat_g!,
-              carbs_g: values.carbs_g!,
-            });
-            onClose();
-          }}
-        >
-          Save targets
-        </Button>
+        <SheetAction>
+          <Button
+            disabled={!valid}
+            onClick={() => {
+              if (!valid) return;
+              addTarget.mutate({
+                effective_from: today,
+                goal_mode: goal,
+                calories: values.calories!,
+                protein_g: values.protein_g!,
+                fat_g: values.fat_g!,
+                carbs_g: values.carbs_g!,
+              });
+              onClose();
+            }}
+          >
+            Save targets
+          </Button>
+        </SheetAction>
 
         <BodyDetails />
       </div>
     </Sheet>
+  );
+}
+
+/** A number to write on, its unit beside it and in its spoken name. */
+function Amount({ id, label, unit, value, onChange, big = false }: {
+  id: string;
+  label: string;
+  unit: string;
+  value: string;
+  onChange: (v: string) => void;
+  big?: boolean;
+}) {
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="lbl block">
+        {label}
+      </label>
+      <div className="relative">
+        <Input
+          id={id}
+          aria-label={`${label} (${unit})`}
+          inputMode="numeric"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn("figure", big ? "h-[104px] pr-14 text-[112px] font-[250] tracking-[-0.045em]" : "h-14 pr-4 text-[40px] font-light")}
+        />
+        <span aria-hidden="true" className={cn("absolute right-0 text-muted", big ? "bottom-3 text-xl" : "bottom-2")}>
+          {unit}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -168,11 +193,10 @@ function HintCard({ hint }: { hint: TdeeHint | undefined }) {
       : `Add your body details below for an estimate, or log food for 14 days (${hint.days_logged} so far).`;
   }
   return (
-    <div className="border-b border-raised pb-4">
-      {headline && <p className="tnum text-sm font-semibold">{headline}</p>}
-      <p className="mt-1 text-xs text-muted">{detail}</p>
-      <p className="mt-2 text-[11px] text-muted">
-        Counts every day you logged anything as a full day. An estimate, not medical advice.
+    <div>
+      {headline && <p className="tnum font-semibold">{headline}</p>}
+      <p className="text-muted">
+        <span>{detail}</span> <span>Counts every day you logged anything as a full day. An estimate, not medical advice.</span>
       </p>
     </div>
   );
@@ -221,10 +245,15 @@ function BodyDetails() {
   };
 
   return (
-    <details className="border-t border-raised pt-3">
-      <summary className="cursor-pointer text-xs text-muted">Body details (for the estimate)</summary>
-      <div className="mt-3 space-y-3">
-        <div className="grid grid-cols-2 gap-3">
+    <details className="group">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-bold [&::-webkit-details-marker]:hidden">
+        Body details (for the estimate)
+        <svg aria-hidden="true" width="14" height="9" viewBox="0 0 14 9" fill="none" stroke="currentColor" strokeWidth="1.7" className="group-open:rotate-180">
+          <path d="M1 1l6 6 6-6" />
+        </svg>
+      </summary>
+      <div className="mt-3 space-y-4">
+        <div className="grid grid-cols-2 gap-4">
           <Field label="Height (cm)" htmlFor="b-height" error={heightError}>
             <Input id="b-height" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} />
           </Field>
@@ -232,9 +261,9 @@ function BodyDetails() {
             <Input id="b-year" inputMode="numeric" value={birthYear} onChange={(e) => setBirthYear(e.target.value)} />
           </Field>
         </div>
-        <div className="flex gap-2">
+        <div role="group" aria-label="Sex" className="-mx-2.5 flex">
           {(["male", "female"] as const).map((s) => (
-            <Button key={s} variant={sex === s ? "selected" : "subtle"} onClick={() => setSex(sex === s ? null : s)}>
+            <Button key={s} variant={sex === s ? "selected" : "subtle"} aria-pressed={sex === s} onClick={() => setSex(sex === s ? null : s)}>
               {s === "male" ? "Male" : "Female"}
             </Button>
           ))}
@@ -244,7 +273,7 @@ function BodyDetails() {
             id="b-activity"
             value={activity}
             onChange={(e) => setActivity(e.target.value as ActivityLevel)}
-            className="w-full rounded-xl border border-edge bg-surface px-3 py-2.5 text-sm text-text"
+            className="min-h-12 w-full border-b border-dim bg-bg font-medium text-text focus:border-accent"
           >
             <option value="">Choose…</option>
             {ACTIVITY.map((a) => (

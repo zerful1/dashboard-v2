@@ -1,7 +1,7 @@
 import { useId } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { stripDates, type StripDay, type WeekStrip as Strip } from "@dashboard/shared";
-import { rangeLabel, spokenDate, weekdayInitial } from "@/lib/dates";
+import { prettyDate, rangeLabel, spokenDate } from "@/lib/dates";
+import { FOCUS } from "@/lib/focus";
 import { cn } from "@/lib/cn";
 
 /** "2.3k" from 1,000 up, whole numbers below: the number under a bar. */
@@ -24,7 +24,7 @@ interface Props {
   /** The strip's last day. */
   end: string;
   today: string;
-  /** The day open below. */
+  /** The day open on the page. */
   open: string;
   /** Null until the days and targets have loaded: the strip claims nothing. */
   strip: Strip | null;
@@ -46,16 +46,17 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
   const pct = (n: number) => `${(n / scale) * 100}%`;
 
   return (
-    <section className="space-y-1.5">
+    <section>
       {failed ? (
-        <p className="py-6 text-center text-sm text-muted">Couldn't load the week.</p>
+        <p className="py-6 text-muted">Couldn't load the week.</p>
       ) : (
-        <div role="group" aria-labelledby={labelId} className="grid grid-cols-7 gap-1">
+        <div role="group" aria-labelledby={labelId} className="no-halo -mx-1.5 grid grid-cols-7">
           {dates.map((date, i) => {
             const d = strip?.days[i];
             const known = !!d && !(d.inProgress && todayUnknown);
             const logged = known && d!.kcal !== null;
             const selected = date === open;
+            const ink = selected ? "bg-accent" : "bg-muted";
             return (
               <button
                 key={date}
@@ -64,28 +65,37 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
                 aria-label={spoken(date, d, known)}
                 onClick={() => onOpen(date)}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl pt-1.5 pb-2",
+                  "relative h-[156px] min-w-0",
                   // A tint: the open day is the selected item in a set.
                   selected ? "bg-accent/10" : "hover:bg-accent/5",
+                  FOCUS,
                 )}
               >
-                <span aria-hidden="true" className={cn("text-[10px]", selected ? "text-text" : "text-muted")}>
-                  {weekdayInitial(date)}
-                </span>
-                <span aria-hidden="true" className="relative h-14 w-3.5">
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-11 h-24">
                   {logged && scale > 0 && (
                     <>
-                      {/* Data ink: white up to the target, amber stripes past it. */}
+                      {/* Data ink up to the target, amber stripes past it. */}
                       <span
                         data-part="fill"
-                        className="absolute inset-x-0 bottom-0 rounded-t-sm bg-accent"
+                        className={cn("absolute bottom-0 left-1/2 w-[18px] -translate-x-1/2", ink)}
                         style={{ height: pct(d!.over ? d!.target!.calories : d!.kcal!) }}
                       />
                       {d!.over && (
                         <span
                           data-part="over"
-                          className="bar-over absolute inset-x-0 rounded-t-sm"
+                          className="bar-over absolute left-1/2 w-[18px] -translate-x-1/2"
                           style={{ bottom: pct(d!.target!.calories), height: pct(d!.kcal! - d!.target!.calories) }}
+                        />
+                      )}
+                      {d!.target && (
+                        // A done mark over the bar, hollow when protein fell short.
+                        <span
+                          data-part="protein"
+                          className={cn(
+                            "absolute left-1/2 h-[7px] w-[7px] -translate-x-1/2 rounded-full",
+                            d!.proteinHit ? "bg-accent" : "border border-muted bg-bg",
+                          )}
+                          style={{ bottom: `calc(${pct(d!.kcal!)} + 6px)` }}
                         />
                       )}
                     </>
@@ -93,52 +103,61 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
                   {known && d!.target && scale > 0 && (
                     <span
                       data-part="target"
-                      className="absolute -inset-x-1 border-t border-dashed border-dim"
+                      className="absolute inset-x-0 border-t border-dashed border-muted"
                       style={{ bottom: pct(d!.target.calories) }}
                     />
                   )}
                 </span>
                 <span
                   aria-hidden="true"
-                  className={cn("tnum h-3.5 text-[10px] leading-3.5", known && d!.over ? "text-caution" : "text-muted")}
+                  className={cn(
+                    "figure absolute inset-x-0 bottom-6 h-[15px] text-[15px] font-normal tracking-normal",
+                    known && d!.over ? "text-caution" : "text-muted",
+                  )}
                 >
                   {known && (d!.kcal === null ? <span className="text-dim">—</span> : shortKcal(d!.kcal))}
                 </span>
-                <span aria-hidden="true" className="flex h-1.5 items-center">
-                  {logged && d!.target && (
-                    // A done mark: a small white circle, never a button.
-                    <span
-                      data-part="protein"
-                      className={cn("h-1.5 w-1.5 rounded-full", d!.proteinHit ? "bg-accent" : "border border-dim")}
-                    />
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute inset-x-0 bottom-1 text-[13px] whitespace-nowrap lg:max-xl:font-stretch-[75%]",
+                    selected ? "font-extrabold text-text font-stretch-[115%] lg:max-xl:font-stretch-[85%]" : "text-muted",
                   )}
+                >
+                  {date === today ? "Today" : prettyDate(date).replace(",", "").split(" ").slice(0, 2).join(" ")}
                 </span>
               </button>
             );
           })}
         </div>
       )}
-      <div className="flex items-center justify-between gap-2">
-        <p className="tnum text-xs text-muted">
-          <span id={labelId}>{label}</span>
-          {strip && !failed && strip.over !== null && <> · {strip.over === 0 ? "none over" : `${strip.over} over`}</>}
-          {strip && !failed && strip.avg !== null && <> · avg {strip.avg.toLocaleString("en-GB")}</>}
+      <div className="mt-1 flex items-center justify-between gap-2">
+        <p className="tnum flex flex-wrap gap-x-4 text-muted">
+          <span id={labelId}>{label}</span>{" "}
+          {strip && !failed && strip.over !== null && <span>{strip.over === 0 ? "none over" : `${strip.over} over`}</span>}{" "}
+          {strip && !failed && strip.avg !== null && <span>avg {strip.avg.toLocaleString("en-GB")}</span>}
         </p>
-        <div className="flex shrink-0 items-center">
-          <button type="button" aria-label="Previous week" onClick={onPrev} className="rounded-full p-1.5 text-muted hover:text-text">
-            <ChevronLeft size={16} />
-          </button>
-          <button
-            type="button"
-            aria-label="Next week"
-            onClick={onNext}
-            disabled={end >= today}
-            className="rounded-full p-1.5 text-muted hover:text-text disabled:opacity-30"
-          >
-            <ChevronRight size={16} />
-          </button>
+        <div className="-mr-3 flex shrink-0">
+          <Week label="Previous week" d="M9 1L1 9l8 8" onClick={onPrev} />
+          <Week label="Next week" d="M1 1l8 8-8 8" onClick={onNext} disabled={end >= today} />
         </div>
       </div>
     </section>
+  );
+}
+
+function Week({ label, d, onClick, disabled }: { label: string; d: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn("grid h-11 w-11 place-items-center text-muted hover:text-text disabled:opacity-30", FOCUS)}
+    >
+      <svg aria-hidden="true" width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="1.7">
+        <path d={d} />
+      </svg>
+    </button>
   );
 }
