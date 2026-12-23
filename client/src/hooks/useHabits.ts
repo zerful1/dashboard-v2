@@ -17,13 +17,13 @@ const monthKey = (userId: string | undefined, id: string, month: string, today: 
   ["habitMonth", userId ?? "anon", id, month, today] as const;
 
 /** One habit's month ('YYYY-MM'). Ticked through useHabits' setDone, which writes here too. */
-export function useHabitMonth(id: string, month: string, today: string) {
+export function useHabitMonth(id: string, month: string, today: string, enabled = true) {
   const { user } = useAuth();
   return useQuery({
     queryKey: monthKey(user?.id, id, month, today),
     queryFn: () => habitsApi.month(id, month, today),
-    enabled: !!user,
-    // The sheet renders its own failure.
+    enabled: !!user && enabled,
+    // The sheet renders its own failure, and a road shows the days it has.
     meta: { errorToast: false },
   });
 }

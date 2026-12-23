@@ -16,7 +16,7 @@ const ALLOWED: Record<string, string> = {
   "features/gym/DayPickerSheet.tsx": "the chosen training day's stop: where you are on the split's road",
   "features/gym/SplitEditorSheet.tsx": "the week's training days, against hollow rest days: small marks",
   "features/gym/TrainingGrid.tsx": "trained days on History's grid: small done marks",
-  "features/habits/HabitRow.tsx": "habit ticks on the week strip",
+  "features/habits/HabitRow.tsx": "the road between done days: a done mark",
   "features/habits/HabitMonthSheet.tsx": "habit ticks on the month view",
   "layout/Trail.tsx": "the current page's dot on the trail: identity chrome",
   "layout/TrailHeader.tsx": "the current place's dot in the header: identity chrome",

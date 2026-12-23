@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { toLocalISO, type Exercise, type HabitSummary } from "@dashboard/shared";
+import { shiftISO, toLocalISO, type Exercise, type HabitSummary } from "@dashboard/shared";
 import { ExerciseRow } from "../src/features/gym/ExerciseRow";
 import { HabitRow } from "../src/features/habits/HabitRow";
 import { WeekLine } from "../src/features/home/WeekLine";
@@ -33,11 +33,19 @@ describe("unticked done marks", () => {
     expect(container.querySelector('[data-part="mark"]')).toHaveClass("border-dim");
   });
 
-  it("rings an unticked day on the habit strip in dim, with its letter in grey", () => {
+  it("rings an unticked day on the habit road in muted, and today's in white", () => {
     const { container } = render(
-      <div role="list"><HabitRow habit={habit} days={[today]} today={today} locked={false} onToggle={() => {}} onOpen={() => {}} /></div>,
+      <div role="list">
+        <HabitRow habit={habit} days={[shiftISO(today, -1), today]} today={today} locked={false} onToggle={() => {}} onOpen={() => {}} />
+      </div>,
     );
-    expect(container.querySelector('[data-part="mark"]')).toHaveClass("border-dim", "text-muted");
+    const [before, now] = container.querySelectorAll('[data-part="mark"]');
+    expect(before).toHaveClass("border-muted");
+    expect(before).not.toHaveClass("border-dim", "bg-accent");
+    expect(now).toHaveClass("border-accent");
+    expect(now).not.toHaveClass("bg-accent");
+    // A faint tick in the ring looked half done.
+    expect(container.querySelector('[data-part="mark"] svg')).toBeNull();
   });
 
   // A planned day not yet logged is an empty ring; a rest day is a dash with no ring to read as missed.
