@@ -77,7 +77,7 @@ export async function putBackSet(
        ON CONFLICT (session_id, exercise_name, set_number) DO NOTHING
        RETURNING ${COLS}`,
       [
-        userId, sessionId, s.exerciseName, s.setNumber, s.isBodyweight ? 0 : s.weightKg, s.reps,
+        userId, sessionId, s.exerciseName, s.setNumber, s.weightKg, s.reps,
         s.repsLeft ?? null, s.repsRight ?? null, s.isBodyweight,
       ],
     );
