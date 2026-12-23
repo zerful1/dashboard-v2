@@ -1,8 +1,10 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CardioEntry } from "@dashboard/shared";
+import type { CardioEntry, WorkoutSession } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi, type CardioInput } from "@/api/gym";
+import { offerUndo } from "@/lib/undoToast";
 import { invalidateSessionReaders } from "./invalidate";
+import { workoutDayKey } from "./useWorkoutDay";
 
 /** One session's cardio, shared by the Gym page and Home. */
 export function cardioQueryOptions(userId: string, sessionId: string | null) {
@@ -41,6 +43,12 @@ export function useCardio(sessionId: string | null, date: string, dayType: numbe
     onSettled: invalidate,
   });
 
+  const undoDelete = useMutation({
+    mutationFn: ({ session, entry }: { session: WorkoutSession; entry: CardioEntry }) =>
+      gymApi.undoDeleteCardio(session, entry),
+    onSettled: invalidate,
+  });
+
   const deleteCardio = useMutation({
     mutationFn: gymApi.deleteCardio,
     onMutate: async (id: string) => {
@@ -50,7 +58,13 @@ export function useCardio(sessionId: string | null, date: string, dayType: numbe
         key,
         previous.filter((e) => e.id !== id),
       );
-      return { previous };
+      // Read now: the last entry takes its session with it, and the refetch after forgets its name.
+      const session = qc.getQueryData<{ session: WorkoutSession | null }>(workoutDayKey(userId, dayType, date))?.session;
+      return { previous, session };
+    },
+    onSuccess: (_d, id, { previous, session }) => {
+      const entry = previous.find((e) => e.id === id);
+      if (entry && session) offerUndo(entry.exercise, () => undoDelete.mutate({ session, entry }));
     },
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous);

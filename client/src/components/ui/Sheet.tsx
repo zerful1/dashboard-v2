@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { useOpenSheet } from "@/lib/openSheets";
 import { TRANSITIONS, useMotionSafe, springOrNone } from "@/lib/motion";
 
 interface Props {
@@ -16,6 +17,8 @@ const FOCUSABLE =
 
 export function Sheet({ open, onClose, title, children }: Props) {
   const safe = useMotionSafe();
+  // So Back closes it (layout/useBackClosesSheet.ts).
+  useOpenSheet(open, onClose);
   const panel = useRef<HTMLDivElement>(null);
 
   // aria-modal: focus moves to the sheet on open and back on close; the opener is read in render.
@@ -53,6 +56,8 @@ export function Sheet({ open, onClose, title, children }: Props) {
       const first = stops[0];
       const last = stops[stops.length - 1];
       const at = document.activeElement;
+      // A toast over the sheet (Alt+T) keeps its focus, or the keyboard could never reach its Undo.
+      if (at?.closest("[data-sonner-toaster]")) return;
       if (!first || !last) {
         // Nothing to move to: stay on the sheet rather than fall behind it.
         e.preventDefault();

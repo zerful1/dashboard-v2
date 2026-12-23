@@ -73,10 +73,8 @@ function WeighInForm({ target, onClose, entries, today, save, remove }: Props & 
       <Field label="Weight (kg)" htmlFor="weigh-in-kg">
         <Input
           id="weigh-in-kg"
-          type="number"
+          // Text, as on Home: a number field hands over "" for "80,4", so the comma could never be read.
           inputMode="decimal"
-          step="0.1"
-          min="0"
           placeholder={latest ? latest.weight_kg.toFixed(1) : "82.4"}
           value={kg}
           onChange={(e) => setKg(e.target.value)}

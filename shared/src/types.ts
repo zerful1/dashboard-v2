@@ -104,6 +104,8 @@ export interface CardioEntry {
   speed: number | null;
   incline: number | null;
   calories_burned: number | null;
+  /** When it was logged, for Undo; null on old entries, absent from the session detail. */
+  created_at?: string | null;
 }
 
 // Habits
@@ -270,6 +272,10 @@ export interface DiaryEntryInput extends LabelTotals {
   protein_g: number;
   fat_g: number;
   carbs_g: number;
+  /** Set only by Undo: when it was first logged. Otherwise the server says now. */
+  logged_at?: string;
+  /** Set only by Undo: the id it had, so restoring an older download doesn't add it a second time. */
+  id?: string;
   /** Link to a food already in the caller's library... */
   food_item_id?: string;
   /** ...or store this one there first. */

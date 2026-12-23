@@ -2,10 +2,10 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { isoDate } from "../validation";
+import { isoDate, isoInstant, sessionSnapshot } from "../validation";
 import { getSplit } from "../repositories/split";
 import { getOrCreateSession } from "../repositories/sessions";
-import { listCardio, addCardio, updateCardio, deleteCardio } from "../repositories/cardio";
+import { listCardio, addCardio, updateCardio, deleteCardio, putBackCardio } from "../repositories/cardio";
 import { NotFound } from "../errors";
 
 export const cardioRouter = Router();
@@ -47,6 +47,18 @@ cardioRouter.post("/", validate({ body: createBody }), async (req, res, next) =>
     const split = await getSplit(req.userId);
     const session = await getOrCreateSession(req.userId, b.date, b.day_type, split);
     res.status(201).json(await addCardio(req.userId, session.id, b));
+  } catch (err) {
+    next(err);
+  }
+});
+
+const undoBody = fields.extend({ session: sessionSnapshot, id: z.string().uuid(), created_at: isoInstant.nullable() });
+
+/** Undo: the session goes back under its own name, where POST / would name it from today's split. */
+cardioRouter.post("/undo-delete", validate({ body: undoBody }), async (req, res, next) => {
+  try {
+    const { session, ...entry } = req.body as z.infer<typeof undoBody>;
+    res.status(201).json(await putBackCardio(req.userId, session, entry));
   } catch (err) {
     next(err);
   }

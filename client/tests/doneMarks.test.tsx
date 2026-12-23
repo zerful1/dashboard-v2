@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { toLocalISO, type Exercise, type HabitSummary } from "@dashboard/shared";
 import { ExerciseRow } from "../src/features/gym/ExerciseRow";
 import { HabitRow } from "../src/features/habits/HabitRow";
@@ -45,18 +46,20 @@ describe("unticked done marks", () => {
     expect(container.querySelector('[data-part="mark"]')).toHaveClass("border-dim");
   });
 
-  it("rings an unticked habit on Home in dim, with a grey tick inside", async () => {
+  it("rings an unticked habit on Home in dim, and leaves it empty", async () => {
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
       if (path.startsWith("/api/habits")) return [habit] as never;
       throw new Error(`unexpected ${path}`);
     });
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <TodayHabitsCard />
+        <MemoryRouter><TodayHabitsCard /></MemoryRouter>
       </QueryClientProvider>,
     );
     const button = await screen.findByRole("button", { name: "Mark Skincare done" });
-    expect(button.querySelector('[data-part="mark"]')).toHaveClass("border-dim", "text-muted");
+    expect(button.querySelector('[data-part="mark"]')).toHaveClass("border-dim");
+    // A faint tick in the ring looked half done.
+    expect(button.querySelector("svg")).toBeNull();
   });
 
   it("rings an unweighed day in dim, on Weight's weeks", () => {

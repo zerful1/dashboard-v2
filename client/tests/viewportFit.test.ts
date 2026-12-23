@@ -26,6 +26,11 @@ describe("the page fits the phone's width", () => {
     expect(block).toMatch(/\[data-sonner-toast\]\s*\{[^}]*width:\s*100%/);
   });
 
+  // An Undo toast stays up for 8 s, so at the bottom it would sit on the tabs.
+  it("shows toasts at the top, clear of the bottom tabs", () => {
+    expect(readFileSync(clientPath("src/App.tsx"), "utf8")).toMatch(/<Toaster[^>]*position="top-center"/);
+  });
+
   // A double tap zoomed the page on iOS and a zoomed page pans; so on every element.
   it("stops a double tap from zooming the page, wherever it lands", () => {
     expect(CSS).toMatch(/:where\(\*\)\s*\{[^}]*touch-action:\s*manipulation/);

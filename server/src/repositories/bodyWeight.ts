@@ -35,6 +35,21 @@ export async function upsertWeight(
   return rows[0]!;
 }
 
+/** Undoes a delete; null when the day has a new weigh-in, which must not be overwritten. */
+export async function putBackWeight(
+  userId: string,
+  input: WeightInput & { created_at: string },
+): Promise<BodyWeightEntry | null> {
+  const { rows } = await pool.query<BodyWeightEntry>(
+    `INSERT INTO ${T.bodyWeight} (user_id, date, weight_kg, notes, created_at)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (user_id, date) DO NOTHING
+     RETURNING ${COLS}`,
+    [userId, input.date, input.weight_kg, input.notes ?? null, input.created_at],
+  );
+  return rows[0] ?? null;
+}
+
 /** Scoped by user, so a foreign id deletes nothing and reports false (the route answers 404). */
 export async function deleteWeight(userId: string, id: string): Promise<boolean> {
   const res = await pool.query(

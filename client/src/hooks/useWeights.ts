@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { weightApi, type WeightInput } from "@/api/weight";
+import { offerUndo } from "@/lib/undoToast";
 import { invalidateInsightsReaders } from "./invalidate";
 import type { BodyWeightEntry } from "@dashboard/shared";
 
@@ -17,6 +18,13 @@ export function useWeights() {
     queryFn: weightApi.list,
     enabled: !!user,
   });
+
+  const refetchReaders = () => {
+    void qc.invalidateQueries({ queryKey: key });
+    invalidateInsightsReaders(qc);
+    // A weigh-in moves the adaptive TDEE estimate.
+    void qc.invalidateQueries({ queryKey: ["tdeeHint"] });
+  };
 
   const saveWeight = useMutation({
     mutationFn: weightApi.save,
@@ -47,13 +55,11 @@ export function useWeights() {
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous);
     },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: key });
-      invalidateInsightsReaders(qc);
-      // A weigh-in moves the adaptive TDEE estimate.
-      void qc.invalidateQueries({ queryKey: ["tdeeHint"] });
-    },
+    onSettled: refetchReaders,
   });
+
+  // Not optimistic: the server may refuse, since the day may have a new weigh-in by now.
+  const undoDelete = useMutation({ mutationFn: weightApi.undoRemove, onSettled: refetchReaders });
 
   const deleteWeight = useMutation({
     mutationFn: weightApi.remove,
@@ -66,15 +72,14 @@ export function useWeights() {
       );
       return { previous };
     },
+    onSuccess: (_d, id, ctx) => {
+      const gone = ctx.previous.find((e) => e.id === id);
+      if (gone) offerUndo("Weigh-in", () => undoDelete.mutate(gone));
+    },
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous);
     },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: key });
-      invalidateInsightsReaders(qc);
-      // A weigh-in moves the adaptive TDEE estimate.
-      void qc.invalidateQueries({ queryKey: ["tdeeHint"] });
-    },
+    onSettled: refetchReaders,
   });
 
   return {

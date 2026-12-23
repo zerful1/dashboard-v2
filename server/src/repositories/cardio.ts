@@ -1,11 +1,11 @@
-import { pool } from "../db/pool";
+import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
 import type { CardioEntry } from "@dashboard/shared";
-import { deleteFromSession } from "./sessions";
+import { deleteFromSession, putBackSession, type SessionSnapshot } from "./sessions";
 
 const COLS = `id, user_id, session_id, exercise,
               distance_miles::float8 AS distance_miles, duration_minutes,
-              speed::float8 AS speed, incline::float8 AS incline, calories_burned`;
+              speed::float8 AS speed, incline::float8 AS incline, calories_burned, created_at`;
 
 export interface CardioFields {
   exercise: string;
@@ -46,6 +46,27 @@ export async function addCardio(
     ],
   );
   return rows[0]!;
+}
+
+/** Undoes a delete under its old id, or a restore would add it again; created_at orders the list (null on old entries). */
+export async function putBackCardio(
+  userId: string,
+  session: SessionSnapshot,
+  f: CardioFields & { id: string; created_at: string | null },
+): Promise<CardioEntry> {
+  return withTransaction(async (client) => {
+    const sessionId = await putBackSession(client, userId, session);
+    const { rows } = await client.query<CardioEntry>(
+      `INSERT INTO ${T.cardioEntries}
+         (user_id, session_id, exercise, distance_miles, duration_minutes, speed, incline, calories_burned, created_at, id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING ${COLS}`,
+      [
+        userId, sessionId, f.exercise, f.distance_miles, f.duration_minutes, f.speed, f.incline, f.calories_burned,
+        f.created_at, f.id,
+      ],
+    );
+    return rows[0]!;
+  });
 }
 
 /** Every field is replaced; null when nothing matched, so the route answers 404 for missing or foreign. */

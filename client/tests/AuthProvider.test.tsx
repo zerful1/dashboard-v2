@@ -2,9 +2,11 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { toast } from "sonner";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
+import { offerUndo } from "../src/lib/undoToast";
 
 function Probe() {
   const { user, loading, sessionError, login, logout, refreshAuth } = useAuth();
@@ -84,6 +86,26 @@ describe("AuthProvider", () => {
     await act(async () => { screen.getByText("logout").click(); });
     await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("out"));
   });
+
+  // Undo writes into whichever account is signed in when it is tapped.
+  it.each([["signing out", "logout"], ["signing in", "login"], ["a session that ended elsewhere", "refresh"]])(
+    "takes away a waiting Undo on %s",
+    async (_what, button) => {
+      let ended = false;
+      vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+        if (path === "/api/auth/me" && ended) throw new ApiError(401, "Not authenticated");
+        return { id: "1", email: "a@b.com" } as never;
+      });
+      const dismiss = vi.spyOn(toast, "dismiss");
+      renderAuth();
+      await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("in:a@b.com"));
+      offerUndo("Weigh-in", () => {});
+      expect(dismiss).not.toHaveBeenCalled();
+      ended = button === "refresh";
+      await act(async () => { screen.getByText(button).click(); });
+      await waitFor(() => expect(dismiss).toHaveBeenCalledTimes(1));
+    },
+  );
 
   it("throws if useAuth is used outside the provider", () => {
     // Silence React's error boundary logging for this expected throw.

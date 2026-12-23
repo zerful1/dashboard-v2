@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import { isUnsaved, useHabits } from "@/hooks/useHabits";
 import { Card } from "@/components/ui/Card";
@@ -27,7 +28,10 @@ export function TodayHabitsCard() {
 
   return (
     <Card className="space-y-3">
-      <div className="lbl">Today&apos;s habits</div>
+      {/* mb-0: its bottom padding is the gap to the list, so the whole gap is tappable. */}
+      <Link to="/habits" className="lbl -mt-3 mb-0 block py-3">
+        Today&apos;s habits
+      </Link>
       <ul className="space-y-2">
         {habits.map((h) => {
           const done = h.recent.includes(today);
@@ -51,10 +55,11 @@ export function TodayHabitsCard() {
                   data-part="mark"
                   className={cn(
                     "flex h-5 w-5 items-center justify-center rounded-full",
-                    done ? "bg-accent text-bg" : "border-[1.5px] border-dim text-muted",
+                    done ? "bg-accent text-bg" : "border-[1.5px] border-dim",
                   )}
                 >
-                  <Check size={12} strokeWidth={3} aria-hidden />
+                  {/* Empty until done: a faint tick read as half done. */}
+                  {done && <Check size={12} strokeWidth={3} aria-hidden />}
                 </span>
               </button>
             </li>

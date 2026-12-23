@@ -69,6 +69,22 @@ describe("Sheet focus", () => {
     expect(screen.getByText("behind")).not.toHaveFocus();
   });
 
+  it("leaves Tab alone in a toast over the sheet, so its Undo can be reached", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Harness />
+        <ol data-sonner-toaster tabIndex={-1}>
+          <li><button>Undo</button></li>
+        </ol>
+      </>,
+    );
+    await user.click(screen.getByText("open"));
+    screen.getByRole("list").focus();
+    await user.tab();
+    expect(screen.getByText("Undo")).toHaveFocus();
+  });
+
   it("holds focus on a sheet with nothing to tab to", async () => {
     const user = userEvent.setup();
     render(

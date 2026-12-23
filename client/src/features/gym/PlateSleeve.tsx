@@ -7,9 +7,8 @@ export interface PlateSleeveProps {
   outer?: number[];
 }
 
-/** A 25 kg plate is 100px tall; a 1.25 kg plate is held at a floor, so its label fits. */
-const PX_PER_KG = 4;
-const MIN_PLATE_PX = 24;
+/** Each size's own height: to scale, the three lightest were all too short for a label and came out alike. */
+const PLATE_PX: Record<number, number> = { 1.25: 28, 2.5: 40, 5: 52, 10: 64, 15: 76, 20: 88, 25: 100 };
 
 /** "15 kg", "10 kg and 2.5 kg", "25 kg, 20 kg and 10 kg". */
 function kgList(kgs: number[]): string {
@@ -42,7 +41,7 @@ export function PlateSleeve({ inner, outer = [] }: PlateSleeveProps) {
           key={i}
           aria-hidden="true"
           data-moves={String(moves)}
-          style={{ height: `${Math.max(MIN_PLATE_PX, kg * PX_PER_KG)}px` }}
+          style={{ height: PLATE_PX[kg] }}
           className={cn(
             "flex w-7 items-center justify-center border text-label text-muted tabular-nums",
             moves ? "border-dashed border-muted" : "border-text",

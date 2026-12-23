@@ -1,11 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { mutationOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { nutritionApi } from "@/api/nutrition";
 import { invalidateNutritionReaders } from "@/hooks/invalidate";
+import { offerUndo } from "@/lib/undoToast";
 import type { DiaryEntryInput, FoodLogEntry } from "@dashboard/shared";
 
 /** User id AND date in the key: see weightKey on why identity is structural. */
 export const diaryKey = (userId: string, date: string) => ["diary", userId, date] as const;
+
+/** A logged entry as the write that puts it back: its own id, time and nutrients, not looked up again. */
+function asInput({ user_id: _user, food_item_id, ...entry }: FoodLogEntry): DiaryEntryInput {
+  return { ...entry, ...(food_item_id && { food_item_id }) };
+}
 
 export function useDiary(
   date: string,
@@ -24,7 +30,7 @@ export function useDiary(
     meta: { errorToast },
   });
 
-  const addEntry = useMutation({
+  const add = mutationOptions({
     mutationFn: nutritionApi.addEntry,
     onMutate: async (input: DiaryEntryInput) => {
       // Keyed on the entry's own date, which is the page's date in practice.
@@ -35,7 +41,7 @@ export function useDiary(
         id: `optimistic-${Date.now()}`,
         user_id: userId,
         date: input.date,
-        logged_at: new Date().toISOString(),
+        logged_at: input.logged_at ?? new Date().toISOString(),
         food_item_id: input.food_item_id ?? null,
         name: input.name,
         quantity: input.quantity,
@@ -49,7 +55,11 @@ export function useDiary(
         sat_fat_g: input.sat_fat_g,
         salt_g: input.salt_g,
       };
-      qc.setQueryData<FoodLogEntry[]>(k, [...(previous ?? []), optimistic]);
+      // By time, as the server lists them: an undone delete goes back in its place.
+      qc.setQueryData<FoodLogEntry[]>(
+        k,
+        [...(previous ?? []), optimistic].sort((a, b) => Date.parse(a.logged_at) - Date.parse(b.logged_at)),
+      );
       return { k, previous };
     },
     // Roll back only. The MutationCache in lib/queryClient.ts owns the message.
@@ -58,6 +68,9 @@ export function useDiary(
     },
     onSettled: () => invalidateNutritionReaders(qc),
   });
+  const addEntry = useMutation(add);
+  // The same write on its own mutation, so a failed Undo never shows as Add food's failure.
+  const undoDelete = useMutation(add);
 
   const rescaleEntry = useMutation({
     mutationFn: ({ id, quantity }: { id: string; quantity: number }) => nutritionApi.rescaleEntry(id, quantity),
@@ -97,6 +110,10 @@ export function useDiary(
       const previous = qc.getQueryData<FoodLogEntry[]>(day);
       qc.setQueryData<FoodLogEntry[]>(day, (previous ?? []).filter((e) => e.id !== id));
       return { day, previous };
+    },
+    onSuccess: (_d, id, { previous }) => {
+      const gone = previous?.find((e) => e.id === id);
+      if (gone) offerUndo(gone.name, () => undoDelete.mutate(asInput(gone)));
     },
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(ctx.day, ctx.previous);

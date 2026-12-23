@@ -44,7 +44,7 @@ describe("WeighInSheet, opened by Log", () => {
   it("suggests the latest weigh-in as the placeholder, by date", () => {
     // Out of order on purpose: the newest by date is 79.6, whatever the array's order.
     renderSheet(LOG, [entry("2026-08-15", 79.6), entry("2026-08-10", 80.1), entry("2026-08-12", 80.0)].reverse());
-    expect(kg()).toHaveValue(null);
+    expect(kg()).toHaveValue("");
     expect(kg()).toHaveAttribute("placeholder", "79.6");
   });
 
@@ -69,7 +69,7 @@ describe("WeighInSheet, opened by Log", () => {
 
   it("fills in a date that already has a weigh-in, says Update, and offers Delete", () => {
     renderSheet(LOG, [entry(TODAY, 82.4, { notes: "after a run" })]);
-    expect(kg()).toHaveValue(82.4);
+    expect(kg()).toHaveValue("82.4");
     expect(screen.getByLabelText("Notes")).toHaveValue("after a run");
     expect(screen.getByRole("button", { name: "Update" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
@@ -78,9 +78,9 @@ describe("WeighInSheet, opened by Log", () => {
   it("reloads the fields when the date changes", async () => {
     renderSheet(LOG, [entry(TODAY, 82.4), entry("2026-08-10", 83.1)]);
     pickDate("2026-08-10");
-    await waitFor(() => expect(kg()).toHaveValue(83.1));
+    await waitFor(() => expect(kg()).toHaveValue("83.1"));
     pickDate("2026-08-01");
-    await waitFor(() => expect(kg()).toHaveValue(null));
+    await waitFor(() => expect(kg()).toHaveValue(""));
     expect(screen.getByRole("button", { name: "Log" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
@@ -90,7 +90,7 @@ describe("WeighInSheet, opened by Log", () => {
     await userEvent.clear(kg());
     await userEvent.type(kg(), "81.9");
     rerender([entry(TODAY, 82.5)]);
-    expect(kg()).toHaveValue(81.9);
+    expect(kg()).toHaveValue("81.9");
   });
 
   it("refuses a weight it cannot save", async () => {
@@ -99,6 +99,22 @@ describe("WeighInSheet, opened by Log", () => {
     await userEvent.type(kg(), "0");
     expect(screen.getByRole("button", { name: "Log" })).toBeDisabled();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  // parseFloat read "80,4" as 80, and the number field handed over "" for it.
+  it("reads a comma as the decimal point", async () => {
+    const { save } = renderSheet(LOG);
+    await userEvent.type(kg(), "80,4");
+    await userEvent.click(screen.getByRole("button", { name: "Log" }));
+    expect(save).toHaveBeenCalledWith({ date: TODAY, weight_kg: 80.4, notes: null });
+  });
+
+  it("refuses a weight with letters after it rather than cutting them off", async () => {
+    renderSheet(LOG);
+    await userEvent.type(kg(), "80.4");
+    expect(screen.getByRole("button", { name: "Log" })).toBeEnabled();
+    await userEvent.type(kg(), "kg");
+    expect(screen.getByRole("button", { name: "Log" })).toBeDisabled();
   });
 
   // A minute after midnight the clock says the 18th while the page's useToday still says the 17th.
@@ -127,17 +143,17 @@ describe("WeighInSheet, opened by Log", () => {
 describe("WeighInSheet, after a failed save", () => {
   it("gives back the weight and notes that failed", () => {
     renderSheet(LOG, [entry(TODAY, 82.4)], { date: TODAY, weight_kg: 81.9, notes: "after a run" });
-    expect(kg()).toHaveValue(81.9);
+    expect(kg()).toHaveValue("81.9");
     expect(screen.getByLabelText("Notes")).toHaveValue("after a run");
   });
 
   it("only on the date that failed", async () => {
     renderSheet(LOG, [entry(TODAY, 82.4), entry("2026-08-10", 83.1)], { date: "2026-08-10", weight_kg: 82.7 });
-    expect(kg()).toHaveValue(82.4);
+    expect(kg()).toHaveValue("82.4");
     pickDate("2026-08-10");
-    await waitFor(() => expect(kg()).toHaveValue(82.7));
+    await waitFor(() => expect(kg()).toHaveValue("82.7"));
     pickDate(TODAY);
-    await waitFor(() => expect(kg()).toHaveValue(82.4));
+    await waitFor(() => expect(kg()).toHaveValue("82.4"));
   });
 });
 

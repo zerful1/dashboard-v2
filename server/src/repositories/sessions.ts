@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
 import { getDayName } from "@dashboard/shared";
@@ -64,6 +65,27 @@ export async function getOrCreateSession(
     [userId, date, dayType, getDayName(split, dayType)],
   );
   return rows[0]!;
+}
+
+/** A deleted entry's session as it was, for Undo. */
+export interface SessionSnapshot {
+  date: string;
+  day_type: number;
+  day_name: string;
+  created_at: string;
+}
+
+/** The session an undone delete goes back into; if it went with its last entry, back under its OLD day_name. */
+export async function putBackSession(client: PoolClient, userId: string, s: SessionSnapshot): Promise<string> {
+  const { rows } = await client.query<{ id: string }>(
+    `INSERT INTO ${T.workoutSessions} (user_id, date, day_type, day_name, created_at)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (user_id, date, day_type)
+       DO UPDATE SET day_type = ${T.workoutSessions}.day_type
+     RETURNING id`,
+    [userId, s.date, s.day_type, s.day_name, s.created_at],
+  );
+  return rows[0]!.id;
 }
 
 export interface SessionListOptions {

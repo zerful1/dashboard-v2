@@ -9,7 +9,8 @@ import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+// Callable too: a delete offers Undo through toast() itself.
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }),
 }));
@@ -142,7 +143,7 @@ describe("Weight page", () => {
     await waitFor(() => expect(qc.getQueryState(["goals", "u1"])?.fetchStatus).toBe("fetching"));
     await act(async () => {}); // let the page re-render on that state
     expect(screen.queryByRole("status", { name: "Loading your weight history" })).toBeNull();
-    expect(screen.getByLabelText("Weight (kg)")).toHaveValue(79.6);
+    expect(screen.getByLabelText("Weight (kg)")).toHaveValue("79.6");
 
     await act(async () => release([GOAL]));
     expect(await screen.findByText(/^Goal 78 kg ·/)).toBeInTheDocument();
@@ -207,7 +208,7 @@ describe("Weight page", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     await userEvent.click(screen.getByRole("button", { name: "Log" }));
-    expect(screen.getByLabelText("Weight (kg)")).toHaveValue(79.6);
+    expect(screen.getByLabelText("Weight (kg)")).toHaveValue("79.6");
     expect(screen.getByLabelText("Notes")).toHaveValue("after a run");
   });
 

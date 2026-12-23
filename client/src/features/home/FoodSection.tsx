@@ -35,14 +35,14 @@ export function FoodSection({ food, prominent = false, onAdd }: { food: HomeFood
   return (
     <Card className={prominent ? "py-5" : undefined}>
       <div className="flex items-end justify-between gap-3">
-        <div>
+        <Link to="/nutrition" className="min-w-0 flex-1">
           <div className="lbl">Food</div>
           {/* Amber only past the target: the signal colour's one job. */}
           <div className={cn("figure mt-1", prominent ? "text-5xl" : "text-3xl", over && "text-caution")}>
             {figure.toLocaleString()}
             <span className="ml-1 text-sm font-normal tracking-normal text-muted">{unit}</span>
           </div>
-        </div>
+        </Link>
         {!prominent && (
           <Button variant="ghost" onClick={onAdd}>
             Add food

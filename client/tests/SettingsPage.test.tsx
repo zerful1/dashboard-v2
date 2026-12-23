@@ -42,7 +42,7 @@ const PROFILE = {
 const SUMMARY = { since: "2026-06-24", weighIns: 108, sessions: 71, foodDays: 112, habits: 2 };
 
 /** Serves the page, and captures the DELETE and PATCH it sends. Mocked by PATH, longest first. */
-function mockWithDelete(summary: unknown = SUMMARY) {
+function mockWithDelete(summary: unknown = SUMMARY, profile = PROFILE) {
   const calls: { path: string; init?: RequestInit }[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
     if (path === "/api/auth/me") return { id: "1", email: "a@b.com" } as never;
@@ -51,11 +51,15 @@ function mockWithDelete(summary: unknown = SUMMARY) {
     if (path.startsWith("/api/nutrition/targets")) return [] as never;
     if (path.startsWith("/api/goals")) return [] as never;
     if (path.startsWith("/api/habits")) return [] as never;
+    if (path === "/api/auth/change-password") {
+      calls.push({ path, init });
+      return undefined as never;
+    }
     if (path === "/api/profile" && init?.method === "PATCH") {
       calls.push({ path, init });
-      return { ...PROFILE, ...JSON.parse(String(init.body)) } as never;
+      return { ...profile, ...JSON.parse(String(init.body)) } as never;
     }
-    if (path === "/api/profile" && (init?.method ?? "GET") === "GET") return PROFILE as never;
+    if (path === "/api/profile" && (init?.method ?? "GET") === "GET") return profile as never;
     if (path === "/api/profile" && init?.method === "DELETE") {
       calls.push({ path, init });
       // Never resolves: onSuccess would assign window.location, which jsdom cannot do.
@@ -66,11 +70,23 @@ function mockWithDelete(summary: unknown = SUMMARY) {
   return calls;
 }
 
+/** Makes the browser report `zone` as its own; a formatter given a zone is untouched. */
+function deviceZone(zone: string) {
+  const real = Intl.DateTimeFormat;
+  vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (locale?: Intl.LocalesArgument, o?: Intl.DateTimeFormatOptions) {
+    const f = new real(locale, { timeZone: zone, ...o });
+    // Reported as named, as a browser may: Node would rename it to its canonical one.
+    if (!o?.timeZone) f.resolvedOptions = () => ({ ...real.prototype.resolvedOptions.call(f), timeZone: zone });
+    return f;
+  } as typeof Intl.DateTimeFormat);
+}
+
 describe("SettingsPage account deletion", () => {
   it("keeps the delete button disabled until a password is typed", async () => {
     mockWithDelete();
     renderPage();
-    const button = await screen.findByRole("button", { name: /delete account/i });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete account" }));
+    const button = screen.getByRole("button", { name: "Delete account" });
     expect(button).toBeDisabled();
 
     await userEvent.type(screen.getByLabelText(/confirm with your password/i), "hunter2");
@@ -82,8 +98,9 @@ describe("SettingsPage account deletion", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage();
 
+    await userEvent.click(await screen.findByRole("button", { name: "Delete account" }));
     await userEvent.type(
-      await screen.findByLabelText(/confirm with your password/i),
+      screen.getByLabelText(/confirm with your password/i),
       "hunter2",
     );
     await userEvent.click(screen.getByRole("button", { name: /delete account/i }));
@@ -91,6 +108,56 @@ describe("SettingsPage account deletion", () => {
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]!.init?.method).toBe("DELETE");
     expect(JSON.parse(String(calls[0]!.init?.body))).toEqual({ password: "hunter2" });
+  });
+
+  it("asks for no password until Delete account is pressed, and forgets it on Cancel", async () => {
+    mockWithDelete();
+    renderPage();
+    const reveal = await screen.findByRole("button", { name: "Delete account" });
+    expect(reveal).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByLabelText(/confirm with your password/i)).toBeNull();
+
+    await userEvent.click(reveal);
+    await userEvent.type(screen.getByLabelText(/confirm with your password/i), "hunter2");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByLabelText(/confirm with your password/i)).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    expect(screen.getByLabelText(/confirm with your password/i)).toHaveValue("");
+  });
+});
+
+describe("SettingsPage password", () => {
+  it("shows the form only once Change password is pressed, and clears it on Cancel", async () => {
+    mockWithDelete();
+    renderPage();
+    const reveal = await screen.findByRole("button", { name: "Change password" });
+    expect(screen.queryByLabelText("Current password")).toBeNull();
+
+    await userEvent.click(reveal);
+    expect(screen.getByLabelText("Current password")).toHaveFocus();
+    await userEvent.type(screen.getByLabelText("Current password"), "old-one");
+    await userEvent.type(screen.getByLabelText("New password"), "a-new-password-1");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByLabelText("New password")).toBeNull();
+    // The same button, so a keyboard user is not dropped at the top of the page.
+    expect(screen.getByRole("button", { name: "Change password" })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+    expect(screen.getByLabelText("Current password")).toHaveValue("");
+    expect(screen.getByLabelText("New password")).toHaveValue("");
+  });
+
+  it("sends both passwords, then closes the form", async () => {
+    const calls = mockWithDelete();
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Change password" }));
+    await userEvent.type(screen.getByLabelText("Current password"), "old-one");
+    await userEvent.type(screen.getByLabelText("New password"), "a-new-password-1");
+    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await waitFor(() => expect(screen.queryByLabelText("New password")).toBeNull());
+    const sent = calls.find((c) => c.path === "/api/auth/change-password")!;
+    expect(JSON.parse(String(sent.init!.body))).toEqual({ currentPassword: "old-one", newPassword: "a-new-password-1" });
   });
 });
 
@@ -145,12 +212,15 @@ describe("SettingsPage, redesigned", () => {
     }
   });
 
-  it("has one white action, Change password", async () => {
+  it("has no white action until the password form is open, then only its Change password", async () => {
     mockWithDelete();
     const { container } = renderPage();
     await screen.findByRole("heading", { level: 1, name: "Settings" });
-    const white = [...container.querySelectorAll("button.bg-accent, a.bg-accent")].map((b) => b.textContent);
-    expect(white).toEqual(["Change password"]);
+    const white = () => [...container.querySelectorAll("button.bg-accent, a.bg-accent")].map((b) => b.textContent);
+    expect(white()).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    expect(white()).toEqual(["Change password"]);
   });
 
   it("shows what is stored", async () => {
@@ -176,11 +246,39 @@ describe("SettingsPage, redesigned", () => {
     const tz = await screen.findByLabelText("Timezone");
     expect(screen.getByText("Used to keep times right when you copy a day of food.")).toBeInTheDocument();
     expect(screen.getByText("a@b.com")).toBeInTheDocument();
-    await userEvent.clear(tz);
-    await userEvent.type(tz, "europe/warsaw");
-    await userEvent.tab();
+    expect(tz).toHaveValue("Europe/London");
+    await userEvent.selectOptions(tz, "Europe/Warsaw");
     await waitFor(() => expect(calls.filter((c) => c.init?.method === "PATCH")).toHaveLength(1));
     expect(JSON.parse(String(calls.find((c) => c.init?.method === "PATCH")!.init!.body))).toEqual({ timezone: "Europe/Warsaw" });
+  });
+
+  // The browser's list names each zone once, and not always as it was saved.
+  it("keeps a saved timezone the browser does not list", async () => {
+    vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/London", "Europe/Warsaw"]);
+    mockWithDelete(SUMMARY, { ...PROFILE, timezone: "Asia/Kolkata" });
+    renderPage();
+    const tz = await screen.findByLabelText("Timezone");
+    expect(tz).toHaveValue("Asia/Kolkata");
+    expect(screen.getByRole("option", { name: "Europe/Warsaw" })).toBeInTheDocument();
+  });
+
+  it("offers this device's timezone when it differs, and saves it", async () => {
+    deviceZone("America/New_York");
+    const calls = mockWithDelete();
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Use this device's: America/New York" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Use this device/ })).toBeNull());
+    expect(screen.getByLabelText("Timezone")).toHaveValue("America/New_York");
+    const patch = calls.find((c) => c.init?.method === "PATCH")!;
+    expect(JSON.parse(String(patch.init!.body))).toEqual({ timezone: "America/New_York" });
+  });
+
+  it("does not offer the device's timezone when it is the saved one, by either of its names", async () => {
+    deviceZone("Asia/Calcutta");
+    mockWithDelete(SUMMARY, { ...PROFILE, timezone: "Asia/Kolkata" });
+    renderPage();
+    await screen.findByLabelText("Timezone");
+    expect(screen.queryByRole("button", { name: /Use this device/ })).toBeNull();
   });
 
   it("no longer offers display name or units", async () => {
