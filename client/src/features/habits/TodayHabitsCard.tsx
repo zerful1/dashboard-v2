@@ -28,7 +28,8 @@ export function TodayHabitsCard() {
 
   return (
     <Card className="space-y-3">
-      <Link to="/habits" className="lbl -my-2 block py-2">
+      {/* mb-0: its bottom padding is the gap to the list, so the whole gap is tappable. */}
+      <Link to="/habits" className="lbl -mt-3 mb-0 block py-3">
         Today&apos;s habits
       </Link>
       <ul className="space-y-2">

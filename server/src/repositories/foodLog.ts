@@ -37,14 +37,15 @@ export async function addEntry(userId: string, input: DiaryEntryInput): Promise<
     const { rows } = await client.query<FoodLogEntry>(
       `INSERT INTO ${T.foodLogEntries}
          (user_id, date, food_item_id, name, quantity, unit, calories, protein_g, fat_g, carbs_g,
-          fibre_g, sugar_g, sat_fat_g, salt_g, logged_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, COALESCE($15::timestamptz, now()))
+          fibre_g, sugar_g, sat_fat_g, salt_g, logged_at, id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, COALESCE($15::timestamptz, now()),
+               COALESCE($16::uuid, gen_random_uuid()))
        RETURNING ${ENTRY_COLS}`,
       [
         userId, input.date, foodItemId, input.name, input.quantity, input.unit,
         input.calories, input.protein_g, input.fat_g, input.carbs_g,
         input.fibre_g ?? null, input.sugar_g ?? null, input.sat_fat_g ?? null, input.salt_g ?? null,
-        input.logged_at ?? null,
+        input.logged_at ?? null, input.id ?? null,
       ],
     );
     return rows[0]!;

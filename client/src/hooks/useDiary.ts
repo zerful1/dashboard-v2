@@ -20,8 +20,8 @@ export const isSaving = (e: Pick<FoodLogEntry, "id">) => e.id.startsWith("optimi
 const inOrder = (rows: FoodLogEntry[]) =>
   [...rows].sort((a, b) => Date.parse(a.logged_at) - Date.parse(b.logged_at) || a.id.localeCompare(b.id));
 
-/** A logged entry as the write that puts it back: its own time and nutrients, not looked up again. */
-function asInput({ id: _id, user_id: _user, food_item_id, ...entry }: FoodLogEntry): DiaryEntryInput {
+/** A logged entry as the write that puts it back: its own id, time and nutrients, not looked up again. */
+function asInput({ user_id: _user, food_item_id, ...entry }: FoodLogEntry): DiaryEntryInput {
   return { ...entry, ...(food_item_id && { food_item_id }) };
 }
 

@@ -48,21 +48,21 @@ export async function addCardio(
   return rows[0]!;
 }
 
-/** Undoes a delete, with the time it was logged, which orders the list (null on entries older than the column). */
+/** Undoes a delete under its old id, or a restore would add it again; created_at orders the list (null on old entries). */
 export async function putBackCardio(
   userId: string,
   session: SessionSnapshot,
-  f: CardioFields & { created_at: string | null },
+  f: CardioFields & { id: string; created_at: string | null },
 ): Promise<CardioEntry> {
   return withTransaction(async (client) => {
     const sessionId = await putBackSession(client, userId, session);
     const { rows } = await client.query<CardioEntry>(
       `INSERT INTO ${T.cardioEntries}
-         (user_id, session_id, exercise, distance_miles, duration_minutes, speed, incline, calories_burned, created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${COLS}`,
+         (user_id, session_id, exercise, distance_miles, duration_minutes, speed, incline, calories_burned, created_at, id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING ${COLS}`,
       [
         userId, sessionId, f.exercise, f.distance_miles, f.duration_minutes, f.speed, f.incline, f.calories_burned,
-        f.created_at,
+        f.created_at, f.id,
       ],
     );
     return rows[0]!;

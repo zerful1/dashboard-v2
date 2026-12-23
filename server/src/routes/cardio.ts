@@ -52,7 +52,7 @@ cardioRouter.post("/", validate({ body: createBody }), async (req, res, next) =>
   }
 });
 
-const undoBody = fields.extend({ session: sessionSnapshot, created_at: isoInstant.nullable() });
+const undoBody = fields.extend({ session: sessionSnapshot, id: z.string().uuid(), created_at: isoInstant.nullable() });
 
 /** Undo: the session goes back under its own name, where POST / would name it from today's split. */
 cardioRouter.post("/undo-delete", validate({ body: undoBody }), async (req, res, next) => {

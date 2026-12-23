@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
@@ -9,6 +10,8 @@ import { listCardio, putBackCardio } from "../src/repositories/cardio";
 import { listExercises, putBackExercise } from "../src/repositories/exercises";
 import { listWeights, putBackWeight } from "../src/repositories/bodyWeight";
 import { findSession } from "../src/repositories/sessions";
+import { exportUserData } from "../src/repositories/export";
+import { restoreUserData } from "../src/repositories/restore";
 
 /** Undo writes a deleted row back exactly, and never over something logged in its place since. */
 
@@ -30,6 +33,7 @@ const SET = {
   exercise_name: "Bench Press", set_number: 2, weight_kg: 62.5, reps: 7, reps_left: null, reps_right: null, is_bodyweight: false,
 };
 const CARDIO = {
+  id: "7d0f3a52-4b1c-4f7e-9a63-0c5e8d2b1f40",
   exercise: "Treadmill", distance_miles: 3.1, duration_minutes: 28, speed: 6.5, incline: 1.5, calories_burned: 310,
   created_at: "2026-03-16T19:00:00.000Z",
 };
@@ -202,6 +206,49 @@ describe("undoing a deleted food entry", () => {
   });
 });
 
+// Food and cardio have no slot of their own: a restore knows them by id alone.
+describe("restoring a download made before a delete and its Undo", () => {
+  it("adds neither the food nor the cardio a second time", async () => {
+    const { agent, id } = await signedIn(alice);
+    const food = { date: DAY.date, name: "Oats", quantity: 80, unit: "g", calories: 304.4, protein_g: 10.4, fat_g: 5.6, carbs_g: 52 };
+    await agent.post("/api/nutrition/diary").send(food).expect(201);
+    await agent.post("/api/cardio").send({ ...DAY, exercise: "Treadmill" }).expect(201);
+    const session = await sessionOf(agent);
+    const file = await exportUserData(id);
+
+    const eaten = (await agent.get(`/api/nutrition/diary?date=${DAY.date}`)).body[0];
+    await agent.delete(`/api/nutrition/diary/${eaten.id}`).expect(204);
+    const { user_id: _u, food_item_id: _f, ...entry } = eaten;
+    await agent.post("/api/nutrition/diary").send(entry).expect(201);
+
+    const ran = (await agent.get(`/api/cardio?session_id=${session.id}`)).body[0];
+    await agent.delete(`/api/cardio/${ran.id}`).expect(204);
+    const { date, day_type, day_name, created_at } = session;
+    await agent.post("/api/cardio/undo-delete").send({ ...ran, session: { date, day_type, day_name, created_at } }).expect(201);
+
+    const added = await restoreUserData(id, file.tables, { dryRun: false });
+    expect(added).toMatchObject({ food_log_entries: 0, cardio_entries: 0, workout_sessions: 0 });
+    expect((await agent.get(`/api/nutrition/diary?date=${DAY.date}`)).body).toHaveLength(1);
+    expect(await listCardio(id, (await sessionOf(agent)).id)).toHaveLength(1);
+  });
+
+  it("refuses an id already held, by anyone, and changes nothing", async () => {
+    const { agent: a, id: aliceId } = await signedIn(alice);
+    const { agent: b, id: bobId } = await signedIn(bob);
+    const food = { id: randomUUID(), date: DAY.date, name: "Oats", quantity: 1, unit: "serving", calories: 300, protein_g: 10, fat_g: 5, carbs_g: 50 };
+    await a.post("/api/nutrition/diary").send(food).expect(201);
+    await a.post("/api/cardio/undo-delete").send({ session: SESSION, ...CARDIO }).expect(201);
+    for (const agent of [a, b]) {
+      await agent.post("/api/nutrition/diary").send({ ...food, name: "Taken" }).expect(409);
+      await agent.post("/api/cardio/undo-delete").send({ session: SESSION, ...CARDIO, exercise: "Taken" }).expect(409);
+    }
+    expect((await a.get(`/api/nutrition/diary?date=${DAY.date}`)).body).toMatchObject([{ id: food.id, name: "Oats" }]);
+    expect((await listCardio(aliceId, (await sessionOf(a)).id)).map((e) => e.exercise)).toEqual(["Treadmill"]);
+    // Rolled back whole, so no empty session is left on bob's day.
+    expect(await findSession(bobId, DAY.date, 1)).toBeNull();
+  });
+});
+
 describe("undo ownership scoping", () => {
   it("needs a session", async () => {
     for (const path of ["workouts/sets", "cardio", "exercises", "weight"]) {
@@ -223,7 +270,7 @@ describe("undo ownership scoping", () => {
     const aliceSession = (await findSession(aliceId, DAY.date, 1))!;
 
     expect(await putBackSet(bobId, { ...SESSION, day_name: "Bob's" }, { ...set, weightKg: 40 })).not.toBeNull();
-    await putBackCardio(bobId, SESSION, { ...CARDIO, exercise: "Bike" });
+    await putBackCardio(bobId, SESSION, { ...CARDIO, id: randomUUID(), exercise: "Bike" });
     await putBackExercise(bobId, 1, "Squat", 1);
     // Into a taken place, so his later rows move down, and only his.
     await putBackExercise(bobId, 1, "Lunge", 1);

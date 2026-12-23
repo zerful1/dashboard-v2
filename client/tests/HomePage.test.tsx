@@ -168,7 +168,6 @@ describe("HomePage, today at a glance", () => {
     expect(await screen.findByRole("link", { name: /start workout/i })).toBeInTheDocument();
   });
 
-  // The failure is held until the field has unmounted, or an instant rollback passes with no fix.
   it("logs a weight typed with a comma, and refuses one with letters in it", async () => {
     freeze(WED);
     const calls = mockApi({ weights: [weighIn("2026-08-25")] });
@@ -200,6 +199,7 @@ describe("HomePage, today at a glance", () => {
     expect(prominent.querySelector("button")).toBeNull();
   });
 
+  // The failure is held until the field has unmounted, or an instant rollback passes with no fix.
   it("gives a failed weigh-in its typed value back", async () => {
     freeze(WED);
     let fail!: () => void;

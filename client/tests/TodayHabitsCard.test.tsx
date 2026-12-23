@@ -72,6 +72,9 @@ describe("TodayHabitsCard", () => {
     renderCard();
     const link = await screen.findByRole("link", { name: "Today's habits" });
     expect(link).toHaveAttribute("href", "/habits");
+    // A negative bottom margin beats the card's spacing, and the heading sat right on the first habit.
+    expect(link).toHaveClass("mb-0", "py-3");
+    expect(link.className).not.toMatch(/(^| )-m[yb]-/);
     expect(link.querySelector("button")).toBeNull();
   });
 

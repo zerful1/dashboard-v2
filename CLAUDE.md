@@ -377,7 +377,8 @@ its hook's `onSuccess` calls `offerUndo` (`lib/undoToast.ts`), and Undo posts th
 row to an `undo-delete` route (food: `POST /diary` with `logged_at`). Those
 routes insert and never replace, so a slot logged again since answers 409. A
 session that went with its last entry comes back under the `day_name` it had;
-the ordinary POST would name it from today's split.
+the ordinary POST would name it from today's split. Food and cardio go back under
+their old id: a restore knows them by nothing else, and would add them twice.
 
 **Back closes the open sheet**, through the router's one `useBlocker`
 (`useBackClosesSheet`). React Router allows one blocker at a time, so a second
