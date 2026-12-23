@@ -31,7 +31,7 @@ const STEPS = [0.01, 0.02, 0.05, 0.1, 0.2];
 const LINES_APART = 7.4;
 
 /** The line spacing that gives any account's land the same density. */
-function stepFor(h: readonly number[]): number {
+export function stepFor(h: readonly number[]): number {
   let sum = 0;
   let n = 0;
   h.forEach((v, i) => {
@@ -46,29 +46,32 @@ function stepFor(h: readonly number[]): number {
   return STEPS.reduce((a, b) => (Math.abs(Math.log(b) - want) < Math.abs(Math.log(a) - want) ? b : a));
 }
 
+/** Days with no weigh-in filled in: a straight slope between two, and level before the first and after the last. */
+export function joined(days: readonly (number | null)[]): number[] {
+  const known = days.flatMap((kg, i) => (kg === null ? [] : [i]));
+  if (known.length === 0) return days.map(() => 0);
+  let k = 0;
+  return days.map((_, i) => {
+    while (k < known.length - 1 && known[k + 1]! <= i) k++;
+    const a = known[k]!;
+    const b = known[k + 1];
+    const from = days[a]!;
+    return i <= a || b === undefined ? from : from + ((days[b]! - from) * (i - a)) / (b - a);
+  });
+}
+
 /** The land for the weeks up to today; days between weigh-ins are joined by a straight slope. */
 export function landFrom(entries: readonly Pick<BodyWeightEntry, "date" | "weight_kg">[], today: string): Land {
   const start = shiftISO(mondayOf(today), -7 * (LAND_WEEKS - 1));
   const byDate = new Map(entries.map((e) => [e.date, e.weight_kg]));
-  const heights: number[] = [];
-  const known: number[] = [];
-  for (let i = 0; i < DAYS; i++) {
-    const kg = byDate.get(shiftISO(start, i));
-    heights.push(kg ?? 0);
-    if (kg !== undefined) known.push(i);
-  }
-  if (known.length < FEWEST) {
-    const flat = heights.map((_, i) => standIn(i));
+  const days = Array.from({ length: DAYS }, (_, i) => byDate.get(shiftISO(start, i)) ?? null);
+  if (days.filter((kg) => kg !== null).length < FEWEST) {
+    const flat = days.map((_, i) => standIn(i));
     return { heights: flat, step: stepFor(flat), firstWeek: LAND_WEEKS };
   }
-  const first = known[0]!;
-  const last = known[known.length - 1]!;
+  const heights = joined(days);
+  const first = days.findIndex((kg) => kg !== null);
   for (let i = 0; i < first; i++) heights[i] = heights[first]! + standIn(i) - standIn(first);
-  for (let i = last + 1; i < DAYS; i++) heights[i] = heights[last]!;
-  known.slice(1).forEach((b, k) => {
-    const a = known[k]!;
-    for (let i = a + 1; i < b; i++) heights[i] = heights[a]! + ((heights[b]! - heights[a]!) * (i - a)) / (b - a);
-  });
   return { heights, step: stepFor(heights.slice(first)), firstWeek: Math.ceil(first / 7) };
 }
 
@@ -82,15 +85,16 @@ const spline = (t: number): [number, number, number, number] => [
 const clamp = (v: number, hi: number) => Math.max(0, Math.min(hi, v));
 
 /** The height at weekday `u` and week `v`, both fractional; past the edge the last day carries on. */
-export function heightAt(land: Land, u: number, v: number): number {
+export function heightAt({ heights }: Pick<Land, "heights">, u: number, v: number): number {
   const i = Math.floor(u);
   const j = Math.floor(v);
   const a = spline(u - i);
   const b = spline(v - j);
+  const last = heights.length / 7 - 1;
   let sum = 0;
   for (let q = 0; q < 4; q++) {
-    const row = clamp(j + q - 1, LAND_WEEKS - 1) * 7;
-    for (let p = 0; p < 4; p++) sum += b[q]! * a[p]! * land.heights[row + clamp(i + p - 1, 6)]!;
+    const row = clamp(j + q - 1, last) * 7;
+    for (let p = 0; p < 4; p++) sum += b[q]! * a[p]! * heights[row + clamp(i + p - 1, 6)]!;
   }
   return sum;
 }

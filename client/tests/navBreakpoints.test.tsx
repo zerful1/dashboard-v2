@@ -23,7 +23,7 @@ describe("navigation", () => {
 
     const desktop = render(
       <MemoryRouter>
-        <TrailHeader at={null} />
+        <TrailHeader at={null} mapOpen={false} onMap={() => {}} onGo={() => {}} />
       </MemoryRouter>,
     );
     expect(desktop.container.querySelector("nav")).toHaveClass("hidden", "lg:block");
@@ -45,7 +45,7 @@ describe("navigation", () => {
 
     const desktop = render(
       <MemoryRouter>
-        <TrailHeader at={null} />
+        <TrailHeader at={null} mapOpen={false} onMap={() => {}} onGo={() => {}} />
       </MemoryRouter>,
     );
     expect(within(desktop.container).getAllByRole("link").map((a) => a.textContent?.trim())).toEqual(PAGES);
@@ -69,7 +69,7 @@ describe("navigation", () => {
 
     const desktop = render(
       <MemoryRouter initialEntries={["/weight"]}>
-        <TrailHeader at="/weight" />
+        <TrailHeader at="/weight" mapOpen={false} onMap={() => {}} onGo={() => {}} />
       </MemoryRouter>,
     );
     const desktopCurrent = within(desktop.container).getByRole("link", { name: "Weight" });

@@ -71,14 +71,18 @@ function SessionRow({ session: s, today, current, onOpen }: {
 }
 
 /** History: how regularly you train, then every session; a desktop shows the chosen one beside them. */
-export function HistoryTab({ onEditInLog }: { onEditInLog: (s: WorkoutSession) => void }) {
+export function HistoryTab({ onEditInLog, open = null }: {
+  onEditInLog: (s: WorkoutSession) => void;
+  /** The session to start on. */
+  open?: WorkoutSession | null;
+}) {
   const today = useToday();
   const wide = useWide();
   const retry = useRetryFailed();
   const [dayName, setDayName] = useState<string | null>(null);
   // A grid day with two sessions narrows the list to them.
   const [onDay, setOnDay] = useState<GridDay<SessionSummary> | null>(null);
-  const [active, setActive] = useState<WorkoutSession | null>(null);
+  const [active, setActive] = useState<WorkoutSession | null>(open);
 
   const { split } = useSplit();
   const { data: historicalNames = [] } = useHistoryDayNames();

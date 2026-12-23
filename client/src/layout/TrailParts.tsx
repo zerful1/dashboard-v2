@@ -1,11 +1,19 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-const CORNERS = [
+/** The four corners' borders: top left, top right, bottom left, bottom right. */
+export const CORNERS = [
   "border-t-[1.5px] border-l-[1.5px]",
   "border-t-[1.5px] border-r-[1.5px]",
   "border-b-[1.5px] border-l-[1.5px]",
   "border-b-[1.5px] border-r-[1.5px]",
 ];
+
+/** The way into the map. */
+export const MapIcon = () => (
+  <svg data-corner width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+    <path d="M1 8V1h7M14 1h7v7M1 14v7h7M21 14v7h-7" />
+  </svg>
+);
 
 /** The four corners round where you are. They travel along the trail when the page changes. */
 export function Lens({ at, top, bottom, pad }: {

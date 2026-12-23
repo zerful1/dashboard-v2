@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { getDayName, toLocalISO, type Exercise } from "@dashboard/shared";
+import { getDayName, toLocalISO, type Exercise, type WorkoutSession } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
 import { useSplit } from "@/hooks/useSplit";
@@ -10,6 +10,7 @@ import { useExercises } from "@/hooks/useExercises";
 import { useWorkoutDay } from "@/hooks/useWorkoutDay";
 import { useLastTimes } from "@/hooks/useLastTimes";
 import { useHistoryExerciseNames } from "@/hooks/useExerciseStats";
+import { useSent } from "@/hooks/useSent";
 import { useWide } from "@/hooks/useWide";
 import { GymHeader } from "./GymHeader";
 import { DayPickerSheet } from "./DayPickerSheet";
@@ -92,6 +93,12 @@ export function GymPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, []);
   const [tab, setTab] = useState<SubTab>(sentLift === null ? "log" : "stats");
+  // The map diary opens a day's session: History starts on it, and a tab tap spends it.
+  const [sentSession, setSentSession] = useState<WorkoutSession | null>(null);
+  useSent<WorkoutSession>("session", (s) => {
+    setSentSession(s);
+    setTab("history");
+  });
   const [editMode, setEditMode] = useState(false);
   const wide = useWide();
   // By id, so a refetch or a resize keeps the same one open.
@@ -150,6 +157,7 @@ export function GymPage() {
         value={tab}
         onChange={(t) => {
           setSentLift(null);
+          setSentSession(null);
           setTab(t);
         }}
         className="mb-4 lg:mb-8 lg:text-[17px]"
@@ -161,6 +169,8 @@ export function GymPage() {
 
       {tab === "history" && (
         <HistoryTab
+          key={sentSession?.id}
+          open={sentSession}
           onEditInLog={(s) => {
             // jumpTo sets day, date and latch; selectDay + selectDate would let lastLoggedDay pull it back.
             jumpTo(s.day_type, s.date);

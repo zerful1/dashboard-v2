@@ -35,6 +35,7 @@ interface Data {
   weights?: () => unknown;
   exercises?: unknown[];
   sets?: () => unknown;
+  timeOff?: unknown[];
   /** A path prefix that never answers. */
   pending?: string;
   /** While `now` is true, today's own sources fail: a refetch after the data arrived. */
@@ -58,6 +59,7 @@ function mockApi(d: Data = {}) {
     ["/api/nutrition/diary", () => []],
     ["/api/nutrition/targets", () => []],
     ["/api/goals", () => []],
+    ["/api/time-off", () => d.timeOff ?? []],
   ];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
     calls.push(path);
@@ -236,5 +238,26 @@ describe("useHomeDay, when the split fails to load", () => {
     expect(result.current.week.target).toBeNull();
     // Nothing is fetched for the default split's day.
     expect(calls.some((p) => p.startsWith("/api/exercises"))).toBe(false);
+  });
+});
+
+describe("useHomeDay, with time off this week", () => {
+  const off = (start_date: string, end_date: string) => ({ id: "o", user_id: "u1", start_date, end_date, reason: null, created_at: "" });
+
+  it("asks for fewer sessions, and still counts one done on a day off", async () => {
+    freeze(WED);
+    // Tuesday to Saturday off, Tuesday trained on.
+    mockApi({ sessions: [session("2026-08-25", 2, "Pull")], timeOff: [off("2026-08-25", "2026-08-29")] });
+    const { result } = run(WED);
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    expect(result.current.week).toMatchObject({ logged: 1, target: 2, planned: [true, true, false, false, false, false, false] });
+  });
+
+  it("has no target in a week wholly off", async () => {
+    freeze(WED);
+    mockApi({ timeOff: [off("2026-08-20", "2026-09-05")] });
+    const { result } = run(WED);
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    expect(result.current.week.target).toBeNull();
   });
 });

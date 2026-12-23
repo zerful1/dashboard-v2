@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -67,7 +68,7 @@ function mockApi(routes: Routes = {}) {
   return { state, calls };
 }
 
-function renderPage(opts: { seed?: BodyWeightEntry[]; offline?: boolean; lifts?: { date: string; data: LiftProgress[] } } = {}) {
+function renderPage(opts: { seed?: BodyWeightEntry[]; offline?: boolean; lifts?: { date: string; data: LiftProgress[] }; sent?: BodyWeightEntry } = {}) {
   const qc = createQueryClient();
   const def = qc.getDefaultOptions();
   qc.setDefaultOptions({ ...def, queries: { ...def.queries, retry: false } });
@@ -76,7 +77,9 @@ function renderPage(opts: { seed?: BodyWeightEntry[]; offline?: boolean; lifts?:
   if (opts.offline) onlineManager.setOnline(false);
   render(
     <QueryClientProvider client={qc}>
-      <WeightPage />
+      <MemoryRouter initialEntries={[{ pathname: "/weight", state: opts.sent ? { weighIn: opts.sent } : null }]}>
+        <WeightPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   return qc;
@@ -169,6 +172,12 @@ describe("Weight page", () => {
     expect(screen.getByRole("dialog", { name: /^Edit / })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/weight/w-2026-10-14")).toBe(true));
+  });
+
+  it("opens the weigh-in the map diary sent", async () => {
+    mockApi();
+    renderPage({ sent: { id: "w-x", user_id: "u1", date: "2026-10-02", weight_kg: 81.2, notes: null, created_at: "" } });
+    expect(await screen.findByRole("dialog", { name: "Edit Fri 2 Oct" })).toBeInTheDocument();
   });
 
   it("closes an open week when the range changes", async () => {

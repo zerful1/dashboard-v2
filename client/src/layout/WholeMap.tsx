@@ -10,12 +10,15 @@ import { sizeToFit } from "@/land/letters";
 import { useMotionSafe } from "@/lib/motion";
 import { useToday } from "@/hooks/useToday";
 import { prettyDate } from "@/lib/dates";
+import { useSize } from "@/hooks/useSize";
+import { cn } from "@/lib/cn";
+import { BETWEEN } from "./MapTabs";
 import type { Viewport } from "@/hooks/useViewport";
 import { NAV_ITEMS } from "./navItems";
 import { usePageFigures } from "./usePageFigures";
 
-/** The trail below stays in view, so the map stops above it. */
-const TRAIL = 64;
+/** The trail below and the tabs above stay in view, so the map keeps between them. */
+const AROUND = 64 + 44;
 
 /** All seven pages at once, each with what it has to say. It opens by pulling back from the page you are on. */
 export function WholeMap({ index, view, onClose }: { index: number; view: Viewport; onClose: () => void }) {
@@ -24,9 +27,8 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
   const navigate = useNavigate();
   const today = useToday();
   const figures = usePageFigures();
-  const root = useRef<HTMLElement>(null);
   const drawing = useRef<HTMLDivElement>(null);
-  const size = useMemo(() => ({ w: view.w, h: view.h - TRAIL }), [view]);
+  const [root, size] = useSize<HTMLElement>({ w: view.w, h: view.h - AROUND });
   const boxes = useMemo(() => NAV_ITEMS.map((_, i) => boxOf(i, { ...view, wide: false })), [view]);
   const plan = useMemo(() => planWholeMap(boxes[0]!.world, size), [boxes, size]);
 
@@ -54,7 +56,7 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
     opened.current = true;
     el.querySelector<HTMLElement>("[aria-current=page]")?.focus({ preventScroll: true });
     if (safe) el.animate?.([{ transform: inside(index), opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: "none", opacity: 1 }], SLIDE);
-  }, [inside, index, safe]);
+  }, [inside, index, root, safe]);
 
   const go = (i: number) => {
     if (i !== index) void navigate(NAV_ITEMS[i]!.to);
@@ -77,7 +79,7 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
   }, [onClose]);
 
   return (
-    <section ref={root} aria-label="Whole map" className="land-words fixed inset-x-0 top-0 z-10 origin-top-left overflow-clip bg-bg lg:hidden" style={{ height: size.h }}>
+    <section ref={root} aria-label="Whole map" className={cn("land-words z-10 origin-top-left overflow-clip bg-bg lg:hidden", BETWEEN)}>
       <div ref={drawing} aria-hidden="true" />
       {NAV_ITEMS.map(({ to, label }, i) => {
         const b = boxes[i]!;

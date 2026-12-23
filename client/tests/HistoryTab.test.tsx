@@ -25,8 +25,9 @@ const aSet = (n: number, reps = 5) => ({
 });
 
 /** By path, longest prefix first: the grid asks for sessions with `since` and the list without. */
-function mockByPath(routes: { list?: unknown[]; grid?: unknown[]; detail?: unknown; dayNames?: string[] }) {
+function mockByPath(routes: { list?: unknown[]; grid?: unknown[]; timeOff?: unknown[]; detail?: unknown; dayNames?: string[] }) {
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+    if (path.startsWith("/api/time-off")) return (routes.timeOff ?? []) as never;
     if (path.startsWith("/api/split")) return DEFAULT_SPLIT as never;
     if (path.startsWith("/api/workouts/day-names")) return (routes.dayNames ?? ["Legs"]) as never;
     if (path.startsWith("/api/workouts/session-detail")) return (routes.detail ?? { sets: [], cardio: [] }) as never;
@@ -270,5 +271,16 @@ describe("History, offline on a new day", () => {
     renderTab(vi.fn(), (qc) => qc.setQueryData(["trainingGrid", "u1", gridSince("2026-08-25")], yesterday));
     expect(await screen.findByRole("region", { name: "Last 12 weeks" })).toBeInTheDocument();
     expect(screen.queryByLabelText(/loading your training/i)).toBeNull();
+  });
+});
+
+describe("History, with time off", () => {
+  it("leaves the days off out of the sessions a week", async () => {
+    freeze();
+    // Six sessions over 84 days, 42 of them off.
+    const sessions = ["2026-08-03", "2026-08-05", "2026-08-07", "2026-08-10", "2026-08-12", "2026-08-14"].map((d) => session(d, d, "Legs"));
+    mockByPath({ grid: sessions, timeOff: [{ id: "o", user_id: "u1", start_date: "2026-06-10", end_date: "2026-07-21", reason: null, created_at: "" }] });
+    renderTab();
+    expect(await screen.findByText("1.0")).toBeInTheDocument();
   });
 });

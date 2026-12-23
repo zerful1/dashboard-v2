@@ -4,8 +4,8 @@ import { GAP_X, GAP_Y, type Box } from "./places";
 import { RISE, type Setting } from "./letters";
 
 /** The land's greys, darkest first: the raised, edge, dim and muted tokens. A canvas can't read a class. */
-const [FAINT, LOW, MID, HIGH] = ["#1c1c1c", "#333333", "#555555", "#8a8a8a"] as const;
-const FONT = "'Mona Sans Variable', sans-serif";
+export const [FAINT, LOW, MID, HIGH] = ["#1c1c1c", "#333333", "#555555", "#8a8a8a"] as const;
+export const FONT = "'Mona Sans Variable', sans-serif";
 /** Every tenth line is heavy. Drawing at half the step gives the open ground its extra fine lines. */
 const HEAVY = 10;
 
@@ -19,7 +19,7 @@ const groundOf = (land: Land, world: Size) => (x: number, y: number) =>
   heightAt(land, (x / world.w) * 7 - 0.5, LAND_WEEKS - 0.5 - (y / world.h) * LAND_WEEKS);
 
 /** A canvas of its own size in CSS px, or null where there is none (jsdom). */
-function sheet(w: number, h: number, scale: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
+export function sheet(w: number, h: number, scale: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext?.("2d");
   if (!ctx) return null;
@@ -32,8 +32,8 @@ function sheet(w: number, h: number, scale: number): [HTMLCanvasElement, CanvasR
   return [canvas, ctx];
 }
 
-type Lines = number[]; // x1, y1, x2, y2, …
-function stroke(ctx: CanvasRenderingContext2D, lines: Lines, colour: string, width: number): void {
+export type Lines = number[]; // x1, y1, x2, y2, …
+export function stroke(ctx: CanvasRenderingContext2D, lines: Lines, colour: string, width: number): void {
   ctx.beginPath();
   for (let i = 0; i < lines.length; i += 4) {
     ctx.moveTo(lines[i]!, lines[i + 1]!);
@@ -45,7 +45,7 @@ function stroke(ctx: CanvasRenderingContext2D, lines: Lines, colour: string, wid
 }
 
 /** A weight written along its own line, on a patch of black. */
-function writeKilos(ctx: CanvasRenderingContext2D, kg: number, l: readonly number[], size = 12): void {
+export function writeKilos(ctx: CanvasRenderingContext2D, kg: number, l: readonly number[], size = 12, places = 1): void {
   let turn = Math.atan2(l[3]! - l[1]!, l[2]! - l[0]!);
   if (turn > Math.PI / 2) turn -= Math.PI;
   if (turn < -Math.PI / 2) turn += Math.PI;
@@ -58,7 +58,7 @@ function writeKilos(ctx: CanvasRenderingContext2D, kg: number, l: readonly numbe
   ctx.font = `500 ${size}px ${FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(kg.toFixed(1), 0, 0);
+  ctx.fillText(kg.toFixed(places), 0, 0);
   ctx.restore();
 }
 

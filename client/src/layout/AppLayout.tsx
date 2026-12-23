@@ -16,7 +16,7 @@ import { NAV_ITEMS } from "./navItems";
 import { PageFigures } from "./usePageFigures";
 import { Trail } from "./Trail";
 import { TrailHeader } from "./TrailHeader";
-import { WholeMap } from "./WholeMap";
+import { MapLayer } from "./MapLayer";
 import { useBackClosesSheet } from "./useBackClosesSheet";
 import { useSwipe } from "./useSwipe";
 
@@ -27,6 +27,8 @@ export function AppLayout() {
   const wide = useWide();
   const safe = useMotionSafe();
   const [mapOpen, setMapOpen] = useState(false);
+  const [day, setDay] = useState<string | null>(null);
+  const onMap = () => setMapOpen((o) => !o);
   const closeMap = useCallback(() => setMapOpen(false), []);
   useBackClosesSheet();
   useOpenSheet(mapOpen, closeMap);
@@ -57,7 +59,7 @@ export function AppLayout() {
       <PageFigures wanted={wide || mapOpen}>
         {/* The header's `lg:block` must exactly complement the trail's and the map's `lg:hidden` (navBreakpoints.test). */}
         <div className="flex h-dvh flex-col bg-bg">
-          <TrailHeader at={at} />
+          <TrailHeader at={at} mapOpen={mapOpen} onMap={onMap} onGo={closeMap} />
           <main ref={main} inert={mapOpen} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
             {!wide && <PhoneLand index={index} view={view} host={land} />}
             {/* Sticky because <main> is the scroll container: "these numbers may be stale" has to hold all the way down. */}
@@ -84,8 +86,8 @@ export function AppLayout() {
               </div>
             </div>
           </main>
-          <Trail mapOpen={mapOpen} onMap={() => setMapOpen((o) => !o)} onGo={closeMap} at={at} />
-          {mapOpen && !wide && <WholeMap index={index} view={view} onClose={closeMap} />}
+          <Trail mapOpen={mapOpen} onMap={onMap} onGo={closeMap} at={at} />
+          {mapOpen && <MapLayer index={index} view={view} wide={wide} day={day} onDay={setDay} onClose={closeMap} />}
         </div>
       </PageFigures>
     </LandProvider>

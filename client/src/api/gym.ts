@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import type {
   Exercise,
+  ExerciseNote,
   ExerciseNameRow,
   LiftProgress,
   LiftSetRow,
@@ -50,6 +51,8 @@ export const gymApi = {
     api<SplitConfig>("/api/split", { method: "PUT", body: JSON.stringify(config) }),
 
   listExercises: (dayType: number) => api<Exercise[]>(`/api/exercises?day_type=${dayType}`),
+  listNotes: () => api<ExerciseNote[]>("/api/exercises/notes"),
+  saveNote: (n: ExerciseNote) => api<void>("/api/exercises/notes", { method: "PUT", body: JSON.stringify(n) }),
   listExerciseNames: () => api<ExerciseNameRow[]>("/api/exercises/names"),
   addExercise: (dayType: number, name: string) =>
     api<Exercise>("/api/exercises", {

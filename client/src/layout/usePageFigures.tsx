@@ -40,7 +40,7 @@ function Read({ children }: { children: ReactNode }) {
           ? { value: kcal.toLocaleString(), word: "kcal eaten" }
           : { value: Math.abs(left).toLocaleString(), word: left < 0 ? "kcal over" : "kcal left" };
     }
-    if (review) out["/insights"] = { value: `${review.current.training.days} of ${review.trainingTarget}`, word: "last week" };
+    if (review) out["/insights"] = { value: review.trainingTarget ? `${review.current.training.days} of ${review.trainingTarget}` : String(review.current.training.days), word: "last week" };
     if (habits.length > 0) out["/habits"] = { value: `${habits.filter((h) => h.recent.includes(today)).length} of ${habits.length}`, word: "today" };
     return out;
   }, [home, habits, review, today]);

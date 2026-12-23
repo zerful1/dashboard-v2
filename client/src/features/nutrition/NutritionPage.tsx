@@ -22,6 +22,7 @@ import { EditEntrySheet } from "./EditEntrySheet";
 import { CopyDaySheet } from "./CopyDaySheet";
 import { TargetsSheet } from "./TargetsSheet";
 import { useOpenParam } from "@/hooks/useOpenParam";
+import { useSent } from "@/hooks/useSent";
 
 /** The strip's last day and the open day, once the user has picked either. */
 interface Picked {
@@ -44,6 +45,8 @@ export function NutritionPage() {
     if (!isRealDate(d) || d > today) return;
     choose({ end: d >= from && d <= end ? end : d, open: d });
   };
+  // The map diary opens a day's food.
+  useSent<string>("day", pickDate);
   const moveWeek = (days: number) => {
     const moved = shiftISO(end, days);
     const next = moved > today ? today : moved;

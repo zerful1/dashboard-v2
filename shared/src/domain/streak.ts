@@ -1,43 +1,45 @@
 import { mondayOf, shiftISO } from './date'
+import { emptyDaysOff, timeOffOn, type OffSpan } from './timeOff'
+
+/** Time off: a day off with nothing done neither breaks a run nor adds to it, and a week holding one can't break it. */
+type Skip = (date: string) => boolean
+const dayOff = (off: readonly OffSpan[]): Skip => (d) => !!timeOffOn(off, d)
+const weekOff = (off: readonly OffSpan[], done: ReadonlySet<string>): Skip => (monday) => emptyDaysOff(off, monday, shiftISO(monday, 6), done) > 0
 
 /** Run of consecutive days ending today or yesterday; `today` is passed in, never read from the clock. */
-export function calculateStreak(completedDates: string[], today: string): number {
-  if (completedDates.length === 0) return 0
-
+export function calculateStreak(completedDates: string[], today: string, off: readonly OffSpan[] = []): number {
   // Future-dated entries must not manufacture a streak.
-  const relevant = completedDates
-    .filter(d => d <= today)
-    .sort((a, b) => b.localeCompare(a))
-
-  return runTo(relevant, today, 1)
+  return runTo(completedDates.filter(d => d <= today), today, 1, dayOff(off))
 }
 
-/** The run ending at `now` or one step before it, over dates newest first and `step` days apart. */
-function runTo(dates: string[], now: string, step: number): number {
-  const latest = dates[0]
+/** The run ending at `now` or one step before it, over dates `step` days apart. */
+function runTo(dates: string[], now: string, step: number, skip: Skip): number {
+  const met = new Set(dates)
+  let streak = 0
   // An unlogged today, or a week not met yet, is not yet a break.
-  if (latest !== now && latest !== shiftISO(now, -step)) return 0
-
-  let streak = 1
-  for (let i = 1; i < dates.length; i++) {
-    if (dates[i] !== shiftISO(dates[i - 1]!, -step)) break
-    streak++
+  let d = met.has(now) ? now : shiftISO(now, -step)
+  while (met.has(d) || skip(d)) {
+    if (met.has(d)) streak++
+    d = shiftISO(d, -step)
   }
   return streak
 }
 
-/** The longest run over dates newest first and `step` days apart. */
-function longestRun(dates: string[], step: number): number {
+/** The longest run over dates `step` days apart. */
+function longestRun(dates: string[], step: number, skip: Skip): number {
   let best = 0
   let run = 0
-  dates.forEach((d, i) => {
-    run = i > 0 && d === shiftISO(dates[i - 1]!, -step) ? run + 1 : 1
+  let next = ''
+  for (const d of [...new Set(dates)].sort()) {
+    while (next && next < d && skip(next)) next = shiftISO(next, step)
+    run = d === next ? run + 1 : 1
+    next = shiftISO(d, step)
     best = Math.max(best, run)
-  })
+  }
   return best
 }
 
-/** The Mondays of the weeks with at least `perWeek` days done, newest first, nothing after `today`. */
+/** The Mondays of the weeks with at least `perWeek` days done, nothing after `today`. */
 function weeksMet(completedDates: string[], perWeek: number, today: string): string[] {
   const counts = new Map<string, number>()
   for (const d of completedDates) {
@@ -45,17 +47,17 @@ function weeksMet(completedDates: string[], perWeek: number, today: string): str
     const monday = mondayOf(d)
     counts.set(monday, (counts.get(monday) ?? 0) + 1)
   }
-  return [...counts].filter(([, n]) => n >= perWeek).map(([monday]) => monday).sort((a, b) => b.localeCompare(a))
+  return [...counts].filter(([, n]) => n >= perWeek).map(([monday]) => monday)
 }
 
 /** Days in a row for a daily habit (`perWeek` null), else Monday-to-Sunday weeks in a row that met it. */
-export function habitStreak(completedDates: string[], perWeek: number | null, today: string): number {
-  if (perWeek === null) return calculateStreak(completedDates, today)
-  return runTo(weeksMet(completedDates, perWeek, today), mondayOf(today), 7)
+export function habitStreak(completedDates: string[], perWeek: number | null, today: string, off: readonly OffSpan[] = []): number {
+  if (perWeek === null) return calculateStreak(completedDates, today, off)
+  return runTo(weeksMet(completedDates, perWeek, today), mondayOf(today), 7, weekOff(off, new Set(completedDates)))
 }
 
 /** The longest habitStreak there has been, over the whole history. */
-export function bestStreak(completedDates: string[], perWeek: number | null, today: string): number {
-  if (perWeek !== null) return longestRun(weeksMet(completedDates, perWeek, today), 7)
-  return longestRun(completedDates.filter(d => d <= today).sort((a, b) => b.localeCompare(a)), 1)
+export function bestStreak(completedDates: string[], perWeek: number | null, today: string, off: readonly OffSpan[] = []): number {
+  if (perWeek !== null) return longestRun(weeksMet(completedDates, perWeek, today), 7, weekOff(off, new Set(completedDates)))
+  return longestRun(completedDates.filter(d => d <= today), 1, dayOff(off))
 }

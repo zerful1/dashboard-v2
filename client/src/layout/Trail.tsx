@@ -1,7 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { NAV_ITEMS } from "./navItems";
-import { Lens } from "./TrailParts";
+import { Lens, MapIcon } from "./TrailParts";
 
 /** Drawn on a strip 390 wide, the design's own; everything is placed as a share of it. */
 const WIDTH = 390;
@@ -70,9 +70,7 @@ export function Trail({ mapOpen, onMap, onGo, at }: { mapOpen: boolean; onMap: (
           className={cn("absolute inset-y-0 right-0 grid place-items-center outline-offset-[-3px]", mapOpen ? "text-text" : "text-muted")}
           style={{ left: share((STOPS[6]! + CORNER) / 2) }}
         >
-          <svg data-corner width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <path d="M1 8V1h7M14 1h7v7M1 14v7h7M21 14v7h-7" />
-          </svg>
+          <MapIcon />
         </button>
       </div>
       {mapOpen ? (

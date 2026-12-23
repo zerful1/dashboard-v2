@@ -211,9 +211,25 @@ and ignored is out of date.
 Comparing against the last session of the same `day_type` reached into another
 split era, and showed nothing when that session skipped the exercise.
 
+**A machine note belongs to an exercise name** (`exercise_notes`), as goals and
+sets do, so one note holds on every day and survives a pruned template. A rename
+moves it; a merge keeps the note of the name that stays.
+
 **Stats trends look back 32 weeks** (`liftProgress` in shared): the last 6
 against the 26 before. Against all-time bests, a lift rebuilt after a layoff
 would read "Going back" for months while it climbed.
+
+---
+
+## Time off: only the empty days off are left out
+
+Days in `time_off` don't break a streak and don't count towards a weekly
+average or target, but **anything logged on one still counts**. So a figure
+leaves out the days off with nothing logged (`emptyDaysOff`, and
+`plannedDays` for the split, in `shared/src/domain/timeOff.ts`). A new streak,
+average or weekly target must take time off too, or two screens disagree in the
+week after a holiday. Two spells can't overlap: the server answers 409, because
+replacing one would delete it without asking.
 
 ---
 
@@ -336,6 +352,12 @@ hills (`client/src/land/`). Its shape is set once per visit and never redrawn
 while someone logs. Fewer than 5 weigh-ins, or nobody signed in, gives a fixed
 invented land, so a page outside the app can never show real figures. Every draw
 returns early without a canvas, which is every test.
+
+**The same map is a diary** (`client/src/features/year/`): one row a week, newest
+at the top, for the last 53 weeks. It isn't a calendar year, which would be blank
+every January. It opens on yesterday, since today is usually unfinished. What it
+opens on another page travels as `location.state` and is taken once by `useSent`,
+which clears it, or Back and a reload would open it again.
 
 **White is the only accent, with four roles.** A filled white **block**
 (`bg-accent text-bg`: the `primary` Button, or `buttonClass("primary")` on a

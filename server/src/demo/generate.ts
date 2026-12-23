@@ -27,6 +27,7 @@ export interface DemoData {
   food: DemoFood[];
   target: { effective_from: string; goal_mode: "cut"; calories: number; protein_g: number; fat_g: number; carbs_g: number };
   goals: { kind: "weight" | "lift"; exercise_name: string | null; target_kg: number; start_kg: number }[];
+  notes: { exercise_name: string; note: string }[];
   habits: { name: string; emoji: string; sort_order: number }[];
   /** Each a day one habit was done, by its index in `habits`. */
   habitDays: { habit: number; date: string }[];
@@ -227,6 +228,10 @@ export function generateDemo(today: string): DemoData {
     habits,
     habitDays,
     target: { effective_from: start, goal_mode: "cut", calories: 2300, protein_g: 170, fat_g: 70, carbs_g: 230 },
+    notes: [
+      { exercise_name: "Hack Squat", note: "Seat 4, pin 7, feet high on the plate" },
+      { exercise_name: "Lat Pulldown", note: "Knee pad 3, wide bar" },
+    ],
     goals: [
       { kind: "weight", exercise_name: null, target_kg: 78, start_kg: weights[0]!.weight_kg },
       { kind: "lift", exercise_name: "Bench Press", target_kg: best("Bench Press", recent) + 5, start_kg: ever("Bench Press") },

@@ -43,9 +43,9 @@ export function useHabits() {
     meta: { errorToast: false },
   });
 
-  // The weekly review counts each habit's days, so it is stale too.
+  // The weekly review and the map diary count each day's habits, so they are stale too.
   const refresh = () => {
-    for (const prefix of ["habits", "habitMonth", "insightsReview"]) void qc.invalidateQueries({ queryKey: [prefix] });
+    for (const prefix of ["habits", "habitMonth", "insightsReview", "yearDays"]) void qc.invalidateQueries({ queryKey: [prefix] });
   };
 
   /** CLAUDE.md's optimistic shape: onMutate snapshots, onError rolls back only, onSettled refetches. */

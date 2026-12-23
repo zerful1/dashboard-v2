@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { useCoaching } from "@/hooks/useCoaching";
+import { useExerciseNotes } from "@/hooks/useExerciseNotes";
 import { useViewport } from "@/hooks/useViewport";
 import { prettyDate } from "@/lib/dates";
 import { CoachingCard } from "./CoachingCard";
+import { MachineNote } from "./MachineNote";
 import { SetRidge, type RidgeRow } from "./SetRidge";
 import { cn } from "@/lib/cn";
 
@@ -142,6 +144,7 @@ export function ExerciseSheet({
   const rightInput = useRef<HTMLInputElement>(null);
   const nextId = useId();
 
+  const notes = useExerciseNotes();
   const { data: coaching, isLoading } = useCoaching(exercise?.exercise_name ?? null);
 
   // On for a 'Unilateral' name or when last time was per side; the switch overrides, today's sets count.
@@ -248,7 +251,7 @@ export function ExerciseSheet({
   ];
   // Rows share what the screen has left after the name, the advice and the fields.
   // A narrow panel stacks, so its rows stay short.
-  const height = panel && view.w < 1280 ? 52 : Math.max(48, Math.min(108, Math.floor((view.h - (panel ? 500 : 520)) / table.length)));
+  const height = panel && view.w < 1280 ? 52 : Math.max(48, Math.min(108, Math.floor((view.h - (panel ? 540 : 520)) / table.length)));
   const size = (text: string) => (text.length <= 7 ? "text-[min(40px,10vw)]" : text.length <= 9 ? "text-[min(32px,8vw)]" : "text-[min(25px,6.4vw)]");
 
   const weightText = (isBodyweight ? added : weight) || (isBodyweight ? "0" : (defaults.weightHint ?? "00"));
@@ -326,6 +329,12 @@ export function ExerciseSheet({
 
   const body = (
     <div className="space-y-4">
+      {/* Close under the name: it belongs to the machine, not to today. */}
+      {exercise && (
+        <div className="-mt-2 mb-1.5">
+          <MachineNote key={exercise.exercise_name} exercise={exercise.exercise_name} {...notes} />
+        </div>
+      )}
       <CoachingCard data={coaching} isLoading={isLoading} />
 
       <div className={cn(panel && "flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.06fr)] xl:gap-x-12")}>
@@ -455,7 +464,7 @@ export function ExerciseSheet({
     if (!exercise) return null;
     return (
       <section aria-label={exercise.exercise_name}>
-        <h2 className={cn("place mb-5 leading-none text-balance [overflow-wrap:anywhere]", exercise.exercise_name.length > 26 ? "text-[30px] xl:text-[36px]" : "text-[40px] xl:text-[56px]")}>
+        <h2 className={cn("place mb-3 leading-none text-balance [overflow-wrap:anywhere]", exercise.exercise_name.length > 26 ? "text-[30px] xl:text-[36px]" : "text-[40px] xl:text-[56px]")}>
           {exercise.exercise_name}
         </h2>
         {body}

@@ -1,0 +1,202 @@
+import { useState } from "react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { toast } from "sonner";
+import type { TimeOff } from "@dashboard/shared";
+import { YearScreen } from "../src/features/year/YearScreen";
+import type { Zoom } from "../src/layout/MapTabs";
+import { createQueryClient } from "../src/lib/queryClient";
+import * as apiModule from "../src/lib/api";
+import { ApiError } from "../src/lib/api";
+
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }) }));
+vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }) }));
+
+const weighIn = (date: string, weight_kg: number) => ({ id: `w-${date}`, user_id: "u1", date, weight_kg, notes: null, created_at: "" });
+const session = { id: "s1", user_id: "u1", date: "2026-08-24", day_type: 2, day_name: "Pull", notes: null, created_at: "", lifts: 5, sets: 15, volume_kg: 7173.4 };
+const holiday: TimeOff = { id: "off1", user_id: "u1", start_date: "2026-08-08", end_date: "2026-08-16", reason: "Holiday", created_at: "" };
+type Call = [path: string, method: string, body: unknown];
+
+/** By path, longest prefix first. Time off is kept, so a save shows in the refetch. */
+function mockApi({ empty = false, down = "", refuse = false } = {}) {
+  let off = [holiday];
+  const calls: Call[] = [];
+  vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push([path, method, body]);
+    if (down && path.startsWith(down)) throw new ApiError(400, "down");
+    if (path.startsWith("/api/time-off")) {
+      if (method === "GET") return (empty ? [] : off) as never;
+      if (refuse) throw new ApiError(409, "Some of those days are already time off");
+      if (method === "DELETE") return void (off = off.filter((o) => !path.endsWith(o.id))) as never;
+      const saved = { id: "off2", user_id: "u1", created_at: "", ...body };
+      off = [...off, saved];
+      return saved as never;
+    }
+    if (path.startsWith("/api/insights/records")) return (empty ? [] : [{ date: "2026-08-21", exercise_name: "Lat Pulldown", heaviest: { weightKg: 72.5, reps: 10, previousKg: 70 } }]) as never;
+    if (path.startsWith("/api/year")) return (empty ? { sessions: [], food: [], habits: [] } : { sessions: [session], food: [{ date: "2026-08-24", calories: 2034.4 }], habits: [{ date: "2026-08-24", done: 2 }] }) as never;
+    if (path.startsWith("/api/habits")) return Array.from({ length: 3 }, (_, i) => ({ id: `h${i}`, created_at: "2026-01-01T00:00:00Z", recent: [], streak: 0, per_week: null })) as never;
+    if (path.startsWith("/api/weight")) return (empty ? [] : [weighIn("2026-08-24", 80.3), weighIn("2026-08-10", 81), weighIn("2026-01-05", 88.7)]) as never;
+    throw new Error(`unmocked path: ${path}`);
+  });
+  return calls;
+}
+
+function Where() {
+  const { pathname, state } = useLocation();
+  return <p data-testid="where">{JSON.stringify([pathname, state])}</p>;
+}
+function Screen({ onClose, first }: { onClose: () => void; first: string | null }) {
+  const [zoom, setZoom] = useState<Zoom>("year");
+  const [day, setDay] = useState<string | null>(first);
+  return <YearScreen view={{ w: 390, h: 844 }} wide={false} zoom={zoom} onZoom={setZoom} day={day} onDay={setDay} onClose={onClose} />;
+}
+function show(first: string | null = null) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 7, 25, 12)); // Tue 2026-08-25
+  const onClose = vi.fn();
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <MemoryRouter>
+        <Routes>
+          <Route path="*" element={<Where />} />
+        </Routes>
+        <Screen onClose={onClose} first={first} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return onClose;
+}
+const heading = () => screen.findByRole("heading", { level: 2 });
+const where = () => JSON.parse(screen.getByTestId("where").textContent!) as [string, unknown];
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+describe("the year on the map", () => {
+  it("opens on yesterday, with its weigh-in, workout, food and habits, and the year's totals", async () => {
+    mockApi();
+    show();
+    expect(await heading()).toHaveTextContent("Monday 24 August");
+    expect(screen.getByText("80.3")).toBeInTheDocument();
+    expect(screen.getByText("15 sets, 7,173 kg")).toBeInTheDocument();
+    expect(screen.getByText("2,034")).toBeInTheDocument();
+    expect(await screen.findByText("2 of 3 habits")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("2026");
+    expect(screen.getByText("workout").parentElement).toHaveTextContent("1 workout");
+    expect(screen.getByText("−8.4")).toBeInTheDocument();
+  });
+
+  it("moves by a day or a week with the arrow keys, and stops at today", async () => {
+    mockApi();
+    show();
+    await heading();
+    const map = screen.getByRole("application", { name: /whole year/i });
+    fireEvent.keyDown(map, { key: "ArrowUp" });
+    expect(await heading()).toHaveTextContent("Today");
+    expect(screen.getByRole("button", { name: "Day after" })).toBeDisabled();
+    expect(screen.getByText("Not trained yet")).toBeInTheDocument();
+    fireEvent.keyDown(map, { key: "ArrowDown" });
+    expect(await heading()).toHaveTextContent("Tuesday 18 August");
+    expect(screen.getByText("Rest")).toBeInTheDocument();
+  });
+
+  it("says what a peak was, and what a day off was for", async () => {
+    mockApi();
+    show("2026-08-21");
+    expect(await screen.findByText("Lat Pulldown 72.5 × 10")).toBeInTheDocument();
+    expect(screen.getByText("August's biggest record")).toBeInTheDocument();
+    const map = screen.getByRole("application", { name: /whole year/i });
+    for (let i = 0; i < 2; i++) fireEvent.keyDown(map, { key: "ArrowDown" });
+    fireEvent.keyDown(map, { key: "ArrowRight" });
+    expect(await heading()).toHaveTextContent("Saturday 8 August");
+    expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Holiday");
+    expect(screen.getByRole("button", { name: "Edit time off" })).toBeInTheDocument();
+  });
+
+  it("opens a day's own page from what it shows", async () => {
+    mockApi();
+    const onClose = show();
+    await heading();
+    await userEvent.click(screen.getByRole("button", { name: "Weigh-in" }));
+    expect(onClose).toHaveBeenCalled();
+    expect(where()).toEqual(["/weight", { weighIn: weighIn("2026-08-24", 80.3) }]);
+    await userEvent.click(screen.getByRole("button", { name: "Pull" }));
+    expect(where()).toEqual(["/gym", { session }]);
+    await userEvent.click(screen.getByRole("button", { name: "Food" }));
+    expect(where()).toEqual(["/nutrition", { day: "2026-08-24" }]);
+  });
+
+  it("has a way to start when there is nothing to draw", async () => {
+    mockApi({ empty: true });
+    show();
+    expect(await screen.findByRole("heading", { name: "No land yet" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Log a weigh-in" }));
+    expect(where()[0]).toBe("/weight");
+  });
+
+  it("says so when the year can't be loaded, not that it is empty", async () => {
+    mockApi({ down: "/api/year" });
+    show();
+    expect(await screen.findByText("Couldn't load your year.", undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByText("No land yet")).not.toBeInTheDocument();
+  });
+});
+
+describe("time off", () => {
+  it("is added from a day, the dates put in order", async () => {
+    const calls = mockApi();
+    show();
+    await heading();
+    await userEvent.click(screen.getByRole("button", { name: "Add time off" }));
+    expect(screen.getByLabelText("From")).toHaveValue("2026-08-24");
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-08-22" } });
+    await userEvent.type(screen.getByLabelText("What for, if you like"), " Flu ");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Time off saved"));
+    expect(calls).toContainEqual(["/api/time-off", "POST", { start_date: "2026-08-22", end_date: "2026-08-24", reason: "Flu" }]);
+    expect(await screen.findByRole("button", { name: "Edit time off" })).toBeInTheDocument();
+  });
+
+  it("keeps the form open, with what was typed, when it is refused", async () => {
+    mockApi({ refuse: true });
+    show();
+    await heading();
+    await userEvent.click(screen.getByRole("button", { name: "Add time off" }));
+    await userEvent.type(screen.getByLabelText("What for, if you like"), "Flu");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Some of those days are already time off"));
+    expect(screen.getByLabelText("What for, if you like")).toHaveValue("Flu");
+  });
+
+  it("is removed at once, with Undo", async () => {
+    const calls = mockApi();
+    show("2026-08-10");
+    await heading();
+    await userEvent.click(screen.getByRole("button", { name: "Edit time off" }));
+    await userEvent.click(within(screen.getByRole("region", { name: "Your year" })).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Time off removed", expect.anything()));
+    const { action } = vi.mocked(toast).mock.calls[0]![1] as unknown as { action: { onClick: () => void } };
+    action.onClick();
+    await waitFor(() => expect(calls).toContainEqual(["/api/time-off", "POST", { start_date: "2026-08-08", end_date: "2026-08-16", reason: "Holiday" }]));
+  });
+
+  it("Escape closes the form first, then the map", async () => {
+    mockApi();
+    const onClose = show();
+    await heading();
+    await userEvent.click(screen.getByRole("button", { name: "Add time off" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalled();
+  });
+});

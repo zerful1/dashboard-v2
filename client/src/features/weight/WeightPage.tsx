@@ -6,6 +6,7 @@ import { useWeights } from "@/hooks/useWeights";
 import { goalsQueryOptions } from "@/hooks/useGoals";
 import { useLiftProgress } from "@/hooks/useLiftStats";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
+import { useSent } from "@/hooks/useSent";
 import { useToday } from "@/hooks/useToday";
 import { useViewport } from "@/hooks/useViewport";
 import { useWide } from "@/hooks/useWide";
@@ -48,6 +49,8 @@ export function WeightPage() {
   const [range, setRange] = useState<RangeId>("3M");
   const [open, setOpen] = useState<string | null>(null);
   const [target, setTarget] = useState<WeighInTarget | null>(null);
+  // The map diary opens a day's weigh-in.
+  useSent<BodyWeightEntry>("weighIn", (entry) => setTarget({ mode: "edit", entry }));
 
   const summary = useMemo(() => deriveWeightSummary(entries, today), [entries, today]);
   const spec = RANGES.find((r) => r.id === range)!;

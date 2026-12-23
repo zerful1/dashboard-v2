@@ -9,9 +9,9 @@ const short = (name: string) => (name.length > 40 ? `${name.slice(0, 39).trimEnd
 const shown = new Set<string | number>();
 
 /** "Set 2 deleted", with Undo. Shown once the delete has landed, so Undo can't reach the server before it. */
-export function offerUndo(what: string, undo: () => void): void {
+export function offerUndo(what: string, undo: () => void, gone = "deleted"): void {
   let used = false;
-  const id = toast(`${short(what)} deleted`, {
+  const id = toast(`${short(what)} ${gone}`, {
     duration: UNDO_MS,
     action: {
       label: "Undo",
