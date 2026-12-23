@@ -68,8 +68,9 @@ describe("the tooltip's heading", () => {
       [av("2026-10-07", 82), av("2026-10-08", 82)],
       "2026-10-01",
     );
-    expect(html(noted)).toMatch(/7 Oct.*after a run/);
-    expect(html(plain)).toMatch(/8 Oct$/);
+    // The date follows the device's own order: CI is en-US.
+    expect(html(noted)).toMatch(/(7 Oct|Oct 7).*after a run/);
+    expect(html(plain)).toMatch(/(8 Oct|Oct 8)$/);
   });
 
   // Recharts' tooltip is nowrap, so a long note would run past the screen's edge.
