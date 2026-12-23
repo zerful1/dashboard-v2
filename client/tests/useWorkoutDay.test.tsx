@@ -169,7 +169,7 @@ describe("useWorkoutDay", () => {
     });
   });
 
-  it("zeroes the weight for a bodyweight set optimistically", async () => {
+  it("keeps the added weight of a bodyweight set optimistically", async () => {
     mockApi({ session: null, logSet: pending });
 
     const { result } = renderHook(() => useWorkoutDay(1, "2026-08-16"), {
@@ -181,14 +181,13 @@ describe("useWorkoutDay", () => {
       result.current.logSet.mutate({
         exercise_name: "Pull Up",
         set_number: 1,
-        weight_kg: 80,
+        weight_kg: 10,
         reps: 8,
         is_bodyweight: true,
       });
     });
 
-    // Matches the server, which forces 0 at write time.
-    await waitFor(() => expect(result.current.sets[0]!.weight_kg).toBe(0));
+    await waitFor(() => expect(result.current.sets[0]).toMatchObject({ weight_kg: 10, is_bodyweight: true }));
   });
 
   it("rolls back a failed log", async () => {

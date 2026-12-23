@@ -4,8 +4,10 @@ import { Input } from "@/components/ui/Input";
 import { List } from "@/components/ui/List";
 import { Spinner } from "@/components/ui/Spinner";
 import { useLiftProgress } from "@/hooks/useLiftStats";
+import { useSplit } from "@/hooks/useSplit";
 import { shortDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
+import { filterChip } from "../filterChip";
 import { liftBadge, TONE } from "./liftBadge";
 
 const GROUPS: { label: string; statuses: LiftStatus[] }[] = [
@@ -31,31 +33,51 @@ function LiftRow({ lift, today, onOpen }: { lift: LiftProgress; today: string; o
   );
 }
 
-/** Every lift by trend, with search; lifts not trained lately fold away. */
-export function LiftsOverview({ today, search, onSearch, unfolded, onUnfold, onOpen }: {
+/** Every lift by trend, with search and a filter by training day; lifts not trained lately fold away. */
+export function LiftsOverview({ today, search, onSearch, day, onDay, unfolded, onUnfold, onOpen }: {
   today: string;
   search: string;
   onSearch: (s: string) => void;
+  /** The training day filtered to; null shows every lift. */
+  day: string | null;
+  onDay: (day: string | null) => void;
   /** Kept by the tab, so Back from a lift finds Not lately as it was left. */
   unfolded: boolean;
   onUnfold: (open: boolean) => void;
   onOpen: (name: string) => void;
 }) {
   const { lifts, isPending } = useLiftProgress(today);
+  const { split, isPending: splitPending, failed: splitFailed } = useSplit();
 
   // A conclusion: nothing until it has loaded (CLAUDE.md, isPending).
   if (isPending) return <Spinner label="Loading your lifts" />;
   if (!lifts) return <p className="py-6 text-center text-sm text-muted">Couldn't load your lifts.</p>;
   if (lifts.length === 0) return <p className="py-6 text-center text-sm text-muted">Log some sets and your lifts will show here.</p>;
 
+  // The split only offers the names; which lifts a day has comes from the names stored with the sessions.
+  const labels = splitPending || splitFailed ? [] : [...new Set(split.days.map((d) => d.label))];
+  const chips = labels.filter((label) => lifts.some((l) => l.days.includes(label)));
+  // A day whose chip has gone filters nothing: there would be no way to see why, or to clear it.
+  const on = day !== null && chips.includes(day) ? day : null;
+  const inDay = on === null ? lifts : lifts.filter((l) => l.days.includes(on));
+
   const q = search.trim().toLowerCase();
-  const shown = q ? lifts.filter((l) => l.name.toLowerCase().includes(q)) : lifts;
+  const shown = q ? inDay.filter((l) => l.name.toLowerCase().includes(q)) : inDay;
   const old = shown.filter((l) => l.status === "old");
   const open = unfolded || q.length > 0;
 
   return (
     <div className="space-y-4">
       <Input aria-label="Search lifts" placeholder="Search lifts" value={search} onChange={(e) => onSearch(e.target.value)} />
+      {chips.length > 0 && (
+        <div role="group" aria-label="Training day" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {[null, ...chips].map((name) => (
+            <button key={name ?? ""} type="button" aria-pressed={on === name} onClick={() => onDay(name)} className={filterChip(on === name)}>
+              {name ?? "All"}
+            </button>
+          ))}
+        </div>
+      )}
       {GROUPS.map((g) => {
         const rows = shown.filter((l) => g.statuses.includes(l.status));
         if (rows.length === 0) return null;
@@ -92,7 +114,7 @@ export function LiftsOverview({ today, search, onSearch, unfolded, onUnfold, onO
           )}
         </section>
       )}
-      {q && shown.length === 0 && <p className="text-sm text-muted">No lifts match “{search.trim()}”.</p>}
+      {q && shown.length === 0 && <p className="text-sm text-muted">No {on ? `${on} lifts` : "lifts"} match “{search.trim()}”.</p>}
     </div>
   );
 }

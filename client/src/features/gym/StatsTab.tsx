@@ -3,11 +3,12 @@ import { useToday } from "@/hooks/useToday";
 import { LiftsOverview } from "./stats/LiftsOverview";
 import { LiftDetailView } from "./stats/LiftDetailView";
 
-/** Gym's Stats: every lift by trend, and one lift in detail; search, fold and scroll position live here. */
-export function StatsTab() {
+/** Gym's Stats: every lift by trend, and one lift in detail; search, filter, fold and scroll position live here. */
+export function StatsTab({ initialLift = null }: { /** Opened on arrival, as Insights' links ask. */ initialLift?: string | null }) {
   const today = useToday();
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialLift);
   const [search, setSearch] = useState("");
+  const [day, setDay] = useState<string | null>(null);
   const [unfolded, setUnfolded] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   // AppLayout's <main> is the page's scroll container.
@@ -32,6 +33,8 @@ export function StatsTab() {
           today={today}
           search={search}
           onSearch={setSearch}
+          day={day}
+          onDay={setDay}
           unfolded={unfolded}
           onUnfold={setUnfolded}
           onOpen={open}

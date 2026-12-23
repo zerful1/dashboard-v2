@@ -87,6 +87,11 @@ export function monthRangeLabel(from: string, to: string, today: string): string
   return `${name(from)} – ${name(to)}`;
 }
 
+/** "Oct": a month over a column, where the year has no room. */
+export function monthShort(iso: string): string {
+  return MONTHS[Number(iso.slice(5, 7)) - 1]!;
+}
+
 /** "Oct", with January carrying its year ("Jan 2026"): a month tick on a time axis. */
 export function monthTick(iso: string): string {
   const m = Number(iso.slice(5, 7)) - 1;

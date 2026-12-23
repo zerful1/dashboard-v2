@@ -36,6 +36,8 @@ export function lastTimeRows(today: WorkoutSet[], last: WorkoutSet[]): SheetLayo
 export interface SheetDefaults {
   /** The weight box's starting value: the previous set's weight today, or "". */
   weight: string
+  /** The Added box's starting value on a bodyweight set, filled in rather than hinted: blank means plain bodyweight. */
+  added: string
   /** Grey hints from last time's matching set; null with no last time. */
   weightHint: string | null
   repsHint: string | null
@@ -50,9 +52,12 @@ export function sheetDefaults(today: WorkoutSet[], last: WorkoutSet[], next: num
   const previous = today.reduce<WorkoutSet | null>((p, s) => (!p || s.set_number > p.set_number ? s : p), null)
   const ordered = [...last].sort((a, b) => a.set_number - b.set_number)
   const match = ordered.find((s) => s.set_number === next) ?? ordered[ordered.length - 1] ?? null
+  // An ordinary weight is never offered as added weight, nor the other way round.
+  const from = previous?.is_bodyweight ? previous : match?.is_bodyweight ? match : null
   const reps = match ? String(match.reps) : null
   return {
     weight: previous && !previous.is_bodyweight ? String(previous.weight_kg) : '',
+    added: from && from.weight_kg > 0 ? String(from.weight_kg) : '',
     weightHint: match && !match.is_bodyweight ? String(match.weight_kg) : null,
     repsHint: reps,
     leftHint: match?.reps_left != null ? String(match.reps_left) : reps,

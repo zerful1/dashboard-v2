@@ -20,6 +20,7 @@ export type SetReps = { reps: number } | { reps_left: number; reps_right: number
 export type SetFields = {
   exercise_name: string;
   set_number: number;
+  /** On a bodyweight set, the added weight: 0 is plain bodyweight. */
   weight_kg: number;
   is_bodyweight: boolean;
 } & SetReps;

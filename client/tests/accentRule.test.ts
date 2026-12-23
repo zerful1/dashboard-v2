@@ -15,11 +15,13 @@ const ALLOWED: Record<string, string> = {
   "features/gym/TrainingGrid.tsx": "trained days on History's grid: small done marks",
   "features/habits/TodayHabitsCard.tsx": "habit ticks",
   "features/habits/HabitRow.tsx": "habit ticks on the week strip",
+  "features/habits/HabitMonthSheet.tsx": "habit ticks on the month view",
   "layout/BottomTabs.tsx": "the active tab's dot: identity chrome",
   "features/nutrition/DayFigure.tsx": "the macro bars' fill: data, inside its track",
   "features/nutrition/WeekStrip.tsx": "the bars' fill (data ink) and the protein dot (a small done mark)",
   "features/weight/PeriodList.tsx": "week dots: small done marks",
   "features/insights/WeekStrips.tsx": "days trained (small done marks) and the food bars' fill (data ink)",
+  "features/insights/GoalsSection.tsx": "each goal's progress bar: data ink",
 };
 
 /** A solid white fill; `text` and `white` are white too. */

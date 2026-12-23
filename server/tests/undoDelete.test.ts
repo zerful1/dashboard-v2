@@ -83,6 +83,13 @@ describe("undoing a deleted set", () => {
     expect(sets[0].weight_kg).toBe(65);
   });
 
+  it("keeps the added weight of a bodyweight set", async () => {
+    const { agent } = await signedIn(alice);
+    const pullUp = { ...SET, exercise_name: "Pull Ups", weight_kg: 10, reps: 8, is_bodyweight: true };
+    const res = await agent.post("/api/workouts/sets/undo-delete").send({ session: SESSION, ...pullUp }).expect(201);
+    expect(res.body).toMatchObject(pullUp);
+  });
+
   it("keeps both sides of a single-sided set, and answers a wrong pair with 400", async () => {
     const { agent } = await signedIn(alice);
     const sided = { ...SET, reps: 7, reps_left: 7, reps_right: 9 };

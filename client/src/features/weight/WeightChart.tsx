@@ -343,7 +343,7 @@ export function liftRepsTicks(reps: number[]): number[] {
   return [...new Set([0, Math.round(max / 2), max])];
 }
 
-/** One lift over the span: top weight per day as a line, reps as bars; the picked day is a fixed line. */
+/** One lift over the span: top weight (or added weight) per day as a line, reps as bars; the picked day is a fixed line. */
 export function LiftChart({
   points,
   unit,
@@ -351,14 +351,15 @@ export function LiftChart({
   allHistory = false,
 }: {
   points: LiftChartPoint[];
-  unit: "kg" | "reps";
+  /** "added": a bodyweight lift's added kg. */
+  unit: "kg" | "added" | "reps";
   today: string;
   allHistory?: boolean;
 }) {
   const [picked, setPicked] = useState<number | null>(null);
   const plot = useRef<PlotArea | null>(null);
   const data = useMemo(() => points.map((p) => ({ ...p, reps: p.set.reps })), [points]);
-  const weighted = unit === "kg";
+  const weighted = unit !== "reps";
   const kgAxis = useMemo(() => (weighted && points.length > 0 ? liftKgAxis(points.map((p) => p.value)) : null), [weighted, points]);
 
   if (points.length < 2) {
@@ -381,7 +382,7 @@ export function LiftChart({
       <div
         className={cn("mt-2 cursor-pointer", weighted ? "h-56" : "h-40")}
         role="img"
-        aria-label={`${weighted ? "Heaviest weight and its reps" : "Reps"} per session, ${points.length} sessions${allHistory ? ", all history" : ""}`}
+        aria-label={`${unit === "kg" ? "Heaviest weight and its reps" : unit === "added" ? "Most added weight and its reps" : "Reps"} per session, ${points.length} sessions${allHistory ? ", all history" : ""}`}
         onClick={pickAt}
         // Hover picks on a desktop; on a touch screen a move is a scroll, not a pick.
         onPointerMove={(e) => e.pointerType === "mouse" && pickAt(e)}
@@ -465,7 +466,7 @@ export function LiftChart({
       <div className="mt-2 flex gap-4 text-[11px] text-muted">
         {weighted && (
           <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="w-3 border-t-2 border-text" /> heaviest kg
+            <span aria-hidden className="w-3 border-t-2 border-text" /> {unit === "added" ? "added kg" : "heaviest kg"}
           </span>
         )}
         <span className="inline-flex items-center gap-1.5">

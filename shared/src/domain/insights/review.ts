@@ -10,6 +10,18 @@ export interface ReviewInputs {
   sets: { date: string; weight_kg: number; reps: number; is_bodyweight: boolean }[]
   food: { date: string; calories: number; protein_g: number }[]
   weights: { date: string; weight_kg: number }[]
+  /** In the user's order. `created` is the local day each was added. */
+  habits: { id: string; name: string; emoji: string | null; per_week: number | null; created: string }[]
+  habitDays: { habit_id: string; date: string }[]
+}
+
+/** One habit's week: days done, of the days it asks for. */
+export interface ReviewHabit {
+  id: string
+  name: string
+  emoji: string | null
+  done: number
+  target: number
 }
 
 export interface WeekNumbers {
@@ -36,6 +48,8 @@ export interface WeeklyReview {
   previous: WeekNumbers
   /** Monday to Sunday of `week`: the strips beside each row. */
   days: ReviewDay[]
+  /** Habits kept that week; empty when there were none. */
+  habits: ReviewHabit[]
   /** Non-rest slots in the split. */
   trainingTarget: number
   /** In force on the week's Sunday; null when there was none. */
@@ -59,7 +73,7 @@ export function weekNumbers(inputs: ReviewInputs, monday: string): WeekNumbers {
     training: {
       days: new Set(inputs.sessionDates.filter(inside)).size,
       sets: sets.length,
-      // A bodyweight set stores weight 0 (no volume); on a single-sided set `reps` is the weaker side.
+      // A bodyweight set has no volume, whatever was added to it (its weight_kg is the added weight alone); on a single-sided set `reps` is the weaker side.
       volume: sum(sets.filter((s) => !s.is_bodyweight).map((s) => s.weight_kg * s.reps)),
     },
     food: {
@@ -90,6 +104,16 @@ export function reviewDays(inputs: ReviewInputs, monday: string): ReviewDay[] {
   })
 }
 
+/** Each habit's days in the week from `monday`. One not yet added by then isn't a miss: only its ticks put it in. */
+export function reviewHabits(inputs: ReviewInputs, monday: string): ReviewHabit[] {
+  const sunday = shiftISO(monday, 6)
+  return inputs.habits.flatMap((h) => {
+    const done = inputs.habitDays.filter((d) => d.habit_id === h.id && d.date >= monday && d.date <= sunday).length
+    if (done === 0 && h.created > sunday) return []
+    return [{ id: h.id, name: h.name, emoji: h.emoji, done, target: h.per_week ?? 7 }]
+  })
+}
+
 export function weeklyReview(
   inputs: ReviewInputs,
   monday: string,
@@ -102,6 +126,7 @@ export function weeklyReview(
     current: weekNumbers(inputs, monday),
     previous: weekNumbers(inputs, shiftISO(monday, -7)),
     days: reviewDays(inputs, monday),
+    habits: reviewHabits(inputs, monday),
     trainingTarget: split.week.filter((slot) => slot !== 'rest').length,
     foodTarget: target ? { calories: target.calories, proteinG: target.protein_g } : null,
   }

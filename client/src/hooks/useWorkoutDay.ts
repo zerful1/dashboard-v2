@@ -43,8 +43,7 @@ export function useWorkoutDay(dayType: number, date: string) {
         session_id: "",
         exercise_name: input.exercise_name,
         set_number: input.set_number,
-        // Mirrors the server, which forces 0 at write time for bodyweight sets.
-        weight_kg: input.is_bodyweight ? 0 : input.weight_kg,
+        weight_kg: input.weight_kg,
         // Mirrors the server: a single-sided set counts its lower side.
         reps: sided ? Math.min(input.reps_left, input.reps_right) : input.reps,
         reps_left: sided ? input.reps_left : null,

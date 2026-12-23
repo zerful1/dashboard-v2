@@ -1,4 +1,5 @@
 import type { WorkoutSet, CardioEntry } from '../types'
+import { bodyweightLabel } from './bodyweight'
 
 type ShownSet = Pick<WorkoutSet, 'weight_kg' | 'reps' | 'is_bodyweight'> &
   Partial<Pick<WorkoutSet, 'reps_left' | 'reps_right'>>
@@ -9,12 +10,12 @@ function repsText(s: ShownSet) {
 }
 
 export function setLong(s: ShownSet) {
-  return s.is_bodyweight ? `BW × ${repsText(s)}` : `${s.weight_kg}kg × ${repsText(s)}`
+  return s.is_bodyweight ? `${bodyweightLabel(s.weight_kg)} × ${repsText(s)}` : `${s.weight_kg}kg × ${repsText(s)}`
 }
 
-/** "80 × 8", "BW × 10", "30 × L10 R10": a set in a table whose column already says kg. */
+/** "80 × 8", "BW × 10", "BW+10 × 8", "30 × L10 R10": a set in a table whose column already says kg. */
 export function setCell(s: ShownSet) {
-  return s.is_bodyweight ? `BW × ${repsText(s)}` : `${s.weight_kg} × ${repsText(s)}`
+  return s.is_bodyweight ? `${bodyweightLabel(s.weight_kg)} × ${repsText(s)}` : `${s.weight_kg} × ${repsText(s)}`
 }
 
 export function cardioLine(entry: CardioEntry): string {

@@ -298,7 +298,7 @@ describe("HomePage, today at a glance", () => {
     freeze(WED);
     mockApi({
       weights: [weighIn(WED)],
-      habits: [{ id: "h1", user_id: "1", name: "Skincare", emoji: null, sort_order: 1, created_at: "", streak: 0, recent: [] }],
+      habits: [{ id: "h1", user_id: "1", name: "Skincare", emoji: null, per_week: null, sort_order: 1, created_at: "", streak: 0, recent: [] }],
     });
     renderPage();
     expect(await screen.findByRole("button", { name: "Mark Skincare done" })).toBeInTheDocument();

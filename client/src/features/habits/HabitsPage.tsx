@@ -7,11 +7,13 @@ import { Spinner } from "@/components/ui/Spinner";
 import { HabitRow } from "./HabitRow";
 import { EditHabitRow } from "./EditHabitRow";
 import { AddHabitForm } from "./AddHabitForm";
+import { HabitMonthSheet } from "./HabitMonthSheet";
 
-/** The Habits tab: the last 7 days of each habit, streaks, and editing. */
+/** The Habits tab: the last 7 days of each habit, streaks, each one's month, and editing. */
 export function HabitsPage() {
-  const { habits, today, isPending, isError, hasData, refetch, setDone, add, rename, remove, reorder } = useHabits();
+  const { habits, today, isPending, isError, hasData, refetch, setDone, add, update, remove, reorder } = useHabits();
   const [editing, setEditing] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   const days = lastSevenDays(today);
 
   function move(i: number, by: -1 | 1) {
@@ -54,7 +56,7 @@ export function HabitsPage() {
                     last={i === habits.length - 1}
                     locked={isUnsaved(h)}
                     canMove={!add.isPending}
-                    onSave={(name, emoji) => rename.mutate({ id: h.id, name, emoji })}
+                    onSave={(patch) => update.mutate({ id: h.id, ...patch })}
                     onMove={(by) => move(i, by)}
                     onDelete={() => {
                       if (window.confirm(`Delete ${h.name} and its history?`)) remove.mutate(h.id);
@@ -68,6 +70,7 @@ export function HabitsPage() {
                     today={today}
                     locked={isUnsaved(h)}
                     onToggle={(date, done) => setDone.mutate({ id: h.id, date, done })}
+                    onOpen={() => setOpenId(h.id)}
                   />
                 ),
               )}
@@ -77,10 +80,17 @@ export function HabitsPage() {
             (habits.length >= MAX_HABITS ? (
               <p className="text-sm text-muted">You can have up to {MAX_HABITS} habits.</p>
             ) : (
-              <AddHabitForm first={habits.length === 0} onAdd={(name, emoji) => add.mutate({ name, emoji })} />
+              <AddHabitForm first={habits.length === 0} onAdd={(habit) => add.mutate(habit)} />
             ))}
         </>
       )}
+      <HabitMonthSheet
+        // From the list, so its streak moves with a tick made in the sheet.
+        habit={habits.find((h) => h.id === openId) ?? null}
+        today={today}
+        onToggle={(id, date, done) => setDone.mutate({ id, date, done })}
+        onClose={() => setOpenId(null)}
+      />
     </div>
   );
 }

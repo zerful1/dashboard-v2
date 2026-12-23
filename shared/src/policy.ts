@@ -10,5 +10,8 @@ export const PASSWORD_MAX_LENGTH = 200;
 /** How long a password-reset link stays valid. */
 export const RESET_TTL_MINUTES = 30;
 
-/** Daily habits per user: enough for a routine, few enough to tick from Home. */
+/** Habits per user: enough for a routine, few enough to tick from Home. */
 export const MAX_HABITS = 12;
+
+/** The most days a week a habit can ask for: 7 would be every day, which is stored as null. */
+export const MAX_PER_WEEK = 6;

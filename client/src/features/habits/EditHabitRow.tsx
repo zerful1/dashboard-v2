@@ -2,6 +2,8 @@ import { useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import type { HabitSummary } from "@dashboard/shared";
 import { Input } from "@/components/ui/Input";
+import type { HabitPatch } from "@/api/habits";
+import { PerWeekSelect } from "./PerWeekSelect";
 
 /** A habit in edit mode; fields get the full width and the controls their own line, for phones. */
 export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMove, onDelete }: {
@@ -12,7 +14,7 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
   locked: boolean;
   /** False while a habit is being added: the new order would carry its temporary id. */
   canMove: boolean;
-  onSave: (name: string, emoji: string | null) => void;
+  onSave: (patch: HabitPatch) => void;
   onMove: (by: -1 | 1) => void;
   onDelete: () => void;
 }) {
@@ -27,7 +29,7 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
       return;
     }
     const nextEmoji = emoji.trim() || null;
-    if (trimmed !== habit.name || nextEmoji !== habit.emoji) onSave(trimmed, nextEmoji);
+    if (trimmed !== habit.name || nextEmoji !== habit.emoji) onSave({ name: trimmed, emoji: nextEmoji });
   }
   // Enter, or a phone keyboard's Done, leaves the field, which saves it.
   const blurOnEnter = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -46,7 +48,9 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
         <Input aria-label={`Name for ${habit.name}`} value={name} maxLength={40} disabled={locked} enterKeyHint="done"
           onChange={(e) => setName(e.target.value)} onBlur={save} onKeyDown={blurOnEnter} className="min-w-0 flex-1" />
       </div>
-      <div className="flex justify-end gap-1">
+      <div className="flex items-center gap-1">
+        <PerWeekSelect label={`How often for ${habit.name}`} value={habit.per_week} disabled={locked}
+          onChange={(per_week) => onSave({ per_week })} className="mr-auto min-w-0" />
         <button type="button" aria-label={`Move ${habit.name} up`} disabled={locked || !canMove || first}
           onClick={() => onMove(-1)} className={icon}>
           <ChevronUp size={18} aria-hidden />

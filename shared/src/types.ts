@@ -57,6 +57,8 @@ export interface SessionSummary extends WorkoutSession {
   lifts: number;
   /** Sets logged. A cardio-only session has 0 and 0. */
   sets: number;
+  /** Weight x reps over its weighted sets, as the weekly review counts volume. */
+  volume_kg: number;
 }
 
 /** A target the Insights page projects toward (006_goals). */
@@ -78,6 +80,7 @@ export interface WorkoutSet {
   session_id: string;
   exercise_name: string;
   set_number: number;
+  /** On a bodyweight set, the added weight: 0 is plain bodyweight. */
   weight_kg: number;
   /** The reps that count: on a single-sided set, the lower side (004_unilateral_sets). */
   reps: number;
@@ -115,16 +118,28 @@ export interface Habit {
   user_id: string;
   name: string;
   emoji: string | null;
+  /** Days a week it is meant for, 1 to 6; null is every day (010_habit_per_week). */
+  per_week: number | null;
   sort_order: number;
   created_at: string;
 }
 
 /** GET /api/habits: a habit with what the screens show of it. */
 export interface HabitSummary extends Habit {
-  /** Consecutive days ending today or yesterday (calculateStreak). */
+  /** Consecutive days, or weeks for a habit with a `per_week`, up to now (habitStreak). */
   streak: number;
   /** Days done within the 7 days ending today, ascending. */
   recent: string[];
+}
+
+/** GET /api/habits/:id/days: one habit's month. */
+export interface HabitMonth {
+  /** Days done in the month, ascending; none after the caller's today. */
+  days: string[];
+  /** The longest streak ever, in the same unit as `streak`. */
+  best: number;
+  /** What `best` was counted by, since a cached month can outlive an edit; null is days. */
+  per_week: number | null;
 }
 
 // Nutrition

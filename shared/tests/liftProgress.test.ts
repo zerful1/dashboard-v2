@@ -7,6 +7,7 @@ const TODAY = '2026-10-06'
 const set = (name: string, date: string, weight: number, reps: number, over: Partial<LiftSetRow> = {}): LiftSetRow => ({
   session_id: `${name}-${date}`,
   date,
+  day_name: 'Pull',
   exercise_name: name,
   set_number: 1,
   weight_kg: weight,
@@ -217,5 +218,83 @@ describe('liftDetail', () => {
 
   it('is null for a lift with no sets', () => {
     expect(liftDetail('Row', [], TODAY)).toBeNull()
+  })
+})
+
+describe('a bodyweight lift with weight added', () => {
+  const plus = (date: string, added: number, reps: number, over: Partial<LiftSetRow> = {}) =>
+    bw('Pull Up', date, reps, { weight_kg: added, ...over })
+
+  it("takes the most added weight as a session's best, then the most reps at it", () => {
+    const r = sessionBests([
+      plus('2026-09-01', 0, 15),
+      plus('2026-09-01', 10, 5, { set_number: 2 }),
+      plus('2026-09-01', 10, 6, { set_number: 3 }),
+    ])
+    expect(r.bodyweightOnly).toBe(true)
+    expect(r.sessions[0]!.best).toMatchObject({ weight_kg: 10, reps: 6 })
+  })
+
+  it('is moving, by the kg added, when weight goes on and the reps fall', () => {
+    const p = status([plus('2026-07-01', 0, 12), plus('2026-09-15', 10, 5), plus('2026-09-22', 10, 5), plus('2026-09-29', 10, 5)])
+    expect(p).toMatchObject({ status: 'moving', change: null, addedKg: 10, best: { weight_kg: 10, reps: 5 } })
+  })
+
+  it('is moving by reps at the same added weight', () => {
+    const p = status([plus('2026-07-01', 10, 5), plus('2026-09-15', 10, 6)])
+    expect(p.status).toBe('moving')
+    expect(p.change).toBeCloseTo(0.2)
+    expect(p.addedKg).toBeUndefined()
+  })
+
+  it('goes back when the weight comes off and the reps do not rise, and not when they do', () => {
+    const then = (added: number, reps: number) =>
+      status([plus('2026-07-01', 10, 8), plus('2026-09-15', added, reps), plus('2026-09-22', added, reps), plus('2026-09-29', added, reps)])
+    expect(then(0, 8)).toMatchObject({ status: 'back', change: null, addedKg: -10 })
+    expect(then(0, 14).status).toBe('stalled')
+  })
+
+  it('charts the added kg from plain bodyweight up, each heavier day a new high', () => {
+    const d = liftDetail('Pull Up', [plus('2026-09-01', 0, 12), plus('2026-09-08', 10, 5), plus('2026-09-15', 0, 14), plus('2026-09-22', 10, 6)], TODAY)!
+    expect(d).toMatchObject({ bodyweightOnly: true, addedWeight: true })
+    expect(d.points.map((p) => [p.value, p.set.reps, p.isBest])).toEqual([[0, 12, true], [10, 5, true], [0, 14, false], [10, 6, true]])
+  })
+
+  it('charts reps while the added weight is all before the span', () => {
+    const d = liftDetail('Pull Up', [plus('2025-03-01', 10, 5), plus('2026-09-01', 0, 12), plus('2026-09-08', 0, 13)], TODAY)!
+    expect(d.addedWeight).toBe(false)
+    expect(d.points.map((p) => p.value)).toEqual([12, 13])
+    expect(d.allTime).toMatchObject({ weight_kg: 10, reps: 5 })
+  })
+
+  it('leaves bodyweight sets out once the lift has ordinary weighted ones, added weight or not', () => {
+    const r = sessionBests([set('Pull Up', '2026-09-01', 10, 8), plus('2026-09-08', 20, 8)])
+    expect(r.sessions.map((s) => s.date)).toEqual(['2026-09-01'])
+  })
+
+  // Plain bodyweight's figures, written out: nothing about them may move.
+  it('leaves a lift with nothing added exactly as it was', () => {
+    const d = liftDetail('Dips', [
+      bw('Dips', '2026-07-01', 10), bw('Dips', '2026-09-15', 12), bw('Dips', '2026-09-22', 11),
+    ], TODAY)!
+    const best = { date: '2026-09-15', weight_kg: 0, reps: 12, reps_left: null, reps_right: null, is_bodyweight: true }
+    expect(d.progress).toStrictEqual({
+      name: 'Dips', status: 'moving', best, change: 0.2, weeksSinceBest: null, lastDate: '2026-09-22', days: ['Pull'],
+    })
+    expect(d).toMatchObject({ addedWeight: false, allTime: null })
+    expect(d.points.map((p) => [p.value, p.isBest])).toEqual([[10, true], [12, true], [11, false]])
+  })
+})
+
+describe("a lift's training days", () => {
+  const on = (date: string, day_name: string) => set('Row', date, 60, 8, { day_name })
+
+  it('are the stored names it was logged under in the last 32 weeks', () => {
+    // 2026-02-25 is the span's first day.
+    expect(status([on('2026-02-24', 'Upper A'), on('2026-02-25', 'Upper'), on('2026-09-01', 'Pull'), on('2026-09-08', 'Pull')]).days).toEqual(['Pull', 'Upper'])
+  })
+
+  it('are none for a lift last done before that', () => {
+    expect(status([on('2025-09-01', 'Pull')]).days).toEqual([])
   })
 })

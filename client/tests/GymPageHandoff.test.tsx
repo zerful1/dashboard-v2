@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
 import { GymPage } from "../src/features/gym/GymPage";
 import { DEFAULT_SPLIT } from "@dashboard/shared";
 import * as apiModule from "../src/lib/api";
@@ -24,6 +24,7 @@ const ROUTES: [string, unknown][] = [
   ["/api/workouts/progress", []],
   ["/api/workouts/day-names", ["Push"]],
   ["/api/workouts/exercise-names", []],
+  ["/api/workouts/stats", []],
   ["/api/cardio", []],
 ];
 
@@ -39,6 +40,7 @@ function OLD_SESSION() {
     created_at: "",
     lifts: 3,
     sets: 9,
+    volume_kg: 0,
   };
 }
 
@@ -50,12 +52,12 @@ function mockByPath() {
   });
 }
 
-function renderPage() {
+function renderPage(state?: unknown) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const { container } = render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: "/gym", state }]}>
       <QueryClientProvider client={qc}>
         <GymPage />
       </QueryClientProvider>
@@ -128,5 +130,51 @@ describe("GymPage sub-tabs and hand-off", () => {
     await waitFor(() =>
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Push"),
     );
+  });
+});
+
+describe("GymPage, sent to a lift", () => {
+  it("opens Stats on the lift, and All lifts goes back to the overview", async () => {
+    mockByPath();
+    renderPage({ lift: "Lat Pulldown" });
+    expect(await screen.findByRole("heading", { name: "Lat Pulldown" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stats" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: /All lifts/ }));
+    expect(await screen.findByText(/your lifts will show here/)).toBeInTheDocument();
+  });
+
+  it("does so once: coming back to Stats finds the overview", async () => {
+    mockByPath();
+    renderPage({ lift: "Lat Pulldown" });
+    await screen.findByRole("heading", { name: "Lat Pulldown" });
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    await userEvent.click(screen.getByRole("button", { name: "Stats" }));
+    expect(await screen.findByText(/your lifts will show here/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Lat Pulldown" })).toBeNull();
+  });
+
+  // Back and a reload both bring the history entry's state with them.
+  it("does not open on it again when Back returns to Gym", async () => {
+    mockByPath();
+    const router = createMemoryRouter(
+      [{ path: "/gym", element: <GymPage /> }, { path: "/", element: <p>Home</p> }],
+      { initialEntries: [{ pathname: "/gym", state: { lift: "Lat Pulldown" } }] },
+    );
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { name: "Lat Pulldown" });
+    await act(() => router.navigate("/"));
+    expect(screen.getByText("Home")).toBeInTheDocument();
+    await act(() => router.navigate(-1));
+    expect(await screen.findByRole("button", { name: "Log" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("opens on Log for any other state", async () => {
+    mockByPath();
+    renderPage({ lift: 3 });
+    expect(await screen.findByRole("button", { name: "Log" })).toHaveAttribute("aria-pressed", "true");
   });
 });

@@ -110,6 +110,23 @@ describe("progress endpoint", () => {
   });
 });
 
+describe("progress endpoint, training days", () => {
+  it("names the days as stored with each session, whatever the split calls them now", async () => {
+    const agent = await signedIn(alice);
+    await logSets(agent, "2026-08-16", [{ w: 80, r: 8 }]); // day_type 3, Push at the time
+    const split = (await agent.get("/api/split").expect(200)).body as { days: { day_type: number; label: string }[] };
+    await agent
+      .put("/api/split")
+      .send({ ...split, days: split.days.map((d) => (d.day_type === 3 ? { ...d, label: "Chest" } : d)) })
+      .expect(200);
+    const res = await agent.get("/api/workouts/progress?today=2026-08-20").expect(200);
+    expect(res.body[0]).toMatchObject({ name: "Bench Press", days: ["Push"] });
+    // Logged under the new name too, it belongs to both.
+    await logSets(agent, "2026-08-18", [{ w: 80, r: 8 }]);
+    expect((await agent.get("/api/workouts/progress?today=2026-08-20")).body[0].days).toEqual(["Chest", "Push"]);
+  });
+});
+
 describe("session detail", () => {
   it("returns both sides of a single-sided set", async () => {
     const agent = await signedIn(alice);

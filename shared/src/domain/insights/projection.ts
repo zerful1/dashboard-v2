@@ -71,6 +71,17 @@ export function rateTone(
   return trendTone(fit.current - fit.ratePerWeek, fit.current, goal?.target_kg ?? null)
 }
 
+/** How far from the goal's start to its target, 0 to 1; null when either end or the current value is unknown.
+ *  Behind the start is 0, and only a reached goal is full. */
+export function goalProgress(goal: Pick<Goal, 'target_kg' | 'start_kg'>, p: Projection): number | null {
+  if (goal.start_kg === null) return null
+  if (p.status === 'reached') return 1
+  if (p.status === 'not-enough-data' || goal.start_kg === goal.target_kg) return null
+  const share = (p.current - goal.start_kg) / (goal.target_kg - goal.start_kg)
+  // A lift's trend can sit past a target nobody has lifted yet.
+  return Math.min(Math.max(share, 0), 0.99)
+}
+
 /** When a goal is reached at the current rate, or that it can't be said: a wrong date is worse than none. */
 export function projectGoal(
   goal: Pick<Goal, 'id' | 'kind' | 'target_kg' | 'start_kg'>,

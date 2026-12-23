@@ -32,7 +32,7 @@ interface Routes {
 }
 
 const lift = (name: string, status: LiftStatus): LiftProgress => ({
-  name, status, best: null, change: null, weeksSinceBest: null, lastDate: TODAY,
+  name, status, best: null, change: null, weeksSinceBest: null, lastDate: TODAY, days: [],
 });
 
 /** By path, never by call order (CLAUDE.md). */

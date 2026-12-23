@@ -81,6 +81,16 @@ describe("restoreUserData", () => {
     expect((await exportUserData(a.id)).tables).toEqual(before.tables);
   });
 
+  it("brings back the weight added to a bodyweight set", async () => {
+    const a = await aliceWithData();
+    await q(`UPDATE ${T.workoutSets} SET weight_kg = 12.5, is_bodyweight = true WHERE session_id = $1 AND set_number = 1`, [a.s]);
+    const file = await exportUserData(a.id);
+    await q(`DELETE FROM ${T.workoutSessions} WHERE id = $1`, [a.s]);
+    await restoreUserData(a.id, file.tables, { dryRun: false });
+    const { rows } = await q(`SELECT weight_kg::float AS kg, is_bodyweight FROM ${T.workoutSets} WHERE user_id = $1 AND set_number = 1`, [a.id]);
+    expect(rows).toEqual([{ kg: 12.5, is_bodyweight: true }]);
+  });
+
   it("changes nothing that's already there", async () => {
     const a = await aliceWithData();
     const file = await exportUserData(a.id);
@@ -267,6 +277,26 @@ describe("restoreUserData", () => {
     const { rows } = await q(`SELECT name, sort_order FROM ${T.habits} WHERE user_id = $1 ORDER BY sort_order, created_at`, [id]);
     expect(rows.map((r) => r.name)).toEqual(["Stretch", "Walk", "Read", "Floss"]);
     expect(new Set(rows.map((r) => r.sort_order)).size).toBe(4);
+  });
+
+  it("brings back how often a habit is meant for, and reads an older file's as every day", async () => {
+    const id = await signedIn(alice);
+    const run = await habit(id, []);
+    await habit(id, []);
+    await q(`UPDATE ${T.habits} SET per_week = 3 WHERE id = $1`, [run]);
+    const file = await exportUserData(id);
+    expect(file.tables.habits!.map((h) => h.per_week).sort()).toEqual([3, null]);
+    const perWeek = async () => (await q(`SELECT id, per_week FROM ${T.habits} WHERE user_id = $1`, [id])).rows;
+
+    await q(`DELETE FROM ${T.habits} WHERE user_id = $1`, [id]);
+    await restoreUserData(id, file.tables, { dryRun: false });
+    expect((await perWeek()).find((h) => h.id === run)!.per_week).toBe(3);
+
+    // A download from before the column has no such key.
+    const older = file.tables.habits!.map(({ per_week: _, ...h }) => h);
+    await q(`DELETE FROM ${T.habits} WHERE user_id = $1`, [id]);
+    expect((await restoreUserData(id, { habits: older }, { dryRun: false })).habits).toBe(2);
+    expect((await perWeek()).map((h) => h.per_week)).toEqual([null, null]);
   });
 
   it("ignores table keys it doesn't know", async () => {

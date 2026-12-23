@@ -1,17 +1,17 @@
 import { Check, ChevronRight, GripVertical, Trash2 } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { setLong } from "@dashboard/shared";
+import { outranks, setLong } from "@dashboard/shared";
 import type { Exercise, WorkoutSet } from "@dashboard/shared";
 import { cn } from "@/lib/cn";
 
 function topSet(sets: WorkoutSet[]): WorkoutSet | null {
   if (sets.length === 0) return null;
-  // Bodyweight sets are excluded from weight comparison (weight is forced to 0); most reps wins among them.
+  // Bodyweight sets never compare with weighted ones; among them, most added weight wins, then most reps.
   const weighted = sets.filter((s) => !s.is_bodyweight);
   return weighted.length
     ? weighted.reduce((best, s) => (s.weight_kg > best.weight_kg ? s : best), weighted[0]!)
-    : sets.reduce((best, s) => (s.reps > best.reps ? s : best), sets[0]!);
+    : sets.reduce((best, s) => (outranks(s, best) ? s : best), sets[0]!);
 }
 
 interface Props {
