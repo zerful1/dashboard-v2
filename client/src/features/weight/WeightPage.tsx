@@ -158,7 +158,7 @@ export function WeightPage() {
               beside={wide}
             />
             {wide && chosen && (
-              <section aria-label={periodLabel(chosen, spec.period, today)} className="sticky top-7 max-h-[calc(100dvh-180px)] overflow-y-auto">
+              <section aria-label={periodLabel(chosen, spec.period, today)} className="sticky top-14 max-h-[calc(100dvh-180px)] overflow-y-auto">
                 <h2 className="place mb-2.5 text-[19px]">{periodLabel(chosen, spec.period, today)}</h2>
                 {chosen.weighIns === 0 && <p className="text-muted">No weigh-ins yet</p>}
                 <PeriodDays row={chosen} entries={entries} today={today} onSelect={edit} big />

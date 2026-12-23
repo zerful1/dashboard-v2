@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Plus } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -14,9 +13,11 @@ import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifi
 import type { Exercise, WorkoutSet } from "@dashboard/shared";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { List } from "@/components/ui/List";
+import { useWide } from "@/hooks/useWide";
 import { canonicalName, suggestNames } from "@/lib/exerciseNames";
 import { ExerciseRow } from "./ExerciseRow";
+import { GymRoad } from "./GymRoad";
+import { topSet } from "./topSet";
 
 interface Props {
   exercises: Exercise[];
@@ -32,6 +33,16 @@ interface Props {
   historyNames: string[];
   /** Last time is still loading: the rows must not claim there is none. */
   lastPending?: boolean;
+  /** Today's sets are not in (loading or failed): mark no stop as next. */
+  todayUnknown?: boolean;
+  /** The exercise in the desktop's panel. */
+  selectedId?: string;
+  /** What edit mode is headed. */
+  title?: string;
+  /** Leaves edit mode. */
+  onDone?: () => void;
+  /** The stops after the exercises. */
+  children?: ReactNode;
 }
 
 export function ExerciseList({
@@ -46,8 +57,15 @@ export function ExerciseList({
   onAdd,
   historyNames,
   lastPending = false,
+  todayUnknown = false,
+  selectedId,
+  title = "Edit exercises",
+  onDone,
+  children,
 }: Props) {
   const [newName, setNewName] = useState("");
+  const wide = useWide();
+  const addId = useId();
 
   // Names from history, so a near-miss spelling cannot split one exercise's history in two.
   const suggestions = suggestNames(historyNames, newName, exercises.map((e) => e.exercise_name));
@@ -61,7 +79,14 @@ export function ExerciseList({
     (acc[s.exercise_name] ??= []).push(s);
     return acc;
   }, {});
-  const done = exercises.filter((e) => (byName[e.exercise_name]?.length ?? 0) > 0).length;
+  const next = todayUnknown ? undefined : exercises.find((e) => !byName[e.exercise_name]?.length);
+
+  // The road wanders by weight, scaled so the heaviest still leaves room for its name.
+  const kg = exercises.map((e) => {
+    const top = topSet(byName[e.exercise_name] ?? lastSets[e.exercise_name] ?? []);
+    return top && !top.is_bodyweight ? top.weight_kg : 0;
+  });
+  const scale = Math.min(wide ? 1.6 : 1.12, (wide ? 184 : 112) / Math.max(1, ...kg));
 
   // Pointer covers mouse and touch; the keyboard keeps reordering open to anyone without either.
   const sensors = useSensors(
@@ -77,7 +102,7 @@ export function ExerciseList({
     onReorder(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
   };
 
-  const rows = exercises.map((e) => (
+  const rows = exercises.map((e, i) => (
     <ExerciseRow
       key={e.id}
       exercise={e}
@@ -85,25 +110,42 @@ export function ExerciseList({
       lastPending={lastPending}
       todaySets={byName[e.exercise_name] ?? []}
       editMode={editMode}
+      x={Math.round(18 + kg[i]! * scale)}
+      next={e.id === next?.id}
+      selected={wide ? e.id === selectedId : undefined}
       onOpen={() => onOpen(e)}
       onDelete={() => onDelete(e.id)}
       onRename={() => onRename(e.exercise_name)}
     />
   ));
 
+  if (!editMode) {
+    return (
+      <div className="relative">
+        <GymRoad />
+        {rows}
+        {exercises.length === 0 && (
+          <p className="relative py-6 pl-11 text-muted">No exercises on this day yet. Edit exercises to add some.</p>
+        )}
+        {children}
+      </div>
+    );
+  }
+
   return (
-    <List>
-      <div className="flex items-baseline justify-between pt-3 pb-2">
-        <span className="lbl">Exercises</span>
-        {!editMode && exercises.length > 0 && (
-          <span className="tnum lbl text-muted">
-            {done} / {exercises.length}
-          </span>
+    <div className="lg:max-w-[760px]">
+      <div className="flex items-center justify-between gap-4 pb-1">
+        <h2 className="place min-w-0 text-[30px] [overflow-wrap:anywhere] lg:text-[38px]">{title}</h2>
+        {onDone && (
+          <Button variant="ghost" onClick={onDone} aria-label="Done editing">
+            Done
+          </Button>
         )}
       </div>
 
-      {editMode ? (
-        // Vertical and inside the list: sideways drag would reach past the screen's edge (CLAUDE.md).
+      {/* A block behind the rows keeps the land's lines off the list. */}
+      <div className="bg-bg">
+        {/* Vertical and inside the list: sideways drag would reach past the screen's edge (CLAUDE.md). */}
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -124,49 +166,39 @@ export function ExerciseList({
             {rows}
           </SortableContext>
         </DndContext>
-      ) : (
-        rows
-      )}
+      </div>
 
-      {exercises.length === 0 && !editMode && (
-        <p className="py-6 text-center text-sm text-muted">
-          No exercises on this day yet. Tap the pencil to add some.
-        </p>
-      )}
-
-      {editMode && (
-        <div className="py-3">
-          <div className="flex gap-2">
-            <Input
-              placeholder="Exercise name"
-              value={newName}
-              aria-label="New exercise name"
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && newName.trim()) add(newName.trim());
-              }}
-            />
-            <Button disabled={!newName.trim()} onClick={() => add(newName.trim())} aria-label="Add exercise">
-              <Plus size={14} />
-            </Button>
-          </div>
-          {suggestions.length > 0 && (
-            <ul aria-label="Suggestions" className="mt-2 flex flex-wrap gap-1.5">
-              {suggestions.map((n) => (
-                <li key={n}>
-                  <button
-                    type="button"
-                    onClick={() => add(n)}
-                    className="rounded-full border border-edge px-3 py-1 text-xs text-muted hover:text-text"
-                  >
-                    {n}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+      <div className="border-t border-raised pt-4">
+        <label htmlFor={addId} className="lbl block">
+          Add an exercise
+        </label>
+        <div className="flex items-end gap-4">
+          <Input
+            id={addId}
+            placeholder="Exercise name"
+            value={newName}
+            aria-label="New exercise name"
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && newName.trim()) add(newName.trim());
+            }}
+          />
+          <Button variant="ghost" disabled={!newName.trim()} onClick={() => add(newName.trim())} aria-label="Add exercise">
+            Add
+          </Button>
         </div>
-      )}
-    </List>
+        {suggestions.length > 0 && (
+          <ul aria-label="Suggestions" className="mt-2 flex flex-wrap gap-x-6">
+            {suggestions.map((n) => (
+              <li key={n}>
+                <Button variant="ghost" onClick={() => add(n)} className="text-left">
+                  {n}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }

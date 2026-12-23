@@ -10,6 +10,9 @@ const type = async (label: string, value: string) => {
 };
 const plateChip = (kg: string) => screen.getByRole("button", { name: `${kg} kg plate` });
 
+// The huge figure and its small "kg" are two elements; match the figure as it reads.
+const figure = (text: string) => (_: string, el: Element | null) => el?.tagName === "P" && el.textContent === text;
+
 beforeEach(() => localStorage.clear());
 
 describe("Plates tab, just me", () => {
@@ -17,7 +20,7 @@ describe("Plates tab, just me", () => {
     render(<PlatesTab />);
     await type("Machine starts at", "20");
     await type("Total weight", "75");
-    expect(screen.getByText("27.5 kg")).toBeInTheDocument();
+    expect(screen.getByText(figure("27.5 kg"))).toBeInTheDocument();
     expect(screen.getByText("55 kg of plates")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Each side: 25 kg and 2.5 kg" })).toBeInTheDocument();
   });
@@ -91,12 +94,20 @@ describe("Plates tab, just me", () => {
     expect(plateChip("1.25")).not.toHaveAttribute("aria-disabled");
   });
 
-  it("shows the plates as chips under the figure", async () => {
+  it("lists the plates in words under the drawing", async () => {
     render(<PlatesTab />);
     await type("Machine starts at", "20");
     await type("Total weight", "75");
     const chips = screen.getByRole("list", { name: "Plates each side" });
     expect(within(chips).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["25", "2.5"]);
+  });
+
+  it("counts plates of one size together in the words", async () => {
+    render(<PlatesTab />);
+    await type("Machine starts at", "20");
+    await type("Total weight", "120");
+    const words = screen.getByRole("list", { name: "Plates each side" });
+    expect(within(words).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["2 × 25"]);
   });
 
   it("says so when the total is the machine, or less than it", async () => {
@@ -153,7 +164,7 @@ describe("Plates tab, just me", () => {
     render(<PlatesTab />);
     await type("Machine starts at", "0");
     await type("Total weight", "1000");
-    expect(screen.getByText("500 kg")).toBeInTheDocument();
+    expect(screen.getByText(figure("500 kg"))).toBeInTheDocument();
   });
 
   it("still owns up when the nearest load is no plates at all", async () => {
@@ -194,18 +205,21 @@ describe("Plates tab, with a buddy", () => {
     await type("Machine starts at", "20");
     await type("You", "75");
     await type("Buddy", "50");
-    expect(screen.getByText("Buddy · solid")).toBeInTheDocument();
-    expect(screen.getByText("15 kg")).toBeInTheDocument();
-    expect(screen.getByText("You · solid + dashed")).toBeInTheDocument();
-    expect(screen.getByText("27.5 kg")).toBeInTheDocument();
-    expect(screen.getByText("Take off or add 10 · 2.5 each side")).toBeInTheDocument();
+    expect(screen.getByText("Buddy, solid")).toBeInTheDocument();
+    expect(screen.getByText(figure("15 kg"))).toBeInTheDocument();
+    expect(screen.getByText("You, solid and dashed")).toBeInTheDocument();
+    expect(screen.getByText(figure("27.5 kg"))).toBeInTheDocument();
+    expect(screen.getByText("Take off or add 10, 2.5 each side")).toBeInTheDocument();
     expect(
       screen.getByRole("img", { name: "Each side: 15 kg stays on; 10 kg and 2.5 kg come on and off" }),
     ).toBeInTheDocument();
-    // one shared sleeve, the lighter lifter's figure first
-    expect(screen.getAllByRole("img")).toHaveLength(1);
-    const labels = screen.getAllByText(/· solid/).map((e) => e.textContent);
-    expect(labels).toEqual(["Buddy · solid", "You · solid + dashed"]);
+    // a sleeve each, the lighter lifter's first: the lighter one's plates are what stays on the heavier one's
+    expect(screen.getAllByRole("img").map((i) => i.getAttribute("aria-label"))).toEqual([
+      "Each side: 15 kg",
+      "Each side: 15 kg stays on; 10 kg and 2.5 kg come on and off",
+    ]);
+    const labels = screen.getAllByText(/, solid/).map((e) => e.textContent);
+    expect(labels).toEqual(["Buddy, solid", "You, solid and dashed"]);
   });
 
   it("puts whoever is lighter on the inside", async () => {
@@ -214,9 +228,9 @@ describe("Plates tab, with a buddy", () => {
     await type("Machine starts at", "20");
     await type("You", "50");
     await type("Buddy", "75");
-    expect(screen.getByText("You · solid")).toBeInTheDocument();
-    expect(screen.getByText("Buddy · solid + dashed")).toBeInTheDocument();
-    expect(screen.getByText("Take off or add 10 · 2.5 each side")).toBeInTheDocument();
+    expect(screen.getByText("You, solid")).toBeInTheDocument();
+    expect(screen.getByText("Buddy, solid and dashed")).toBeInTheDocument();
+    expect(screen.getByText("Take off or add 10, 2.5 each side")).toBeInTheDocument();
   });
 
   it("says nothing needs swapping at the same weight", async () => {
@@ -227,7 +241,7 @@ describe("Plates tab, with a buddy", () => {
     await type("Buddy", "75");
     expect(screen.getByText("Same weight, nothing to swap")).toBeInTheDocument();
     expect(screen.queryByText(/Take off or add/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Plates to swap" })).not.toBeInTheDocument();
+    expect(screen.queryByText("To swap")).not.toBeInTheDocument();
   });
 
   it("owns up to a side it cannot load exactly, per person", async () => {
@@ -248,7 +262,7 @@ describe("Plates tab, with a buddy", () => {
     await type("You", "75");
     await type("Buddy", "15");
     expect(screen.getByText("Less than the machine on its own")).toBeInTheDocument();
-    expect(screen.getByText("27.5 kg")).toBeInTheDocument();
+    expect(screen.getByText(figure("27.5 kg"))).toBeInTheDocument();
     // the field label and the figure label for each
     expect(screen.getAllByText("Buddy")).toHaveLength(2);
     expect(screen.getAllByText("You")).toHaveLength(2);
@@ -263,7 +277,7 @@ describe("Plates tab, with a buddy", () => {
     await type("You", "20");
     await type("Buddy", "15");
     expect(screen.getByText("Just the machine")).toBeInTheDocument();
-    expect(screen.queryByText("0 kg")).not.toBeInTheDocument();
+    expect(screen.queryByText(figure("0 kg"))).not.toBeInTheDocument();
     expect(screen.queryByText("To swap")).not.toBeInTheDocument();
   });
 
@@ -285,7 +299,7 @@ describe("Plates tab, with a buddy", () => {
     await type("Machine starts at", "20");
     await type("You", "75");
     expect(screen.getByText("—")).toBeInTheDocument();
-    expect(screen.getByText("27.5 kg")).toBeInTheDocument();
+    expect(screen.getByText(figure("27.5 kg"))).toBeInTheDocument();
     expect(screen.queryByText("To swap")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -373,7 +387,7 @@ describe("Plates tab, remembered on the device", () => {
     render(<PlatesTab />);
     await type("Machine starts at", "20");
     await type("Total weight", "75");
-    expect(screen.getByText("27.5 kg")).toBeInTheDocument();
+    expect(screen.getByText(figure("27.5 kg"))).toBeInTheDocument();
   });
 });
 

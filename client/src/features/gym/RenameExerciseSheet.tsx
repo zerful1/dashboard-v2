@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { evaluateRename } from "@dashboard/shared";
 import type { ExerciseNameRow } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
+import { SheetAction } from "@/components/ui/SheetAction";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Field } from "@/components/ui/Field";
@@ -67,31 +68,26 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
 
         {evaluation.mergeWith && (
           // Renaming onto another day's name merges history irreversibly, so say so before it happens.
-          <p className="rounded-lg border border-caution/40 bg-caution/10 px-3 py-2 text-xs text-caution">
+          <p className="text-sm text-caution">
             This will merge with <strong>{evaluation.mergeWith}</strong> on another day. Their
             history and stats combine.
           </p>
         )}
 
-        <p className="text-xs text-muted">
+        <p className="text-sm text-muted">
           Renames everywhere this exercise appears, including past sessions.
         </p>
-
-        <div className="flex gap-2">
-          <Button variant="subtle" className="flex-1" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            className="flex-1"
-            disabled={!canSave}
-            loading={isPending}
-            // Adopt the existing casing when merging, or the merge creates a case-variant split.
-            onClick={() => onRename(evaluation.mergeWith ?? trimmed)}
-          >
-            Rename
-          </Button>
-        </div>
       </div>
+      <SheetAction>
+        <Button
+          disabled={!canSave}
+          loading={isPending}
+          // Adopt the existing casing when merging, or the merge creates a case-variant split.
+          onClick={() => onRename(evaluation.mergeWith ?? trimmed)}
+        >
+          Rename
+        </Button>
+      </SheetAction>
     </Sheet>
   );
 }

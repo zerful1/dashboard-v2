@@ -206,14 +206,14 @@ describe("Gym, when the split fails to load", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("offers Try again, which loads the split and names the day", async () => {
+  it("offers Retry, which loads the split and names the day", async () => {
     freeze();
     let down = true;
     mockSplit(() => { if (down) throw new ApiError(500, "boom"); return DEFAULT_SPLIT; });
     renderPage();
     expect(await screen.findByText("Couldn't load your split.")).toBeInTheDocument();
     down = false;
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Pull");
   });
 
@@ -236,15 +236,121 @@ describe("Gym, when the split fails to load", () => {
 });
 
 describe("Gym's sub-tabs", () => {
-  // The Plates tab is the plate calculator; it replaces the Log tab's content while the Gym header stays above it.
+  // The Plates tab is the plate calculator; it replaces the Log and the day above it.
   it("opens the plate calculator on Plates, in place of the Log", async () => {
     freeze();
     mockByPath();
     renderPage();
     expect(await screen.findByText("Row & Press")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Plates" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Plates" }));
     expect(await screen.findByText("Machine starts at")).toBeInTheDocument();
     expect(screen.queryByText("Row & Press")).toBeNull();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Pull");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Gym");
+  });
+});
+
+describe("Gym's count and the next stop", () => {
+  const two = [
+    { id: "e1", user_id: "u1", day_type: 2, exercise_name: "Row & Press", sort_order: 1 },
+    { id: "e2", user_id: "u1", day_type: 2, exercise_name: "Curl", sort_order: 2 },
+  ];
+  const session = { id: "ws1", user_id: "u1", date: TUE, day_type: 2, day_name: "Pull", notes: null, created_at: "" };
+  const logged = {
+    id: "s1", user_id: "u1", session_id: "ws1", exercise_name: "Row & Press", set_number: 1, weight_kg: 90, reps: 6,
+    reps_left: null, reps_right: null, is_bodyweight: false,
+  };
+  function mockDay(exercises: unknown = two) {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/exercises")) return (typeof exercises === "function" ? exercises() : exercises) as never;
+      if (path.startsWith("/api/workouts/session?")) return session as never;
+      if (path.startsWith("/api/workouts/sets")) return [logged] as never;
+      if (path.startsWith("/api/workouts/coaching")) return null as never;
+      const hit = ROUTES.find(([p]) => path.startsWith(p));
+      if (!hit) throw new Error(`unmocked path: ${path}`);
+      return hit[1] as never;
+    });
+  }
+  function desktop() {
+    vi.stubGlobal("matchMedia", (q: string) => ({
+      matches: q.includes("min-width"), media: q, addEventListener: () => {}, removeEventListener: () => {},
+    }));
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("counts the exercises done, and marks the first one not done", async () => {
+    freeze();
+    mockDay();
+    renderPage();
+    expect(await screen.findByText("1 of 2 exercises done")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Curl/ })).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("button", { name: /^Row & Press, done, 1 set, top 90 × 6/ })).not.toHaveAttribute("aria-current");
+  });
+
+  it("claims no count and no next stop when today's sets failed", async () => {
+    freeze();
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/workouts/session?")) throw new ApiError(500, "boom");
+      const hit = ROUTES.find(([p]) => path.startsWith(p));
+      if (!hit) throw new Error(`unmocked path: ${path}`);
+      return hit[1] as never;
+    });
+    renderPage();
+    await userEvent.click(await screen.findByText("Row & Press"));
+    await screen.findByText("Couldn't load today's sets.");
+    expect(screen.queryByText(/exercises done/)).toBeNull();
+    expect(document.querySelector('[aria-current="step"]')).toBeNull();
+  });
+
+  it("opens a desktop's panel on the next one to do, and a refetch keeps what was typed", async () => {
+    freeze();
+    desktop();
+    let n = 0;
+    // A new order number each time, so the refetch hands back a new object.
+    mockDay(() => two.map((e) => ({ ...e, sort_order: e.sort_order + n++ })));
+    const qc = renderPage();
+    const panel = within(await screen.findByRole("region", { name: "Curl" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.type(panel.getByLabelText("Reps"), "11");
+    await act(() => qc.refetchQueries({ queryKey: ["exercises"] }));
+    expect(n).toBeGreaterThan(2);
+    expect(panel.getByLabelText("Reps")).toHaveValue(11);
+  });
+
+  it("goes to the next exercise and back from inside the sheet, and stops at each end", async () => {
+    freeze();
+    mockDay();
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: /^Row & Press/ }));
+    expect(await screen.findByRole("dialog", { name: "Row & Press" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "No previous exercise" })).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Next exercise: Curl" }));
+    expect(await screen.findByRole("dialog", { name: "Curl" })).toBeInTheDocument();
+    // At the end the button stays and does nothing.
+    await userEvent.click(screen.getByRole("button", { name: "No next exercise" }));
+    expect(screen.getByRole("dialog", { name: "Curl" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Previous exercise: Row & Press" }));
+    expect(await screen.findByRole("dialog", { name: "Row & Press" })).toBeInTheDocument();
+  });
+
+  it("keeps a half-typed set on a desktop while another tab is open", async () => {
+    freeze();
+    desktop();
+    mockDay();
+    renderPage();
+    await userEvent.type(await screen.findByLabelText("Reps"), "7");
+    await userEvent.click(screen.getByRole("tab", { name: "History" }));
+    expect(screen.queryByRole("region", { name: "Curl" })).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: "Log" }));
+    expect(screen.getByLabelText("Reps")).toHaveValue(7);
+  });
+
+  it("edits exercises from the word under the road, and Done leaves", async () => {
+    freeze();
+    mockDay();
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit exercises" }));
+    expect(screen.getByRole("button", { name: "Drag Curl" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Done editing" }));
+    expect(screen.queryByRole("button", { name: "Drag Curl" })).toBeNull();
   });
 });

@@ -26,23 +26,23 @@ const cardio: CardioEntry = {
 };
 const noop = () => {};
 
-/** They were about 21px, and jsdom has no layout, so the size is read off the class: 10 is 40px. */
-describe("Gym's bin buttons are at least 40px", () => {
+/** They were about 21px, and jsdom has no layout, so the size is read off the class: 11 is 44px. */
+describe("Gym's delete buttons are at least 44px", () => {
   it.each([
-    ["Delete set 1", <ExerciseSheet key="s" exercise={exercise} todaySets={[set]} last={null} onClose={noop} onLogSet={noop} onDeleteSet={noop} />],
-    ["Delete Treadmill", <CardioSection key="c" sessionId="ws1" date="2026-08-16" dayType={1} />],
-    ["Delete Squat", (
+    ["Delete set 1", ["size-11"], <ExerciseSheet key="s" exercise={exercise} todaySets={[set]} last={null} onClose={noop} onLogSet={noop} onDeleteSet={noop} />],
+    ["Delete Treadmill", ["h-11", "w-11"], <CardioSection key="c" sessionId="ws1" date="2026-08-16" dayType={1} />],
+    ["Delete Squat", ["h-11", "w-11"], (
       <DndContext key="e"><SortableContext items={["e1"]}>
         <ExerciseRow exercise={exercise} lastSets={[]} todaySets={[]} editMode onOpen={noop} onDelete={noop} onRename={noop} />
       </SortableContext></DndContext>
     )],
-  ])("%s", async (name, ui) => {
+  ] as const)("%s", async (name, size, ui) => {
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
       if (path.startsWith("/api/cardio")) return [cardio] as never;
       if (path.startsWith("/api/workouts/coaching")) return null as never;
       throw new Error(`unexpected ${path}`);
     });
     render(<QueryClientProvider client={createQueryClient()}>{ui}</QueryClientProvider>);
-    expect(await screen.findByRole("button", { name })).toHaveClass("h-10", "w-10");
+    expect(await screen.findByRole("button", { name })).toHaveClass(...size);
   });
 });

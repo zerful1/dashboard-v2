@@ -15,55 +15,82 @@ const usable = (n: number | null): n is number => n !== null && n >= 0 && n <= 1
 function Closest({ load }: { load: Extract<Load, { kind: "ok" }> }) {
   if (load.offByKg === 0) return null;
   return (
-    <p className="text-sm text-caution">
+    <p className="mt-2 text-[15px] text-caution xl:col-span-2">
       Closest you can load: {kg(load.loadedKg)} kg, {kg(Math.abs(load.offByKg))} kg{" "}
       {load.offByKg < 0 ? "under" : "over"}
     </p>
   );
 }
 
-/** One person's side as a big figure. `plates` adds that person's own sleeve and chips. */
-function Figure({ label, load, plates }: { label: string; load: Load | null; plates?: boolean }) {
+/** One side in words, like plates counted together: "2 × 20, 1.25 each side". */
+function PlateWords({ plates }: { plates: number[] }) {
   return (
-    <div className="space-y-2">
-      <p className="lbl">{label}</p>
-      {load === null && <p className="figure text-muted">—</p>}
-      {load?.kind === "below" && <p className="text-sm text-muted">Less than the machine on its own</p>}
-      {load?.kind === "ok" && (
-        <>
-          {plates && load.plates.length === 0 ? (
-            <p className="text-sm text-muted">Just the machine</p>
-          ) : (
-            <p className="figure">{kg(load.perSideKg)} kg</p>
-          )}
-          <Closest load={load} />
-          {plates && load.plates.length > 0 && (
-            <>
-              <PlateSleeve inner={load.plates} />
-              <PlateChips plates={load.plates} />
-            </>
-          )}
-        </>
-      )}
+    <div className="text-[17px]">
+      <ul aria-label="Plates each side" className="inline font-bold">
+        {[...new Set(plates)].map((p) => {
+          const n = plates.filter((q) => q === p).length;
+          return (
+            <li key={p} className="inline not-last:after:content-[',_']">
+              {n > 1 ? `${n} × ${kg(p)}` : kg(p)}
+            </li>
+          );
+        })}
+      </ul>{" "}
+      <span className="text-muted">each side</span>
     </div>
   );
 }
 
-function PlateChips({ plates, label = "Plates each side", dashed = false }: { plates: number[]; label?: string; dashed?: boolean }) {
+const RESULT = "border-t border-raised pt-4 pb-[18px] lg:border-0 lg:pt-0 lg:pb-9";
+
+/** One side as a huge figure, with what goes on the sleeve drawn and said. */
+function Result({
+  label,
+  load,
+  inner,
+  outer = [],
+  total,
+}: {
+  label: string;
+  load: Load | null;
+  inner?: number[];
+  outer?: number[];
+  total?: boolean;
+}) {
+  const plates = load?.kind === "ok" ? load.plates : [];
   return (
-    <ul aria-label={label} className="flex flex-wrap gap-2">
-      {plates.map((p, i) => (
-        <li
-          key={i}
-          className={cn(
-            "rounded-full border border-muted px-3 py-1 text-xs tabular-nums text-muted",
-            dashed && "border-dashed",
-          )}
-        >
-          {kg(p)}
-        </li>
-      ))}
-    </ul>
+    <div className={cn(RESULT, "xl:grid xl:grid-cols-[clamp(230px,21vw,330px)_minmax(0,1fr)] xl:items-end xl:gap-x-12")}>
+      <div>
+        <p className="lbl">{label}</p>
+        {load === null && <p className="figure mt-3 text-[92px] text-muted lg:text-[150px]">—</p>}
+        {load?.kind === "below" && <p className="mt-2">Less than the machine on its own</p>}
+        {load?.kind === "ok" && plates.length === 0 && <p className="mt-2">Just the machine</p>}
+        {load?.kind === "ok" && plates.length > 0 && (
+          <>
+            <p className="figure mt-3 mb-1.5 text-[92px] font-[250] lg:text-[150px]">
+              {kg(load.perSideKg)}
+              <small className="text-[26px] text-muted"> kg</small>
+            </p>
+            {total && <p className="lbl mt-3">{kg(load.perSideKg * 2)} kg of plates</p>}
+          </>
+        )}
+      </div>
+      {plates.length > 0 && (
+        <div className="mt-2 min-w-0">
+          <PlateSleeve inner={inner ?? plates} outer={outer} />
+          <PlateWords plates={plates} />
+        </div>
+      )}
+      {load?.kind === "ok" && <Closest load={load} />}
+    </div>
+  );
+}
+
+function Sign({ plus }: { plus?: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d={plus ? "M0 9h18M9 0v18" : "M0 9h18"} />
+    </svg>
   );
 }
 
@@ -83,30 +110,38 @@ function Stepper({
     const now = parseDecimal(value) ?? 0;
     onChange(kg(Math.max(0, now + dir * step)));
   };
-  const btn = "h-8 w-8 shrink-0 rounded-full border border-edge text-muted";
+  const btn = "grid h-14 w-14 shrink-0 place-items-center hover:bg-raised";
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="lbl block">
-        {label}
-      </label>
-      <div className="flex items-center gap-2">
-        <button type="button" aria-label={`Less ${label}`} onClick={() => nudge(-1)} className={btn}>
-          −
-        </button>
+    <div className="flex items-end gap-3 border-t border-raised pt-2.5 pb-3">
+      <div className="min-w-0 flex-1">
+        <label htmlFor={id} className="lbl block">
+          {label}
+        </label>
         <Input
           id={id}
           inputMode="decimal"
+          autoComplete="off"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-24 text-center tabular-nums"
+          className="figure h-[58px] border-b-0 text-[64px] font-[275] lg:h-[68px] lg:text-[76px]"
         />
+      </div>
+      <div className="flex">
+        <button type="button" aria-label={`Less ${label}`} onClick={() => nudge(-1)} className={btn}>
+          <Sign />
+        </button>
         <button type="button" aria-label={`More ${label}`} onClick={() => nudge(1)} className={btn}>
-          +
+          <Sign plus />
         </button>
       </div>
     </div>
   );
 }
+
+/** Each size's plate on the rack, height and width in pixels. */
+const RACK: Record<number, [number, number]> = {
+  25: [62, 22], 20: [55, 19], 15: [47, 17], 10: [40, 14], 5: [32, 12], 2.5: [25, 9], 1.25: [17, 9],
+};
 
 export function PlatesTab() {
   const platesLabelId = useId();
@@ -141,110 +176,117 @@ export function PlatesTab() {
         };
   const swap = pair.swap;
   const hasDashed = swap !== null && swap.outer.length > 0;
-  const youLabel = hasDashed ? (swap.inside === "you" ? "You · solid" : "You · solid + dashed") : "You";
-  const buddyLabel = hasDashed ? (swap.inside === "buddy" ? "Buddy · solid" : "Buddy · solid + dashed") : "Buddy";
-  const youFigure = <Figure key="you" label={youLabel} load={pair.you} plates={!swap} />;
-  const buddyFigure = <Figure key="buddy" label={buddyLabel} load={pair.buddy} plates={!swap} />;
+  /** A lifter's figure and sleeve; the heavier one's outer plates are drawn dashed. */
+  const lifter = (who: "you" | "buddy") => {
+    const name = who === "you" ? "You" : "Buddy";
+    const inside = swap?.inside === who;
+    const label = hasDashed ? `${name}, ${inside ? "solid" : "solid and dashed"}` : name;
+    const moving = swap && !inside;
+    return (
+      <Result key={who} label={label} load={pair[who]} inner={moving ? swap.inner : undefined} outer={moving ? swap.outer : undefined} />
+    );
+  };
   return (
-    <div className="space-y-6">
-      <div role="group" aria-label="Mode" className="flex gap-1">
-        {(
-          [
-            ["me", "Just me"],
-            ["buddy", "With a buddy"],
-          ] as const
-        ).map(([key, text]) => (
-          <Button
-            key={key}
-            type="button"
-            variant={mode === key ? "selected" : "subtle"}
-            aria-pressed={mode === key}
-            onClick={() => setMode(key)}
-            className="flex-1 px-0 py-1.5 text-xs"
-          >
-            {text}
-          </Button>
-        ))}
+    <div className="lg:grid lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-[clamp(48px,7vw,130px)]">
+      <div>
+        <div role="group" aria-label="Mode" className="mb-2 flex gap-3">
+          {(
+            [
+              ["me", "Just me"],
+              ["buddy", "With a buddy"],
+            ] as const
+          ).map(([key, text]) => (
+            <Button
+              key={key}
+              type="button"
+              variant={mode === key ? "selected" : "subtle"}
+              aria-pressed={mode === key}
+              onClick={() => setMode(key)}
+              className="px-0 text-[19px]"
+            >
+              {text}
+            </Button>
+          ))}
+        </div>
+        <Stepper label="Machine starts at" value={start} step={step} onChange={setStart} />
+        {mode === "me" ? (
+          <Stepper label="Total weight" value={total} step={step} onChange={setTotal} />
+        ) : (
+          <>
+            <Stepper label="You" value={you} step={step} onChange={setYou} />
+            <Stepper label="Buddy" value={buddy} step={step} onChange={setBuddy} />
+          </>
+        )}
+        {tooBig && <p className="pb-3 text-muted">Up to 1000 kg</p>}
       </div>
-      <Stepper label="Machine starts at" value={start} step={step} onChange={setStart} />
-      {mode === "me" ? (
-        <Stepper label="Total weight" value={total} step={step} onChange={setTotal} />
-      ) : (
-        <>
-          <Stepper label="You" value={you} step={step} onChange={setYou} />
-          <Stepper label="Buddy" value={buddy} step={step} onChange={setBuddy} />
-        </>
-      )}
-      {tooBig && <p className="text-sm text-muted">Up to 1000 kg</p>}
-      {mode === "me" && load?.kind === "below" && (
-        <p className="text-sm text-muted">Less than the machine on its own</p>
-      )}
-      {mode === "me" && load?.kind === "ok" && (
-        <div className="space-y-3">
-          {load.plates.length === 0 ? (
-            <p className="text-sm text-muted">Just the machine</p>
+      <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        {mode === "me" && load?.kind === "below" && (
+          <p className={RESULT}>Less than the machine on its own</p>
+        )}
+        {mode === "me" && load?.kind === "ok" &&
+          (load.plates.length === 0 ? (
+            <div className={RESULT}>
+              <p>Just the machine</p>
+              <Closest load={load} />
+            </div>
           ) : (
-            <div>
-              <p className="lbl">Each side</p>
-              <p className="figure">{kg(load.perSideKg)} kg</p>
-              <p className="text-xs text-muted">{kg(load.perSideKg * 2)} kg of plates</p>
-            </div>
-          )}
-          <Closest load={load} />
-          {load.plates.length > 0 && (
-            <>
-              <PlateSleeve inner={load.plates} />
-              <PlateChips plates={load.plates} />
-            </>
-          )}
-        </div>
-      )}
-      {mode === "buddy" && (
-        <div className="space-y-5">
-          {swap && <PlateSleeve inner={swap.inner} outer={swap.outer} />}
-          {swap?.inside === "you" ? [youFigure, buddyFigure] : [buddyFigure, youFigure]}
-          {swap && (
-            <div className="space-y-2">
-              <p className="lbl">To swap</p>
-              {swap.outer.length === 0 ? (
-                <p className="text-sm text-muted">Same weight, nothing to swap</p>
-              ) : (
-                <>
-                  <p className="text-sm">Take off or add {swap.outer.map(kg).join(" · ")} each side</p>
-                  <PlateChips plates={swap.outer} label="Plates to swap" dashed />
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-      <div className="space-y-2">
-        <p id={platesLabelId} className="lbl">
+            <Result label="Each side" load={load} total />
+          ))}
+        {mode === "buddy" && (
+          <>
+            {swap?.inside === "you" ? [lifter("you"), lifter("buddy")] : [lifter("buddy"), lifter("you")]}
+            {swap && (
+              <div className="border-t border-accent pt-3.5">
+                {swap.outer.length === 0 ? (
+                  <p className="text-muted">Same weight, nothing to swap</p>
+                ) : (
+                  <>
+                    <p className="place text-[19px]">To swap</p>
+                    <p className="mt-1">Take off or add {swap.outer.map(kg).join(", ")} each side</p>
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      <div className="mt-[30px]">
+        <h2 id={platesLabelId} className="place text-[19px]">
           Plates at your gym
-        </p>
-        <div role="group" aria-labelledby={platesLabelId} className="flex flex-wrap gap-2">
+        </h2>
+        <div role="group" aria-labelledby={platesLabelId} className="mt-2 grid max-w-[480px] grid-cols-7 items-end">
           {STANDARD_PLATES_KG.map((p) => {
             const isOn = on.includes(p);
             // The only plate left on ignores taps: aria-disabled keeps it focusable, and it reads muted.
             const isLast = isOn && on.length === 1;
+            const [height, width] = RACK[p]!;
             return (
-              <Button
+              <button
                 key={p}
                 type="button"
-                variant={isOn && !isLast ? "selected" : "subtle"}
                 aria-pressed={isOn}
                 aria-disabled={isLast || undefined}
                 aria-label={`${kg(p)} kg plate`}
                 onClick={() => toggle(p)}
-                // Off is outlined so it still reads as something to tap; on is tinted.
+                // On is a solid plate with its grooves; off is a dashed outline, still something to tap.
                 className={cn(
-                  "border px-3 py-1.5 text-xs font-normal tabular-nums",
-                  isOn && !isLast ? "border-transparent" : "border-edge",
-                  isLast && "cursor-not-allowed opacity-60 hover:text-muted",
+                  "flex min-h-24 min-w-11 flex-col items-center justify-end gap-2 text-lg font-stretch-75% tabular-nums",
+                  isOn && !isLast ? "text-text" : "text-muted",
+                  isLast && "cursor-not-allowed",
                 )}
               >
+                <i
+                  aria-hidden="true"
+                  style={{ height, width }}
+                  className={cn(
+                    "flex justify-evenly border-[1.5px] bg-bg py-px",
+                    isOn ? "border-text" : "border-dashed border-dim",
+                  )}
+                >
+                  {isOn && [0, 1].map((n) => <b key={n} className="w-px bg-dim" />)}
+                </i>
                 {kg(p)}
-              </Button>
+              </button>
             );
           })}
         </div>

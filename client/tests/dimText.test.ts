@@ -8,14 +8,11 @@ const SRC = clientPath("src");
 /** `dim` (2.8:1) is decoration only, anything read is `muted` or brighter. */
 const ALLOWED: Record<string, { count: number; why: string }> = {
   "components/ui/Input.tsx": { count: 1, why: "placeholder: the label carries the meaning" },
-  "features/gym/ExerciseRow.tsx": { count: 1, why: "the row's chevron icon" },
+  "features/gym/ExerciseSheet.tsx": { count: 1, why: "the previous or next arrow with nowhere to go: a disabled icon" },
   "features/nutrition/WeekStrip.tsx": { count: 1, why: "the — under a day with nothing logged" },
   "features/weight/PeriodList.tsx": { count: 1, why: "the — for no change, and for a week with nothing yet" },
   "features/weight/WeightHeadline.tsx": { count: 1, why: "the — figure with no weigh-in in 7 days" },
   "features/insights/WeekRows.tsx": { count: 1, why: "the — figure for a row with nothing that week" },
-  "features/settings/ShortcutList.tsx": { count: 1, why: "each shortcut row's chevron icon" },
-  "features/settings/AppSection.tsx": { count: 1, why: "the About this project row's chevron" },
-  "pages/LoginPage.tsx": { count: 1, why: "the About this project row's chevron" },
 };
 
 function files(dir: string): string[] {

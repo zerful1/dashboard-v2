@@ -74,6 +74,18 @@ describe("SplitEditorSheet", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("draws a rest day as a hollow stop, and a training day as a filled one", async () => {
+    renderSheet({ days: [{ day_type: 1, label: "Legs" }], week: [1, "rest", "rest", "rest", "rest", "rest", "rest"] });
+    const monday = await screen.findByLabelText("Monday training day");
+    const stop = () => monday.closest(".group")!.querySelector("[data-rest]")!;
+    await userEvent.selectOptions(monday, "rest");
+    expect(stop()).toHaveAttribute("data-rest", "true");
+    expect(stop()).not.toHaveClass("bg-accent");
+    await userEvent.selectOptions(monday, "1");
+    expect(stop()).toHaveAttribute("data-rest", "false");
+    expect(stop()).toHaveClass("bg-accent");
+  });
+
   it("adds a day with the next free day_type", async () => {
     renderSheet();
     await screen.findByLabelText("Name for day 1");

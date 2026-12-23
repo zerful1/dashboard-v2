@@ -56,6 +56,16 @@
     line-height: 1.35;
   }
 
+  /* No little arrows in number fields: they sit in the figure's way, and Safari shows them all the time. */
+  input[type="number"] {
+    appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+
   /* Keyboard focus is always visible; the accent doubles as the focus colour. */
   :focus-visible {
     outline: 2px solid var(--color-accent);

@@ -53,26 +53,38 @@ function renderTab(onEdit = vi.fn(), seed?: (qc: QueryClient) => void) {
 }
 
 const grid = () => within(screen.getByRole("group", { name: /last 12 weeks/i }));
+/** A session's row, by its date: the weekday sits on its own line inside it. */
+const rowOf = async (date: string) =>
+  (await screen.findAllByText(prettyDate(date))).map((e) => e.closest("button")).find((b) => b !== null)!;
+/** jsdom has no media queries, so a test is a phone unless it says otherwise. */
+function desktop() {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 1024px)", addEventListener() {}, removeEventListener() {} }));
+}
 
 afterEach(() => {
   auth.user = { id: "u1", email: "a@b.com" };
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("History, the list", () => {
   it("shows the sets and total weight lifted, rounded to a kilogram", async () => {
     mockByPath({ list: [session("a", "2026-08-16", "Legs", 5, 15, 7419.6), session("b", "2026-08-15", "Push", 1, 1, 400)] });
     renderTab();
-    expect(await screen.findByText("15 sets · 7,420 kg")).toBeInTheDocument();
-    expect(screen.getByText("1 set · 400 kg")).toBeInTheDocument();
+    const first = within(await rowOf("2026-08-16"));
+    expect(first.getByText("7,420")).toBeInTheDocument();
+    expect(first.getByText("kg, 15 sets")).toBeInTheDocument();
+    const second = within(await rowOf("2026-08-15"));
+    expect(second.getByText("400")).toBeInTheDocument();
+    expect(second.getByText("kg, 1 set")).toBeInTheDocument();
   });
 
   it("lists bodyweight-only sessions with their lifts and sets, and Cardio for one without sets", async () => {
     mockByPath({ list: [session("a", "2026-08-16", "Legs"), session("b", "2026-08-15", "Push", 0, 0)] });
     renderTab();
     expect(await screen.findByText(prettyDate("2026-08-16"))).toBeInTheDocument();
-    expect(screen.getByText("5 lifts · 16 sets")).toBeInTheDocument();
+    expect(screen.getByText("5 lifts, 16 sets")).toBeInTheDocument();
     expect(screen.getByText("Cardio")).toBeInTheDocument();
   });
 
@@ -81,6 +93,18 @@ describe("History, the list", () => {
     mockByPath({});
     renderTab();
     await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/No sessions logged yet/)).toBeNull();
+  });
+
+  it("says the sessions failed to load, never that there are none", async () => {
+    mockByPath({});
+    const answer = vi.mocked(apiModule.api).getMockImplementation()!;
+    vi.mocked(apiModule.api).mockImplementation(async (path: string, ...rest) => {
+      if (path.startsWith("/api/workouts/sessions") && !path.includes("since=")) throw new apiModule.ApiError(500, "boom");
+      return answer(path, ...rest);
+    });
+    renderTab();
+    expect(await screen.findByText("Couldn't load your sessions.")).toBeInTheDocument();
     expect(screen.queryByText(/No sessions logged yet/)).toBeNull();
   });
 
@@ -125,7 +149,8 @@ describe("History, the 12-week grid", () => {
     mockByPath({ grid: [session("a", "2026-08-24", "Pull")], detail: { sets: [aSet(1)], cardio: [] } });
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: `${prettyDate("2026-08-24")}, Pull` }));
-    expect(await screen.findByRole("dialog", { name: `${prettyDate("2026-08-24")} · Pull` })).toBeInTheDocument();
+    const sheet = await screen.findByRole("dialog", { name: "Pull" });
+    expect(within(sheet).getByText(prettyDate("2026-08-24"))).toBeInTheDocument();
   });
 
   it("narrows the list to a day with two sessions, and clears it", async () => {
@@ -185,8 +210,9 @@ describe("History, the session sheet", () => {
     mockByPath({ list: [session("a", "2026-08-16", "Legs")], detail: { sets: [1, 2, 3, 4, 5, 6].map((n) => aSet(n)), cardio: [] } });
     renderTab();
     await userEvent.click(await screen.findByText(prettyDate("2026-08-16")));
-    const cells = (await screen.findAllByRole("cell")).filter((c) => c.closest("tbody"));
-    expect(cells.length).toBeGreaterThan(0);
+    // Set cells only: an exercise's name may wrap.
+    const cells = (await screen.findAllByRole("cell")).filter((c) => c.closest("tbody") && c.textContent !== "Squat");
+    expect(cells).toHaveLength(6);
     for (const c of cells) expect(c).toHaveClass("whitespace-nowrap");
   });
 
@@ -197,6 +223,38 @@ describe("History, the session sheet", () => {
     await userEvent.click(await screen.findByText(prettyDate("2026-08-16")));
     const row = (await screen.findByText("Squat")).closest("tr")!;
     expect([...row.querySelectorAll("td")].map((c) => c.textContent)).toEqual(["Squat", "100 × 1", "—", "100 × 3"]);
+  });
+});
+
+describe("History on a desktop", () => {
+  it("shows the newest session beside the list, then the one chosen, with no sheet", async () => {
+    desktop();
+    mockByPath({ list: [session("a", "2026-08-16", "Legs"), session("b", "2026-08-15", "Push")] });
+    const onEdit = renderTab();
+    expect(await screen.findByRole("heading", { level: 2, name: "Legs" })).toBeInTheDocument();
+    await userEvent.click(await rowOf("2026-08-15"));
+    expect(screen.getByRole("heading", { level: 2, name: "Push" })).toBeInTheDocument();
+    expect(await rowOf("2026-08-15")).toHaveAttribute("aria-current", "true");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /edit in log/i }));
+    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: "b" }));
+  });
+});
+
+describe("History, a session in full", () => {
+  it("writes cardio and two-sided reps without the middle dot", async () => {
+    mockByPath({
+      list: [session("a", "2026-08-16", "Legs")],
+      detail: {
+        sets: [{ ...aSet(1), reps_left: 9, reps_right: 8 }],
+        cardio: [{ id: "c", user_id: "u1", session_id: "a", exercise: "Treadmill", distance_miles: 3, duration_minutes: 30, speed: null, incline: null, calories_burned: null }],
+      },
+    });
+    renderTab();
+    await userEvent.click(await rowOf("2026-08-16"));
+    expect(await screen.findByText("Treadmill")).toBeInTheDocument();
+    expect(screen.getByText("3mi, 30min")).toBeInTheDocument();
+    expect(screen.getByText("L9 R8").closest("td")).toHaveTextContent("100 ×L9 R8");
   });
 });
 

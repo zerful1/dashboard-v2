@@ -73,23 +73,27 @@ function renderPage(state?: unknown) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("GymPage sub-tabs and hand-off", () => {
-  it("keeps the header visible on every tab", async () => {
+  // They are what is being logged: over Stats or History they name a day nothing below is about.
+  it("shows the date and the day over Log alone, and they are there again on the way back", async () => {
     mockByPath();
     const { container } = renderPage();
-
-    // The day and date are the page's context; hiding them on History would make the hand-off look like it did nothing.
-    for (const tab of ["Stats", "History"]) {
-      await userEvent.click(await screen.findByRole("button", { name: tab }));
-      expect(screen.getByRole("button", { name: /^Training day/ })).toBeInTheDocument();
-      expect(container.querySelector('input[type="date"]')).not.toBeNull();
+    expect(await screen.findByRole("button", { name: /^Training day/ })).toBeInTheDocument();
+    for (const tab of ["Stats", "History", "Plates"]) {
+      await userEvent.click(screen.getByRole("tab", { name: tab }));
+      expect(screen.queryByRole("button", { name: /^Training day/ })).toBeNull();
+      expect(container.querySelector('input[type="date"]')).toBeNull();
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Gym");
     }
+    await userEvent.click(screen.getByRole("tab", { name: "Log" }));
+    expect(screen.getByRole("button", { name: /^Training day/ })).toBeInTheDocument();
+    expect(container.querySelector('input[type="date"]')).not.toBeNull();
   });
 
   it("Edit in Log jumps to the session's day AND date, then shows Log", async () => {
     mockByPath();
     const { selectedDate } = renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: "History" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "History" }));
     await userEvent.click(await screen.findByText(prettyDate("2026-05-20")));
     await userEvent.click(await screen.findByRole("button", { name: /edit in log/i }));
 
@@ -116,7 +120,7 @@ describe("GymPage sub-tabs and hand-off", () => {
     });
 
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "History" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "History" }));
     await userEvent.click(await screen.findByText(prettyDate("2026-05-20")));
     await userEvent.click(await screen.findByRole("button", { name: /edit in log/i }));
     await waitFor(() =>
@@ -134,21 +138,22 @@ describe("GymPage sub-tabs and hand-off", () => {
 });
 
 describe("GymPage, sent to a lift", () => {
-  it("opens Stats on the lift, and All lifts goes back to the overview", async () => {
+  it("opens Stats on the lift, and Close goes back to the overview", async () => {
     mockByPath();
     renderPage({ lift: "Lat Pulldown" });
     expect(await screen.findByRole("heading", { name: "Lat Pulldown" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Stats" })).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(screen.getByRole("button", { name: /All lifts/ }));
-    expect(await screen.findByText(/your lifts will show here/)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Stats" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Lat Pulldown" })).toBeNull());
+    expect(screen.getByText(/your lifts will show here/)).toBeInTheDocument();
   });
 
   it("does so once: coming back to Stats finds the overview", async () => {
     mockByPath();
     renderPage({ lift: "Lat Pulldown" });
     await screen.findByRole("heading", { name: "Lat Pulldown" });
-    await userEvent.click(screen.getByRole("button", { name: "History" }));
-    await userEvent.click(screen.getByRole("button", { name: "Stats" }));
+    await userEvent.click(screen.getByRole("tab", { name: "History" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Stats" }));
     expect(await screen.findByText(/your lifts will show here/)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Lat Pulldown" })).toBeNull();
   });
@@ -169,12 +174,12 @@ describe("GymPage, sent to a lift", () => {
     await act(() => router.navigate("/"));
     expect(screen.getByText("Home")).toBeInTheDocument();
     await act(() => router.navigate(-1));
-    expect(await screen.findByRole("button", { name: "Log" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("tab", { name: "Log" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("opens on Log for any other state", async () => {
     mockByPath();
     renderPage({ lift: 3 });
-    expect(await screen.findByRole("button", { name: "Log" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("tab", { name: "Log" })).toHaveAttribute("aria-selected", "true");
   });
 });

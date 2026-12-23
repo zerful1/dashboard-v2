@@ -1,84 +1,93 @@
 import { useState } from "react";
-import { ChevronLeft } from "lucide-react";
 import { setCell } from "@dashboard/shared";
-import { List } from "@/components/ui/List";
+import { Button } from "@/components/ui/Button";
+import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
 import { LiftChart } from "@/features/weight/WeightChart";
 import { useLiftDetail } from "@/hooks/useLiftStats";
+import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { shortDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { liftBadge, TONE } from "./liftBadge";
 
 const RECENT = 5;
 
-/** One lift: its best, its trend, and its recent sessions set by set. */
-export function LiftDetailView({ name, today, onBack }: { name: string; today: string; onBack: () => void }) {
+/** One lift under its name: its best, its trend, and its recent sessions set by set. */
+export function LiftDetailView({ name, today }: { name: string; today: string }) {
   const { detail, isPending, isError } = useLiftDetail(name, today);
+  const retry = useRetryFailed();
   const [all, setAll] = useState(false);
-  const badge = detail ? liftBadge(detail.progress) : null;
+
+  if (isPending) return <Spinner label="Loading the lift" />;
+  if (!detail) {
+    return isError ? (
+      <Problem onRetry={retry}>Couldn&apos;t load this lift.</Problem>
+    ) : (
+      <p className="text-muted">No sets for this lift yet.</p>
+    );
+  }
+
+  const { best, lastDate } = detail.progress;
+  const badge = liftBadge(detail.progress);
+  // "BW+12.5 × 5" and a set with both sides are too long for the full size.
+  const long = best !== null && setCell(best).length > 9;
 
   return (
-    <div className="space-y-4">
-      <button type="button" onClick={onBack} className="lbl inline-flex items-center gap-1 text-muted hover:text-text">
-        <ChevronLeft size={12} aria-hidden="true" />
-        All lifts
-      </button>
-      <h2 className="text-[17px] font-semibold tracking-tight">{name}</h2>
-
-      {isPending ? (
-        <Spinner label="Loading the lift" />
-      ) : !detail ? (
-        <p className="text-sm text-muted">{isError ? "Couldn't load this lift." : "No sets for this lift yet."}</p>
-      ) : (
-        <>
-          <section aria-label="Best" className="flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <div className="lbl">Best</div>
-              {detail.progress.best ? (
-                // "BW+12.5 × 5" at full size broke before its reps at 320 px, so it is smaller and the date wraps first.
-                <div className={cn("figure mt-1 flex flex-wrap items-baseline gap-x-1.5", detail.progress.best.is_bodyweight && detail.progress.best.weight_kg > 0 ? "text-3xl" : "text-4xl")}>
-                  {setCell(detail.progress.best)}
-                  <span className="text-sm font-normal tracking-normal text-muted">
-                    {shortDate(detail.progress.best.date, today)}
-                  </span>
-                </div>
-              ) : (
-                <div className="mt-1 text-sm text-muted">None in the last 32 weeks</div>
-              )}
-            </div>
-            {badge ? (
-              <span className={cn("tnum shrink-0 text-xs", TONE[badge.tone])}>{badge.text}</span>
-            ) : (
-              <span className="tnum shrink-0 text-xs text-muted">Last {shortDate(detail.progress.lastDate, today)}</span>
-            )}
-          </section>
-          {detail.allTime && (
-            <p className="tnum text-xs text-muted">
-              All-time: {setCell(detail.allTime)} · {shortDate(detail.allTime.date, today)}
-            </p>
+    <div>
+      <section aria-label="Best" className="flex flex-wrap items-end justify-between gap-x-4">
+        <div className="min-w-0">
+          <p className="lbl">Best</p>
+          {best ? (
+            <>
+              <p className={cn("figure my-3 -ml-1 font-[250] whitespace-nowrap", long ? "text-[52px] lg:text-[80px]" : "text-[76px] lg:text-[112px]")}>
+                {setCell(best)}
+              </p>
+              <p>{shortDate(best.date, today)}</p>
+            </>
+          ) : (
+            <p className="mt-1">None in the last 32 weeks</p>
           )}
-
-          {detail.chartAll && <div className="lbl">All history</div>}
-          <LiftChart points={detail.points} unit={!detail.bodyweightOnly ? "kg" : detail.addedWeight ? "added" : "reps"} today={today} allHistory={detail.chartAll} />
-
-          <section aria-label="Recent sessions">
-            <div className="lbl pb-2">Recent sessions · {detail.sessions.length} in all</div>
-            <List>
-              {(all ? detail.sessions : detail.sessions.slice(0, RECENT)).map((s) => (
-                <div key={s.session_id} className="flex gap-3 py-2 text-[13px]">
-                  <span className="tnum w-16 shrink-0 text-muted">{shortDate(s.date, today)}</span>
-                  <span className="tnum min-w-0">{s.sets.map(setCell).join(" · ")}</span>
-                </div>
-              ))}
-            </List>
-            {!all && detail.sessions.length > RECENT && (
-              <button type="button" onClick={() => setAll(true)} className="w-full py-3 text-center text-xs text-muted hover:text-text">
-                Show all
-              </button>
-            )}
-          </section>
-        </>
+        </div>
+        {badge ? (
+          <p className={cn("tnum text-[26px] whitespace-nowrap font-stretch-75% lg:text-4xl", TONE[badge.tone])}>{badge.text}</p>
+        ) : (
+          <p className="tnum text-xl whitespace-nowrap text-muted font-stretch-75%">Last {shortDate(lastDate, today)}</p>
+        )}
+      </section>
+      {detail.allTime && (
+        <p className="lbl tnum mt-2">
+          All-time: {setCell(detail.allTime)}, {shortDate(detail.allTime.date, today)}
+        </p>
       )}
+
+      {detail.chartAll && <p className="lbl mt-3.5">All history</p>}
+      <div className="mt-3.5">
+        <LiftChart points={detail.points} unit={!detail.bodyweightOnly ? "kg" : detail.addedWeight ? "added" : "reps"} today={today} allHistory={detail.chartAll} />
+      </div>
+
+      <section aria-label="Recent sessions" className="mt-6">
+        <div className="flex items-baseline justify-between gap-3 pb-2">
+          <h3 className="place text-[19px]">Recent sessions</h3>
+          <span className="lbl tnum">{detail.sessions.length} in all</span>
+        </div>
+        {(all ? detail.sessions : detail.sessions.slice(0, RECENT)).map((s) => (
+          <div key={s.session_id} className="grid grid-cols-[92px_minmax(0,1fr)] gap-2.5 border-t border-raised py-2">
+            <span className="tnum text-muted">{shortDate(s.date, today)}</span>
+            <span className="tnum">
+              {s.sets.map((set, i) => (
+                <span key={i}>
+                  <b className="mr-3.5 font-medium whitespace-nowrap font-stretch-[88%]">{setCell(set)}</b>{" "}
+                </span>
+              ))}
+            </span>
+          </div>
+        ))}
+        {!all && detail.sessions.length > RECENT && (
+          <Button type="button" variant="subtle" onClick={() => setAll(true)} className="-ml-2.5">
+            Show all
+          </Button>
+        )}
+      </section>
     </div>
   );
 }

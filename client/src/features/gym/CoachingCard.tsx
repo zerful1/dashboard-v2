@@ -2,8 +2,8 @@ import type { CoachingResult } from "@dashboard/shared";
 
 // The domain returns green/amber; the palette speaks good/caution, and no advice is red.
 const TONE = {
-  green: { text: "text-good", edge: "border-l-good" },
-  amber: { text: "text-caution", edge: "border-l-caution" },
+  green: "border-l-good",
+  amber: "border-l-caution",
 } as const;
 
 /** The domain's tags are capitals ("ADD WEIGHT"); labels are sentence case now. */
@@ -18,17 +18,16 @@ export function CoachingCard({
   data: CoachingResult | null | undefined;
   isLoading: boolean;
 }) {
-  if (isLoading) return <div className="h-10 animate-pulse rounded-lg bg-raised" />;
+  // Holds the line's height, so the sets below don't jump when it arrives.
+  if (isLoading) return <div className="h-11" />;
   // Null for an exercise with no history: render nothing rather than invent encouragement.
   if (!data) return null;
 
-  const tone = TONE[data.color];
   return (
-    <div
-      className={`flex items-start gap-3 border-l-2 py-1 pl-3 ${tone.edge}`}
-    >
-      <span className={`lbl shrink-0 font-semibold ${tone.text}`}>{sentence(data.tag)}</span>
-      <span className="text-xs leading-snug text-text">{data.headline}</span>
+    <div className={`border-l-2 py-px pl-3 leading-snug ${TONE[data.color]}`}>
+      <p className="font-bold">{sentence(data.tag)}</p>
+      {/* The advice is written with a dash; in the app's own voice that is a comma. */}
+      <p>{data.headline.replaceAll(" — ", ", ")}</p>
     </div>
   );
 }

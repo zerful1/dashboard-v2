@@ -1,13 +1,15 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { setCell, type LiftProgress, type LiftStatus } from "@dashboard/shared";
 import { Input } from "@/components/ui/Input";
-import { List } from "@/components/ui/List";
+import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
+import { LiftSlope } from "@/features/weight/WeightChart";
 import { useLiftProgress } from "@/hooks/useLiftStats";
+import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useSplit } from "@/hooks/useSplit";
 import { shortDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
-import { filterChip } from "../filterChip";
+import { DayFilters } from "../DayFilters";
 import { liftBadge, TONE } from "./liftBadge";
 
 const GROUPS: { label: string; statuses: LiftStatus[] }[] = [
@@ -16,105 +18,122 @@ const GROUPS: { label: string; statuses: LiftStatus[] }[] = [
   { label: "Going back", statuses: ["back"] },
 ];
 
-function LiftRow({ lift, today, onOpen }: { lift: LiftProgress; today: string; onOpen: (name: string) => void }) {
+/** The lift at the top of the list, Not lately last. */
+export function firstListed(lifts: LiftProgress[] | undefined): string | null {
+  const grouped = GROUPS.flatMap((g) => lifts?.filter((l) => g.statuses.includes(l.status)) ?? []);
+  return (grouped[0] ?? lifts?.[0])?.name ?? null;
+}
+
+function LiftRow({ lift, today, current, onOpen }: { lift: LiftProgress; today: string; current: string | null; onOpen: (name: string) => void }) {
   const badge = liftBadge(lift);
   return (
-    <button type="button" onClick={() => onOpen(lift.name)} className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-accent/5">
+    <button
+      type="button"
+      onClick={() => onOpen(lift.name)}
+      aria-current={current === lift.name || undefined}
+      className="group flex min-h-[66px] w-full items-center gap-3.5 py-1.5 text-left aria-current:bg-raised aria-current:no-halo lg:-mx-3 lg:w-[calc(100%+24px)] lg:px-3"
+    >
+      <LiftSlope status={lift.status} change={lift.change} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm">{lift.name}</span>
-        <span className="tnum block text-xs text-muted">
+        <span className="line-clamp-2 text-base leading-[1.18] font-bold font-stretch-[106%] underline-offset-4 [overflow-wrap:anywhere] group-hover:lg:underline">
+          {lift.name}
+        </span>
+        <span className="lbl tnum mt-[3px] block">
           {lift.status === "old" || !lift.best
             ? `Last ${shortDate(lift.lastDate, today)}`
-            : `Best ${setCell(lift.best)} · ${shortDate(lift.best.date, today)}`}
+            : `Best ${setCell(lift.best)}, ${shortDate(lift.best.date, today)}`}
         </span>
       </span>
-      {badge && <span className={cn("tnum shrink-0 text-xs", TONE[badge.tone])}>{badge.text}</span>}
+      {badge && (
+        <span className={cn("tnum shrink-0 whitespace-nowrap font-[450] font-stretch-75%", badge.tone === "muted" ? "text-[17px]" : "text-xl", TONE[badge.tone])}>
+          {badge.text}
+        </span>
+      )}
     </button>
   );
 }
 
+/** A group's name and how many lifts it holds. */
+function GroupName({ label, count }: { label: string; count: number }) {
+  return (
+    <>
+      <span className="place text-[19px]">{label}</span> <span className="figure text-[23px] text-muted">{count}</span>
+    </>
+  );
+}
+
 /** Every lift by trend, with search and a filter by training day; lifts not trained lately fold away. */
-export function LiftsOverview({ today, search, onSearch, day, onDay, unfolded, onUnfold, onOpen }: {
+export function LiftsOverview({ today, search, onSearch, day, onDay, unfolded, onUnfold, current, onOpen }: {
   today: string;
   search: string;
   onSearch: (s: string) => void;
   /** The training day filtered to; null shows every lift. */
   day: string | null;
   onDay: (day: string | null) => void;
-  /** Kept by the tab, so Back from a lift finds Not lately as it was left. */
   unfolded: boolean;
   onUnfold: (open: boolean) => void;
+  /** The lift shown beside the list, on a desktop. */
+  current: string | null;
   onOpen: (name: string) => void;
 }) {
   const { lifts, isPending } = useLiftProgress(today);
   const { split, isPending: splitPending, failed: splitFailed } = useSplit();
+  const retry = useRetryFailed();
 
   // A conclusion: nothing until it has loaded (CLAUDE.md, isPending).
   if (isPending) return <Spinner label="Loading your lifts" />;
-  if (!lifts) return <p className="py-6 text-center text-sm text-muted">Couldn't load your lifts.</p>;
-  if (lifts.length === 0) return <p className="py-6 text-center text-sm text-muted">Log some sets and your lifts will show here.</p>;
+  if (!lifts) return <Problem onRetry={retry}>Couldn&apos;t load your lifts.</Problem>;
+  if (lifts.length === 0) return <p className="py-6 text-muted">Log some sets and your lifts will show here.</p>;
 
   // The split only offers the names; which lifts a day has comes from the names stored with the sessions.
   const labels = splitPending || splitFailed ? [] : [...new Set(split.days.map((d) => d.label))];
-  const chips = labels.filter((label) => lifts.some((l) => l.days.includes(label)));
-  // A day whose chip has gone filters nothing: there would be no way to see why, or to clear it.
-  const on = day !== null && chips.includes(day) ? day : null;
+  const days = labels.filter((label) => lifts.some((l) => l.days.includes(label)));
+  // A day whose word has gone filters nothing: there would be no way to see why, or to clear it.
+  const on = day !== null && days.includes(day) ? day : null;
   const inDay = on === null ? lifts : lifts.filter((l) => l.days.includes(on));
 
   const q = search.trim().toLowerCase();
   const shown = q ? inDay.filter((l) => l.name.toLowerCase().includes(q)) : inDay;
   const old = shown.filter((l) => l.status === "old");
   const open = unfolded || q.length > 0;
+  const rows = (list: LiftProgress[]) =>
+    list.map((l) => <LiftRow key={l.name} lift={l} today={today} current={current} onOpen={onOpen} />);
 
   return (
-    <div className="space-y-4">
-      <Input aria-label="Search lifts" placeholder="Search lifts" value={search} onChange={(e) => onSearch(e.target.value)} />
-      {chips.length > 0 && (
-        <div role="group" aria-label="Training day" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-          {[null, ...chips].map((name) => (
-            <button key={name ?? ""} type="button" aria-pressed={on === name} onClick={() => onDay(name)} className={filterChip(on === name)}>
-              {name ?? "All"}
-            </button>
-          ))}
+    <div className="min-w-0">
+      <div className="relative">
+        <Search size={18} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2 text-muted" />
+        <Input aria-label="Search lifts" placeholder="Search lifts" autoComplete="off" value={search} onChange={(e) => onSearch(e.target.value)} className="pl-[30px] text-lg font-normal placeholder:text-muted" />
+      </div>
+      {days.length > 0 && (
+        <div className="mt-2">
+          <DayFilters names={days} value={on} onChange={onDay} />
         </div>
       )}
       {GROUPS.map((g) => {
-        const rows = shown.filter((l) => g.statuses.includes(l.status));
-        if (rows.length === 0) return null;
+        const list = shown.filter((l) => g.statuses.includes(l.status));
+        if (list.length === 0) return null;
         return (
-          <section key={g.label} aria-label={g.label}>
-            <div className="lbl pb-2">
-              {g.label} · {rows.length}
-            </div>
-            <List>
-              {rows.map((l) => (
-                <LiftRow key={l.name} lift={l} today={today} onOpen={onOpen} />
-              ))}
-            </List>
+          <section key={g.label} aria-label={g.label} className="mt-3.5">
+            <h2 className="flex min-h-11 items-baseline gap-1 pt-3">
+              <GroupName label={g.label} count={list.length} />
+            </h2>
+            {rows(list)}
           </section>
         );
       })}
       {old.length > 0 && (
-        <section aria-label="Not lately">
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => onUnfold(!unfolded)}
-            className="flex w-full items-center justify-between py-2"
-          >
-            <span className="lbl">Not lately · {old.length}</span>
-            <ChevronDown size={14} aria-hidden="true" className={cn("text-muted transition-transform", open && "rotate-180")} />
-          </button>
-          {open && (
-            <List>
-              {old.map((l) => (
-                <LiftRow key={l.name} lift={l} today={today} onOpen={onOpen} />
-              ))}
-            </List>
-          )}
+        <section aria-label="Not lately" className="mt-3.5">
+          <h2>
+            <button type="button" aria-expanded={open} onClick={() => onUnfold(!unfolded)} className="flex min-h-11 w-full items-baseline gap-1 pt-3 text-left">
+              <GroupName label="Not lately" count={old.length} />
+              <ChevronDown size={18} aria-hidden="true" className={cn("ml-auto self-center text-muted transition-transform", open && "rotate-180")} />
+            </button>
+          </h2>
+          {open && rows(old)}
         </section>
       )}
-      {q && shown.length === 0 && <p className="text-sm text-muted">No {on ? `${on} lifts` : "lifts"} match “{search.trim()}”.</p>}
+      {q && shown.length === 0 && <p className="py-6 text-muted">No {on ? `${on} lifts` : "lifts"} match “{search.trim()}”.</p>}
     </div>
   );
 }
