@@ -8,8 +8,8 @@ import type { DiaryEntryInput, FoodLogEntry } from "@dashboard/shared";
 /** User id AND date in the key: see weightKey on why identity is structural. */
 export const diaryKey = (userId: string, date: string) => ["diary", userId, date] as const;
 
-/** A logged entry as the write that puts it back: its own time and nutrients, not looked up again. */
-function asInput({ id: _id, user_id: _user, food_item_id, ...entry }: FoodLogEntry): DiaryEntryInput {
+/** A logged entry as the write that puts it back: its own id, time and nutrients, not looked up again. */
+function asInput({ user_id: _user, food_item_id, ...entry }: FoodLogEntry): DiaryEntryInput {
   return { ...entry, ...(food_item_id && { food_item_id }) };
 }
 

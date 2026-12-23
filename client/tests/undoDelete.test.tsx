@@ -130,7 +130,7 @@ describe("Undo after a delete", () => {
       session: SNAPSHOT, exercise_name: "Bench Press", set_number: 2, weight_kg: 62.5, reps: 7, reps_left: 7, reps_right: 9, is_bodyweight: false,
     }],
     ["cardio", <CardioRow key="c" />, "Treadmill deleted", "POST /api/cardio/undo-delete", {
-      session: SNAPSHOT, exercise: "Treadmill", distance_miles: 3.1, duration_minutes: 28, speed: 6.5, incline: 1.5,
+      session: SNAPSHOT, id: "c1", exercise: "Treadmill", distance_miles: 3.1, duration_minutes: 28, speed: 6.5, incline: 1.5,
       calories_burned: 310, created_at: CARDIO.created_at,
     }],
     ["exercise", <ExerciseBin key="e" />, "Squat deleted", "POST /api/exercises/undo-delete", {
@@ -140,7 +140,7 @@ describe("Undo after a delete", () => {
       date: DATE, weight_kg: 80.4, notes: "after a run", created_at: WEIGHT.created_at,
     }],
     ["food", <FoodRow key="f" />, "Oats deleted", "POST /api/nutrition/diary", {
-      date: DATE, logged_at: FOOD.logged_at, food_item_id: "item-1", name: "Oats", quantity: 80, unit: "g", calories: 304.4,
+      id: "f1", date: DATE, logged_at: FOOD.logged_at, food_item_id: "item-1", name: "Oats", quantity: 80, unit: "g", calories: 304.4,
       protein_g: 10.4, fat_g: 5.6, carbs_g: 52, fibre_g: 7.2, sugar_g: null, sat_fat_g: 0.96, salt_g: 0.016,
     }],
   ])("deletes a %s at once, and writes it back whole on Undo", async (name, ui, says, path, body) => {

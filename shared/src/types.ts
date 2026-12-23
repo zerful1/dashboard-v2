@@ -274,6 +274,8 @@ export interface DiaryEntryInput extends LabelTotals {
   carbs_g: number;
   /** Set only by Undo: when it was first logged. Otherwise the server says now. */
   logged_at?: string;
+  /** Set only by Undo: the id it had, so restoring an older download doesn't add it a second time. */
+  id?: string;
   /** Link to a food already in the caller's library... */
   food_item_id?: string;
   /** ...or store this one there first. */

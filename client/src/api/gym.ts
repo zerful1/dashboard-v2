@@ -131,6 +131,8 @@ export const gymApi = {
       method: "POST",
       body: JSON.stringify({
         session: snapshot(session),
+        // Its own id: a restore from an older download would add one with a new id again.
+        id: e.id,
         exercise: e.exercise, distance_miles: e.distance_miles, duration_minutes: e.duration_minutes,
         speed: e.speed, incline: e.incline, calories_burned: e.calories_burned,
         // The list always has it (the session detail does not, and offers no delete); without one it goes last.

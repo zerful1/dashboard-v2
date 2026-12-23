@@ -100,6 +100,8 @@ const entryBody = z
     food: foodBody.optional(),
     // Sent by Undo only: a deleted entry goes back at the time it was eaten.
     logged_at: isoInstant.optional(),
+    // Undo's as well: a restore knows an entry by its id, and would add one with a new id again.
+    id: z.string().uuid().optional(),
   })
   .refine((b) => !(b.food_item_id && b.food), { message: "Send food_item_id or food, not both" });
 
