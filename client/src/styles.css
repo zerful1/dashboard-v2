@@ -26,10 +26,6 @@
   --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* The bottom tabs' label size; lib/cn.ts tells tailwind-merge it is a font size, or it is dropped beside a colour. */
-  --text-label: 0.625rem;
-  --text-label--line-height: 1;
-
   /* Media only (the barcode camera). Grouping is hairlines, not rounded boxes. */
   --radius-card: 11px;
 }

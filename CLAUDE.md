@@ -38,8 +38,7 @@ it is. The plan is a proposal, not a record of what shipped; the two can drift.
 BST `toISOString()` gives the previous day. Half a year's rows shift by one and
 the other half do not, which looks like corruption rather than a bug. So every
 query selects `date::text`, calendar arithmetic uses `shiftISO` (pure string
-maths), and a charting library that demands `Date` objects is disqualified on
-that alone.
+maths), and the charts place points by day count, never by parsing a date.
 
 **`toLocalISO()` is for the client, `todayISO(timeZone)` for the server.** A
 deployed server is UTC for everyone, so server-side work must be handed the
@@ -331,15 +330,23 @@ still land.
 
 ## Design system
 
-**White is the only accent, with four roles.** A filled white **pill**
+**Every page is a place on one map ("Atlas").** The contour lines behind the
+pages, and inside the page names, are the last 17 weeks of weigh-ins drawn as
+hills (`client/src/land/`). Its shape is set once per visit and never redrawn
+while someone logs. Fewer than 5 weigh-ins, or nobody signed in, gives a fixed
+invented land, so a page outside the app can never show real figures. Every draw
+returns early without a canvas, which is every test.
+
+**White is the only accent, with four roles.** A filled white **block**
 (`bg-accent text-bg`: the `primary` Button, or `buttonClass("primary")` on a
 link) is *the one action to take*, at most one per screen. **Tinted**
-(`bg-accent/10 text-accent`) is *the selected item in a set*, a state, never an
-action. A small filled white **circle** (24 px or less: a set tick, a habit
-tick, a week dot) is a *done mark*. And **identity chrome**: the wordmark, the
-page eyebrow, the active tab. White as data ink, such as a chart's line, is the
-data, not a role. `tests/accentRule.test.ts` lists every file allowed a solid
-white fill (`bg-accent`, `bg-text`, `bg-white`) with its reason; adding one is a
+(`bg-accent/10`) is *the selected item in a set*, a state, never an action. A
+small filled white **circle** (24 px or less: a set tick, a habit tick, a week
+dot), and the road joining two of them, is a *done mark*. And **identity
+chrome**: the page's name and its dot on the trail. White as data ink, such as a
+chart's line, is the data, not a role. `tests/accentRule.test.ts` lists every
+file allowed a solid white fill (`bg-accent`, `bg-text`, `bg-white`) with its
+reason, and fails on a listed file that no longer has one; adding one is a
 decision.
 
 **`dim` is decoration, never words.** `dim` (#555) is 2.8:1 on black:
@@ -360,12 +367,19 @@ lifts. Agreement was chosen over a faster smoothed rate, so changing the method
 in one place makes screens contradict each other. The big figure above is the
 7-day average on purpose.
 
-**No boxes.** Grouping is `Card` (content under a hairline) or `List` (rows
-between hairlines). `rounded-card` is for media only (the barcode camera).
+**No boxes, and no " · " between facts.** Space and hairlines group things;
+facts in a row are separated by a comma or a gap. `rounded-card` is for media
+only (the barcode camera).
 
-**`figure` for big numbers, `lbl` for labels.** `figure` is light and tabular;
-`lbl` is 11 px grey sentence case. Neither uppercases, so write labels the way
-they should read. **`raised` is borders and gridlines only**, never data.
+**One font, two widths.** `place` is wide and heavy: names and headings.
+`figure` is narrow, light and tabular: big numbers. `lbl` is a small grey
+sentence-case label. None of them uppercases, so write words the way they should
+read. **`raised` is borders and gridlines only**, never data.
+
+**Words over the land need a clear ground, and get it two ways.** On a phone
+they carry a black halo (`land-words`; `no-halo` where the ground is already
+plain or white). On a desktop `DeskLand` measures the page and leaves lines out
+near text, drawings and anything marked `data-solid`.
 
 ---
 
@@ -396,11 +410,12 @@ with `meta: { errorToast: false }`; otherwise the failure goes unreported. A
 query shows its error card only when it has no data: a failed refetch keeps the
 last good data, so `isError` alone doesn't mean nothing to show.
 
-**Only `client/src/features/weight/WeightChart.tsx` imports a charting
-library**, "THE swappable boundary". A new chart is a new export from it, never
-a second import site.
+**Every line chart is drawn in `client/src/features/weight/WeightChart.tsx`**, by
+hand, in SVG. There is no charting library. A new chart is a new export from it.
+A chart, or anything else that is dragged sideways, needs `data-noswipe`, or the
+drag also changes page on a phone.
 
-**Inter is bundled** (`@fontsource-variable/inter`). Never load a font from a
+**Mona Sans is bundled** (`@fontsource-variable/mona-sans`, the width-axis file). Never load a font from a
 CDN: the app must draw offline, and a font host is a third-party request on
 every first visit. `tests/fonts.test.ts` fails on any remote font source.
 
@@ -411,15 +426,18 @@ the whole page sideways for it; Chromium doesn't, so no desktop check sees it.
 pans too; pinch zoom stays, so never lock the viewport.
 `tests/viewportFit.test.ts` pins both.
 
-**Breakpoint pairs must be exact complements**: `lg:hidden` against `lg:flex`
-(the rail takes over at 1024 px). A mismatch opens a band of widths with no
-navigation, and jsdom never evaluates media queries, so no test catches it.
+**Breakpoint pairs must be exact complements**: `lg:hidden` against `lg:block`
+(the header takes over from the trail at 1024 px). A mismatch opens a band of
+widths with no navigation, and jsdom never evaluates media queries;
+`tests/navBreakpoints.test.tsx` can only compare the class names. `useWide()` is
+for markup that truly differs. It answers false in jsdom, so a test sees the
+phone unless it stubs `matchMedia`.
 
 **A shared link's card names the production domain.** `og:image` and `og:url`
 in `src/index.html` must be absolute, so they spell out
 `dashboard-v2-nine-phi.vercel.app`. A new domain means editing both, or the card
 silently loses its picture. `public/og.png` is rendered from
-`scripts/og-image.html` (the command is in its comment) at 1200 × 630
+`scripts/og-image.mts` (the commands are in its comment) at 1200 × 630
 (`linkPreview.test`). Redraw it there, not by hand.
 
 **The barcode decoder is served by this app.** Without a native
