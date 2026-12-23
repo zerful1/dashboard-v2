@@ -120,6 +120,18 @@ describe("LiftChart's rep bars and readout", () => {
     expect(ticks).toEqual(["0", "5", "9"]);
   });
 
+  it("draws added weight as a line over the reps, from plain bodyweight at 0", () => {
+    const bw = (date: string, kg: number, reps: number) => ({ ...day(date, kg, reps, true, true), value: kg });
+    const { container } = render(<LiftChart unit="added" points={[bw("2026-10-01", 0, 12), bw("2026-10-08", 10, 5)]} today={TODAY} />);
+    expect(container.querySelector(".recharts-line")).not.toBeNull();
+    expect(barFills(container)).toHaveLength(2);
+    expect(screen.getByText("added kg")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Most added weight and its reps/ })).toBeInTheDocument();
+    expect(screen.getByText("8 Oct · BW+10 × 5 · new high")).toBeInTheDocument();
+    const ticks = [...container.querySelectorAll('text[orientation="left"]')].map((t) => t.textContent);
+    expect(ticks).toEqual(["0", "5", "10"]);
+  });
+
   it("draws a bodyweight-only lift as bars alone", () => {
     const bw = [day("2026-10-01", 0, 10, true, true), day("2026-10-08", 0, 12, true, true)];
     const { container } = render(<LiftChart unit="reps" points={bw} today={TODAY} />);

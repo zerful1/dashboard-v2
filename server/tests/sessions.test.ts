@@ -111,6 +111,22 @@ describe("sessions", () => {
     ]);
   });
 
+  it("totals each session's weight, leaving bodyweight sets out, added weight included", async () => {
+    const { agent, id } = await idFor(alice);
+    const log = (exercise_name: string, over: object) =>
+      agent.post("/api/workouts/sets").send({
+        date: "2026-08-10", day_type: 1, exercise_name, set_number: 1, weight_kg: 62.5, reps: 5, is_bodyweight: false, ...over,
+      }).expect(201);
+    await log("Squat", {});
+    // A single-sided set counts its weaker side, as the review does.
+    await log("Curl", { weight_kg: 10, reps: undefined, reps_left: 6, reps_right: 8 });
+    await log("Pull Up", { weight_kg: 10, is_bodyweight: true });
+    await log("Pull Up", { date: "2026-08-09", weight_kg: 10, is_bodyweight: true });
+    await getOrCreateSession(id, "2026-08-08", 3, DEFAULT_SPLIT);
+    const res = await agent.get("/api/workouts/sessions").expect(200);
+    expect(res.body.map((s: { volume_kg: number }) => s.volume_kg)).toEqual([372.5, 0, 0]);
+  });
+
   it("keeps sessions on or after since", async () => {
     const { agent, id } = await idFor(alice);
     for (const d of ["2026-08-09", "2026-08-10", "2026-08-11"]) await getOrCreateSession(id, d, 1, DEFAULT_SPLIT);

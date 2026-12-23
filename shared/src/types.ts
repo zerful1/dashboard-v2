@@ -57,6 +57,8 @@ export interface SessionSummary extends WorkoutSession {
   lifts: number;
   /** Sets logged. A cardio-only session has 0 and 0. */
   sets: number;
+  /** Weight x reps over its weighted sets, as the weekly review counts volume. */
+  volume_kg: number;
 }
 
 /** A target the Insights page projects toward (006_goals). */
@@ -78,6 +80,7 @@ export interface WorkoutSet {
   session_id: string;
   exercise_name: string;
   set_number: number;
+  /** On a bodyweight set, the added weight: 0 is plain bodyweight. */
   weight_kg: number;
   /** The reps that count: on a single-sided set, the lower side (004_unilateral_sets). */
   reps: number;

@@ -43,6 +43,10 @@ describe("goals repository", () => {
     const set = (date: string, kg: number, n: number) => agent.post("/api/workouts/sets")
       .send({ date, day_type: 2, exercise_name: "Row", set_number: n, weight_kg: kg, reps: 8, is_bodyweight: false });
     await set("2026-09-01", 50, 1); await set("2026-09-01", 55, 2); await set("2026-09-08", 57.5, 1);
+    // Added weight on a bodyweight set is not a weight lifted.
+    await agent.post("/api/workouts/sets")
+      .send({ date: "2026-09-08", day_type: 2, exercise_name: "Row", set_number: 2, weight_kg: 90, reps: 8, is_bodyweight: true });
+    expect(await addLiftGoal(id, "Row", 75)).toMatchObject({ start_kg: 57.5 });
     expect(await weightPoints(id, "2026-08-05", "2026-09-30")).toEqual([{ date: "2026-09-29", value: 79.1 }]);
     expect(await liftPoints(id, "Row", "2026-07-08", "2026-09-30")).toEqual([
       { date: "2026-09-01", value: 55 }, { date: "2026-09-08", value: 57.5 },

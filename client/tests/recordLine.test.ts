@@ -16,6 +16,11 @@ describe("recordLine", () => {
     expect(recordLine(ev("2026-09-24", "Pull Ups", { reps: { reps: 12, previous: 10 } }))).toMatchObject({ value: "12 reps", change: "+2" });
   });
 
+  it("names the weight added to a bodyweight lift, and the reps done with it", () => {
+    expect(recordLine(ev("2026-09-24", "Pull Ups", { added: { addedKg: 12.5, reps: 5, previousKg: 10 } }))).toEqual({ value: "BW+12.5 kg", change: "+2.5", percent: 0.25 });
+    expect(recordLine(ev("2026-09-24", "Pull Ups", { reps: { reps: 9, previous: 8, addedKg: 10 } }))).toMatchObject({ value: "BW+10 × 9", change: "+1" });
+  });
+
   it("rounds the change to one decimal, without a trailing .0", () => {
     expect(recordLine(ev("2026-09-24", "Row", { heaviest: { weightKg: 72.5, reps: 8, previousKg: 70.2 } })).change).toBe("+2.3");
     expect(recordLine(ev("2026-09-24", "Row", { heaviest: { weightKg: 80, reps: 8, previousKg: 70 } })).change).toBe("+10");

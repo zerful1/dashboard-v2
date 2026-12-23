@@ -1,3 +1,5 @@
+import { bodyweightLabel, outranks } from './bodyweight'
+
 export interface CoachingResult {
   tag: 'ADD WEIGHT' | 'ADD A REP' | 'REPEAT' | 'HEAVY'
   color: 'green' | 'amber'
@@ -44,7 +46,7 @@ function heaviestSet(group: SessionGroup) {
   if (weighted.length) {
     return weighted.reduce((best, s) => s.weight_kg > best.weight_kg ? s : best, weighted[0]!)
   }
-  return group.reduce((best, s) => s.reps > best.reps ? s : best, group[0]!)
+  return group.reduce((best, s) => outranks(s, best) ? s : best, group[0]!)
 }
 
 /** The lift's step: its commonest recent rise to a new high, latest winning ties. */
@@ -118,7 +120,11 @@ export function computeRecommendation(allGroups: SessionGroup[]): CoachingResult
     return {
       tag: 'ADD A REP',
       color: 'amber',
-      headline: `Push for ${top.reps + 1} reps`,
+      // Never a total weight: what the body adds isn't known here.
+      headline:
+        top.weight_kg > 0
+          ? `Stay at ${bodyweightLabel(top.weight_kg)} kg — push for ${top.reps + 1} reps`
+          : `Push for ${top.reps + 1} reps`,
     }
   }
 

@@ -59,7 +59,7 @@ export function weekNumbers(inputs: ReviewInputs, monday: string): WeekNumbers {
     training: {
       days: new Set(inputs.sessionDates.filter(inside)).size,
       sets: sets.length,
-      // A bodyweight set stores weight 0 (no volume); on a single-sided set `reps` is the weaker side.
+      // A bodyweight set has no volume, whatever was added to it (its weight_kg is the added weight alone); on a single-sided set `reps` is the weaker side.
       volume: sum(sets.filter((s) => !s.is_bodyweight).map((s) => s.weight_kg * s.reps)),
     },
     food: {

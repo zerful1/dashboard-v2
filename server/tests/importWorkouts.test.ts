@@ -120,6 +120,16 @@ describe("runImport", () => {
     expect((await rows(a)).sessions.map((s) => s.date)).toEqual(["2026-06-25"]);
   });
 
+  it("refuses a plain bodyweight set where the dashboard has weight added", async () => {
+    const a = await userId(alice);
+    const s = await getOrCreateSession(a, "2026-06-25", 2, DEFAULT_SPLIT);
+    await upsertSet(a, { sessionId: s.id, exerciseName: "Pull Ups", setNumber: 1, weightKg: 10, reps: 5, isBodyweight: true });
+    const err = await runImport(SCHEMA, a, [workout("2026-06-25", "Pull", [["Pull Ups", 1, 0, 5]])], { apply: true }).catch((e: unknown) => e);
+    expect((err as ImportConflict).conflicts).toEqual([
+      "2026-06-25 Pull Ups set 1: the dashboard has bodyweight + 10 kg x 5, the sheet has bodyweight x 5",
+    ]);
+  });
+
   it("imports both sides of a single-sided set, and matches them on a re-run", async () => {
     const a = await userId(alice);
     const sheet = [workout("2026-08-24", "Pull", [["Unilateral Machine Preacher Curl", 1, 17.5, 5, [6, 5]]])];

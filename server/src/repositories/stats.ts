@@ -5,7 +5,7 @@ import type { LiftSetRow, WorkoutSet, CardioEntry } from "@dashboard/shared";
 /** Every set, or one exercise's, with its session's date, oldest first; the rule lives in shared. */
 export async function liftRows(userId: string, exerciseName?: string): Promise<LiftSetRow[]> {
   const { rows } = await pool.query<LiftSetRow>(
-    `SELECT s.session_id, ws.date::text AS date, s.exercise_name, s.set_number,
+    `SELECT s.session_id, ws.date::text AS date, ws.day_name, s.exercise_name, s.set_number,
             s.weight_kg::float8 AS weight_kg, s.reps, s.reps_left, s.reps_right, s.is_bodyweight
        FROM ${T.workoutSets} s
        JOIN ${T.workoutSessions} ws ON ws.id = s.session_id

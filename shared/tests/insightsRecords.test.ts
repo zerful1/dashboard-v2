@@ -39,6 +39,25 @@ describe('recordEvents', () => {
     expect(events).toEqual([{ date: '2026-09-16', exercise_name: 'Pull Ups', reps: { reps: 6, previous: 5 } }])
   })
 
+  it('records more added weight whatever the reps, then more reps at that weight only', () => {
+    const events = recordEvents([
+      row('2026-09-01', 'Pull Ups', 0, 12, true),
+      row('2026-09-08', 'Pull Ups', 10, 5, true),
+      row('2026-09-15', 'Pull Ups', 10, 6, true), row('2026-09-15', 'Pull Ups', 0, 11, true),
+      row('2026-09-22', 'Pull Ups', 0, 14, true), // lighter than the best, however many
+      row('2026-09-29', 'Pull Ups', 12.5, 4, true),
+    ])
+    expect(events).toEqual([
+      { date: '2026-09-29', exercise_name: 'Pull Ups', added: { addedKg: 12.5, reps: 4, previousKg: 10 } },
+      { date: '2026-09-15', exercise_name: 'Pull Ups', reps: { reps: 6, previous: 5, addedKg: 10 } },
+      { date: '2026-09-08', exercise_name: 'Pull Ups', added: { addedKg: 10, reps: 5, previousKg: 0 } },
+    ])
+  })
+
+  it('takes a first session with weight added as the baseline', () => {
+    expect(recordEvents([row('2026-09-01', 'Dips', 10, 5, true)])).toEqual([])
+  })
+
   // Bodyweight for months, then a first weighted set.
   it("treats each measure's first appearance as its baseline", () => {
     const events = recordEvents([

@@ -46,6 +46,8 @@ export function ExerciseSheet({
   const defaults = sheetDefaults(todaySets, lastSets, rows.next);
 
   const [weight, setWeight] = useState("");
+  // Apart from the weight, so switching bodyweight on never carries an ordinary weight over as added.
+  const [added, setAdded] = useState("");
   const [reps, setReps] = useState("");
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
@@ -55,6 +57,7 @@ export function ExerciseSheet({
   const sidesTouched = useRef(false);
   const bodyweightTouched = useRef(false);
   const weightTouched = useRef(false);
+  const addedTouched = useRef(false);
   const nextBlock = useRef<HTMLDivElement>(null);
   const repsInput = useRef<HTMLInputElement>(null);
   const leftInput = useRef<HTMLInputElement>(null);
@@ -79,6 +82,7 @@ export function ExerciseSheet({
       sidesTouched.current = false;
       bodyweightTouched.current = false;
       weightTouched.current = false;
+      addedTouched.current = false;
     }
   }, [exercise]);
 
@@ -114,6 +118,11 @@ export function ExerciseSheet({
     if (exercise) nextBlock.current?.scrollIntoView?.({ block: "nearest" });
   }, [exercise, rows.next]);
 
+  // Filled rather than hinted, as blank means plain bodyweight; it can come from last time, which arrives late.
+  useEffect(() => {
+    if (exercise && !addedTouched.current) setAdded(defaults.added);
+  }, [exercise, defaults.added]);
+
   const whole = (v: string) => {
     const n = Number.parseInt(v, 10);
     return Number.isFinite(n) && n > 0 ? n : null;
@@ -122,15 +131,17 @@ export function ExerciseSheet({
   const r = whole(reps || (defaults.repsHint ?? ""));
   const l = whole(left || (defaults.leftHint ?? ""));
   const rt = whole(right || (defaults.rightHint ?? ""));
-  const w = Number.parseFloat(weight || (defaults.weightHint ?? ""));
-  const weightOk = isBodyweight || (Number.isFinite(w) && w > 0);
+  const w = Number.parseFloat(isBodyweight ? added || "0" : weight || (defaults.weightHint ?? ""));
+  const weightOk = Number.isFinite(w) && (isBodyweight ? w >= 0 : w > 0);
   const valid = weightOk && (sides ? l !== null && rt !== null : r !== null);
   // Enter in the reps field reaches submit without the button, so it checks too.
   const canLog = valid && !todayPending;
 
   const submit = () => {
     if (!canLog || !exercise) return;
-    onLogSet(isBodyweight ? 0 : w, sides ? { left: l!, right: rt! } : r!, isBodyweight, rows.next);
+    onLogSet(w, sides ? { left: l!, right: rt! } : r!, isBodyweight, rows.next);
+    // Logged with it, so deleting that set must not move the field.
+    if (isBodyweight) addedTouched.current = true;
     // The weight stays for the next set; the reps clear so the hint shows.
     setReps("");
     setLeft("");
@@ -182,7 +193,7 @@ export function ExerciseSheet({
       </div>
       <div className="mt-2 flex gap-2">
         <div className="flex-1">
-          <Field label="Weight (kg)" htmlFor="set-weight">
+          <Field label={isBodyweight ? "Added (kg)" : "Weight (kg)"} htmlFor="set-weight">
             <Input
               id="set-weight"
               type="number"
@@ -191,14 +202,18 @@ export function ExerciseSheet({
               min="0"
               enterKeyHint="next"
               onKeyDown={enterTo(sides ? leftInput : repsInput)}
-              placeholder={isBodyweight ? "BW" : (defaults.weightHint ?? "kg")}
-              value={isBodyweight ? "" : weight}
-              disabled={isBodyweight}
+              placeholder={isBodyweight ? "0" : (defaults.weightHint ?? "kg")}
+              value={isBodyweight ? added : weight}
               onChange={(e) => {
-                // Typing a weight is a choice: a late bodyweight last time must not blank and disable it.
+                // Typing a weight is a choice: a late last time must not flip the switch under it.
                 bodyweightTouched.current = true;
-                weightTouched.current = true;
-                setWeight(e.target.value);
+                if (isBodyweight) {
+                  addedTouched.current = true;
+                  setAdded(e.target.value);
+                } else {
+                  weightTouched.current = true;
+                  setWeight(e.target.value);
+                }
               }}
             />
           </Field>
@@ -277,7 +292,11 @@ export function ExerciseSheet({
                     <td>
                     {row.today && (
                       <button
-                        onClick={() => onDeleteSet(row.today!.id)}
+                        onClick={() => {
+                          // As the weight does, a showing Added stays put when a set goes: it is often logged again.
+                          if (isBodyweight) addedTouched.current = true;
+                          onDeleteSet(row.today!.id);
+                        }}
                         // A set still saving has an id the server never issued.
                         disabled={row.today.id.startsWith("optimistic-")}
                         aria-label={`Delete set ${row.n}`}

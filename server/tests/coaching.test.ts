@@ -148,6 +148,16 @@ describe("coaching", () => {
     expect(res.body.tag).toBe("ADD A REP");
     expect(res.body.headline).toContain("10");
   });
+
+  it("names the added weight, never a total, for a weighted bodyweight set", async () => {
+    const agent = await signedIn(alice);
+    await agent
+      .post("/api/workouts/sets")
+      .send({ date: "2026-08-16", day_type: 3, exercise_name: "Pull Up", set_number: 1, weight_kg: 10, reps: 6, is_bodyweight: true })
+      .expect(201);
+    const res = await agent.get("/api/workouts/coaching?exercise_name=Pull%20Up").expect(200);
+    expect(res.body.headline).toBe("Stay at BW+10 kg — push for 7 reps");
+  });
 });
 
 describe("coaching ownership scoping", () => {

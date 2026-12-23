@@ -75,7 +75,7 @@ const CARDIO_FIELDS = ["distance_miles", "duration_minutes", "speed", "incline",
 const sameCardio = (a: Cardio, b: Cardio) =>
   a.exercise === b.exercise && CARDIO_FIELDS.every((f) => (a[f] === null ? b[f] === null : b[f] !== null && Math.abs(a[f] - b[f]!) < 1e-9));
 const setText = (kg: number, reps: number, bw: boolean, left: number | null, right: number | null) =>
-  `${bw ? "bodyweight" : `${kg} kg`} x ${left !== null && right !== null ? `L${left} R${right}` : reps}`;
+  `${bw ? `bodyweight${kg > 0 ? ` + ${kg} kg` : ""}` : `${kg} kg`} x ${left !== null && right !== null ? `L${left} R${right}` : reps}`;
 
 interface Planned {
   workout: SheetWorkout;
@@ -154,7 +154,8 @@ async function plan(client: PoolClient, S: string, userId: string, workouts: She
         have.reps === s.reps &&
         have.reps_left === s.reps_left &&
         have.reps_right === s.reps_right &&
-        (s.is_bodyweight || Math.abs(have.kg - s.weight_kg) < 1e-9);
+        // Bodyweight too: weight added in the dashboard (weight_kg there) is a difference from the sheet's plain set.
+        Math.abs(have.kg - s.weight_kg) < 1e-9;
       if (same) report.setsAlreadyThere++;
       else {
         conflicts.push(
@@ -204,8 +205,8 @@ async function write(client: PoolClient, S: string, userId: string, planned: Pla
         `INSERT INTO ${S}.workout_sets
            (user_id, session_id, exercise_name, set_number, weight_kg, reps, reps_left, reps_right, is_bodyweight)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        // Bodyweight sets are stored at 0, as upsertSet does.
-        [userId, sessionId, s.exercise_name, s.set_number, s.is_bodyweight ? 0 : s.weight_kg, s.reps,
+        // A bodyweight set is 0 in the sheet, which is plain bodyweight here.
+        [userId, sessionId, s.exercise_name, s.set_number, s.weight_kg, s.reps,
          s.reps_left, s.reps_right, s.is_bodyweight],
       );
     }

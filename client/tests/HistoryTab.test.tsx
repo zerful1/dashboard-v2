@@ -3,7 +3,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HistoryTab } from "../src/features/gym/HistoryTab";
-import { DEFAULT_SPLIT, gridSince } from "@dashboard/shared";
+import { monthLabels } from "../src/features/gym/TrainingGrid";
+import { DEFAULT_SPLIT, gridSince, shiftISO } from "@dashboard/shared";
 import { prettyDate } from "../src/lib/dates";
 import * as apiModule from "../src/lib/api";
 
@@ -15,8 +16,8 @@ vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: auth.user, loading: false }),
 }));
 
-const session = (id: string, date: string, dayName: string, lifts = 5, sets = 16) => ({
-  id, user_id: "u1", date, day_type: 1, day_name: dayName, notes: null, created_at: "", lifts, sets,
+const session = (id: string, date: string, dayName: string, lifts = 5, sets = 16, volume_kg = 0) => ({
+  id, user_id: "u1", date, day_type: 1, day_name: dayName, notes: null, created_at: "", lifts, sets, volume_kg,
 });
 const aSet = (n: number, reps = 5) => ({
   id: `s${n}`, user_id: "u1", session_id: "a", exercise_name: "Squat", set_number: n,
@@ -60,7 +61,14 @@ afterEach(() => {
 });
 
 describe("History, the list", () => {
-  it("lists sessions with their lifts and sets, and Cardio for one without sets", async () => {
+  it("shows the sets and total weight lifted, rounded to a kilogram", async () => {
+    mockByPath({ list: [session("a", "2026-08-16", "Legs", 5, 15, 7419.6), session("b", "2026-08-15", "Push", 1, 1, 400)] });
+    renderTab();
+    expect(await screen.findByText("15 sets · 7,420 kg")).toBeInTheDocument();
+    expect(screen.getByText("1 set · 400 kg")).toBeInTheDocument();
+  });
+
+  it("lists bodyweight-only sessions with their lifts and sets, and Cardio for one without sets", async () => {
     mockByPath({ list: [session("a", "2026-08-16", "Legs"), session("b", "2026-08-15", "Push", 0, 0)] });
     renderTab();
     expect(await screen.findByText(prettyDate("2026-08-16"))).toBeInTheDocument();
@@ -130,6 +138,26 @@ describe("History, the 12-week grid", () => {
     expect(screen.queryByText(prettyDate("2026-08-20"))).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Show every day, not just / }));
     expect(await screen.findByText(prettyDate("2026-08-20"))).toBeInTheDocument();
+  });
+});
+
+describe("History, the grid's labels", () => {
+  const parts = (name: string) => [...document.querySelectorAll(`[data-part="${name}"]`)].map((e) => e.textContent);
+
+  it("puts weekday initials down the side and each month over the week holding its 1st", async () => {
+    freeze();
+    mockByPath({ grid: [] });
+    renderTab();
+    await screen.findByRole("group", { name: /last 12 weeks/i });
+    expect(parts("weekday")).toEqual(["M", "T", "W", "T", "F", "S", "S"]);
+    // The grid starts on Mon 8 Jun; 1 Jul is in the week of 29 Jun, 1 Aug in the week of 27 Jul.
+    expect(parts("month")).toEqual(["Jun", "", "", "Jul", "", "", "", "Aug", "", "", "", ""]);
+  });
+
+  it("leaves out a first month with no room, and one that has not begun", () => {
+    const week = (monday: string, future = false) => Array.from({ length: 7 }, (_, i) => ({ date: shiftISO(monday, i), future }));
+    expect(monthLabels([week("2026-06-22"), week("2026-06-29"), week("2026-07-06")])).toEqual([null, "Jul", null]);
+    expect(monthLabels([week("2026-06-15"), week("2026-06-22"), week("2026-06-29", true)])).toEqual(["Jun", null, null]);
   });
 });
 

@@ -25,4 +25,11 @@ describe('set formatting', () => {
     expect(setCell({ ...plain, reps_left: 7, reps_right: 8 })).toBe('36.3 × L7 R8')
     expect(setCell({ ...plain, weight_kg: 0, is_bodyweight: true })).toBe('BW × 7')
   })
+
+  it('shows the weight added to a bodyweight set', () => {
+    const s = { weight_kg: 10, reps: 8, is_bodyweight: true }
+    expect(setCell(s)).toBe('BW+10 × 8')
+    expect(setLong(s)).toBe('BW+10 × 8')
+    expect(setCell({ ...s, weight_kg: 2.5, reps_left: 8, reps_right: 9 })).toBe('BW+2.5 × L8 R9')
+  })
 })

@@ -35,9 +35,10 @@ export function LiftDetailView({ name, today, onBack }: { name: string; today: s
             <div className="min-w-0">
               <div className="lbl">Best</div>
               {detail.progress.best ? (
-                <div className="figure mt-1 text-4xl">
+                // "BW+12.5 × 5" at full size broke before its reps at 320 px, so it is smaller and the date wraps first.
+                <div className={cn("figure mt-1 flex flex-wrap items-baseline gap-x-1.5", detail.progress.best.is_bodyweight && detail.progress.best.weight_kg > 0 ? "text-3xl" : "text-4xl")}>
                   {setCell(detail.progress.best)}
-                  <span className="ml-1.5 text-sm font-normal tracking-normal text-muted">
+                  <span className="text-sm font-normal tracking-normal text-muted">
                     {shortDate(detail.progress.best.date, today)}
                   </span>
                 </div>
@@ -58,7 +59,7 @@ export function LiftDetailView({ name, today, onBack }: { name: string; today: s
           )}
 
           {detail.chartAll && <div className="lbl">All history</div>}
-          <LiftChart points={detail.points} unit={detail.bodyweightOnly ? "reps" : "kg"} today={today} allHistory={detail.chartAll} />
+          <LiftChart points={detail.points} unit={!detail.bodyweightOnly ? "kg" : detail.addedWeight ? "added" : "reps"} today={today} allHistory={detail.chartAll} />
 
           <section aria-label="Recent sessions">
             <div className="lbl pb-2">Recent sessions · {detail.sessions.length} in all</div>

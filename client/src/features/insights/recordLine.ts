@@ -1,7 +1,7 @@
-import type { RecordEvent } from "@dashboard/shared";
+import { bodyweightLabel, type RecordEvent } from "@dashboard/shared";
 
 export interface RecordLine {
-  /** "210 kg", "est. 70 kg", "12 reps". */
+  /** "210 kg", "est. 70 kg", "12 reps", "BW+10 kg", "BW+10 × 9". */
   value: string;
   /** "+10", "+2.5": rounded to one decimal, no trailing ".0". */
   change: string;
@@ -14,11 +14,12 @@ function line(value: string, now: number, before: number): RecordLine {
   return { value, change: `+${diff}`, percent: before > 0 ? (now - before) / before : Infinity };
 }
 
-/** One record as one line: the heaviest weight when it was one, else the estimated 1RM, else the reps. */
+/** One record as one line: the heaviest weight when it was one, else the estimated 1RM, else the bodyweight one. */
 export function recordLine(e: RecordEvent): RecordLine {
   if (e.heaviest) return line(`${e.heaviest.weightKg} kg`, e.heaviest.weightKg, e.heaviest.previousKg);
   if (e.e1rm) return line(`est. ${e.e1rm.valueKg} kg`, e.e1rm.valueKg, e.e1rm.previousKg);
-  if (e.reps) return line(`${e.reps.reps} reps`, e.reps.reps, e.reps.previous);
+  if (e.added) return line(`${bodyweightLabel(e.added.addedKg)} kg`, e.added.addedKg, e.added.previousKg);
+  if (e.reps) return line(e.reps.addedKg ? `${bodyweightLabel(e.reps.addedKg)} × ${e.reps.reps}` : `${e.reps.reps} reps`, e.reps.reps, e.reps.previous);
   return { value: "", change: "", percent: 0 };
 }
 
