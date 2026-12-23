@@ -5,7 +5,7 @@ import { useLand } from "./LandProvider";
 import { drawPhoneLand } from "./draw";
 import { GAP_X, GAP_Y, boxOf, stepBetween } from "./places";
 
-export const SLIDE = { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" } as const;
+export const SLIDE = { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" } as const;
 
 /** The land behind the open page. On a page change the old piece and the new one slide past together, like one map. */
 export function PhoneLand({ index, view, host }: { index: number; view: Viewport; host: RefObject<HTMLDivElement | null> }) {
@@ -22,7 +22,8 @@ export function PhoneLand({ index, view, host }: { index: number; view: Viewport
     const was = shown.current;
     shown.current = { index, canvas };
     // A swipe may have carried the land part of the way already: carry on from there.
-    const dragged = new DOMMatrixReadOnly(getComputedStyle(el).transform).m41;
+    // Read from the style useSwipe wrote: asking for the computed one lays the whole new page out first, the slowest part of a page change.
+    const dragged = Number(/translateX\((-?[\d.]+)px\)/.exec(el.style.transform)?.[1] ?? 0);
     el.style.transform = "";
     el.append(canvas);
     if (!was) {

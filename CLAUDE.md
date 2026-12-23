@@ -353,6 +353,13 @@ while someone logs. Fewer than 5 weigh-ins, or nobody signed in, gives a fixed
 invented land, so a page outside the app can never show real figures. Every draw
 returns early without a canvas, which is every test.
 
+**A page change has to stay cheap.** A page's name is drawn once per land and
+size and kept (`linesFor` in `PlaceName.tsx`), as a `blob:` address. It was a
+data URL, and the browser re-read the whole picture for every letter on every
+change: two thirds of the style work on a slow phone. The menu's corners move at
+the tap (`useTapped`), not when the page is ready. Judge speed on a production
+build; the dev server is about 60% slower.
+
 **The same map is a diary** (`client/src/features/year/`): one row a week, newest
 at the top, for the last 53 weeks. It isn't a calendar year, which would be blank
 every January. It opens on yesterday, since today is usually unfinished. What it
@@ -480,8 +487,9 @@ back as `index.html` to be cached as the decoder: see Offline). Remove
 it.** `npm run dev:web` sends no such header: something loaded from another
 origin works locally and is refused in production. `'wasm-unsafe-eval'` is for
 the barcode decoder and `style-src 'unsafe-inline'` for the `<style>` elements
-libraries add at run time (sonner's toasts). `tests/shellHeaders.test.ts` pins
-the policy.
+libraries add at run time (sonner's toasts). `img-src blob:` is for the page
+names; without it they are blank in production only. `tests/shellHeaders.test.ts`
+pins the policy.
 
 ---
 

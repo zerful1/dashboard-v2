@@ -182,8 +182,22 @@ function nearness({ w, h }: Size, solids: readonly Solid[]): (x: number, y: numb
   return (x, y) => out[Math.round(y / s) * cols + Math.round(x / s)]! as 0 | 1 | 2 | 3 | 4;
 }
 
-/** The lines a page's name is cut from: the same ground, surveyed many times closer. A data URL, or null without a canvas. */
-export function drawLetters(land: Land, name: Setting, at: { x: number; y: number }, world: Size): { url: string; h: number; top: number } | null {
+/** A canvas as a short address: a data URL is the whole picture in text, and the browser re-reads it for every letter that uses it. */
+function addressOf(canvas: HTMLCanvasElement): string {
+  const bytes = Uint8Array.from(atob(canvas.toDataURL().split(",")[1]!), (c) => c.charCodeAt(0));
+  return URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+}
+
+export interface NameLines {
+  url: string;
+  h: number;
+  top: number;
+  /** Held so the decoded picture stays in memory and a page's name never blinks in. */
+  picture: HTMLImageElement;
+}
+
+/** The lines a page's name is cut from: the same ground, surveyed many times closer. Null without a canvas. */
+export function drawLetters(land: Land, name: Setting, at: { x: number; y: number }, world: Size): NameLines | null {
   const s = 3;
   const w = name.width + 8;
   const h = name.size * 0.84;
@@ -225,7 +239,10 @@ export function drawLetters(land: Land, name: Setting, at: { x: number; y: numbe
     ctx.stroke();
     ctx.restore();
   });
-  return { url: canvas.toDataURL(), h, top };
+  const picture = new Image();
+  picture.src = addressOf(canvas);
+  void picture.decode().catch(() => undefined);
+  return { url: picture.src, h, top, picture };
 }
 
 

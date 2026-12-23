@@ -37,11 +37,13 @@ export async function warmOfflineCache({ fetch: fetchFn, caches: store }: Deps =
   }
 }
 
+/** Someone on a metered connection asked the browser to spend less. */
+export const savesData = (): boolean => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+
 /** Starts the warm-up once the app has loaded and the browser is idle. */
 export function scheduleWarmOfflineCache(): void {
   if (typeof caches === "undefined") return;
-  // Someone on a metered connection asked the browser to spend less.
-  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  if (savesData()) return;
   const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 3000));
   idle(() => void warmOfflineCache());
 }

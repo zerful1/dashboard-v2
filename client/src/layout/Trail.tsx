@@ -1,7 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { NAV_ITEMS } from "./navItems";
-import { Lens, MapIcon } from "./TrailParts";
+import { Lens, MapIcon, useTapped } from "./TrailParts";
 
 /** Drawn on a strip 390 wide, the design's own; everything is placed as a share of it. */
 const WIDTH = 390;
@@ -26,24 +26,29 @@ const ROAD = (() => {
 
 /** The phone's menu: all seven pages on one road, and the corner that shows the whole map. */
 export function Trail({ mapOpen, onMap, onGo, at }: { mapOpen: boolean; onMap: () => void; onGo: () => void; at: string | null }) {
-  const up = isUp(NAV_ITEMS.findIndex((n) => n.to === at));
+  const [to, onTap] = useTapped(at);
+  const up = isUp(NAV_ITEMS.findIndex((n) => n.to === to));
   return (
     <nav aria-label="Pages" className="relative z-20 shrink-0 border-t border-raised bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden">
       <div className="relative h-[63px]">
         <svg aria-hidden="true" viewBox={`0 0 ${WIDTH} 63`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
           <path d={ROAD} fill="none" className="stroke-dim" strokeDasharray="7 4" vectorEffect="non-scaling-stroke" />
         </svg>
-        {NAV_ITEMS.map(({ to, label }, i) => {
+        {NAV_ITEMS.map(({ to: page, label }, i) => {
           const x = STOPS[i]!;
           const left = i ? (STOPS[i - 1]! + x) / 2 : 0;
           const right = ((STOPS[i + 1] ?? CORNER) + x) / 2;
           return (
             <NavLink
-              key={to}
-              to={to}
-              end={to === "/"}
-              onClick={onGo}
-              className="group absolute inset-y-0 text-muted outline-offset-[-3px] aria-[current=page]:text-text"
+              key={page}
+              to={page}
+              end={page === "/"}
+              onClick={(e) => {
+                onTap(e, page);
+                onGo();
+              }}
+              data-going={page === to || undefined}
+              className="group absolute inset-y-0 text-muted data-going:text-text outline-offset-[-3px] aria-[current=page]:text-text"
               style={{ left: share(left), width: share(right - left) }}
             >
               <span
@@ -53,7 +58,7 @@ export function Trail({ mapOpen, onMap, onGo, at }: { mapOpen: boolean; onMap: (
                 style={{ left: `${((x - left) / (right - left)) * 100}%`, top: roadY(i) }}
               />
               <span
-                data-label={to}
+                data-label={page}
                 className={cn("place absolute -translate-x-1/2 px-0.5 py-2 text-[11px] leading-3 font-bold tracking-[0.05em] whitespace-nowrap uppercase transition-colors", isUp(i) ? "top-0" : "bottom-0")}
                 style={{ left: `${((x - left) / (right - left)) * 100}%` }}
               >
@@ -76,7 +81,7 @@ export function Trail({ mapOpen, onMap, onGo, at }: { mapOpen: boolean; onMap: (
       {mapOpen ? (
         <Lens at="[data-corner]" top={10} bottom={52} pad={10} />
       ) : (
-at !== null && <Lens at={`[data-label="${at}"]`} top={up ? 3 : 21} bottom={up ? 41 : 59} pad={4} />
+to !== null && <Lens at={`[data-label="${to}"]`} top={up ? 3 : 21} bottom={up ? 41 : 59} pad={4} />
       )}
     </nav>
   );

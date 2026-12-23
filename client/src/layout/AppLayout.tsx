@@ -51,7 +51,8 @@ export function AppLayout() {
     if (main.current) main.current.scrollTop = 0;
     if (!safe) return;
     const start = wide ? `translateX(${ahead * 40}px)` : `translate(${sx * view.w * 0.5}px,${sy * 120}px)`;
-    page.current?.animate?.([{ transform: start, opacity: 0 }, { transform: "none", opacity: 1 }], wide ? { ...SLIDE, duration: 200 } : SLIDE);
+    // Readable well before it has stopped moving.
+    page.current?.animate?.([{ transform: start, opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: "none", opacity: 1 }], wide ? { ...SLIDE, duration: 200 } : SLIDE);
   }, [index, safe, view.w, wide]);
 
   return (

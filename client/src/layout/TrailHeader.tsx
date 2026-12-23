@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { NAV_ITEMS } from "./navItems";
-import { Lens, MapIcon } from "./TrailParts";
+import { Lens, MapIcon, useTapped } from "./TrailParts";
 import { usePageFigures } from "./usePageFigures";
 import { cn } from "@/lib/cn";
 
@@ -18,6 +18,7 @@ const ROAD = (() => {
 /** The website's header: the same road with room for what each page has to say, and the way into the year. */
 export function TrailHeader({ at, mapOpen, onMap, onGo }: { at: string | null; mapOpen: boolean; onMap: () => void; onGo: () => void }) {
   const figures = usePageFigures();
+  const [going, onTap] = useTapped(at);
   return (
     <nav aria-label="Pages" className="relative z-20 hidden shrink-0 overflow-x-clip border-b border-raised bg-bg lg:block">
       <div className="mx-auto max-w-[1680px] px-(--m)">
@@ -32,7 +33,10 @@ export function TrailHeader({ at, mapOpen, onMap, onGo }: { at: string | null; m
                 key={to}
                 to={to}
                 end={to === "/"}
-                onClick={onGo}
+                onClick={(e) => {
+                  onTap(e, to);
+                  onGo();
+                }}
                 aria-label={label}
                 // With the year open, you are on no page.
                 className={cn("group relative grid grid-rows-[38px_1fr] justify-items-center text-muted outline-offset-[-4px]", !mapOpen && "aria-[current=page]:text-text")}
@@ -66,7 +70,7 @@ export function TrailHeader({ at, mapOpen, onMap, onGo }: { at: string | null; m
       >
         <MapIcon />
       </button>
-      {mapOpen ? <Lens at="[data-corner]" top={20} bottom={64} pad={11} /> : at !== null && <Lens at={`[data-label="${at}"]`} top={12} bottom={70} pad={16} />}
+      {mapOpen ? <Lens at="[data-corner]" top={20} bottom={64} pad={11} /> : going !== null && <Lens at={`[data-label="${going}"]`} top={12} bottom={70} pad={16} />}
     </nav>
   );
 }
