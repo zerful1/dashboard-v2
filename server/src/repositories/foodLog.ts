@@ -1,7 +1,7 @@
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
 import { dedupRecents } from "@dashboard/shared";
-import type { DayTotal, DiaryEntryInput, FoodLogEntry, RecentFood } from "@dashboard/shared";
+import type { DayTotal, DiaryEntryInput, DiaryEntryPatch, FoodLogEntry, RecentFood } from "@dashboard/shared";
 import { listFoodItemsByIds, ownsFoodItem, upsertFoodItem } from "./foodItems";
 
 const NUMERIC = ["quantity", "calories", "protein_g", "fat_g", "carbs_g", "fibre_g", "sugar_g", "sat_fat_g", "salt_g"] as const;
@@ -51,15 +51,22 @@ export async function addEntry(userId: string, input: DiaryEntryInput): Promise<
   });
 }
 
-/** Scales every nutrient by new/old in SQL (SET reads OLD values); NULL stays NULL. */
-export async function rescaleEntry(userId: string, id: string, quantity: number): Promise<FoodLogEntry | null> {
-  const scaled = SNAPSHOT.map((c) => `${c} = ${c} * $3 / quantity`).join(", ");
+/** A new amount scales every nutrient by new/old in SQL (SET reads OLD values; NULL stays NULL); a new time alone doesn't. */
+export async function updateEntry(userId: string, id: string, patch: DiaryEntryPatch): Promise<FoodLogEntry | null> {
+  const params: unknown[] = [userId, id];
+  const sets: string[] = [];
+  if (patch.quantity !== undefined) {
+    const p = `$${params.push(patch.quantity)}`;
+    sets.push(...SNAPSHOT.map((c) => `${c} = ${c} * ${p} / quantity`), `quantity = ${p}`);
+  }
+  if (patch.logged_at !== undefined) sets.push(`logged_at = $${params.push(patch.logged_at)}::timestamptz`);
+  if (sets.length === 0) throw new Error("updateEntry needs an amount or a time");
   const { rows } = await pool.query<FoodLogEntry>(
     `UPDATE ${T.foodLogEntries}
-        SET ${scaled}, quantity = $3
+        SET ${sets.join(", ")}
       WHERE user_id = $1 AND id = $2
       RETURNING ${ENTRY_COLS}`,
-    [userId, id, quantity],
+    params,
   );
   return rows[0] ?? null;
 }
@@ -70,8 +77,8 @@ export async function deleteEntry(userId: string, id: string): Promise<boolean> 
   return (res.rowCount ?? 0) > 0;
 }
 
-/** Copies every entry on `from` to `to`, shifting logged_at by whole local days to keep times and order. */
-export async function copyDay(userId: string, from: string, to: string): Promise<FoodLogEntry[]> {
+/** Copies `from`'s entries (only `ids`, when given) to `to`, shifting logged_at by whole local days to keep times and order. */
+export async function copyDay(userId: string, from: string, to: string, ids?: string[]): Promise<FoodLogEntry[]> {
   const { rows } = await pool.query<FoodLogEntry>(
     `WITH tz AS (SELECT timezone AS z FROM ${T.profiles} WHERE user_id = $1),
      ins AS (
@@ -86,10 +93,11 @@ export async function copyDay(userId: string, from: string, to: string): Promise
               fibre_g, sugar_g, sat_fat_g, salt_g
          FROM ${T.foodLogEntries}, tz
         WHERE user_id = $1 AND date = $2::date
+          AND ($4::uuid[] IS NULL OR id = ANY($4::uuid[]))
        RETURNING *
      )
      SELECT ${ENTRY_COLS} FROM ins ORDER BY logged_at, id`,
-    [userId, from, to],
+    [userId, from, to, ids ?? null],
   );
   return rows;
 }

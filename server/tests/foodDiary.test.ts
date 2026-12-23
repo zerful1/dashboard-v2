@@ -3,7 +3,7 @@ import request from "supertest";
 import { createApp } from "../src/app";
 import { pool } from "../src/db/pool";
 import { T } from "../src/config";
-import { addEntry, dayTotals, listDiary, rescaleEntry, deleteEntry } from "../src/repositories/foodLog";
+import { addEntry, copyDay, dayTotals, listDiary, updateEntry, deleteEntry } from "../src/repositories/foodLog";
 import { findUserByEmail } from "../src/repositories/users";
 
 const app = createApp();
@@ -86,6 +86,69 @@ describe("food diary", () => {
     const created = await agent.post("/api/nutrition/diary").send(entry()).expect(201);
     const res = await agent.patch(`/api/nutrition/diary/${created.body.id}`).send({ quantity: 40 }).expect(200);
     expect(res.body).toMatchObject({ quantity: 40, calories: 152, carbs_g: 26, fibre_g: 3.6, sugar_g: null });
+  });
+
+  it("moves an entry's time without touching its amount, nutrients or date", async () => {
+    const { agent } = await signedIn(alice);
+    const created = await agent.post("/api/nutrition/diary").send(entry()).expect(201);
+    const res = await agent.patch(`/api/nutrition/diary/${created.body.id}`).send({ logged_at: "2026-09-21T12:30:00.000Z" }).expect(200);
+    expect(res.body).toEqual({ ...created.body, logged_at: "2026-09-21T12:30:00.000Z" });
+  });
+
+  it("changes the amount and the time together", async () => {
+    const { agent } = await signedIn(alice);
+    const created = await agent.post("/api/nutrition/diary").send(entry()).expect(201);
+    const res = await agent
+      .patch(`/api/nutrition/diary/${created.body.id}`)
+      .send({ quantity: 40, logged_at: "2026-09-21T12:30:00.000Z" })
+      .expect(200);
+    expect(res.body).toMatchObject({ quantity: 40, calories: 152, logged_at: "2026-09-21T12:30:00.000Z" });
+  });
+
+  it("leaves the time alone when only the amount changes", async () => {
+    const { agent } = await signedIn(alice);
+    const created = await agent.post("/api/nutrition/diary").send(entry({ logged_at: "2026-09-21T07:10:12.345Z" })).expect(201);
+    const res = await agent.patch(`/api/nutrition/diary/${created.body.id}`).send({ quantity: 40 }).expect(200);
+    expect(res.body.logged_at).toBe("2026-09-21T07:10:12.345Z");
+  });
+
+  it("refuses an edit with neither, or with a time that isn't an instant", async () => {
+    const { agent } = await signedIn(alice);
+    const created = await agent.post("/api/nutrition/diary").send(entry()).expect(201);
+    await agent.patch(`/api/nutrition/diary/${created.body.id}`).send({}).expect(400);
+    await agent.patch(`/api/nutrition/diary/${created.body.id}`).send({ logged_at: "12:30" }).expect(400);
+  });
+
+  it("copies only the entries named, keeping their times", async () => {
+    const { agent, id } = await signedIn(alice);
+    const oats = await addEntry(id, entry({ name: "Oats", logged_at: "2026-09-21T07:10:00Z" }) as never);
+    const eggs = await addEntry(id, entry({ name: "Eggs", logged_at: "2026-09-21T07:20:00Z" }) as never);
+    await addEntry(id, entry({ name: "Wrap", logged_at: "2026-09-21T12:05:00Z" }) as never);
+
+    const res = await agent
+      .post("/api/nutrition/diary/copy")
+      .send({ from: "2026-09-21", to: "2026-09-22", ids: [eggs!.id, oats!.id] })
+      .expect(201);
+    expect(res.body.map((e: { name: string }) => e.name)).toEqual(["Oats", "Eggs"]);
+    expect(res.body[0].logged_at).toBe("2026-09-22T07:10:00.000Z");
+    expect(await listDiary(id, "2026-09-22")).toHaveLength(2);
+  });
+
+  // The ids narrow the source day; they never reach past it.
+  it("copies nothing for an id that isn't on the source day", async () => {
+    const { agent, id } = await signedIn(alice);
+    const other = await addEntry(id, entry({ date: "2026-09-20" }) as never);
+    const res = await agent
+      .post("/api/nutrition/diary/copy")
+      .send({ from: "2026-09-21", to: "2026-09-22", ids: [other!.id] })
+      .expect(201);
+    expect(res.body).toEqual([]);
+  });
+
+  it("refuses an empty list of entries to copy, or one that isn't ids", async () => {
+    const { agent } = await signedIn(alice);
+    await agent.post("/api/nutrition/diary/copy").send({ from: "2026-09-21", to: "2026-09-22", ids: [] }).expect(400);
+    await agent.post("/api/nutrition/diary/copy").send({ from: "2026-09-21", to: "2026-09-22", ids: ["lunch"] }).expect(400);
   });
 
   it("copies a day, keeping the times and the order", async () => {
@@ -227,9 +290,24 @@ describe("food diary ownership scoping", () => {
     expect(copied.body).toEqual([]);
 
     // At the repository too: the scoping is in the SQL, not the route.
-    expect(await rescaleEntry(bobId, mine!.id, 1)).toBeNull();
+    expect(await updateEntry(bobId, mine!.id, { quantity: 1 })).toBeNull();
+    expect(await updateEntry(bobId, mine!.id, { logged_at: "2026-09-21T12:30:00Z" })).toBeNull();
     expect(await deleteEntry(bobId, mine!.id)).toBe(false);
-    expect(await listDiary(aliceId, "2026-09-21")).toHaveLength(1);
+    expect(await listDiary(aliceId, "2026-09-21")).toEqual([mine]);
+  });
+
+  it("copies nothing when the ids are another user's", async () => {
+    const { id: aliceId } = await signedIn(alice);
+    const { agent: bobAgent, id: bobId } = await signedIn(bob);
+    const theirs = await addEntry(aliceId, entry() as never);
+    const own = await addEntry(bobId, entry({ name: "Eggs" }) as never);
+
+    const body = { from: "2026-09-21", to: "2026-09-22", ids: [theirs!.id] };
+    expect((await bobAgent.post("/api/nutrition/diary/copy").send(body).expect(201)).body).toEqual([]);
+    expect(await copyDay(bobId, "2026-09-21", "2026-09-22", [theirs!.id])).toEqual([]);
+    // Beside one of their own, only their own is copied.
+    expect((await copyDay(bobId, "2026-09-21", "2026-09-22", [theirs!.id, own!.id])).map((e) => e.name)).toEqual(["Eggs"]);
+    expect(await listDiary(aliceId, "2026-09-22")).toEqual([]);
   });
 
   // Linking to someone else's food would leak it back out through Recent.
