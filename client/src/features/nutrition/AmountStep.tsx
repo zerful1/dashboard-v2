@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { parseDecimal } from "@/lib/number";
+import { brandLabel } from "./brandLabel";
 import { LABEL_ROWS } from "./LabelStrip";
 
 const MAX_AMOUNT = 100000;
@@ -50,7 +51,7 @@ export function AmountStep({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{choice.name}</p>
-          {choice.brand && <p className="truncate text-xs text-muted">{choice.brand}</p>}
+          {choice.brand && <p className="truncate text-xs text-muted">{brandLabel(choice.brand)}</p>}
         </div>
         <Button variant="ghost" onClick={onBack}>
           Back

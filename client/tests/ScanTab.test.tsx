@@ -119,6 +119,9 @@ describe("Scan tab", () => {
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(addEntry.mutate.mock.calls[0]![0].food).toMatchObject({ source: "manual", barcode: CODE, name: "Diet cola" });
+    // The sheet stays on Custom, and the next food must not be saved under this one's barcode.
+    expect(screen.getByRole("tab", { name: "Custom" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText(new RegExp(`Barcode ${CODE}`))).not.toBeInTheDocument();
   });
 
   it("offers a box to type the code when the camera is refused", async () => {
