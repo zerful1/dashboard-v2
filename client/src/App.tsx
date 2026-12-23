@@ -31,10 +31,10 @@ export function App() {
           // sonner reads these variables; richColors would flood the whole toast with the signal colour.
           style={
             {
-              "--normal-bg": "var(--color-surface)",
-              "--normal-border": "var(--color-edge)",
+              "--normal-bg": "var(--color-bg)",
+              "--normal-border": "var(--color-muted)",
               "--normal-text": "var(--color-text)",
-              "--border-radius": "14px",
+              "--border-radius": "0px",
               fontFamily: "var(--font-sans)",
             } as CSSProperties
           }

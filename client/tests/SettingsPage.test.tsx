@@ -172,9 +172,10 @@ describe("SettingsPage", () => {
     renderPage();
 
     const retry = await screen.findByRole("button", { name: /try again/i });
-    // Restyled like Insights: red words, an outline retry.
+    // Restyled like Insights: red words, a plain underlined retry.
     expect(screen.getByRole("alert")).toHaveClass("text-negative");
-    expect(retry).toHaveClass("border-edge");
+    expect(retry).toHaveClass("underline");
+    expect(retry).not.toHaveClass("bg-accent");
 
     // Both halves matter: an error beside a permanent spinner would satisfy "an error is shown".
     expect(screen.queryByRole("status")).not.toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { Sheet } from "../src/components/ui/Sheet";
@@ -26,6 +26,8 @@ function Harness({ children }: { children?: ReactNode }) {
 }
 
 const dialog = () => screen.getByRole("dialog", { name: "Edit weight" });
+// The sheet's own button, always the last Tab stop.
+const closeButton = () => screen.getByRole("button", { name: "Close" });
 
 describe("Sheet focus", () => {
   it("moves focus into the sheet on opening, onto the sheet and not its first field", async () => {
@@ -60,12 +62,15 @@ describe("Sheet focus", () => {
     await user.tab();
     await user.tab();
     expect(screen.getByText("last")).toHaveFocus();
+    // Close comes after the fields, so it is the stop Tab reaches next.
+    await user.tab();
+    expect(closeButton()).toHaveFocus();
     // Past the end: round to the start, never out to "behind".
     await user.tab();
     expect(screen.getByLabelText("first")).toHaveFocus();
     // And backwards from the start to the end.
     await user.tab({ shift: true });
-    expect(screen.getByText("last")).toHaveFocus();
+    expect(closeButton()).toHaveFocus();
     expect(screen.getByText("behind")).not.toHaveFocus();
   });
 
@@ -85,7 +90,7 @@ describe("Sheet focus", () => {
     expect(screen.getByText("Undo")).toHaveFocus();
   });
 
-  it("holds focus on a sheet with nothing to tab to", async () => {
+  it("holds focus on a sheet with only Close to tab to", async () => {
     const user = userEvent.setup();
     render(
       <Harness>
@@ -95,8 +100,13 @@ describe("Sheet focus", () => {
     await user.click(screen.getByText("open"));
 
     await user.tab();
+    expect(closeButton()).toHaveFocus();
 
-    expect(dialog()).toHaveFocus();
+    // Close is both the first and the last stop, so Tab stays on it.
+    await user.tab();
+    expect(closeButton()).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(closeButton()).toHaveFocus();
   });
 
   it("gives focus back to what opened it on closing", async () => {
@@ -125,6 +135,20 @@ describe("Sheet focus", () => {
     await waitFor(() => expect(screen.getByText("open")).toHaveFocus());
   });
 
+  it("gives focus back to the button pressed when nothing had focus", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    // Safari leaves focus on the page after a click, so only the press records the opener.
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.pointerDown(screen.getByText("open"));
+    fireEvent.click(screen.getByText("open"));
+    expect(dialog()).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.getByText("open")).toHaveFocus());
+  });
+
   it("does not trap Tab on a hidden last stop", async () => {
     const user = userEvent.setup();
     render(
@@ -139,10 +163,12 @@ describe("Sheet focus", () => {
     await user.tab();
     expect(screen.getByText("last")).toHaveFocus();
 
-    // "last" is the real end, so Tab wraps to the start.
+    // The hidden button is skipped: Close is the real end, so Tab wraps from it to the start.
+    await user.tab();
+    expect(closeButton()).toHaveFocus();
     await user.tab();
     expect(screen.getByLabelText("first")).toHaveFocus();
     await user.tab({ shift: true });
-    expect(screen.getByText("last")).toHaveFocus();
+    expect(closeButton()).toHaveFocus();
   });
 });

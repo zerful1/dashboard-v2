@@ -9,28 +9,29 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
 }
 
+/** A plain word with a line under it, big enough to tap. */
+const WORD = "inline-flex min-h-11 min-w-11 items-center gap-2.5 underline decoration-1 underline-offset-[6px]";
+
 const VARIANTS: Record<Variant, string> = {
-  // White is the only accent: a filled white pill is the one action to take, at most one per screen.
-  primary: "bg-accent text-bg hover:brightness-90 active:brightness-75",
-  // Tinted is the selected item in a set, identical to the active NavRail item: a state, not an action.
-  selected: "bg-accent/10 text-accent",
-  // Any other action: an outline, so it doesn't compete with the one filled pill.
-  ghost: "border border-edge text-text hover:bg-accent/5",
-  // Dismiss and unchosen set items; no fill even when disabled, as a grey pill would pass for selected.
-  subtle: "text-muted hover:text-text disabled:bg-transparent",
-  // A red tint, so a destructive action is told apart by fill as well as hue.
-  danger: "bg-negative/12 text-negative hover:bg-negative/20",
+  // White is the only accent: a filled white block is the one action to take, at most one per screen.
+  // Disabled it is an outline: a faded white would still read as the action.
+  primary:
+    "block-action border border-accent bg-accent text-bg hover:brightness-90 active:brightness-75 disabled:border-edge disabled:bg-transparent disabled:text-muted",
+  // The chosen one of a set is wide and white: a state, not an action.
+  selected: "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 text-text font-extrabold font-stretch-expanded",
+  // Any other action.
+  ghost: `${WORD} font-semibold text-text decoration-text disabled:text-muted disabled:decoration-dim`,
+  // Dismiss and unchosen set items; no fill even when disabled, as a grey block would pass for selected.
+  subtle: "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 font-medium text-muted hover:text-text disabled:bg-transparent disabled:opacity-50",
+  danger: "inline-flex min-h-14 items-center justify-center gap-2 border border-negative px-5 font-bold text-negative disabled:border-edge disabled:text-muted",
 };
 
 /** Button's look for a Link that should read as one; one source, so changes reach both. */
 export function buttonClass(variant: Variant = "primary", className?: string): string {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5",
-    "text-sm font-semibold transition",
+    "transition-[color,filter] disabled:pointer-events-none",
     // outline-hidden, not outline-none: it keeps a forced-colors outline, where the box-shadow ring isn't painted.
     "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
-    // Dark grey, not a faded white: a disabled primary must not read as the action.
-    "disabled:pointer-events-none disabled:border-transparent disabled:bg-raised disabled:text-dim",
     VARIANTS[variant],
     className,
   );

@@ -81,6 +81,15 @@ export function useHomeDay(today: string) {
     workout: workoutError || !progress ? null : { finished: progress.finished },
   });
 
+  const list = useMemo(
+    () =>
+      progress && exercises.data && sets.data
+        ? exercises.data.map((e) => ({ name: e.exercise_name, sets: sets.data.sets.filter((s) => s.exercise_name === e.exercise_name) }))
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- progress is rebuilt every render; only its presence matters
+    [progress === null, exercises.data, sets.data],
+  );
+
   const weight = useMemo(() => deriveWeightSummary(weights.entries, today), [weights.entries, today]);
   const day = useMemo(() => deriveDay(diary.entries, targets.targets, today), [diary.entries, targets.targets, today]);
 
@@ -92,6 +101,7 @@ export function useHomeDay(today: string) {
       dayType: workoutToday?.dayType ?? null,
       isRest: workoutToday === null,
       progress,
+      list,
       isError: workoutError,
     },
     food: {
@@ -106,6 +116,12 @@ export function useHomeDay(today: string) {
       saveWeight: weights.saveWeight,
     },
     // The target is the split's: the default's would be a guess.
-    week: { ...home.week, target: splitFailed ? null : home.week.target },
+    week: {
+      ...home.week,
+      target: splitFailed ? null : home.week.target,
+      planned: splitFailed ? null : split.week.map((slot) => slot !== "rest"),
+      // Without the sessions the count would read 0, which is a claim about the week.
+      isError: sessions.isError && !sessions.data,
+    },
   };
 }

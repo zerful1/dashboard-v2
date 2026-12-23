@@ -222,8 +222,10 @@ describe("HabitsPage", () => {
     });
     renderPage();
     expect(await screen.findByText("Couldn't load your habits.")).toHaveClass("text-negative");
-    // An outline, as on Insights: retrying is not the screen's one white action.
-    expect(screen.getByRole("button", { name: "Retry" })).toHaveClass("border-edge");
+    // A plain underlined word, as on Insights: retrying is not the screen's one white action.
+    const retry = screen.getByRole("button", { name: "Retry" });
+    expect(retry).toHaveClass("underline");
+    expect(retry).not.toHaveClass("bg-accent");
   });
 });
 

@@ -1,103 +1,93 @@
-import { Suspense, useEffect, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
-import { NAV_ITEMS } from "./navItems";
-import { NavRail } from "./NavRail";
-import { BottomTabs } from "./BottomTabs";
-import { useAuth } from "@/auth/AuthProvider";
+import { Suspense, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useOpenSheet } from "@/lib/openSheets";
-import { useBackClosesSheet } from "./useBackClosesSheet";
+import { useMotionSafe } from "@/lib/motion";
+import { useViewport } from "@/hooks/useViewport";
+import { useWide } from "@/hooks/useWide";
+import { LandProvider } from "@/land/LandProvider";
+import { PhoneLand, SLIDE } from "@/land/PhoneLand";
+import { DeskLand } from "@/land/DeskLand";
+import { PlaceName } from "@/land/PlaceName";
+import { hasPlace, placeIndex, stepBetween } from "@/land/places";
 import { Spinner } from "@/components/ui/Spinner";
 import { OfflineBanner } from "@/components/ui/OfflineBanner";
 import { DemoBanner } from "@/components/ui/DemoBanner";
+import { NAV_ITEMS } from "./navItems";
+import { PageFigures } from "./usePageFigures";
+import { Trail } from "./Trail";
+import { TrailHeader } from "./TrailHeader";
+import { WholeMap } from "./WholeMap";
+import { useBackClosesSheet } from "./useBackClosesSheet";
+import { useSwipe } from "./useSwipe";
 
 export function AppLayout() {
-  const [moreOpen, setMoreOpen] = useState(false);
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const view = useViewport();
+  const wide = useWide();
+  const safe = useMotionSafe();
+  const [mapOpen, setMapOpen] = useState(false);
+  const closeMap = useCallback(() => setMapOpen(false), []);
   useBackClosesSheet();
-  useOpenSheet(moreOpen, () => setMoreOpen(false));
+  useOpenSheet(mapOpen, closeMap);
 
-  // The sheet's only pointer dismissal is the backdrop, so Escape gives keyboard users a way out.
-  useEffect(() => {
-    if (!moreOpen) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setMoreOpen(false);
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [moreOpen]);
+  const main = useRef<HTMLElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const land = useRef<HTMLDivElement>(null);
+  const index = placeIndex(pathname);
+  const at = hasPlace(pathname) ? pathname : null;
+  const go = useCallback((i: number) => void navigate(NAV_ITEMS[i]!.to), [navigate]);
+  useSwipe({ main, page, land, index, go, enabled: !wide && !mapOpen });
 
-  // The More sheet's and BottomTabs' `lg:hidden` must exactly complement NavRail's `lg:flex` (navBreakpoints.test).
+  // A new page starts at its top and comes in from its own side of the map, as the land slides.
+  const was = useRef(index);
+  useLayoutEffect(() => {
+    if (was.current === index) return;
+    const [sx, sy] = stepBetween(was.current, index);
+    const ahead = Math.sign(index - was.current);
+    was.current = index;
+    if (main.current) main.current.scrollTop = 0;
+    if (!safe) return;
+    const start = wide ? `translateX(${ahead * 40}px)` : `translate(${sx * view.w * 0.5}px,${sy * 120}px)`;
+    page.current?.animate?.([{ transform: start, opacity: 0 }, { transform: "none", opacity: 1 }], wide ? { ...SLIDE, duration: 200 } : SLIDE);
+  }, [index, safe, view.w, wide]);
+
   return (
-    <div className="flex h-dvh flex-col bg-bg">
-      <div className="flex min-h-0 flex-1">
-        <NavRail />
-        <main className="flex-1 overflow-y-auto">
-          {/* Inside <main>, so it sits in the content column - under the nav rail
-              on desktop, above the content on mobile - and cannot cover the tab
-              bar, which is a sibling below. Sticky because <main> is the scroll
-              container: a plain block would scroll away, and a banner saying
-              "these numbers may be stale" is worth nothing if it is only true
-              at the top of the page. */}
-          <div className="sticky top-0 z-10">
-            <DemoBanner />
-            <OfflineBanner />
-          </div>
-          {/* One centred column at every width, Home's rule
-              applied to every page on 2026-10-20. No page has a desktop layout
-              of its own, and without the cap on a wide screen every row stretched
-              across the screen, a lift's name a screen's width from its number. */}
-          <div className="mx-auto w-full max-w-2xl px-4 py-5 lg:px-6">
-            {/* Every page inside the shell is a lazy chunk, and this is the one
-                boundary they all share. It sits INSIDE the layout deliberately:
-                the nav and sign-out stay on screen while a chunk loads, so a
-                navigation never blanks the app. A boundary above the layout
-                would take the whole shell down on every transition. */}
-            <Suspense fallback={<Spinner label="Loading" />}>
-              <Outlet />
-            </Suspense>
-          </div>
-        </main>
-      </div>
-
-      <BottomTabs onMore={() => setMoreOpen(true)} />
-
-      {moreOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end bg-black/60 lg:hidden"
-          onClick={() => setMoreOpen(false)}
-        >
-          <div
-            className="w-full rounded-t-[22px] border-t border-edge bg-surface p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-3 text-[17px] font-semibold tracking-tight">More</div>
-            {NAV_ITEMS.filter((i) => !i.primary).map(({ to, label }) => (
-              <button
-                key={to}
-                onClick={() => {
-                  setMoreOpen(false);
-                  void navigate(to);
-                }}
-                className="flex w-full items-center justify-between border-b border-raised py-3.5 text-left text-base last:border-0"
+    <LandProvider>
+      <PageFigures wanted={wide || mapOpen}>
+        {/* The header's `lg:block` must exactly complement the trail's and the map's `lg:hidden` (navBreakpoints.test). */}
+        <div className="flex h-dvh flex-col bg-bg">
+          <TrailHeader at={at} />
+          <main ref={main} inert={mapOpen} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+            {!wide && <PhoneLand index={index} view={view} host={land} />}
+            {/* Sticky because <main> is the scroll container: "these numbers may be stale" has to hold all the way down. */}
+            <div className="sticky top-0 z-10">
+              <DemoBanner />
+              <OfflineBanner />
+            </div>
+            <div className="relative lg:min-h-full">
+              {wide && <DeskLand key={index} index={index} view={view} />}
+              {/* No z-index here: a sheet opened inside a page has to rise above the trail. */}
+              <div
+                ref={page}
+                className="land-words relative mx-auto w-full max-w-[1680px] touch-pan-y touch-pinch-zoom px-5 pt-28 pb-10 lg:px-(--m) lg:pt-[calc(var(--ts)*0.73+80px)] lg:pb-[72px]"
               >
-                {label}
-                <span className="text-dim">›</span>
-              </button>
-            ))}
-            <button
-              // Close the sheet first: sign-out isn't instant, and an open sheet meanwhile reads as a dead button.
-              onClick={() => {
-                setMoreOpen(false);
-                void logout();
-              }}
-              className="mt-2 w-full py-3.5 text-left text-base text-muted"
-            >
-              Sign out
-            </button>
-          </div>
+                {at !== null && (
+                  <div className="absolute inset-x-0 top-0 lg:inset-x-(--m)">
+                    <PlaceName name={NAV_ITEMS[index]!.label} index={index} view={view} wide={wide} />
+                  </div>
+                )}
+                {/* Every page is a lazy chunk; this one boundary sits inside the layout, so the trail stays while one loads. */}
+                <Suspense fallback={<Spinner label="Loading" />}>
+                  <Outlet />
+                </Suspense>
+              </div>
+            </div>
+          </main>
+          <Trail mapOpen={mapOpen} onMap={() => setMapOpen((o) => !o)} onGo={closeMap} at={at} />
+          {mapOpen && !wide && <WholeMap index={index} view={view} onClose={closeMap} />}
         </div>
-      )}
-    </div>
+      </PageFigures>
+    </LandProvider>
   );
 }

@@ -24,7 +24,9 @@ export function createQueryClient(): QueryClient {
         if (err instanceof ApiError && err.status === 401) return;
         // Opt-out via meta: { errorToast: false }, only for a query whose page renders its own failure.
         if (query.meta?.errorToast === false) return;
-        toast.error(err instanceof ApiError ? err.message : "Something went wrong");
+        // One toast per message: the menu's figures read several lists, and one dead server would fail them all.
+        const message = err instanceof ApiError ? err.message : "Something went wrong";
+        toast.error(message, { id: message });
       },
     }),
     mutationCache: new MutationCache({

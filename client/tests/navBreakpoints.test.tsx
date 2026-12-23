@@ -1,62 +1,83 @@
-import { describe, it, expect, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { render, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { BottomTabs } from "../src/layout/BottomTabs";
-import { NavRail } from "../src/layout/NavRail";
+import { Trail } from "../src/layout/Trail";
+import { TrailHeader } from "../src/layout/TrailHeader";
 import { clientPath } from "./clientRoot";
 
-vi.mock("@/auth/AuthProvider", () => ({
-  useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false, logout: vi.fn() }),
-}));
+const PAGES = ["Home", "Weight", "Gym", "Food", "Insights", "Habits", "Settings"];
+
+const phoneMenu = (at: string | null) => (
+  <MemoryRouter>
+    <Trail mapOpen={false} onMap={() => {}} onGo={() => {}} at={at} />
+  </MemoryRouter>
+);
 
 describe("navigation", () => {
-  // The two navs must switch at the same width or a band of widths has none.
-  it("switches the bottom tabs and the rail at exactly the same breakpoint", () => {
-    const { container } = render(
+  // The two menus must switch at the same width or a band of widths has none.
+  it("switches the phone menu and the desktop header at exactly the same breakpoint", () => {
+    const phone = render(phoneMenu(null));
+    expect(phone.container.querySelector("nav")).toHaveClass("lg:hidden");
+    expect(phone.container.querySelector("nav")).not.toHaveClass("hidden");
+
+    const desktop = render(
       <MemoryRouter>
-        <BottomTabs onMore={() => {}} />
-        <NavRail />
+        <TrailHeader at={null} />
       </MemoryRouter>,
     );
-    expect(container.querySelector("nav")).toHaveClass("lg:hidden");
-    expect(container.querySelector("aside")).toHaveClass("hidden", "lg:flex");
+    expect(desktop.container.querySelector("nav")).toHaveClass("hidden", "lg:block");
   });
 
-  // The More sheet's overlay is the third class, in AppLayout, which needs the whole app to render.
-  it("uses one breakpoint for every hidden/flex switch in the layout", () => {
-    const used = ["AppLayout.tsx", "BottomTabs.tsx", "NavRail.tsx"].flatMap(
-      (f) => readFileSync(clientPath(`src/layout/${f}`), "utf8").match(/\b(?:sm|md|lg|xl|2xl):(?:hidden|flex)\b/g) ?? [],
+  // Read from the source: jsdom never evaluates a media query.
+  it("uses one breakpoint for every hidden/flex/block switch in the layout", () => {
+    const used = readdirSync(clientPath("src/layout")).flatMap(
+      (f) => readFileSync(clientPath(`src/layout/${f}`), "utf8").match(/\b(?:sm|md|lg|xl|2xl):(?:hidden|flex|block)\b/g) ?? [],
     );
     // Comments that name a class count too, so one left naming an old breakpoint fails.
     expect(new Set(used.map((u) => u.split(":")[0]))).toEqual(new Set(["lg"]));
-    expect(used).toEqual(expect.arrayContaining(["lg:hidden", "lg:flex"]));
+    expect(used).toEqual(expect.arrayContaining(["lg:hidden", "lg:block"]));
   });
 
-  it("labels the tabs in sentence case and marks the current one", () => {
-    render(
-      <MemoryRouter initialEntries={["/weight"]}>
-        <BottomTabs onMore={() => {}} />
+  it("lists the seven pages in the same order on both menus", () => {
+    const phone = render(phoneMenu(null));
+    expect(within(phone.container).getAllByRole("link").map((a) => a.textContent?.trim())).toEqual(PAGES);
+
+    const desktop = render(
+      <MemoryRouter>
+        <TrailHeader at={null} />
       </MemoryRouter>,
     );
-    const current = screen.getByRole("link", { name: "Weight" });
+    expect(within(desktop.container).getAllByRole("link").map((a) => a.textContent?.trim())).toEqual(PAGES);
+  });
+
+  it("marks the current page and its stop, and keeps the other pages readable", () => {
+    const phone = render(
+      <MemoryRouter initialEntries={["/weight"]}>
+        <Trail mapOpen={false} onMap={() => {}} onGo={() => {}} at="/weight" />
+      </MemoryRouter>,
+    );
+    const current = within(phone.container).getByRole("link", { name: "Weight" });
     expect(current).toHaveAttribute("aria-current", "page");
-    expect(current.querySelector('[data-part="dot"]')).toHaveClass("bg-accent");
-    // Accessible names ignore text-transform, so case is checked on the class.
-    expect(current.querySelector("span")).not.toHaveClass("uppercase");
-    const other = screen.getByRole("link", { name: "Home" });
-    expect(other.querySelector('[data-part="dot"]')).not.toHaveClass("bg-accent");
+    // The stop turns white through the link's own state, so the dot is keyed to aria-current.
+    expect(current).toHaveClass("group");
+    expect(current.querySelector('[data-part="dot"]')).toHaveClass("group-aria-[current=page]:bg-accent");
+    const other = within(phone.container).getByRole("link", { name: "Home" });
+    expect(other).not.toHaveAttribute("aria-current");
     // Readable when inactive (6.1:1), not decoration-dim (decided 2026-10-06).
     expect(other).toHaveClass("text-muted");
-  });
 
-  it("shows the trend-line mark beside the wordmark", () => {
-    const { container } = render(
-      <MemoryRouter>
-        <NavRail />
+    const desktop = render(
+      <MemoryRouter initialEntries={["/weight"]}>
+        <TrailHeader at="/weight" />
       </MemoryRouter>,
     );
-    expect(screen.getByText("Dashboard")).toBeInTheDocument();
-    expect(container.querySelector("aside svg polyline")).not.toBeNull();
+    const desktopCurrent = within(desktop.container).getByRole("link", { name: "Weight" });
+    expect(desktopCurrent).toHaveAttribute("aria-current", "page");
+    expect(desktopCurrent).toHaveClass("group");
+    expect(desktopCurrent.querySelector('[data-part="dot"]')).toHaveClass("group-aria-[current=page]:bg-accent");
+    const desktopOther = within(desktop.container).getByRole("link", { name: "Home" });
+    expect(desktopOther).not.toHaveAttribute("aria-current");
+    expect(desktopOther).toHaveClass("text-muted");
   });
 });

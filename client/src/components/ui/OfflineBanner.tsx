@@ -1,4 +1,3 @@
-import { WifiOff } from "lucide-react";
 import { useOnline } from "@/hooks/useOnline";
 
 // Why navigator.onLine is trusted only when false: see useOnline.
@@ -12,9 +11,8 @@ export function OfflineBanner() {
       // Announced when it appears, but not interrupting what is being read.
       role="status"
       aria-live="polite"
-      className="flex items-center justify-center gap-2 bg-raised px-4 py-1.5 text-xs text-muted"
+      className="no-halo flex min-h-11 items-center border-b border-caution bg-bg px-5 py-1.5 text-sm text-balance lg:px-(--m)"
     >
-      <WifiOff size={13} />
       <span>Offline — showing saved data. Changes won&rsquo;t save.</span>
     </div>
   );

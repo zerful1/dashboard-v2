@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -55,7 +55,7 @@ describe("TodayHabitsCard", () => {
     ]]);
     renderCard();
     expect(await screen.findByText("3-day streak")).toBeInTheDocument();
-    expect(screen.getByText("Today's habits")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Today's habits" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mark Skincare done" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "Mark Put on retainer done" })).toBeInTheDocument();
   });
@@ -67,15 +67,14 @@ describe("TodayHabitsCard", () => {
     expect(screen.getByRole("button", { name: "Mark Read done" }).querySelector("svg")).toBeNull();
   });
 
-  it("links its heading to the Habits page, with no button inside the link", async () => {
+  // The visible heading and its link to Habits are gone on purpose (Habits is always in the menu).
+  // The section keeps its name for screen readers, and holds the habits but no link.
+  it("is named Today's habits for screen readers, and holds no link", async () => {
     mockApi([async () => [habit({})]]);
     renderCard();
-    const link = await screen.findByRole("link", { name: "Today's habits" });
-    expect(link).toHaveAttribute("href", "/habits");
-    // A negative bottom margin beats the card's spacing, and the heading sat right on the first habit.
-    expect(link).toHaveClass("mb-0", "py-3");
-    expect(link.className).not.toMatch(/(^| )-m[yb]-/);
-    expect(link.querySelector("button")).toBeNull();
+    const section = await screen.findByRole("region", { name: "Today's habits" });
+    expect(within(section).getByRole("button", { name: "Mark Skincare done" })).toBeInTheDocument();
+    expect(within(section).queryByRole("link")).toBeNull();
   });
 
   it("shows a weekly habit's count until the week is met, then its streak in weeks", async () => {

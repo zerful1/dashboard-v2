@@ -26,18 +26,18 @@ export function Field({ label, htmlFor, error, hint, children }: Props) {
     : children;
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <label htmlFor={htmlFor} className="lbl block">
         {label}
       </label>
       {child}
       {hint && !error && (
-        <p id={hintId} className="text-xs text-muted">
+        <p id={hintId} className="text-sm text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-xs text-negative">
+        <p id={errorId} role="alert" className="text-sm text-negative">
           {error}
         </p>
       )}

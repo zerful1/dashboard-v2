@@ -1,0 +1,20 @@
+import { ScaleBar } from "@/components/ui/ScaleBar";
+import { cn } from "@/lib/cn";
+import type { MacroBar } from "./deriveDay";
+
+/** Protein, carbs and fat against their targets, each on a scale marked in even lengths of grams. */
+export function Macros({ bars }: { bars: MacroBar[] }) {
+  return (
+    <div>
+      {bars.map((b) => (
+        <div key={b.key} className="grid min-h-8 grid-cols-[62px_minmax(0,1fr)_84px] items-center gap-x-2.5 xl:grid-cols-[70px_minmax(0,1fr)_92px]">
+          <span>{b.label}</span>
+          <ScaleBar value={b.eaten} target={b.target} unit={b.key === "fat" ? 10 : 50} label={`${b.label} ${b.eaten} of ${b.target} grams`} />
+          <span aria-hidden="true" className={cn("figure text-right text-[19px] font-normal whitespace-nowrap", b.over && "text-caution")}>
+            {b.eaten} <span className="text-muted">/ {b.target} g</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}

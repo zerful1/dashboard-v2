@@ -8,10 +8,10 @@ interface Props<T extends string> {
   className?: string;
 }
 
-/** Underline tabs; choices that are not views are Buttons with `selected` and `subtle`. */
+/** Views of one page; choices that are not views are Buttons with `selected` and `subtle`. */
 export function Tabs<T extends string>({ tabs, value, onChange, className }: Props<T>) {
   return (
-    <div role="tablist" className={cn("flex gap-5 border-b border-raised", className)}>
+    <div role="tablist" className={cn("-mx-[9px] flex gap-1", className)}>
       {tabs.map((t) => {
         const on = value === t.id;
         return (
@@ -22,8 +22,9 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: Pro
             aria-selected={on}
             onClick={() => onChange(t.id)}
             className={cn(
-              "-mb-px border-b-[1.5px] pb-2.5 text-sm font-medium transition",
-              on ? "border-accent text-accent" : "border-transparent text-muted hover:text-text",
+              "relative min-h-11 px-[9px] transition-colors",
+              "after:absolute after:inset-x-[9px] after:bottom-1.5 after:border-b-2 after:border-accent after:transition-opacity",
+              on ? "font-bold text-text" : "font-medium text-muted after:opacity-0 hover:text-text",
             )}
           >
             {t.label}

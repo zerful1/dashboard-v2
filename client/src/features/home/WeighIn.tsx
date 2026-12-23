@@ -1,49 +1,75 @@
-import { useState, type FormEvent } from "react";
+import { useRef, type FormEvent } from "react";
 import { shiftISO } from "@dashboard/shared";
-import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import { prettyDate } from "@/lib/dates";
 import { parseWeighIn } from "@/features/weight/weighIn";
 import type { useWeights } from "@/hooks/useWeights";
 
-/** Home's top slot before today's weigh-in: one field, and the screen's one white action. */
-export function WeighIn({ latest, latestDate, today, save }: {
+/** Home's top slot before today's weigh-in: one huge field, and the screen's one white action. */
+export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
   latest: number | null;
   latestDate: string | null;
   today: string;
+  /** What has been typed; Home keeps it, so a failed save or a turned phone gives it back. */
+  kg: string;
+  onKg: (kg: string) => void;
   save: ReturnType<typeof useWeights>["saveWeight"];
+  wide: boolean;
 }) {
-  // A failed save gives back what was typed: the rollback remounts the field, so the value comes from the mutation.
-  const [kg, setKg] = useState(() =>
-    save.isError && save.variables?.date === today ? String(save.variables.weight_kg) : "",
-  );
   const parsed = parseWeighIn(kg);
+  const input = useRef<HTMLInputElement>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    // Log with nothing typed goes to the field: the weight is all that's missing.
+    if (!kg.trim()) input.current?.focus();
     if (parsed !== null) save.mutate({ date: today, weight_kg: parsed });
   };
   const when = latestDate === shiftISO(today, -1) ? "yesterday" : latestDate ? `on ${prettyDate(latestDate)}` : "";
+  const last = latest === null ? "No weigh-ins yet" : `${latest.toFixed(1)} kg ${when}`;
+  const field = (
+    <input
+      ref={input}
+      aria-label="Today's weight (kg)"
+      inputMode="decimal"
+      autoComplete="off"
+      value={kg}
+      onChange={(e) => onKg(e.target.value)}
+      placeholder={latest?.toFixed(1) ?? "kg"}
+      data-glide="kg"
+      className="figure block w-full font-[250] tracking-[-0.045em] outline-offset-0 placeholder:text-muted -ml-[0.064em] text-[min(188px,48vw)] h-[0.8em] leading-[0.8em] lg:h-[0.86em] lg:w-[2.05em] lg:text-[min(270px,35vh,19vw)] lg:leading-[0.86em]"
+    />
+  );
+  const log = (
+    <Button type="submit" disabled={kg.trim() !== "" && parsed === null} className="min-w-[116px] lg:min-w-[150px]">
+      Log
+    </Button>
+  );
 
-  return (
-    <Card className="py-5">
-      <div className="lbl">Weigh-in</div>
-      <p className="mt-1 text-xs text-muted">
-        {latest === null ? "No weigh-ins yet" : `Last: ${latest.toFixed(1)} kg ${when}`}
-      </p>
-      <form onSubmit={submit} className="mt-3 flex gap-2">
-        <Input
-          aria-label="Today's weight (kg)"
-          inputMode="decimal"
-          value={kg}
-          onChange={(e) => setKg(e.target.value)}
-          placeholder={latest?.toFixed(1) ?? "kg"}
-          className="tnum min-w-0 flex-1 text-lg"
-        />
-        <Button type="submit" disabled={parsed === null}>
-          Log
-        </Button>
+  if (wide) {
+    return (
+      <form onSubmit={submit}>
+        <h2 className="place text-xl xl:text-[22px]">Weigh-in</h2>
+        <div className="mt-1.5 mb-4">{field}</div>
+        <div className="flex items-center gap-[26px]">
+          {log}
+          <span className="text-muted">{last}</span>
+        </div>
       </form>
-    </Card>
+    );
+  }
+  return (
+    <form onSubmit={submit}>
+      {field}
+      <div className="mt-4 flex items-start justify-between">
+        <p className="relative pl-[34px]">
+          <svg width="26" height="26" aria-hidden="true" className="absolute -top-3.5 left-0 overflow-visible">
+            <path d="M3 -2V12L14 27H26" fill="none" className="stroke-muted" />
+          </svg>
+          <b className="block font-bold">Weigh-in</b>
+          <span className="text-muted">{last}</span>
+        </p>
+        {log}
+      </div>
+    </form>
   );
 }
