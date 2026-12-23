@@ -55,7 +55,7 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
     if (!el || opened.current) return;
     opened.current = true;
     el.querySelector<HTMLElement>("[aria-current=page]")?.focus({ preventScroll: true });
-    if (safe) el.animate?.([{ transform: inside(index), opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: "none", opacity: 1 }], SLIDE);
+    if (safe) el.animate?.([{ transform: inside(index), opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: "none", opacity: 1 }], { ...SLIDE, duration: 320 });
   }, [inside, index, root, safe]);
 
   const go = (i: number) => {

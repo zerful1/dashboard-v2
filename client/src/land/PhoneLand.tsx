@@ -5,7 +5,7 @@ import { useLand } from "./LandProvider";
 import { drawPhoneLand } from "./draw";
 import { GAP_X, GAP_Y, boxOf, stepBetween } from "./places";
 
-export const SLIDE = { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" } as const;
+export const SLIDE = { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" } as const;
 
 /** The land behind the open page. On a page change the old piece and the new one slide past together, like one map. */
 export function PhoneLand({ index, view, host }: { index: number; view: Viewport; host: RefObject<HTMLDivElement | null> }) {

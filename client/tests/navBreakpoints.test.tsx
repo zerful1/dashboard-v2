@@ -59,9 +59,10 @@ describe("navigation", () => {
     );
     const current = within(phone.container).getByRole("link", { name: "Weight" });
     expect(current).toHaveAttribute("aria-current", "page");
-    // The stop turns white through the link's own state, so the dot is keyed to aria-current.
+    // The stop turns white through the link's own mark, which the layout moves at the tap.
+    expect(current).toHaveAttribute("data-going");
     expect(current).toHaveClass("group");
-    expect(current.querySelector('[data-part="dot"]')).toHaveClass("group-aria-[current=page]:bg-accent");
+    expect(current.querySelector('[data-part="dot"]')).toHaveClass("group-data-going:bg-accent");
     const other = within(phone.container).getByRole("link", { name: "Home" });
     expect(other).not.toHaveAttribute("aria-current");
     // Readable when inactive (6.1:1), not decoration-dim (decided 2026-10-06).
@@ -75,7 +76,7 @@ describe("navigation", () => {
     const desktopCurrent = within(desktop.container).getByRole("link", { name: "Weight" });
     expect(desktopCurrent).toHaveAttribute("aria-current", "page");
     expect(desktopCurrent).toHaveClass("group");
-    expect(desktopCurrent.querySelector('[data-part="dot"]')).toHaveClass("group-aria-[current=page]:bg-accent");
+    expect(desktopCurrent.querySelector('[data-part="dot"]')).toHaveClass("group-data-going:bg-accent");
     const desktopOther = within(desktop.container).getByRole("link", { name: "Home" });
     expect(desktopOther).not.toHaveAttribute("aria-current");
     expect(desktopOther).toHaveClass("text-muted");

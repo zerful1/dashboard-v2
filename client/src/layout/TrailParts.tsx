@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 /** The four corners' borders: top left, top right, bottom left, bottom right. */
 export const CORNERS = [
@@ -14,18 +14,6 @@ export const MapIcon = () => (
     <path d="M1 8V1h7M14 1h7v7M1 14v7h7M21 14v7h-7" />
   </svg>
 );
-
-/** The page the menu points at: the one just tapped, from the next frame, while the page itself is still being built. */
-export function useTapped(at: string | null): [string | null, (e: MouseEvent, to: string) => void] {
-  const [tap, setTap] = useState<{ to: string; from: string | null } | null>(null);
-  // The page has arrived, so the address is right again.
-  if (tap && tap.from !== at) setTap(null);
-  const onTap = (e: MouseEvent, to: string) => {
-    // These open the page in another tab and leave this one where it is.
-    if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) setTap({ to, from: at });
-  };
-  return [tap?.to ?? at, onTap];
-}
 
 /** The four corners round where you are. They travel along the trail when the page changes. */
 export function Lens({ at, top, bottom, pad }: {
@@ -61,7 +49,7 @@ export function Lens({ at, top, bottom, pad }: {
         CORNERS.map((c, i) => (
           <span
             key={c}
-            className={`absolute top-0 left-0 h-2 w-2 border-accent transition-transform duration-[240ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${c}`}
+            className={`absolute top-0 left-0 h-2 w-2 border-accent transition-transform duration-[200ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${c}`}
             style={{ transform: `translate(${i % 2 ? span[1] - 8 : span[0]}px,${i > 1 ? bottom - 8 : top}px)` }}
           />
         ))}

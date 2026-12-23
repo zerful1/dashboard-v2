@@ -356,9 +356,16 @@ returns early without a canvas, which is every test.
 **A page change has to stay cheap.** A page's name is drawn once per land and
 size and kept (`linesFor` in `PlaceName.tsx`), as a `blob:` address. It was a
 data URL, and the browser re-read the whole picture for every letter on every
-change: two thirds of the style work on a slow phone. The menu's corners move at
-the tap (`useTapped`), not when the page is ready. Judge speed on a production
-build; the dev server is about 60% slower.
+change: two thirds of the style work on a slow phone. Judge speed on a
+production build; the dev server is about 60% slower.
+
+**The layout changes page at the tap, before the address does.** The router keeps
+the old page up until the new one is built, which read as a dead tap. So the
+layout goes by `useTapped`: the menu moves at once, and on a phone the land and
+name too, with the old content hidden until the new follows. A desktop keeps the
+old page up, since nothing slides past there to fill the gap. `DataAhead` asks for every
+page's figures once, 1.5 s after the app opens, through the pages' own hooks. A
+page that gains a query needs it added there, or its first visit fills in late.
 
 **The same map is a diary** (`client/src/features/year/`): one row a week, newest
 at the top, for the last 53 weeks. It isn't a calendar year, which would be blank

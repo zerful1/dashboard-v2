@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { getDayName, toLocalISO, type Exercise, type WorkoutSession } from "@dashboard/shared";
-import { useAuth } from "@/auth/AuthProvider";
-import { gymApi } from "@/api/gym";
 import { useSplit } from "@/hooks/useSplit";
 import { useGymDay } from "@/hooks/useGymDay";
+import { useLastLogged } from "@/hooks/useLastLogged";
 import { useExercises } from "@/hooks/useExercises";
 import { useWorkoutDay } from "@/hooks/useWorkoutDay";
 import { useLastTimes } from "@/hooks/useLastTimes";
@@ -42,16 +40,9 @@ const SUB_TABS: { id: SubTab; label: string }[] = [
 const QUIET = "px-0 underline decoration-dim decoration-1 underline-offset-[6px]";
 
 export function GymPage() {
-  const { user } = useAuth();
   const { split, isPending: splitPending, failed: splitFailed, refetch: refetchSplit } = useSplit();
 
-  // The most recently logged day, for the rest-day fallback in useGymDay.
-  const { data: lastLogged } = useQuery({
-    queryKey: ["lastLoggedDay", user?.id ?? "anon"],
-    queryFn: async () => (await gymApi.getSessions({ limit: 1 }))[0]?.day_type ?? null,
-    enabled: !!user,
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: lastLogged } = useLastLogged();
 
   // A failed split is not loaded either: deciding from the default would latch the rest-day fallback.
   const { dayType, date, selectDay, selectDate, jumpTo } = useGymDay(split, splitPending || splitFailed, lastLogged);
