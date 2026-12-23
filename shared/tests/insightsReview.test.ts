@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { reviewDays, weekNumbers, weeklyReview, type ReviewInputs } from '../src/domain/insights/review'
+import { reviewDays, reviewHabits, weekNumbers, weeklyReview, type ReviewInputs } from '../src/domain/insights/review'
 import { DEFAULT_SPLIT } from '../src/domain/splitRotation'
 import type { NutritionTarget } from '../src/types'
 import { periodRows } from '../src/domain/weight'
 
 // 2026-09-21 is a Monday; its week runs to Sunday 2026-09-27.
-const empty: ReviewInputs = { sessionDates: [], sets: [], food: [], weights: [] }
+const empty: ReviewInputs = { sessionDates: [], sets: [], food: [], weights: [], habits: [], habitDays: [] }
 const set = (date: string, weight_kg: number, reps: number, is_bodyweight = false) =>
   ({ date, weight_kg, reps, is_bodyweight })
 const target = (effective_from: string, calories: number, protein_g: number): NutritionTarget => ({
@@ -105,5 +105,35 @@ describe('reviewDays', () => {
 
   it('is what the weekly review returns as its days', () => {
     expect(weeklyReview(inputs, '2026-09-21', DEFAULT_SPLIT, []).days).toEqual(reviewDays(inputs, '2026-09-21'))
+  })
+})
+
+describe('reviewHabits', () => {
+  const habit = (id: string, over: Partial<ReviewInputs['habits'][number]> = {}) =>
+    ({ id, name: id, emoji: null, per_week: null, created: '2026-08-01', ...over })
+  const on = (habit_id: string, ...dates: string[]) => dates.map((date) => ({ habit_id, date }))
+
+  it("counts each habit's days in the week, of 7 or of its own target", () => {
+    const inputs = {
+      ...empty,
+      habits: [habit('Stretch'), habit('Run', { per_week: 3 })],
+      habitDays: [...on('Stretch', '2026-09-20', '2026-09-21', '2026-09-27', '2026-09-28'), ...on('Run', '2026-09-22', '2026-09-24')],
+    }
+    expect(reviewHabits(inputs, '2026-09-21')).toEqual([
+      { id: 'Stretch', name: 'Stretch', emoji: null, done: 2, target: 7 },
+      { id: 'Run', name: 'Run', emoji: null, done: 2, target: 3 },
+    ])
+    expect(weeklyReview(inputs, '2026-09-21', DEFAULT_SPLIT, []).habits).toHaveLength(2)
+  })
+
+  it('shows a missed week as 0, but not one from before the habit was added', () => {
+    const inputs = { ...empty, habits: [habit('Stretch', { created: '2026-09-27' })] }
+    expect(reviewHabits(inputs, '2026-09-21').map((h) => h.done)).toEqual([0])
+    expect(reviewHabits(inputs, '2026-09-14')).toEqual([])
+  })
+
+  it('keeps an earlier week the habit was ticked in', () => {
+    const inputs = { ...empty, habits: [habit('Stretch', { created: '2026-10-05' })], habitDays: on('Stretch', '2026-09-22') }
+    expect(reviewHabits(inputs, '2026-09-21').map((h) => h.done)).toEqual([1])
   })
 })

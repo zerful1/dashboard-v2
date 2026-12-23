@@ -28,6 +28,7 @@ const review = (week: string, over: Partial<WeeklyReview> = {}): WeeklyReview =>
   week, current: numbers(), trainingTarget: 5, foodTarget: { calories: 2402, proteinG: 180 },
   previous: numbers({ training: { days: 3, sets: 30, volume: 8600 }, weight: { average: 77.8, weighIns: 3 } }),
   days: Array.from({ length: 7 }, (_, i) => ({ date: shiftISO(week, i), trained: i < 4, kcal: 2310, weightKg: 78.6 })),
+  habits: [],
   ...over,
 });
 const rec = (date: string, name: string, kg = 105, prev = 100): RecordEvent => ({

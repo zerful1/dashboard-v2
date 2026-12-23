@@ -1,5 +1,5 @@
-import { shiftISO } from './date'
-import type { HabitSummary } from '../types'
+import { daysBetweenISO, mondayOf, shiftISO } from './date'
+import type { HabitMonth, HabitSummary } from '../types'
 
 /** The strip's days: the 7 ending `today`, oldest first. */
 export function lastSevenDays(today: string): string[] {
@@ -14,10 +14,52 @@ export function weekdayInitial(iso: string): string {
   return INITIALS[new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay()]!
 }
 
-/** Optimistic summary after marking `date`; only today's tick moves the streak, other days await the refetch. */
+/** Days done this week, Monday to today: always inside the strip's 7 days. */
+export function doneThisWeek(h: Pick<HabitSummary, 'recent'>, today: string): number {
+  const monday = mondayOf(today)
+  return h.recent.filter(d => d >= monday && d <= today).length
+}
+
+/** Optimistic summary after marking `date`. Only today's tick, or for a weekly habit one that meets or
+ *  unmeets this week, moves the streak; the rest awaits the refetch. */
 export function markDay(h: HabitSummary, date: string, done: boolean, today: string): HabitSummary {
+  // The month view marks days older than the strip, which the summary doesn't hold.
+  if (date > today || date < shiftISO(today, -6)) return h
   if (h.recent.includes(date) === done) return h
   const recent = done ? [...h.recent, date].sort() : h.recent.filter(d => d !== date)
-  const streak = date !== today ? h.streak : done ? h.streak + 1 : Math.max(0, h.streak - 1)
+  const met = (r: string[]) => (h.per_week === null ? r.includes(today) : doneThisWeek({ recent: r }, today) >= h.per_week)
+  const streak = Math.max(0, h.streak + Number(met(recent)) - Number(met(h.recent)))
   return { ...h, recent, streak }
+}
+
+/** The month view's half of the same optimistic tick. `best` awaits the refetch. */
+export function markMonthDay(m: HabitMonth, date: string, done: boolean): HabitMonth {
+  if (m.days.includes(date) === done) return m
+  return { ...m, days: done ? [...m.days, date].sort() : m.days.filter(d => d !== date) }
+}
+
+/** "3-day streak", or "3-week streak" for a weekly habit. */
+export function streakText(streak: number, perWeek: number | null): string {
+  return `${streak}-${perWeek === null ? 'day' : 'week'} streak`
+}
+
+/** "2 of 3 this week"; null for a daily habit. */
+export function weekText(h: Pick<HabitSummary, 'recent' | 'per_week'>, today: string): string | null {
+  return h.per_week === null ? null : `${doneThisWeek(h, today)} of ${h.per_week} this week`
+}
+
+/** A 'YYYY-MM' moved by whole months. */
+export function shiftMonth(month: string, by: number): string {
+  const [y, m] = month.split('-').map(Number)
+  return new Date(Date.UTC(y!, m! - 1 + by, 1)).toISOString().slice(0, 7)
+}
+
+/** A month's grid, Monday first: `blanks` empty cells before the 1st, then each day. */
+export function monthGrid(month: string): { blanks: number; days: string[] } {
+  const first = `${month}-01`
+  const length = daysBetweenISO(first, `${shiftMonth(month, 1)}-01`)
+  return {
+    blanks: daysBetweenISO(mondayOf(first), first),
+    days: Array.from({ length }, (_, i) => shiftISO(first, i)),
+  }
 }

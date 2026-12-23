@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { isFlatRate, projectGoal, rateTone, trendFit, weightGoalReached, type ProjectionPoint } from '../src/domain/insights/projection'
+import {
+  goalProgress, isFlatRate, projectGoal, rateTone, trendFit, weightGoalReached, type Projection, type ProjectionPoint,
+} from '../src/domain/insights/projection'
 import { shiftISO } from '../src/domain/date'
 
 const TODAY = '2026-09-30' // a Wednesday: +14 and +15 days fall in the same week
@@ -151,5 +153,26 @@ describe('isFlatRate', () => {
     expect(isFlatRate('weight', 0.05)).toBe(false)
     expect(isFlatRate('lift', 0.099)).toBe(true)
     expect(isFlatRate('lift', 0.1)).toBe(false)
+  })
+})
+
+describe('goalProgress', () => {
+  const at = (current: number): Projection => ({ goalId: 'g', status: 'projected', date: '2026-11-09', ratePerWeek: -0.4, current })
+
+  it('is the share of the way from the start to the target, down or up', () => {
+    expect(goalProgress({ start_kg: 80, target_kg: 70 }, at(77.5))).toBeCloseTo(0.25)
+    expect(goalProgress({ start_kg: 60, target_kg: 80 }, at(70))).toBeCloseTo(0.5)
+  })
+
+  it('is empty behind the start, and full only when reached', () => {
+    expect(goalProgress({ start_kg: 80, target_kg: 70 }, at(82))).toBe(0)
+    expect(goalProgress({ start_kg: 60, target_kg: 80 }, at(81))).toBe(0.99)
+    expect(goalProgress({ start_kg: 60, target_kg: 80 }, { goalId: 'g', status: 'reached', current: 80 })).toBe(1)
+  })
+
+  it('is unknown without a start or a current value', () => {
+    expect(goalProgress({ start_kg: null, target_kg: 70 }, at(77))).toBeNull()
+    expect(goalProgress({ start_kg: null, target_kg: 70 }, { goalId: 'g', status: 'reached', current: 70 })).toBeNull()
+    expect(goalProgress({ start_kg: 80, target_kg: 70 }, { goalId: 'g', status: 'not-enough-data', have: 2, need: 14 })).toBeNull()
   })
 })

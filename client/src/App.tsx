@@ -19,7 +19,7 @@ export function App() {
         persister,
         maxAge: MAX_AGE,
         // Bump on ANY change to a cached query's shape, or the restored cache reaches components expecting the new one.
-        buster: "v7",
+        buster: "v8",
         dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
       }}
     >
