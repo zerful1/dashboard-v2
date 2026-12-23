@@ -126,6 +126,17 @@ describe("AboutPage", () => {
     expect(calls).toContain("POST /api/auth/demo");
   });
 
+  // Newer browsers return a promise from scrollTo, and React calls whatever an effect returns on the way out.
+  it("can be left in a browser whose scrollTo returns a promise", async () => {
+    vi.mocked(window.scrollTo).mockImplementation((() => Promise.resolve()) as unknown as typeof window.scrollTo);
+    mockApi();
+    const router = renderRoutes("/about");
+    await userEvent.click(await screen.findByRole("link", { name: "Sign in" }));
+    expect(await screen.findByLabelText("Email")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/login");
+    expect(screen.queryByText(/This screen failed to load/)).toBeNull();
+  });
+
   // Pushed, so Back returns here, now offering the app.
   it("comes back to the page, signed in, on Back", async () => {
     mockApi();
