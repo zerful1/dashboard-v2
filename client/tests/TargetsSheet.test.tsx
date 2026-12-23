@@ -61,6 +61,56 @@ describe("TargetsSheet", () => {
     });
   });
 
+  const type = async (label: string, value: string) => {
+    await userEvent.clear(screen.getByLabelText(label));
+    await userEvent.type(screen.getByLabelText(label), value);
+  };
+
+  it("says when a cut isn't below maintenance or a bulk above it, and still saves", async () => {
+    mockApi({ formula: { kcal: 9000, weight_kg: 80, age: 30 }, adaptive: { kcal: 2650, days_logged: 21, weigh_ins: 18 }, days_logged: 21 });
+    const addTarget = renderSheet();
+    await screen.findByText("≈ 2,650 kcal maintenance");
+    // 2,402 is a real cut.
+    expect(screen.queryByText(/is set to/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Bulk" }));
+    expect(screen.getByText("Bulk is set to 2,402 kcal, but maintenance is about 2,650 kcal.")).toHaveClass("text-caution");
+    // At maintenance is neither.
+    await type("Calories (kcal)", "2650");
+    expect(screen.getByText(/^Bulk is set to 2,650 kcal/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Maintain" }));
+    expect(screen.queryByText(/is set to/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cut" }));
+    expect(screen.getByText("Cut is set to 2,650 kcal, but maintenance is about 2,650 kcal.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save targets" }));
+    expect(addTarget.mutate).toHaveBeenCalledWith(expect.objectContaining({ goal_mode: "cut", calories: 2650 }));
+  });
+
+  it("claims no mismatch without an estimate", async () => {
+    mockApi({ formula: null, adaptive: null, days_logged: 0 });
+    renderSheet();
+    await screen.findByText(/Add your body details/);
+    await type("Calories (kcal)", "9000");
+    expect(screen.queryByText(/is set to/)).not.toBeInTheDocument();
+  });
+
+  it("turns the macro sum amber only when more than 10% from the calories", async () => {
+    mockApi({ formula: null, adaptive: null, days_logged: 0 });
+    renderSheet();
+    const sum = () => screen.getByText(/^Macros add up to/);
+    expect(sum()).toHaveClass("text-muted");
+    await type("Protein (g)", "100");
+    await type("Carbs (g)", "100");
+    await type("Fat (g)", "20");
+    // 980 kcal of macros: 109 short of 1,089 is just past 10%, 108 short of 1,088 just inside.
+    await type("Calories (kcal)", "1089");
+    expect(sum()).toHaveClass("text-caution");
+    await type("Calories (kcal)", "1088");
+    expect(sum()).toHaveClass("text-muted");
+    // A box being retyped is not a mismatch.
+    await userEvent.clear(screen.getByLabelText("Protein (g)"));
+    expect(sum()).toHaveClass("text-muted");
+  });
+
   it("will not save without calories", async () => {
     mockApi({ formula: null, adaptive: null, days_logged: 0 });
     renderSheet();

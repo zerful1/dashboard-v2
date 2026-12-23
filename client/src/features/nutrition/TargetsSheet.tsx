@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { FormError } from "@/components/ui/FormError";
+import { cn } from "@/lib/cn";
 import { api, ApiError } from "@/lib/api";
 import { profileQuery } from "@/lib/profileQuery";
 import { parseDecimal } from "@/lib/number";
@@ -30,6 +31,18 @@ const int = (raw: string) => {
   const n = parseDecimal(raw);
   return n !== null && Number.isInteger(n) ? n : null;
 };
+
+/** The estimate the hint shows: the user's own data first, then the formula. */
+const maintenanceOf = (hint: TdeeHint | undefined) => hint?.adaptive?.kcal ?? hint?.formula?.kcal ?? null;
+
+/** A cut at or above maintenance, or a bulk at or below it. Said, never blocked: the estimate can be the wrong one. */
+function goalMismatch(goal: GoalMode, kcal: number | null, maintenance: number | null): string | null {
+  if (kcal === null || kcal <= 0 || maintenance === null) return null;
+  const off = (goal === "cut" && kcal >= maintenance) || (goal === "bulk" && kcal <= maintenance);
+  if (!off) return null;
+  const name = goal === "cut" ? "Cut" : "Bulk";
+  return `${name} is set to ${kcal.toLocaleString()} kcal, but maintenance is about ${maintenance.toLocaleString()} kcal.`;
+}
 
 export function TargetsSheet({
   open,
@@ -69,6 +82,9 @@ export function TargetsSheet({
     values.calories !== null && values.calories > 0 &&
     [values.protein_g, values.fat_g, values.carbs_g].every((v) => v !== null && v >= 0);
   const fromMacros = 4 * (values.protein_g ?? 0) + 4 * (values.carbs_g ?? 0) + 9 * (values.fat_g ?? 0);
+  // Whole numbers, so exactly 10% away is not "more than". Judged once every box is filled, not while typing.
+  const macrosOff = valid && Math.abs(fromMacros - values.calories!) * 10 > values.calories!;
+  const mismatch = goalMismatch(goal, values.calories, maintenanceOf(hint.data));
 
   return (
     <Sheet open={open} onClose={onClose} title="Targets">
@@ -96,7 +112,10 @@ export function TargetsSheet({
             <Input id="t-fat" inputMode="numeric" value={fat} onChange={(e) => setFat(e.target.value)} />
           </Field>
         </div>
-        <p className="tnum text-xs text-muted">Macros add up to {fromMacros.toLocaleString()} kcal</p>
+        {mismatch && <p className="tnum text-xs text-caution">{mismatch}</p>}
+        <p className={cn("tnum text-xs", macrosOff ? "text-caution" : "text-muted")}>
+          Macros add up to {fromMacros.toLocaleString()} kcal
+        </p>
         <Button
           className="w-full"
           disabled={!valid}
