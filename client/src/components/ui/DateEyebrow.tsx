@@ -1,49 +1,49 @@
-import { ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
 import { toLocalISO } from "@dashboard/shared";
 import { longDate } from "@/lib/dates";
 import { FOCUS } from "@/lib/focus";
 import { cn } from "@/lib/cn";
+import { DateOver } from "./DateOver";
 
-/** A page's date eyebrow and control; pass the page's own today, as a second clock runs ahead after midnight. */
+/** A page's date and its control; pass the page's own today, as a second clock runs ahead after midnight. */
 export function DateEyebrow({
   date,
   onDate,
   today = toLocalISO(),
+  className,
+  children,
 }: {
   date: string;
   onDate: (d: string) => void;
   today?: string;
+  /** The words' own look, when the date is the page's heading. */
+  className?: string;
+  /** Other words for the date ("Today"); the long date without it. */
+  children?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3">
-      {/* The input IS the control, transparent over the text: on iOS only a
-          direct tap opens the picker (DateSelector explains). */}
-      <span className="relative inline-flex items-center gap-1 rounded-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-bg">
-        <span aria-hidden="true" className="lbl text-accent">
-          {longDate(date)}
-        </span>
-        <ChevronDown size={12} aria-hidden="true" className="text-muted" />
-        <input
-          type="date"
-          value={date}
-          max={today}
-          aria-label={`Change date — currently ${date === today ? "today" : longDate(date)}`}
-          onChange={(e) => {
-            // A cleared picker fires a change with "". Ignore it.
-            if (e.target.value) onDate(e.target.value);
-          }}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-        />
-      </span>
+    <span className="flex flex-wrap items-center gap-x-5">
+      <DateOver
+        date={date}
+        onDate={onDate}
+        today={today}
+        now={date === today ? "today" : longDate(date)}
+        className={cn("inline-flex min-h-11 items-center gap-2 font-medium", className)}
+      >
+        <span>{children ?? longDate(date)}</span>
+        <svg width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.6" className="shrink-0">
+          <path d="M1 1.5l5 5 5-5" />
+        </svg>
+      </DateOver>
       {date !== today && (
         <button
           type="button"
           onClick={() => onDate(today)}
-          className={cn("lbl text-muted underline underline-offset-4 hover:text-text", FOCUS)}
+          className={cn("min-h-11 text-[15px] font-medium text-muted underline decoration-dim underline-offset-[6px] hover:text-text", FOCUS)}
         >
           Back to today
         </button>
       )}
-    </div>
+    </span>
   );
 }

@@ -1,0 +1,44 @@
+import { useRef, useState, type FormEvent } from "react";
+import type { BodyWeightEntry } from "@dashboard/shared";
+import { Button } from "@/components/ui/Button";
+import type { useWeights } from "@/hooks/useWeights";
+import { parseWeighIn } from "./weighIn";
+
+/** A desktop's weigh-in for today, in the page itself. A failed save keeps what was typed. */
+export function QuickWeighIn({ today, latest, existing, save }: {
+  today: string;
+  latest: number | null;
+  /** Today's weigh-in, if there is one: this then corrects it, and keeps its note. */
+  existing: BodyWeightEntry | null;
+  save: ReturnType<typeof useWeights>["saveWeight"];
+}) {
+  const [kg, setKg] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const parsed = parseWeighIn(kg);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!kg.trim()) field.current?.focus();
+    if (parsed === null) return;
+    save.mutate({ date: today, weight_kg: parsed, notes: existing?.notes ?? null }, { onSuccess: () => setKg("") });
+  };
+  return (
+    <form onSubmit={submit} className="flex items-end gap-3.5">
+      <label className="flex min-w-0 flex-1 items-baseline gap-2 border-b border-muted focus-within:border-accent focus-within:shadow-[0_1px_0_var(--color-accent)]">
+        <input
+          ref={field}
+          aria-label="Today's weight (kg)"
+          inputMode="decimal"
+          autoComplete="off"
+          value={kg}
+          onChange={(e) => setKg(e.target.value)}
+          placeholder={latest?.toFixed(1) ?? "82.4"}
+          className="figure h-[70px] w-full text-[64px] leading-[70px] tracking-[-0.03em] outline-hidden placeholder:text-muted"
+        />
+        <span aria-hidden="true" className="text-muted">kg</span>
+      </label>
+      <Button type="submit" disabled={kg.trim() !== "" && parsed === null}>
+        {existing ? "Update" : "Log"}
+      </Button>
+    </form>
+  );
+}

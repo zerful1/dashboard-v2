@@ -62,17 +62,6 @@
     outline-offset: 2px;
   }
 
-  /* Recharts makes its chart focusable; suppress the box for pointer focus only. */
-  .recharts-wrapper:focus:not(:focus-visible),
-  .recharts-surface:focus:not(:focus-visible) {
-    outline: none;
-  }
-
-  /* Recharts 3 makes a Bar layer focusable at tabindex -1, which only a pointer can reach. */
-  .recharts-wrapper [tabindex="-1"]:focus {
-    outline: none;
-  }
-
   /* No double-tap zoom (a zoomed page pans), but pinch stays (WCAG 1.4.4); :where() so utilities still win. */
   :where(*) {
     touch-action: manipulation;
@@ -160,6 +149,20 @@
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+/* A cover that slides off a drawing from the left, once, so a new range is seen being drawn. */
+@utility uncover {
+  animation: uncover 320ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  transform-origin: 100% 50%;
+  transform-box: fill-box;
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+@keyframes uncover {
+  to {
+    transform: scaleX(0);
   }
 }
 /* A road being drawn while its data is on the way: once, never a loop. */

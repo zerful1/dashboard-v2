@@ -1,7 +1,10 @@
 import { trendTone, type BodyWeightEntry, type PeriodKind, type PeriodRow } from "@dashboard/shared";
-import { List } from "@/components/ui/List";
+import { useSize } from "@/hooks/useSize";
+import { cn } from "@/lib/cn";
 import { listDate, monthRangeLabel, rangeLabel } from "@/lib/dates";
 import { signed } from "@/features/insights/format";
+
+type Period = Extract<PeriodRow, { kind: "period" }>;
 
 interface Props {
   rows: PeriodRow[];
@@ -14,6 +17,8 @@ interface Props {
   open: string | null;
   onToggle: (start: string) => void;
   onSelect: (entry: BodyWeightEntry) => void;
+  /** A desktop shows the chosen row's days beside the list (PeriodDays), not under the row. */
+  beside?: boolean;
 }
 
 /** The empty "—": decoration, so dim (CLAUDE.md). */
@@ -21,101 +26,150 @@ const Dash = () => <span className="text-dim">—</span>;
 
 const weighIns = (n: number) => `${n} ${n === 1 ? "weigh-in" : "weigh-ins"}`;
 
-function label(row: PeriodRow, kind: PeriodKind, today: string): string {
+export function periodLabel(row: PeriodRow, kind: PeriodKind, today: string): string {
   if (row.kind === "period" && row.current) return kind === "week" ? "This week" : "This month";
   return kind === "week" ? rangeLabel(row.start, row.end, today) : monthRangeLabel(row.start, row.end, today);
 }
 
-function spokenChange(row: Extract<PeriodRow, { kind: "period" }>): string {
+function spokenChange(row: Period): string {
   if (row.current) return "so far";
   if (row.change === null) return "no change to compare";
   if (row.change === 0) return "no change";
   return `${row.change < 0 ? "down" : "up"} ${Math.abs(row.change).toFixed(1)}`;
 }
 
-/** History by week or month: each average and its change, green only toward the goal; rows open up. */
-export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle, onSelect }: Props) {
+/** The weigh-ins of one row, newest first; pressing one edits it. */
+export function PeriodDays({ row, entries, today, onSelect, big = false }: {
+  row: Period;
+  entries: BodyWeightEntry[];
+  today: string;
+  onSelect: (entry: BodyWeightEntry) => void;
+  big?: boolean;
+}) {
+  return entries
+    .filter((e) => e.date >= row.start && e.date <= row.end)
+    .map((e) => (
+      <button
+        key={e.id}
+        type="button"
+        onClick={() => onSelect(e)}
+        className={cn(
+          "grid w-full items-baseline gap-x-3 text-left hover:bg-accent/5",
+          big ? "min-h-[52px] grid-cols-[130px_1fr] border-b border-raised py-2.5" : "min-h-11 grid-cols-[1fr_auto] content-center",
+        )}
+      >
+        <span className="text-muted">{listDate(e.date, today)}</span>
+        <span className={big ? "figure text-[32px] font-[350]" : "tnum"}>{e.weight_kg.toFixed(1)} kg</span>
+        {e.notes && <span className={cn("text-sm text-muted wrap-anywhere", big ? "col-start-2 mt-1.5 text-[15px]" : "col-span-2")}>{e.notes}</span>}
+      </button>
+    ));
+}
+
+const ROW = 52;
+/** Room to the right of the lightest and heaviest points for their figure. */
+const FIGURE = 62;
+
+/** History by week or month as a descent: every average stands at its true weight, joined to the ones either side. */
+export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle, onSelect, beside = false }: Props) {
+  const [road, { w }] = useSize<HTMLDivElement>({ w: 190, h: 0 });
+  const averages = rows.flatMap((r) => (r.kind === "period" && r.average !== null ? [r.average] : []));
+  const lo = Math.min(...averages);
+  const perKg = (w - FIGURE - 6) / Math.max(0.1, Math.max(...averages) - lo);
+  const known = rows.map((r) => (r.kind === "period" && r.average !== null ? 6 + (r.average - lo) * perKg : null));
+  // A row with no average lets the road pass, halfway between its neighbours.
+  const xs = known.map((x, i) => {
+    if (x !== null) return x;
+    const before = known.slice(0, i).reverse().find((v) => v !== null);
+    const after = known.slice(i + 1).find((v) => v !== null);
+    return ((before ?? after ?? 6) + (after ?? before ?? 6)) / 2;
+  });
+
   return (
     <div>
-      <div className="lbl mb-2">{kind === "week" ? "Weeks" : "Months"}</div>
-      <List>
-        {rows.map((row) => {
-          const name = label(row, kind, today);
-          if (row.kind === "empty") {
-            return (
-              <div key={row.start} className="py-3 text-sm text-muted">
-                {name} · no weigh-ins
-              </div>
-            );
-          }
-          const isOpen = open === row.start;
-          const tone = row.change === null || row.average === null ? null : trendTone(row.average - row.change, row.average, goalKg);
-          const inside = entries.filter((e) => e.date >= row.start && e.date <= row.end);
+      <h2 className="place mb-2.5 text-[19px]">{kind === "week" ? "Weeks" : "Months"}</h2>
+      <div className="relative grid grid-cols-[112px_minmax(0,1fr)_46px] lg:grid-cols-[150px_minmax(0,1fr)_60px]" aria-hidden="true">
+        <div ref={road} className="col-start-2" />
+      </div>
+      {rows.map((row, i) => {
+        const name = periodLabel(row, kind, today);
+        const x = xs[i]!;
+        const line = (
+          <svg aria-hidden="true" width={w} height={ROW} className="absolute inset-0 overflow-visible">
+            <path
+              d={`${i > 0 ? `M${(x + xs[i - 1]!) / 2} 0L` : "M"}${x} ${ROW / 2}${i < rows.length - 1 ? `L${(x + xs[i + 1]!) / 2} ${ROW}` : ""}`}
+              fill="none"
+              stroke="var(--color-muted)"
+              strokeWidth="1.5"
+              strokeDasharray={row.kind === "empty" ? "4 5" : undefined}
+            />
+            {known[i] !== null && row.kind === "period" && (
+              <circle cx={x} cy={ROW / 2} r="4" fill={row.current ? "var(--color-accent)" : "var(--color-bg)"} stroke="var(--color-accent)" strokeWidth="1.5" />
+            )}
+          </svg>
+        );
+        const grid = "relative grid w-full grid-cols-[112px_minmax(0,1fr)_46px] items-center text-left lg:grid-cols-[150px_minmax(0,1fr)_60px]";
+        if (row.kind === "empty") {
           return (
-            <div key={row.start}>
-              <button
-                type="button"
-                aria-expanded={isOpen}
-                aria-label={`${name}: average ${row.average === null ? "none yet" : `${row.average.toFixed(1)} kg`}, ${spokenChange(row)}, ${weighIns(row.weighIns)}`}
-                onClick={() => onToggle(row.start)}
-                className="flex w-full items-center gap-2 py-3 text-left text-sm hover:bg-accent/5"
-              >
-                <span className={`w-28 shrink-0 ${row.current ? "text-text" : "text-muted"}`}>{name}</span>
-                <span aria-hidden className="flex flex-1 items-center gap-1">
-                  {row.days
-                    ? row.days.map((d, i) =>
-                        // Neither the future nor the days before any history can be missed.
-                        d === "future" || d === "before" ? (
-                          <span key={i} className="h-1.5 w-1.5" />
-                        ) : (
-                          <span
-                            key={i}
-                            data-part="mark"
-                            className={d === "weighed" ? "h-1.5 w-1.5 rounded-full bg-accent" : "h-1.5 w-1.5 rounded-full border border-dim"}
-                          />
-                        ),
-                      )
-                    : <span className="text-xs text-muted">{weighIns(row.weighIns)}</span>}
-                </span>
-                <span className="tnum w-10 text-right font-semibold">{row.average === null ? <Dash /> : row.average.toFixed(1)}</span>
-                <span
-                  data-tone={tone ?? undefined}
-                  className={`tnum w-16 text-right ${tone === "good" ? "text-good" : "text-text"}`}
-                >
-                  {row.current ? (
-                    <span className="text-muted">so far</span>
-                  ) : row.change === null ? (
-                    <Dash />
-                  ) : (
-                    <>
-                      {row.change !== 0 && <span aria-hidden className="mr-1">{row.change < 0 ? "▼" : "▲"}</span>}
-                      {signed(row.change, 1)}
-                    </>
-                  )}
-                </span>
-              </button>
-              {isOpen && (
-                <div className="pb-2">
-                  {inside.map((e) => (
-                    <button
-                      key={e.id}
-                      type="button"
-                      onClick={() => onSelect(e)}
-                      className="block w-full py-2 pl-3 text-left text-sm hover:bg-accent/5"
-                    >
-                      <span className="flex items-center justify-between">
-                        <span className="text-muted">{listDate(e.date, today)}</span>
-                        <span className="tnum">{e.weight_kg.toFixed(1)} kg</span>
-                      </span>
-                      {e.notes && <span className="mt-0.5 block text-xs text-muted wrap-anywhere">{e.notes}</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
+            <div key={row.start} className={grid} style={{ height: ROW }}>
+              <span className="leading-tight text-muted">{name}</span>
+              <span className="relative h-full">{line}</span>
+              <span className="absolute right-0 bg-bg pl-2 text-sm text-muted">no weigh-ins</span>
             </div>
           );
-        })}
-      </List>
+        }
+        const isOpen = open === row.start;
+        const tone = row.change === null || row.average === null ? null : trendTone(row.average - row.change, row.average, goalKg);
+        return (
+          <div key={row.start}>
+            <button
+              type="button"
+              {...(beside ? { "aria-pressed": isOpen } : { "aria-expanded": isOpen })}
+              aria-label={`${name}: average ${row.average === null ? "none yet" : `${row.average.toFixed(1)} kg`}, ${spokenChange(row)}, ${weighIns(row.weighIns)}`}
+              onClick={() => onToggle(row.start)}
+              className={cn(grid, beside && isOpen ? "bg-accent/10 shadow-[-12px_0_0_rgb(255_255_255/.1),12px_0_0_rgb(255_255_255/.1)]" : "hover:bg-accent/5")}
+              style={{ height: ROW }}
+            >
+              <span className="leading-tight">
+                <span className={cn("lg:text-base", isOpen && "font-bold")}>{name}</span>
+                <span aria-hidden="true" className="mt-1.5 flex items-center gap-1">
+                  {row.days
+                    ? row.days.map((d, k) =>
+                        // Neither the future nor the days before any history can be missed.
+                        d === "future" || d === "before" ? (
+                          <span key={k} className="h-[5px] w-[5px]" />
+                        ) : (
+                          <span key={k} data-part="mark" className={cn("h-[5px] w-[5px] rounded-full", d === "weighed" ? "bg-accent" : "border border-dim")} />
+                        ),
+                      )
+                    : <span className="-mt-1 text-[13px] text-muted">{weighIns(row.weighIns)}</span>}
+                </span>
+              </span>
+              <span className="relative h-full">
+                {line}
+                <span className="figure absolute text-[23px] font-normal [-webkit-text-stroke:7px_var(--color-bg)] [paint-order:stroke_fill]" style={{ left: x + 10, top: ROW / 2, transform: "translateY(-50%)", lineHeight: 1 }}>
+                  {row.average === null ? <Dash /> : row.average.toFixed(1)}
+                </span>
+              </span>
+              <span data-tone={tone ?? undefined} className={cn("tnum text-right text-sm lg:text-[15px]", tone === "good" && "text-good")}>
+                {row.current ? <span className="text-muted">so far</span> : row.change === null ? <Dash /> : signed(row.change, 1)}
+              </span>
+            </button>
+            {isOpen && !beside && (
+              <div className="arrive ml-[112px] border-l border-dim py-1 pl-3.5">
+                <PeriodDays row={row} entries={entries} today={today} onSelect={onSelect} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {averages.length > 1 && perKg > 16 && perKg < w && (
+        <p className="ml-[118px] flex items-center gap-2 pt-3.5 text-sm text-muted lg:ml-[156px]">
+          <svg width={perKg} height="8" aria-hidden="true">
+            <path d={`M.5 0V7H${perKg - 0.5}V0`} fill="none" stroke="var(--color-muted)" />
+          </svg>
+          1 kg
+        </p>
+      )}
     </div>
   );
 }

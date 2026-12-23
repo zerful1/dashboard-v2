@@ -1,20 +1,14 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
-import { cloneElement, type ReactElement } from "react";
 import { rollingAverage } from "@dashboard/shared";
 
-// jsdom lays nothing out, so ResponsiveContainer measures 0 × 0 and draws no axis.
-vi.mock("recharts", async (original) => ({
-  ...(await original<typeof import("recharts")>()),
-  ResponsiveContainer: ({ children }: { children: ReactElement<{ width: number; height: number }> }) =>
-    cloneElement(children, { width: 360, height: 224 }),
-}));
-
-import { LiftChart, WeightChart } from "../src/features/weight/WeightChart";
+import { LiftChart, WeightChart, wholeTicks } from "../src/features/weight/WeightChart";
 
 /** The Y axis's labels, bottom to top, as the chart draws them. */
 const yLabels = (c: HTMLElement) =>
-  [...c.querySelectorAll('text[orientation="left"]')].map((t) => Number(t.textContent));
+  [...c.querySelectorAll("[data-scale]")]
+    .sort((a, b) => Number(b.getAttribute("y")) - Number(a.getAttribute("y")))
+    .map((t) => Number(t.textContent));
 
 function lift(values: number[]) {
   const points = values.map((value, i) => {
@@ -42,24 +36,27 @@ describe("chart Y axes end at the data", () => {
     expect(ends(weight([84.2, 83.9, 83.5, 83.1, 82.8, 82.4, 82.0, 81.6]))).toEqual([81, 85]);
   });
 
-  it("lift: 100 to 107.5 kg runs 100 to 108", () => {
-    expect(ends(lift([100, 102.5, 105, 107.5]))).toEqual([100, 108]);
+  // A lift names its own lightest and heaviest, not round numbers near them: 107.5 is a weight that was lifted.
+  it("lift: 100 to 107.5 kg is labelled 100 and 107.5", () => {
+    expect(lift([100, 102.5, 105, 107.5])).toEqual([100, 107.5]);
   });
 
-  it("lift: a wide range, 88.67 to 128.7, runs 88 to 129 with both ends labelled", () => {
-    expect(ends(lift([88.67, 128.7]))).toEqual([88, 129]);
+  it("lift: a converted weight is labelled to one decimal, so it fits the margin", () => {
+    expect(lift([88.6667, 128.7])).toEqual([88.7, 128.7]);
   });
 
-  it("lift: whole-number data ends exactly on it", () => {
-    expect(ends(lift([60, 61, 62]))).toEqual([60, 62]);
+  it("lift: a flat line has one label, not two on top of each other", () => {
+    expect(lift([100, 100])).toEqual([100]);
+  });
+});
+
+describe("wholeTicks", () => {
+  it("labels every whole kilo of a short range", () => {
+    expect(wholeTicks(81, 85, 6)).toEqual([81, 82, 83, 84, 85]);
   });
 
-  it("lift: a flat line still gets an axis a unit either side", () => {
-    expect(ends(lift([100, 100]))).toEqual([99, 101]);
-  });
-
-  it("labels every tick inside the ends, as whole numbers", () => {
-    const labels = lift([88.67, 128.7]);
-    expect(labels.every((v) => Number.isInteger(v) && v >= 88 && v <= 129)).toBe(true);
+  it("widens its steps for a long range, keeps both ends, and crowds neither", () => {
+    expect(wholeTicks(71, 96, 6)).toEqual([71, 75, 80, 85, 90, 96]);
+    expect(wholeTicks(79, 101, 6)).toEqual([79, 85, 90, 95, 101]);
   });
 });

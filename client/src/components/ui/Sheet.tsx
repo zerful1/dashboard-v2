@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useOpenSheet } from "@/lib/openSheets";
 import { cn } from "@/lib/cn";
 import { lastTap } from "@/lib/lastTap";
 import { useMotionSafe } from "@/lib/motion";
 import { useWide } from "@/hooks/useWide";
+import { SheetBar } from "./SheetAction";
 
 interface Props {
   open: boolean;
@@ -24,6 +25,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
   // So Back closes it (layout/useBackClosesSheet.ts).
   useOpenSheet(open, onClose);
   const panel = useRef<HTMLDivElement>(null);
+  const [bar, setBar] = useState<HTMLElement | null>(null);
 
   // aria-modal: focus moves to the sheet on open and back on close; the opener is read in render.
   const opener = useRef<HTMLElement | null>(null);
@@ -133,15 +135,16 @@ export function Sheet({ open, onClose, title, children }: Props) {
               <h2 className={cn("place pb-3 text-balance [overflow-wrap:anywhere] lg:pr-12 lg:pb-[22px]", title.length > 20 ? "text-[23px] lg:text-[28px]" : "text-[34px] lg:text-[40px]")}>
                 {title}
               </h2>
-              {children}
+              <SheetBar.Provider value={bar}>{children}</SheetBar.Provider>
             </div>
-            {/* One button, last in the order: in the thumb's corner on a phone, the usual cross on a desktop. */}
-            <div className="border-t border-edge px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+14px)] lg:absolute lg:top-6 lg:right-6 lg:border-0 lg:p-0">
+            {/* The sheet's action, then Close last in the order: by the thumb on a phone, the usual cross on a desktop. */}
+            <div className="flex flex-row-reverse gap-2.5 border-t border-edge px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+14px)] lg:px-9 lg:pb-[30px] lg:has-[[data-action]:empty]:border-0 lg:has-[[data-action]:empty]:p-0">
+              <div ref={setBar} data-action className="flex min-w-0 flex-1 items-center gap-2.5 *:[&.block-action]:min-h-16 *:[&.block-action]:flex-1" />
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="grid h-16 w-[58px] place-items-center border border-edge lg:h-11 lg:w-11 lg:border-0 lg:text-muted lg:hover:text-text"
+                className="grid h-16 w-[58px] shrink-0 place-items-center border border-edge lg:absolute lg:top-6 lg:right-6 lg:h-11 lg:w-11 lg:border-0 lg:text-muted lg:hover:text-text"
               >
                 <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" className="lg:hidden">
                   <path d="M8 1v7H1M14 1v7h7M8 21v-7H1M14 21v-7h7" />

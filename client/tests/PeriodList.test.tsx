@@ -85,7 +85,7 @@ describe("PeriodList", () => {
 
   it("folds a run of empty weeks into one line that is not a button", () => {
     renderList([{ kind: "empty", start: "2026-09-14", end: "2026-09-27" }]);
-    expect(screen.getByText("14–27 Sep · no weigh-ins")).toBeInTheDocument();
+    expect(screen.getByText("14–27 Sep").parentElement).toHaveTextContent(/^14–27 Sep\s*no weigh-ins$/);
     expect(screen.queryByRole("button")).toBeNull();
   });
 

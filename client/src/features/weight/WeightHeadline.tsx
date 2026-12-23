@@ -1,6 +1,4 @@
-import { motion } from "motion/react";
 import type { CompositionLine, Goal } from "@dashboard/shared";
-import { TRANSITIONS, useMotionSafe, springOrNone } from "@/lib/motion";
 import type { WeightSummary } from "./deriveWeight";
 import { goalLine, latestText, rateLine } from "./weightText";
 
@@ -17,65 +15,69 @@ interface Props {
 
 const TONE_CLASS = { good: "text-good", caution: "text-caution", neutral: "text-text" } as const;
 
-/** Where the weight is and where it is heading, in words: 7-day average, Insights' rate and projection. */
-export function WeightHeadline({ summary, today, goal, goalsFailed, composition }: Props) {
-  const safe = useMotionSafe();
-  const rate = rateLine(summary.fit, goal);
-  const latest =
-    summary.latest !== null && summary.latestDate !== null ? ` · ${latestText(summary.latest, summary.latestDate, today)}` : "";
-
+/** The 7-day average, as big as the page allows. */
+export function WeightAverage({ average }: { average: number | null }) {
   return (
     <div>
-      <div className="lbl">7-day average</div>
-      <motion.div
-        // Keyed on the value so it re-mounts and re-animates when it changes.
-        key={summary.average7 ?? "none"}
-        initial={{ opacity: 0, y: safe ? 6 : 0 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={springOrNone(TRANSITIONS.snappy, safe)}
-        className="figure mt-1 text-5xl"
-      >
-        {summary.average7 === null ? (
+      <p className="text-[17px]">7-day average</p>
+      {/* Keyed on the value, so a new one arrives again. */}
+      <p key={average ?? "none"} className="figure arrive mt-3 -ml-[0.07em] text-[min(164px,42vw)] font-[250] tracking-[-0.05em] whitespace-nowrap lg:text-[min(230px,29vh)]">
+        {average === null ? (
           <span className="text-dim">—</span>
         ) : (
           <>
-            {summary.average7.toFixed(1)}
-            <span className="ml-1 text-base font-normal tracking-normal text-muted">kg</span>
+            <span>{average.toFixed(1)}</span>
+            <span className="text-[34px] font-[350] tracking-normal text-muted"> kg</span>
           </>
         )}
-      </motion.div>
+      </p>
+    </div>
+  );
+}
 
-      <p className="tnum mt-3 text-sm">
+/** Where the weight is heading, in words: Insights' rate, the last weigh-in, the goal's projection, what it is made of. */
+export function WeightFacts({ summary, today, goal, goalsFailed, composition }: Props) {
+  const rate = rateLine(summary.fit, goal);
+  const stale = summary.average7 === null;
+  const aim = goal && goalLine(goal, summary.points, today, stale);
+  return (
+    <div className="lg:text-[17px]">
+      <p className="tnum text-[19px] leading-tight font-bold font-stretch-[110%] lg:text-[21px]">
         {summary.latest === null ? (
           <span className="text-muted">No weigh-ins yet</span>
-        ) : summary.average7 === null ? (
+        ) : stale ? (
           <span className="text-muted">No weigh-in in 7 days</span>
         ) : rate.kind === "rate" ? (
           <span data-tone={rate.tone} className={rate.tone === "good" ? "text-good" : "text-text"}>
-            <span aria-hidden className="mr-1">{rate.arrow}</span>
             {rate.text}
           </span>
         ) : rate.kind === "flat" ? (
           <span>Flat</span>
         ) : (
-          <span className="text-muted">Not enough weigh-ins for a rate ({rate.have} of {rate.need})</span>
+          <span className="text-[15px] font-medium text-muted lg:text-[17px]">
+            Not enough weigh-ins for a rate ({rate.have} of {rate.need})
+          </span>
         )}
-        {latest && <span className="text-muted">{latest}</span>}
       </p>
-
-      {goalsFailed ? (
-        <p className="mt-1 text-xs text-muted">Couldn't load your goal</p>
-      ) : (
-        goal && <p className="tnum mt-1 text-xs text-muted">{goalLine(goal, summary.points, today, summary.average7 === null)}</p>
+      {summary.latest !== null && summary.latestDate !== null && (
+        <p className="tnum mt-1.5">{latestText(summary.latest, summary.latestDate, today)}</p>
       )}
-
+      {goalsFailed ? (
+        <p className="mt-0.5 text-muted">Couldn&apos;t load your goal</p>
+      ) : (
+        aim && (
+          <p className="tnum mt-0.5">
+            {aim.target} {aim.status && <span className="text-muted">{aim.status}</span>}
+          </p>
+        )
+      )}
       {/* Not beside "No weigh-in in 7 days": the rate holds back, so this does too. */}
-      {composition && summary.average7 !== null && (
-        <p className="mt-1 text-xs text-muted">
-          <span data-tone={composition.tone} className={TONE_CLASS[composition.tone]}>
+      {composition && !stale && (
+        <p className="mt-3">
+          <span data-tone={composition.tone} className={`font-[650] ${TONE_CLASS[composition.tone]}`}>
             {composition.verdict}
-          </span>{" "}
-          · {composition.detail}
+          </span>
+          <span className="block text-sm text-muted">{composition.detail}</span>
         </p>
       )}
     </div>

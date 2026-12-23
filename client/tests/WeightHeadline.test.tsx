@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { shiftISO, type BodyWeightEntry, type CompositionLine, type Goal } from "@dashboard/shared";
-import { WeightHeadline } from "../src/features/weight/WeightHeadline";
+import { WeightAverage, WeightFacts } from "../src/features/weight/WeightHeadline";
 import { deriveWeightSummary } from "../src/features/weight/deriveWeight";
 
 const TODAY = "2026-10-14"; // a Wednesday
@@ -13,19 +13,26 @@ const goal = (target_kg: number, start_kg: number | null = 84): Goal => ({
   id: "g", user_id: "u1", kind: "weight", exercise_name: null, target_kg, start_kg, created_at: "",
 });
 
+/** The goal, and what the trend says about it, as one line of words. */
+const goalText = () => screen.getByText(/^Goal /).textContent!.trim();
+
 function show(entries: BodyWeightEntry[], opts: { goal?: Goal | null; goalsFailed?: boolean; composition?: CompositionLine | null } = {}) {
+  const summary = deriveWeightSummary(entries, TODAY);
   return render(
-    <WeightHeadline
-      summary={deriveWeightSummary(entries, TODAY)}
-      today={TODAY}
-      goal={opts.goal ?? null}
-      goalsFailed={opts.goalsFailed ?? false}
-      composition={opts.composition ?? null}
-    />,
+    <>
+      <WeightAverage average={summary.average7} />
+      <WeightFacts
+        summary={summary}
+        today={TODAY}
+        goal={opts.goal ?? null}
+        goalsFailed={opts.goalsFailed ?? false}
+        composition={opts.composition ?? null}
+      />
+    </>,
   );
 }
 
-describe("WeightHeadline", () => {
+describe("Weight's average and facts", () => {
   it("shows the 7-day average as the figure", () => {
     // The last 7 days run from 80.43 down to 80: their mean is 80.21.
     show(daily(14, 80, -0.5));
@@ -42,7 +49,7 @@ describe("WeightHeadline", () => {
 
   it("turns the rate white once the goal is reached, beside the goal line saying so", () => {
     const { container } = show(daily(14, 77.9, -0.5), { goal: goal(78) });
-    expect(screen.getByText("Goal 78 kg · reached")).toBeInTheDocument();
+    expect(goalText()).toBe("Goal 78 kg reached");
     expect(screen.getByText("−0.5 kg a week")).toBeInTheDocument();
     expect(container.querySelector(".text-good")).toBeNull();
   });
@@ -64,14 +71,14 @@ describe("WeightHeadline", () => {
 
   it("names the latest weigh-in", () => {
     show(daily(14, 80, -0.5));
-    expect(screen.getByText(/latest 80\.0 today/)).toBeInTheDocument();
+    expect(screen.getByText("80.0 kg today")).toBeInTheDocument();
   });
 
   it("shows — and says so when nothing was weighed in the last 7 days", () => {
     show([e("2026-10-04", 82)]);
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(screen.getByText("No weigh-in in 7 days")).toBeInTheDocument();
-    expect(screen.getByText(/latest 82\.0 on 4 Oct/)).toBeInTheDocument();
+    expect(screen.getByText("82.0 kg on 4 Oct")).toBeInTheDocument();
   });
 
   it("says when there are no weigh-ins at all", () => {
@@ -81,7 +88,7 @@ describe("WeightHeadline", () => {
 
   it("writes the goal line from Insights' projection", () => {
     show(daily(14, 80, -0.5), { goal: goal(79) });
-    expect(screen.getByText("Goal 79 kg · around 26 Oct")).toBeInTheDocument();
+    expect(goalText()).toBe("Goal 79 kg around 26 Oct");
   });
 
   // Every status after the target comes from the trend, which "No weigh-in in 7 days" treats as stale.
@@ -89,7 +96,7 @@ describe("WeightHeadline", () => {
     const stale = Array.from({ length: 20 }, (_, i) => e(shiftISO(TODAY, -8 - i), 80 + (0.5 * i) / 7));
     show(stale, { goal: goal(78) });
     expect(screen.getByText("No weigh-in in 7 days")).toBeInTheDocument();
-    expect(screen.getByText("Goal 78 kg")).toBeInTheDocument();
+    expect(goalText()).toBe("Goal 78 kg");
   });
 
   it("says the goal could not be loaded", () => {
@@ -104,7 +111,7 @@ describe("WeightHeadline", () => {
 });
 
 // What the weight is made of, one line under the goal.
-describe("WeightHeadline, the composition line", () => {
+describe("Weight's facts, the composition line", () => {
   const line = (tone: CompositionLine["tone"]): CompositionLine => ({
     verdict: "Losing fat, keeping strength",
     detail: "6 lifts climbing, 1 slipping",
@@ -116,7 +123,7 @@ describe("WeightHeadline, the composition line", () => {
     const verdict = screen.getByText("Losing fat, keeping strength");
     expect(verdict).toHaveAttribute("data-tone", "good");
     expect(verdict).toHaveClass("text-good");
-    expect(verdict.closest("p")).toHaveTextContent("Losing fat, keeping strength · 6 lifts climbing, 1 slipping");
+    expect(verdict.closest("p")).toHaveTextContent(/^Losing fat, keeping strength\s*6 lifts climbing, 1 slipping$/);
     const goalLine = screen.getByText(/^Goal 78 kg/);
     expect(goalLine.compareDocumentPosition(verdict) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

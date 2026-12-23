@@ -55,7 +55,11 @@ describe("WeighInSheet, opened by Log", () => {
 
   it("saves on Enter", async () => {
     const { save } = renderSheet(LOG);
-    await userEvent.type(kg(), "82.4{Enter}");
+    await userEvent.type(kg(), "82.4");
+    // Enter presses the form's submit button, wherever it stands: here in the sheet's bottom bar, by its `form`.
+    const form = (kg() as HTMLInputElement).form!;
+    expect((screen.getByRole("button", { name: "Log" }) as HTMLButtonElement).form).toBe(form);
+    fireEvent.submit(form);
     expect(save).toHaveBeenCalledWith({ date: TODAY, weight_kg: 82.4, notes: null });
   });
 

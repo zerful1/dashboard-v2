@@ -1,38 +1,40 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { compositionLine, periodRows } from "@dashboard/shared";
+import { compositionLine, periodRows, type BodyWeightEntry } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { useWeights } from "@/hooks/useWeights";
 import { goalsQueryOptions } from "@/hooks/useGoals";
 import { useLiftProgress } from "@/hooks/useLiftStats";
+import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useToday } from "@/hooks/useToday";
-import { Spinner } from "@/components/ui/Spinner";
-import { Card } from "@/components/ui/Card";
+import { useViewport } from "@/hooks/useViewport";
+import { useWide } from "@/hooks/useWide";
+import { Band } from "@/components/ui/Band";
 import { Button } from "@/components/ui/Button";
+import { Problem } from "@/components/ui/Problem";
+import { Spinner } from "@/components/ui/Spinner";
 import { deriveWeightSummary, RANGES, rangeStart, type RangeId } from "./deriveWeight";
-import { WeightHeadline } from "./WeightHeadline";
+import { WeightAverage, WeightFacts } from "./WeightHeadline";
 import { WeightChart } from "./WeightChart";
-import { PeriodList } from "./PeriodList";
+import { PeriodDays, periodLabel, PeriodList } from "./PeriodList";
+import { QuickWeighIn } from "./QuickWeighIn";
 import { WeighInSheet, type WeighInTarget } from "./WeighInSheet";
 
-/** 1M to All: a set, so the chosen one is tinted and the rest subtle (as Cut / Maintain / Bulk). */
+/** 1M to All: a set of words, the chosen one wide and white. */
 function RangePicker({ value, onChange }: { value: RangeId; onChange: (id: RangeId) => void }) {
   return (
-    <div role="group" aria-label="Range" className="flex gap-1">
+    <div role="group" aria-label="Range" className="-mx-2 flex justify-between lg:justify-end lg:gap-2">
       {RANGES.map((r) => (
-        <Button
-          key={r.id}
-          variant={r.id === value ? "selected" : "subtle"}
-          aria-pressed={r.id === value}
-          className="flex-1 px-0 py-1.5 text-xs"
-          onClick={() => onChange(r.id)}
-        >
+        <Button key={r.id} variant={r.id === value ? "selected" : "subtle"} aria-pressed={r.id === value} className="min-w-[52px] px-0" onClick={() => onChange(r.id)}>
           {r.id}
         </Button>
       ))}
     </div>
   );
 }
+
+/** How far the page's column stands in from the window's edge: --m in styles.css, and half of what is past 1680 px. */
+const edgeOf = (w: number) => Math.min(88, Math.max(40, w * 0.044)) + Math.max(0, (w - 1680) / 2);
 
 export function WeightPage() {
   // One clock for the page: its today goes to every child (CLAUDE.md).
@@ -42,6 +44,9 @@ export function WeightPage() {
   const goals = useQuery(goalsQueryOptions(user?.id));
   // Gym's lift statuses, for the composition line: an extra the page never waits for.
   const liftQuery = useLiftProgress(today);
+  const retry = useRetryFailed();
+  const wide = useWide();
+  const view = useViewport();
   const [range, setRange] = useState<RangeId>("3M");
   const [open, setOpen] = useState<string | null>(null);
   const [target, setTarget] = useState<WeighInTarget | null>(null);
@@ -57,19 +62,23 @@ export function WeightPage() {
   useEffect(() => {
     if (ready) setDrawn(true);
   }, [ready]);
-  if (!ready) {
-    return <Spinner label="Loading your weight history" />;
-  }
 
+  const title = <h1 className="sr-only">Weight</h1>;
+  if (!ready) {
+    return (
+      <>
+        {title}
+        <Spinner label="Loading your weight history" />
+      </>
+    );
+  }
   // Distinguished from empty, and only when nothing is shown: a failed refresh keeps the last good history.
   if (isError && !hasData) {
     return (
-      <Card>
-        <div className="lbl text-negative">Could not load</div>
-        <p className="mt-2 text-sm text-muted">
-          Your weight history could not be fetched. Check your connection and retry.
-        </p>
-      </Card>
+      <>
+        {title}
+        <Problem onRetry={retry}>Couldn&apos;t load your weight history.</Problem>
+      </>
     );
   }
 
@@ -79,45 +88,85 @@ export function WeightPage() {
   const composition = liftQuery.lifts
     ? compositionLine(summary.fit, liftQuery.lifts.map((l) => l.status), goal)
     : null;
+  const facts = <WeightFacts summary={summary} today={today} goal={goal} goalsFailed={goalsFailed} composition={composition} />;
+  const edit = (entry: BodyWeightEntry) => setTarget({ mode: "edit", entry });
+
+  // A desktop always has a row's days open beside the list: the newest with any, until one is chosen.
+  const periods = rows.filter((r) => r.kind === "period");
+  const chosen = periods.find((r) => r.start === open) ?? periods.find((r) => r.weighIns > 0) ?? null;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Weight</h1>
-        {/* The one white action on this screen. */}
-        <Button onClick={() => setTarget({ mode: "log" })}>Log</Button>
-      </div>
-
-      <WeightHeadline summary={summary} today={today} goal={goal} goalsFailed={goalsFailed} composition={composition} />
+    <div>
+      {title}
+      {wide ? (
+        <>
+          <Band>
+            <Button variant="ghost" className="font-medium text-muted decoration-dim hover:text-text" onClick={() => setTarget({ mode: "log" })}>
+              Another day or a note
+            </Button>
+          </Band>
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_270px] items-end gap-x-[clamp(40px,6vw,110px)] xl:grid-cols-[auto_minmax(0,1fr)_340px]">
+            <WeightAverage average={summary.average7} />
+            {facts}
+            <QuickWeighIn today={today} latest={summary.latest} existing={entries.find((e) => e.date === today) ?? null} save={saveWeight} />
+          </div>
+        </>
+      ) : (
+        <>
+          <WeightAverage average={summary.average7} />
+          <div className="mt-8 flex items-start justify-between gap-4">
+            {facts}
+            {/* The one white action on this screen. */}
+            <Button className="shrink-0" onClick={() => setTarget({ mode: "log" })}>
+              Log
+            </Button>
+          </div>
+        </>
+      )}
 
       {summary.points.length > 0 && (
         <>
-          <RangePicker
-            value={range}
-            onChange={(id) => {
-              setRange(id);
-              setOpen(null);
-            }}
-          />
-          <WeightChart
-            points={summary.points}
-            line={summary.line}
-            start={start}
-            today={today}
-            goalKg={goal?.target_kg ?? null}
-            span={spec.span}
-            weekly={spec.id === "1M"}
-          />
-          <PeriodList
-            rows={rows}
-            kind={spec.period}
-            entries={entries}
-            goalKg={goal?.target_kg ?? null}
-            today={today}
-            open={open}
-            onToggle={(s) => setOpen((o) => (o === s ? null : s))}
-            onSelect={(e) => setTarget({ mode: "edit", entry: e })}
-          />
+          <div className="mt-5">
+            <RangePicker
+              value={range}
+              onChange={(id) => {
+                setRange(id);
+                setOpen(null);
+              }}
+            />
+          </div>
+          <div className="-mx-5 mt-3 h-[290px] lg:mx-[calc(-1*max(var(--m),50vw-840px+var(--m)))] lg:h-[clamp(290px,40vh,420px)]">
+            <WeightChart
+              points={summary.points}
+              line={summary.line}
+              start={start}
+              today={today}
+              goalKg={goal?.target_kg ?? null}
+              span={spec.span}
+              weekly={spec.id === "1M"}
+              margin={wide ? edgeOf(view.w) : 0}
+            />
+          </div>
+          <div className="mt-8 grid items-start gap-x-[clamp(48px,6vw,110px)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+            <PeriodList
+              rows={rows}
+              kind={spec.period}
+              entries={entries}
+              goalKg={goal?.target_kg ?? null}
+              today={today}
+              open={wide ? (chosen?.start ?? null) : open}
+              onToggle={(s) => setOpen((o) => (o === s && !wide ? null : s))}
+              onSelect={edit}
+              beside={wide}
+            />
+            {wide && chosen && (
+              <section aria-label={periodLabel(chosen, spec.period, today)} className="sticky top-7 max-h-[calc(100dvh-180px)] overflow-y-auto">
+                <h2 className="place mb-2.5 text-[19px]">{periodLabel(chosen, spec.period, today)}</h2>
+                {chosen.weighIns === 0 && <p className="text-muted">No weigh-ins yet</p>}
+                <PeriodDays row={chosen} entries={entries} today={today} onSelect={edit} big />
+              </section>
+            )}
+          </div>
         </>
       )}
 

@@ -97,10 +97,10 @@ describe("Weight page", () => {
   it("opens on the 7-day average, the rate and the goal", async () => {
     mockApi();
     renderPage();
-    expect(await screen.findByText("7-day average", { selector: ".lbl" })).toBeInTheDocument();
+    expect(await screen.findByText("7-day average")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Weight" })).toBeInTheDocument();
     expect(screen.getByText(/kg a week/)).toBeInTheDocument();
-    expect(screen.getByText(/^Goal 78 kg ·/)).toBeInTheDocument();
+    expect(screen.getByText("Goal 78 kg")).toBeInTheDocument();
   });
 
   it("waits for the goals before drawing a conclusion", async () => {
@@ -109,9 +109,9 @@ describe("Weight page", () => {
     const qc = renderPage();
     await waitFor(() => expect(qc.getQueryData(["weight", "u1"])).toBeDefined());
     expect(screen.getByRole("status", { name: "Loading your weight history" })).toBeInTheDocument();
-    expect(screen.queryByText("7-day average", { selector: ".lbl" })).toBeNull();
+    expect(screen.queryByText("7-day average")).toBeNull();
     await act(async () => release([GOAL]));
-    expect(await screen.findByText("7-day average", { selector: ".lbl" })).toBeInTheDocument();
+    expect(await screen.findByText("7-day average")).toBeInTheDocument();
   });
 
   it("says when the goal could not be loaded", async () => {
@@ -125,7 +125,7 @@ describe("Weight page", () => {
     mockApi();
     renderPage({ seed: HISTORY, offline: true });
     expect(await screen.findByText("Couldn't load your goal")).toBeInTheDocument();
-    expect(screen.getByText("7-day average", { selector: ".lbl" })).toBeInTheDocument();
+    expect(screen.getByText("7-day average")).toBeInTheDocument();
   });
 
   // Once drawn without the goals, the signal returning refetches them; spinning would unmount an open sheet.
@@ -146,7 +146,7 @@ describe("Weight page", () => {
     expect(screen.getByLabelText("Weight (kg)")).toHaveValue("79.6");
 
     await act(async () => release([GOAL]));
-    expect(await screen.findByText(/^Goal 78 kg ·/)).toBeInTheDocument();
+    expect(await screen.findByText("Goal 78 kg")).toBeInTheDocument();
   });
 
   it("lists weeks for 3M and months for 6M", async () => {
@@ -236,7 +236,7 @@ describe("Weight page, the composition line", () => {
   it("draws the page while the lifts load, without the line", async () => {
     mockApi({ progress: new Promise<LiftProgress[]>(() => {}) });
     renderPage();
-    expect(await screen.findByText("7-day average", { selector: ".lbl" })).toBeInTheDocument();
+    expect(await screen.findByText("7-day average")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Log" })).toBeInTheDocument();
     expect(screen.queryByText(/lifts? (climbing|holding|slipping)/)).toBeNull();
   });
@@ -253,7 +253,7 @@ describe("Weight page, the composition line", () => {
     vi.mocked(toast.error).mockClear();
     mockApi({ progress: new ApiError(500, "boom") });
     const qc = renderPage();
-    expect(await screen.findByText("7-day average", { selector: ".lbl" })).toBeInTheDocument();
+    expect(await screen.findByText("7-day average")).toBeInTheDocument();
     await waitFor(() => expect(qc.getQueryState(["liftProgress", "u1", TODAY])?.status).toBe("error"));
     expect(screen.queryByText(/lifts? (climbing|holding|slipping)/)).toBeNull();
     expect(screen.queryByText(/Couldn't|Could not/)).toBeNull();
@@ -266,19 +266,23 @@ describe("Weight page, when loading fails", () => {
   it("keeps your history when a refresh fails", async () => {
     const { state } = mockApi();
     const qc = renderPage();
-    expect(await screen.findByText("7-day average", { selector: ".lbl" })).toBeInTheDocument();
+    expect(await screen.findByText("7-day average")).toBeInTheDocument();
 
     state.weights = new ApiError(500, "boom");
     await act(() => qc.refetchQueries({ queryKey: ["weight"] }));
     await waitFor(() => expect(qc.getQueryState(["weight", "u1"])?.status).toBe("error"));
 
-    expect(screen.queryByText("Could not load")).toBeNull();
-    expect(screen.getByText("7-day average", { selector: ".lbl" })).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't load your weight/)).toBeNull();
+    expect(screen.getByText("7-day average")).toBeInTheDocument();
   });
 
-  it("says so when there is nothing to show", async () => {
-    mockApi({ weights: new ApiError(500, "boom") });
+  it("says so when there is nothing to show, and tries again", async () => {
+    const { state } = mockApi({ weights: new ApiError(500, "boom") });
     renderPage();
-    expect(await screen.findByText("Could not load")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your weight history.")).toBeInTheDocument();
+    // Retry asks again, and what comes back is drawn.
+    state.weights = HISTORY;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("7-day average")).toBeInTheDocument();
   });
 });

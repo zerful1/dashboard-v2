@@ -1,18 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
-import { cloneElement, type ReactElement } from "react";
+import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import type { AveragePoint } from "@dashboard/shared";
 import { WeightSparkline } from "../src/features/weight/WeightChart";
-
-// jsdom has no layout, so a ResponsiveContainer measures 0 x 0 and draws nothing.
-vi.mock("recharts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("recharts")>();
-  return {
-    ...actual,
-    ResponsiveContainer: ({ children }: { children: ReactElement<{ width?: number; height?: number }> }) =>
-      cloneElement(children, { width: 300, height: 32 }),
-  };
-});
 
 const av = (date: string, kg: number, gapBefore = false): AveragePoint => ({ date, kg, gapBefore });
 
@@ -21,15 +10,16 @@ describe("WeightSparkline", () => {
     const { container } = render(
       <WeightSparkline line={[av("2026-09-01", 80), av("2026-09-02", 80.4), av("2026-09-20", 81, true)]} />,
     );
-    expect(container.querySelector(".recharts-line-curve")).not.toBeNull();
-    expect(container.querySelectorAll("circle")).toHaveLength(1);
+    // The line is the first two days: it stops at the gap rather than crossing it.
+    expect(container.querySelector("[data-line]")!.getAttribute("d")!.match(/[ML]/g)).toEqual(["M", "L"]);
+    expect(container.querySelectorAll("[data-lone]")).toHaveLength(1);
   });
 
   it("draws an unbroken line with no dots", () => {
     const { container } = render(
       <WeightSparkline line={[av("2026-09-01", 80), av("2026-09-02", 80.4), av("2026-09-03", 80.1)]} />,
     );
-    expect(container.querySelector(".recharts-line-curve")).not.toBeNull();
-    expect(container.querySelectorAll("circle")).toHaveLength(0);
+    expect(container.querySelector("[data-line]")).not.toBeNull();
+    expect(container.querySelectorAll("[data-lone]")).toHaveLength(0);
   });
 });

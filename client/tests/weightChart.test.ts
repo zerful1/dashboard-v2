@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
-import { sparklineRows, weightRows, weightTicks, weightTooltipLabel } from "../src/features/weight/WeightChart";
+import { spaced, sparklineRows, weightRows, weightTicks } from "../src/features/weight/WeightChart";
 import { axisDomain } from "../src/lib/axisDomain";
 
 describe("sparklineRows", () => {
@@ -54,32 +53,14 @@ describe("weightRows", () => {
 
   it("breaks the line between two plotted weigh-ins more than 7 days apart", () => {
     const rows = weightRows([pt("2026-10-01", 82), pt("2026-10-10", 81)], [av("2026-10-01", 82), av("2026-10-10", 81, true)], "2026-09-30");
-    expect(rows.map((r) => r.avg)).toEqual([82, null, 81]);
+    expect(rows.map((r) => [r.avg, !!r.gap])).toEqual([[82, false], [81, true]]);
   });
 });
 
-describe("the tooltip's heading", () => {
-  const row = { x: 0, date: "2026-10-07", kg: 82, avg: 82 };
-  const html = (r: Parameters<typeof weightTooltipLabel>[0]) => renderToStaticMarkup(weightTooltipLabel(r, "2026-10-14"));
-
-  it("carries a weigh-in's note from the points", () => {
-    const [noted, plain] = weightRows(
-      [{ ...pt("2026-10-07", 82), note: "after a run" }, pt("2026-10-08", 82)],
-      [av("2026-10-07", 82), av("2026-10-08", 82)],
-      "2026-10-01",
-    );
-    // The date follows the device's own order: CI is en-US.
-    expect(html(noted)).toMatch(/(7 Oct|Oct 7).*after a run/);
-    expect(html(plain)).toMatch(/(8 Oct|Oct 8)$/);
-  });
-
-  // Recharts' tooltip is nowrap, so a long note would run past the screen's edge.
-  it("wraps the note in a narrow column", () => {
-    expect(html({ ...row, note: "x".repeat(500) })).toMatch(/max-w-40[^"]*whitespace-normal[^"]*wrap-anywhere/);
-  });
-
-  it("is empty with nothing under the finger", () => {
-    expect(html(undefined)).toBe("");
+describe("spaced", () => {
+  it("drops the labels that would run into the next, keeping the newest", () => {
+    expect(spaced([{ at: 0 }, { at: 30 }, { at: 100 }, { at: 140 }, { at: 200 }], 50).map((l) => l.at)).toEqual([30, 140, 200]);
+    expect(spaced([{ at: 0 }, { at: 80 }], 50)).toHaveLength(2);
   });
 });
 

@@ -12,7 +12,7 @@ const FAST = 0.45;
 /** Things that use a sideways finger themselves. */
 function takesSwipe(target: EventTarget | null, within: HTMLElement): boolean {
   let el = target instanceof Element ? target : null;
-  if (el?.closest("input, select, textarea, [data-noswipe], .recharts-wrapper")) return true;
+  if (el?.closest("input, select, textarea, [data-noswipe]")) return true;
   for (; el && el !== within; el = el.parentElement) {
     if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
   }
