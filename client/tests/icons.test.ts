@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { clientPath } from "./clientRoot";
+import { tabIcon } from "../scripts/logo.mjs";
 
 /** Width and height from a PNG's IHDR chunk. */
 function pngSize(path: string): [number, number] {
@@ -34,9 +35,10 @@ describe("icons and metadata", () => {
     ]);
   });
 
-  it("draws the trend-line mark in the favicon", () => {
-    const svg = readFileSync(clientPath("public/favicon.svg"), "utf8");
-    expect(svg).toContain('points="7,22 12.5,16.5 17,19 24.5,10.5"');
-    expect(svg).not.toMatch(/#E07A5F|#1C1917/i);
+  // Every icon is an output of scripts/logo.mjs: a changed drawing needs generate-icons.mjs run again.
+  it("ships the tab icon that the logo script draws", () => {
+    const svg = readFileSync(clientPath("public/favicon.svg"), "utf8").replace(/\r\n/g, "\n");
+    expect(svg).toContain("<svg");
+    expect(svg).toBe(tabIcon());
   });
 });

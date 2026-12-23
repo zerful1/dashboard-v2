@@ -2,10 +2,11 @@ import { fileURLToPath } from "node:url";
 import { heightAt, LAND_WEEKS, landFrom } from "../src/land/field";
 import { cell, sample } from "../src/land/contour";
 import { RISE, setName, sizeToFit } from "../src/land/letters";
+import { ringedWorld } from "./logo.mjs";
 
 /**
  * Writes the page behind public/og.png, the picture a shared link shows (index.html's og:image): the name cut out of
- * the same stand-in land as the sign-in page. Rendered at exactly 1200 × 630, from the repository root:
+ * the same stand-in land as the sign-in page, with the logo's ringed world above it. Rendered at exactly 1200 × 630, from the repository root:
  *
  *   npx tsx client/scripts/og-image.mts > og.html
  *   npx playwright screenshot --browser webkit --viewport-size "1200, 630" og.html client/public/og.png
@@ -64,6 +65,9 @@ const name = letters.map((l, i) => {
   return `<clipPath id="l${i}">${text(l, "")}</clipPath><g clip-path="url(#l${i})">${stroked(contours(l.x, top, l.w, size, 3, null, () => "#ffffff"), 2.4)}</g>`;
 });
 
+/** The logo's ringed world in the empty corner, on ground cleared of contours. */
+const world = `<g transform="translate(1040 116) scale(0.42)"><ellipse rx="372" ry="244" transform="rotate(-27)" fill="#000"/>${ringedWorld(0, 0, 172)}</g>`;
+
 console.log(`<!doctype html><meta charset="utf-8"><style>
 @font-face { font-family: Mona; src: url("file://${fileURLToPath(FONT).replace(/\\/g, "/").replace(/^(?!\/)/, "/")}"); font-weight: 200 900; font-stretch: 75% 125%; }
 html, body { margin: 0; background: #000; overflow: hidden; }
@@ -74,5 +78,6 @@ ${stroked(back, 1.3)}
 <g class="name" fill="#000" stroke="#000" stroke-width="84" stroke-linejoin="round">${letters.map((l) => text(l, "")).join("")}</g>
 <g class="name" fill="#000" stroke="#8a8a8a" stroke-width="4" paint-order="stroke">${letters.map((l) => text(l, "")).join("")}</g>
 <g class="name">${name.join("")}</g>
+${world}
 <text x="${M}" y="560" style="font-size:44px;font-weight:500" fill="#fff" stroke="#000" stroke-width="26" stroke-linejoin="round" paint-order="stroke">Track your training, food and habits</text>
 </svg>`);

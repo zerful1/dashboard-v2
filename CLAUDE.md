@@ -462,6 +462,11 @@ silently loses its picture. `public/og.png` is rendered from
 `scripts/og-image.mts` (the commands are in its comment) at 1200 × 630
 (`linkPreview.test`). Redraw it there, not by hand.
 
+**The logo is code**: `client/scripts/logo.mjs`. `generate-icons.mjs` writes
+every icon from it, the tab icon included, so change the drawing and run it
+again. A phone keeps the icon it was installed with, so a new one shows only
+after the app is removed from the home screen and added again.
+
 **The barcode decoder is served by this app.** Without a native
 `BarcodeDetector` (every iPhone), `barcodeDetector.ts` loads the
 `barcode-detector` ponyfill, whose `locateFile` points at
