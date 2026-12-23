@@ -231,6 +231,39 @@ describe("useDiary, writes that overlap", () => {
     }
   });
 
+  // Coming back to the app refetches, and the server still has a row whose delete hasn't landed.
+  it("shows a row once when its delete fails after a refetch brought it back", async () => {
+    const { held, reads, client, result } = await setup();
+    await ready(result);
+    act(() => result.current.removeEntry.mutate("e1"));
+    await waitFor(() => expect(held.has("DELETE")).toBe(true));
+    await act(async () => void (await client.refetchQueries({ queryKey: diaryKey("u1", DAY) })));
+    await waitFor(() => expect(names(result)).toEqual(["Oats"]));
+    // Held open by another write, so no refetch tidies up after the rollback.
+    act(() => result.current.addEntry.mutate(input));
+    await waitFor(() => expect(held.has("Banana")).toBe(true));
+    await act(async () => held.get("DELETE")!.fail());
+    await waitFor(() => expect(result.current.removeEntry.isError).toBe(true));
+    expect(names(result)).toEqual(["Oats", "Banana"]);
+    expect(reads()).toBe(2);
+  });
+
+  // The day's first read can be older than the add, and invalidating doesn't replace a read with no data yet.
+  it("shows an add made while the day was still loading", async () => {
+    const answers: ((rows: FoodLogEntry[]) => void)[] = [];
+    const { held, result } = await setup(() => new Promise((resolve) => answers.push(resolve)));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    act(() => result.current.addEntry.mutate(input));
+    await waitFor(() => expect(held.size).toBe(1));
+    await act(async () => held.get("Banana")!.ok());
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await act(async () => {
+      answers[0]!([]);
+      answers[1]!([{ ...saved, name: "Banana" }]);
+    });
+    await waitFor(() => expect(names(result)).toEqual(["Banana"]));
+  });
+
   // One row on a day not yet read would pass for the whole day.
   it("leaves a day that hasn't loaded alone, whether the add saves or fails", async () => {
     const { held, client, result } = await setup(() => new Promise(() => {}));

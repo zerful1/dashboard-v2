@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CopyDaySheet } from "../src/features/nutrition/CopyDaySheet";
@@ -66,6 +66,26 @@ describe("CopyDaySheet", () => {
     await userEvent.click(choices.getByRole("button", { name: "Whole day" }));
     await userEvent.click(screen.getByRole("button", { name: /^Copy 3 foods/ }));
     expect(copy.mutate.mock.calls[0]![0]).not.toHaveProperty("ids");
+  });
+
+  // A meal picked for one day, or one opening, would otherwise quietly narrow the next copy.
+  it("goes back to the whole day on another day, and when reopened", async () => {
+    mockDiary({ "2026-09-22": meals, "2026-09-21": meals });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = (open: boolean) => (
+      <QueryClientProvider client={client}>
+        <CopyDaySheet open={open} onClose={() => {}} to="2026-09-23" copy={{ mutate: vi.fn(), isPending: false } as never} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(ui(true));
+    await userEvent.click(await screen.findByRole("button", { name: "Lunch" }));
+    fireEvent.change(screen.getByLabelText(/^Change date/), { target: { value: "2026-09-21" } });
+    expect(await screen.findByRole("button", { name: `Copy 3 foods from ${prettyDate("2026-09-21")}` })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Lunch" }));
+    rerender(ui(false));
+    rerender(ui(true));
+    expect(await screen.findByRole("button", { name: `Copy 3 foods from ${prettyDate("2026-09-22")}` })).toBeEnabled();
   });
 
   // The server has no such id, and would refuse the lot.

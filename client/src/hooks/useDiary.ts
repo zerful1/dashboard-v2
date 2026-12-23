@@ -45,7 +45,10 @@ export function useDiary(
   // The last write to settle refetches: a refetch before then would wipe the rows still being saved.
   const settled = () => {
     // The one settling still counts itself.
-    if (qc.isMutating({ mutationKey: DIARY_WRITE }) <= 1) invalidateNutritionReaders(qc);
+    if (qc.isMutating({ mutationKey: DIARY_WRITE }) > 1) return;
+    // A day's first read may predate the write, and invalidating alone doesn't replace a read with no data yet.
+    void qc.cancelQueries({ queryKey: ["diary", userId] });
+    invalidateNutritionReaders(qc);
   };
 
   const add = mutationOptions({
