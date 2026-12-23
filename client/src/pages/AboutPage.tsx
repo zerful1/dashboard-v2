@@ -30,7 +30,10 @@ export function AboutPage() {
   const [error, setError] = useState<string | null>(null);
 
   // A navigation keeps the scroll, so without this a small phone opens here past the title.
-  useEffect(() => window.scrollTo(0, 0), []);
+  // Braces matter: newer browsers return a promise from scrollTo, and React would call it as the clean-up.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   async function onDemo() {
     setError(null);
