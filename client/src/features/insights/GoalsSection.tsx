@@ -2,26 +2,50 @@ import { useState } from "react";
 import { useOpenParam } from "@/hooks/useOpenParam";
 import { goalProgress, type Goal, type Projection } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
 import { useGoals, useProjections } from "@/hooks/useGoals";
 import { projectionText } from "./projectionText";
 import { GoalsSheet } from "./GoalsSheet";
 
+/** Start to target: white as far as you have come, dashes ahead. */
+function Road({ percent }: { percent: number }) {
+  return (
+    <div aria-hidden className="relative mt-2 h-[30px]">
+      <span className="absolute inset-x-0 top-3.5 h-[1.5px] bg-[repeating-linear-gradient(90deg,var(--color-muted)_0_5px,transparent_5px_10px)]" />
+      <span className="absolute top-[7px] right-0 h-[15px] w-[15px] rounded-full border-[1.5px] border-muted bg-bg" />
+      <span data-part="progress" className="absolute top-[13px] left-0 h-[3px] bg-accent" style={{ width: `${percent}%` }} />
+      <span className="absolute top-[7px] h-[15px] w-[15px] rounded-full bg-accent" style={{ left: `calc((100% - 15px) * ${percent / 100})` }} />
+    </div>
+  );
+}
+
 function GoalRow({ goal, projection, today }: { goal: Goal; projection?: Projection; today: string }) {
-  const title = goal.kind === "weight" ? `Weight → ${goal.target_kg} kg` : `${goal.exercise_name} → ${goal.target_kg} kg`;
+  const name = goal.kind === "weight" ? "Weight" : goal.exercise_name;
+  const said = projection ? projectionText(projection, goal.kind, today) : null;
   const progress = projection ? goalProgress(goal, projection) : null;
   // Rounded down, so nearly there never reads as there.
   const percent = progress === null ? null : Math.floor(progress * 100);
   return (
-    <div className="py-2.5">
-      <div className="text-sm font-semibold">{title}</div>
-      <div className="tnum text-xs text-muted">{projection ? projectionText(projection, goal.kind, today) : "…"}</div>
+    <div className="py-4">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0 leading-snug [overflow-wrap:anywhere]">
+          <p className="font-bold">{name}</p>
+          {/* A rate only comes with a date, so it is on the way: green. */}
+          {said?.rate && <p className="tnum text-good">{said.rate}</p>}
+          {!said?.rate && <p className="tnum text-muted">{said ? said.text : "…"}</p>}
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="figure text-[42px]">
+            <span className="sr-only">target </span>
+            {goal.target_kg} kg
+          </p>
+          {said?.rate && <p className="tnum mt-2 text-muted">{said.text}</p>}
+        </div>
+      </div>
       {percent !== null && (
         <>
-          <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-full bg-raised">
-            <div data-part="progress" className="h-full bg-accent" style={{ width: `${percent}%` }} />
-          </div>
+          <Road percent={percent} />
           <p className="sr-only">{`${percent}% of the way from ${goal.start_kg} kg to ${goal.target_kg} kg`}</p>
         </>
       )}
@@ -40,39 +64,28 @@ export function GoalsSection({ today, historyNames }: { today: string; historyNa
   const lifts = g.goals.filter((x) => x.kind === "lift");
 
   return (
-    <Card>
-      <div className="flex items-center justify-between">
-        <h2 className="lbl">Goals</h2>
+    <section>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="place text-[19px]">Goals</h2>
         {g.hasData && (
-          // min-h-6: a tap area of 24 px, where the padding is zeroed to sit in the heading's line.
-          <Button variant="subtle" className="min-h-6 px-0 py-0 text-sm" onClick={() => setOpen(true)}>
+          <Button variant="subtle" className="justify-end px-0 underline decoration-dim underline-offset-[6px]" onClick={() => setOpen(true)}>
             {g.goals.length ? "Change" : "Set goals"}
           </Button>
         )}
       </div>
       {!g.hasData ? (
-        g.isError ? (
-          <div className="mt-3">
-            <p className="text-sm text-negative">Could not load goals</p>
-            <Button variant="ghost" className="mt-2" onClick={() => void g.refetch()}>
-              Retry
-            </Button>
-          </div>
-        ) : (
-          <Spinner label="Loading goals" />
-        )
+        <div className="mt-2">
+          {g.isError ? <Problem onRetry={() => void g.refetch()}>Could not load goals</Problem> : <Spinner label="Loading goals" />}
+        </div>
       ) : (
-        <div className="mt-1">
+        <div>
           {projections.isError && !projections.data && (
             // The projections query opts out of the toast, so its failure is said here.
-            <div className="flex items-center justify-between gap-2 py-2">
-              <p className="text-sm text-negative">Couldn't load projections</p>
-              <Button variant="ghost" onClick={() => void projections.refetch()}>
-                Retry
-              </Button>
+            <div className="py-2">
+              <Problem onRetry={() => void projections.refetch()}>Couldn't load projections</Problem>
             </div>
           )}
-          {g.goals.length === 0 && <p className="py-2 text-sm text-muted">No goals yet.</p>}
+          {g.goals.length === 0 && <p className="py-2 text-muted">No goals yet.</p>}
           {weightGoal && <GoalRow goal={weightGoal} projection={byGoal.get(weightGoal.id)} today={today} />}
           {lifts.map((x) => (
             <GoalRow key={x.id} goal={x} projection={byGoal.get(x.id)} today={today} />
@@ -80,6 +93,6 @@ export function GoalsSection({ today, historyNames }: { today: string; historyNa
         </div>
       )}
       <GoalsSheet open={open} onClose={() => setOpen(false)} historyNames={historyNames} />
-    </Card>
+    </section>
   );
 }

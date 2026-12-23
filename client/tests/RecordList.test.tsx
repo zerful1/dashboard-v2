@@ -22,7 +22,7 @@ describe("RecordList", () => {
     renderList(<RecordList title="Records that week" events={[lift(10)]} empty="No records that week." />);
     const row = within(screen.getByRole("list", { name: "Records that week" })).getByRole("listitem");
     const link = within(row).getByRole("link", { name: /Lift 10/ });
-    expect(link).toHaveClass("min-h-10");
+    expect(link).toHaveClass("min-h-11");
     await userEvent.click(link);
     expect(screen.getByRole("status")).toHaveTextContent('/gym {"lift":"Lift 10"}');
   });

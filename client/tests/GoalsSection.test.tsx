@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -60,8 +60,9 @@ describe("GoalsSection", () => {
       ],
     );
     renderSection();
-    expect(await screen.findByText("around 9 Nov · −0.4 kg a week")).toBeInTheDocument();
-    expect(screen.getByText("Lat Pulldown → 75 kg")).toBeInTheDocument();
+    expect(await screen.findByText("around 9 Nov")).toBeInTheDocument();
+    expect(screen.getByText("−0.4 kg a week")).toHaveClass("text-good");
+    expect(screen.getByText("Lat Pulldown").closest("div")!.parentElement).toHaveTextContent("target 75 kg");
     expect(screen.getByText("Not enough data yet (4 of 6 sessions)")).toBeInTheDocument();
   });
 
@@ -138,7 +139,8 @@ describe("GoalsSection", () => {
     mockApi(lifts, []);
     renderSection();
     await openSheet();
-    expect((await screen.findAllByText("E → 75 kg")).length).toBeGreaterThan(0);
+    const sheet = within(await screen.findByRole("dialog", { name: "Goals" }));
+    expect(sheet.getByRole("button", { name: "Remove E goal" }).parentElement).toHaveTextContent("Etarget 75 kg");
     expect(screen.queryByLabelText("Lift")).toBeNull();
     expect(screen.getByText("5 of 5 lift goals")).toBeInTheDocument();
   });
@@ -154,7 +156,7 @@ describe("GoalsSection", () => {
   it("keeps the forms in a sheet, behind Change", async () => {
     mockApi([goal({})], []);
     renderSection();
-    expect(await screen.findByText("Weight → 75 kg")).toBeInTheDocument();
+    expect((await screen.findByText("Weight")).closest("div")!.parentElement).toHaveTextContent("target 75 kg");
     expect(screen.queryByLabelText("Target weight (kg)")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Change" }));
     expect(screen.getByRole("dialog", { name: "Goals" })).toBeInTheDocument();
@@ -178,10 +180,10 @@ describe("GoalsSection", () => {
     expect(screen.queryByText(/^Target now /)).toBeNull();
   });
 
-  it("gives Change a tap area of at least 24 px", async () => {
+  it("gives Change a tap area of at least 44 px", async () => {
     mockApi([goal({})], []);
     renderSection();
-    expect(await screen.findByRole("button", { name: "Change" })).toHaveClass("min-h-6");
+    expect(await screen.findByRole("button", { name: "Change" })).toHaveClass("min-h-11", "min-w-11");
   });
 
   // Settings' shortcut.
@@ -198,7 +200,7 @@ describe("GoalsSection", () => {
     expect(screen.getByRole("button", { name: "Set goals" })).toBeInTheDocument();
   });
 
-  it("stays open after a save, and closes on Done", async () => {
+  it("stays open after a save, and closes on Close", async () => {
     const calls = mockApi([], []);
     renderSection();
     await openSheet();
@@ -208,7 +210,7 @@ describe("GoalsSection", () => {
     // Wait for the save to finish (it clears the field), or a closing sheet is still open.
     await waitFor(() => expect(screen.getByLabelText("Target weight (kg)")).toHaveValue(""));
     expect(screen.getByRole("dialog", { name: "Goals" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Goals" })).toBeNull());
   });
 });

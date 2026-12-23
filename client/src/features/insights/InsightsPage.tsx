@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { mondayOf, shiftISO } from "@dashboard/shared";
-import { Button } from "@/components/ui/Button";
+import { Band } from "@/components/ui/Band";
+import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
+import { useWide } from "@/hooks/useWide";
 import { useToday } from "@/hooks/useToday";
 import { useGoals } from "@/hooks/useGoals";
 import { useRecords, useWeeklyReview } from "@/hooks/useInsights";
 import { useHistoryExerciseNames } from "@/hooks/useExerciseStats";
 import { lastFullWeek, weekLabel } from "./format";
 import { WeekRows } from "./WeekRows";
+import { WeekHabits } from "./WeekHabits";
 import { RecordList } from "./RecordList";
 import { recordsIn } from "./recordLine";
 import { GoalsSection } from "./GoalsSection";
@@ -19,6 +22,7 @@ const SAVED = "Couldn't refresh — showing saved data.";
 export function InsightsPage() {
   // One clock for the page (CLAUDE.md).
   const today = useToday();
+  const wide = useWide();
   const latest = lastFullWeek(today);
   // Only a week stepped back to is state: until then the page follows the clock (the Food page's rule).
   const [picked, setPicked] = useState<string | null>(null);
@@ -39,65 +43,99 @@ export function InsightsPage() {
   const goalKg = goals.goals.find((g) => g.kind === "weight")?.target_kg ?? null;
   const all = records.data ?? [];
 
-  return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Insights</h1>
+  const arrows = (
+    <div className="flex items-center">
+      <button type="button" aria-label="Previous week" onClick={() => setWeek(shiftISO(week, -7))} className="grid h-12 w-11 place-items-center">
+        <ChevronLeft size={22} strokeWidth={1.5} />
+      </button>
+      <button
+        type="button"
+        aria-label="Next week"
+        disabled={week >= latest}
+        onClick={() => setWeek(shiftISO(week, 7))}
+        className="grid h-12 w-11 place-items-center disabled:opacity-30"
+      >
+        <ChevronRight size={22} strokeWidth={1.5} />
+      </button>
+    </div>
+  );
+  const name = <h2 className="lbl">{week === latest ? "Last week" : "Week"}</h2>;
+  const dates = <p className="place tnum text-[26px] lg:text-[28px] xl:text-4xl">{weekLabel(week, today)}</p>;
 
-      <section aria-label="The week">
-        <div className="flex items-center justify-between">
-          <h2 className="lbl">{week === latest ? "Last week" : "Week"}</h2>
-          <div className="flex items-center gap-1">
-            <button aria-label="Previous week" onClick={() => setWeek(shiftISO(week, -7))} className="rounded-full p-1.5 text-muted hover:text-text">
-              <ChevronLeft size={16} />
-            </button>
-            <span className="tnum text-xs text-text">{weekLabel(week, today)}</span>
-            <button
-              aria-label="Next week"
-              disabled={week >= latest}
-              onClick={() => setWeek(shiftISO(week, 7))}
-              className="rounded-full p-1.5 text-muted hover:text-text disabled:opacity-30"
-            >
-              <ChevronRight size={16} />
-            </button>
+  const weekBlock = (
+    <section key="week" aria-label="The week" className="min-w-0 lg:col-span-4">
+      {wide ? (
+        <Band>
+          <div className="flex flex-col items-end gap-2">
+            {name}
+            {dates}
           </div>
+          <div className="-mb-3">{arrows}</div>
+        </Band>
+      ) : (
+        <div className="mb-3">
+          <div className="flex items-center justify-between gap-2">
+            {dates}
+            {arrows}
+          </div>
+          {name}
         </div>
-        {review.data && review.isError && <p className="mt-2 text-xs text-muted">{SAVED}</p>}
-        {review.data && showWeek ? (
-          <div className="mt-2">
-            <WeekRows review={review.data} goalKg={goalKg} />
-          </div>
-        ) : review.isError && !review.data ? (
-          <div className="mt-3">
-            <p className="text-sm text-negative">Could not load this week</p>
-            <Button variant="ghost" className="mt-2" onClick={() => void review.refetch()}>
-              Retry
-            </Button>
-          </div>
-        ) : (
-          <Spinner label="Loading the week" />
-        )}
-      </section>
+      )}
+      {review.data && review.isError && <p className="mb-2 text-sm text-muted">{SAVED}</p>}
+      {review.data && showWeek ? (
+        <WeekRows review={review.data} goalKg={goalKg} />
+      ) : review.isError && !review.data ? (
+        <Problem onRetry={() => void review.refetch()}>Could not load this week</Problem>
+      ) : (
+        <Spinner label="Loading the week" />
+      )}
+    </section>
+  );
 
-      {records.data ? (
-        <>
-          {records.isError && <p className="text-xs text-muted">{SAVED}</p>}
-          {/* Keyed by the week, so an open "N more" closes when the week changes. */}
-          <RecordList key={week} title="Records that week" events={recordsIn(all, week, shiftISO(week, 6))} empty="No records that week." />
-          <RecordList title="This week so far" events={recordsIn(all, mondayOf(today), today)} empty="None yet this week." />
-        </>
-      ) : records.isError ? (
+  const habits =
+    review.data && showWeek && review.data.habits.length > 0 ? (
+      <div key="habits" className="min-w-0 lg:col-span-2">
+        <WeekHabits habits={review.data.habits} />
+      </div>
+    ) : null;
+
+  const recordBlocks = records.data ? (
+    [
+      <div key="records" className="min-w-0 lg:col-span-2">
+        {records.isError && <p className="mb-2 text-sm text-muted">{SAVED}</p>}
+        {/* Keyed by the week, so an open "N more" closes when the week changes. */}
+        <RecordList key={week} title="Records that week" events={recordsIn(all, week, shiftISO(week, 6))} empty="No records that week." />
+      </div>,
+      <div key="now" className="min-w-0 lg:col-span-2">
+        <RecordList title="This week so far" events={recordsIn(all, mondayOf(today), today)} empty="None yet this week." />
+      </div>,
+    ]
+  ) : (
+    <div key="records" className="min-w-0 lg:col-span-2">
+      {records.isError ? (
         <section>
-          <h2 className="lbl">Records that week</h2>
-          <p className="mt-2 text-sm text-negative">Couldn't load records</p>
-          <Button variant="ghost" className="mt-2" onClick={() => void records.refetch()}>
-            Retry
-          </Button>
+          <h2 className="place mb-2 text-[19px]">Records that week</h2>
+          <Problem onRetry={() => void records.refetch()}>Couldn't load records</Problem>
         </section>
       ) : (
         <Spinner label="Loading records" />
       )}
+    </div>
+  );
 
+  const goalsBlock = (
+    <div key="goals" className="min-w-0 lg:col-span-2">
       <GoalsSection today={today} historyNames={historyNames.data ?? []} />
+    </div>
+  );
+
+  // Goals stand beside the week on a desktop and close the page on a phone; keyed, so moving them keeps their sheet.
+  const blocks = wide ? [weekBlock, goalsBlock, habits, recordBlocks] : [weekBlock, habits, recordBlocks, goalsBlock];
+
+  return (
+    <div>
+      <h1 className="sr-only">Insights</h1>
+      <div className="grid gap-y-10 lg:grid-cols-6 lg:items-start lg:gap-x-[clamp(28px,3.4vw,56px)] lg:gap-y-14">{blocks.flat()}</div>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { trendTone, type WeeklyReview } from "@dashboard/shared";
 import { spokenDate } from "@/lib/dates";
 import { percentChange, signed } from "./format";
-import { FoodBars, TrainingDots, WeekdayRow, WeightDots } from "./WeekStrips";
+import { FoodBars, TrainingDots, WeekdayRow, WeightLine } from "./WeekStrips";
 
 const n0 = (n: number) => Math.round(n).toLocaleString("en-GB");
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -15,25 +15,26 @@ const days = (dates: string[]) => {
 /** The empty "—": decoration, so dim (CLAUDE.md). */
 const Dash = () => <span className="text-dim">—</span>;
 
-function Row({ label, figure, sub, spoken, strip }: { label: string; figure: ReactNode; sub: ReactNode; spoken: string; strip: ReactNode }) {
+/** A desktop's figures stand in a column this wide, left of the seven days. */
+const COLUMNS = "lg:grid lg:grid-cols-[min(270px,30%)_minmax(0,1fr)]";
+
+function Row({ label, figure, facts, spoken, strip }: { label: string; figure: ReactNode; facts: ReactNode; spoken: string; strip: ReactNode }) {
   return (
-    <section aria-label={label} className="flex items-end justify-between gap-4 border-t border-raised py-3">
-      <div className="min-w-0">
-        <div className="lbl">{label}</div>
-        <div className="figure mt-1 text-3xl">{figure}</div>
-        <div className="tnum mt-1 text-xs text-muted">{sub}</div>
-        {/* What the strip shows, in words; empty when the line above already says it. */}
+    <section aria-label={label} className={`${COLUMNS} lg:items-center`}>
+      <div className="relative flex items-end justify-between gap-3 lg:block lg:pr-6">
+        <div className="figure shrink-0 text-[46px] lg:text-[clamp(56px,5.2vw,76px)]">{figure}</div>
+        <div className="tnum min-w-0 text-right text-sm leading-tight lg:mt-2.5 lg:text-left">{facts}</div>
+        {/* What the strip shows, in words; empty when the facts already say it. */}
         {spoken && <p className="sr-only">{spoken}</p>}
       </div>
-      <div className="shrink-0 pb-1">{strip}</div>
+      <div className="relative mt-2 lg:mt-0">{strip}</div>
     </section>
   );
 }
 
-/** Last week's training, food and weight, each beside its strip, then the days each habit was kept. */
+/** Last week's training, food and weight down seven shared days. */
 export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: number | null }) {
   const { current: c, previous: p, trainingTarget, foodTarget: t } = review;
-  const small = (s: string) => <span className="ml-1.5 text-sm font-normal tracking-normal text-muted">{s}</span>;
 
   const change = percentChange(c.training.volume, p.training.volume);
   const trained = review.days.filter((d) => d.trained).map((d) => d.date);
@@ -42,86 +43,97 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
   const avgOver = t !== null && c.food.avgKcal !== null && c.food.avgKcal > t.calories;
   const now = c.weight.average;
   const before = p.weight.average;
-  // From the change as shown: 80.52 against 80.49 reads "0.0", with no arrow and no colour.
+  // From the change as shown: 80.52 against 80.49 reads "0.0", with no sign and no colour.
   const diff = now !== null && before !== null ? Math.round((now - before) * 10) / 10 : null;
   const tone = diff === null ? null : diff === 0 ? "neutral" : trendTone(before!, now!, goalKg);
 
   return (
-    <div>
-      <Row
-        label="Training"
-        figure={<>{c.training.days}{small(trainingTarget > 0 ? `of ${trainingTarget} days` : c.training.days === 1 ? "day" : "days")}</>}
-        sub={`${plural(c.training.sets, "set", "sets")} · ${n0(c.training.volume)} kg${change ? ` (${change})` : ""}`}
-        spoken={trained.length ? `Trained ${days(trained)}` : "No training"}
-        strip={<TrainingDots days={review.days} />}
-      />
-      <Row
-        label="Food"
-        figure={
-          c.food.avgKcal === null ? (
-            <Dash />
-          ) : (
+    <div className="relative bg-bg">
+      {/* The seven days' columns, dotted down through all three drawings. */}
+      <div aria-hidden className="absolute top-14 right-0 bottom-6 left-0 grid grid-cols-7 lg:top-0 lg:left-[min(270px,30%)]">
+        {review.days.map((d) => (
+          <span key={d.date} className="w-px justify-self-center bg-[repeating-linear-gradient(180deg,var(--color-edge)_0_1px,transparent_1px_6px)]" />
+        ))}
+      </div>
+
+      <div className="space-y-6 lg:space-y-7">
+        <Row
+          label="Training"
+          figure={
+            trainingTarget > 0 ? (
+              <>
+                {c.training.days} of {trainingTarget}
+                <span className="sr-only"> days</span>
+              </>
+            ) : (
+              <>
+                {c.training.days}
+                <span className="ml-2 text-sm font-normal tracking-normal text-muted">{c.training.days === 1 ? "day" : "days"}</span>
+              </>
+            )
+          }
+          facts={
             <>
+              <p>{`${plural(c.training.sets, "set", "sets")}, ${n0(c.training.volume)} kg`}</p>
+              {change && <p className="text-muted">{`${change} volume`}</p>}
+            </>
+          }
+          spoken={trained.length ? `Trained ${days(trained)}` : "No training"}
+          strip={<TrainingDots days={review.days} />}
+        />
+        <Row
+          label="Food"
+          figure={
+            c.food.avgKcal === null ? (
+              <Dash />
+            ) : (
               <span data-tone={avgOver ? "over" : undefined} className={avgOver ? "text-caution" : undefined}>{n0(c.food.avgKcal)}</span>
-              {small("avg kcal")}
-            </>
-          )
-        }
-        sub={
-          c.food.avgKcal === null || c.food.avgProteinG === null
-            ? "No food logged"
-            : [
-                t && `of ${n0(t.calories)}`,
-                `${n0(c.food.avgProteinG)}${t ? ` of ${n0(t.proteinG)}` : ""} g protein`,
-                `${plural(c.food.daysLogged, "day", "days")} logged`,
-              ].filter(Boolean).join(" · ")
-        }
-        spoken={over.length ? `Over target on ${days(over)}` : t && c.food.daysLogged ? "No day over target" : ""}
-        strip={<FoodBars days={review.days} target={t?.calories ?? null} />}
-      />
-      <Row
-        label="Weight"
-        figure={now === null ? <Dash /> : <>{now.toFixed(1)}{small("avg kg")}</>}
-        sub={
-          now === null ? (
-            "No weigh-ins"
-          ) : (
-            <>
-              {before !== null && (
-                <span data-tone={tone ?? undefined} className={tone === "good" ? "text-good" : "text-text"}>
-                  {diff !== 0 && <span aria-hidden className="mr-1">{diff! < 0 ? "▼" : "▲"}</span>}
-                  {signed(diff!, 1)}
-                </span>
-              )}
-              {before !== null && " · "}
-              {plural(c.weight.weighIns, "weigh-in", "weigh-ins")}
-            </>
-          )
-        }
-        spoken={weighed.length ? `Weighed in on ${days(weighed)}` : ""}
-        strip={
-          <div className="flex flex-col items-end gap-1">
-            <WeightDots days={review.days} />
-            <WeekdayRow days={review.days} />
-          </div>
-        }
-      />
-      {review.habits.length > 0 && (
-        <section aria-label="Habits" className="border-t border-raised py-3">
-          <div className="lbl">Habits</div>
-          <ul className="mt-1 space-y-1">
-            {review.habits.map((h) => (
-              <li key={h.id} className="flex items-baseline gap-3 text-sm">
-                <span className="min-w-0 flex-1 truncate">
-                  {h.emoji && <span className="mr-1.5">{h.emoji}</span>}
-                  {h.name}
-                </span>
-                <span className="tnum shrink-0 text-muted">{`${h.done} of ${h.target}`}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+            )
+          }
+          facts={
+            c.food.avgKcal === null || c.food.avgProteinG === null ? (
+              <p>No food logged</p>
+            ) : (
+              <>
+                <p>{t ? `kcal average of ${n0(t.calories)}` : "kcal average"}</p>
+                <p className="text-muted">{`${n0(c.food.avgProteinG)}${t ? ` of ${n0(t.proteinG)}` : ""} g protein`}</p>
+                <p className="text-muted">{`${plural(c.food.daysLogged, "day", "days")} logged`}</p>
+              </>
+            )
+          }
+          spoken={over.length ? `Over target on ${days(over)}` : t && c.food.daysLogged ? "No day over target" : ""}
+          strip={<FoodBars days={review.days} target={t?.calories ?? null} />}
+        />
+        <Row
+          label="Weight"
+          figure={now === null ? <Dash /> : now.toFixed(1)}
+          facts={
+            now === null ? (
+              <p>No weigh-ins</p>
+            ) : (
+              <>
+                <p>kg average</p>
+                {before !== null && (
+                  <p className="text-muted">
+                    <span data-tone={tone ?? undefined} className={tone === "good" ? "text-good" : "text-text"}>
+                      {signed(diff!, 1)}
+                    </span>{" "}
+                    on the week before
+                  </p>
+                )}
+                <p className="text-muted">{plural(c.weight.weighIns, "weigh-in", "weigh-ins")}</p>
+              </>
+            )
+          }
+          spoken={weighed.length ? `Weighed in on ${days(weighed)}` : ""}
+          strip={<WeightLine days={review.days} />}
+        />
+      </div>
+
+      <div className={`${COLUMNS} relative mt-1`}>
+        <span className="hidden lg:block" />
+        <WeekdayRow days={review.days} />
+      </div>
     </div>
   );
 }
