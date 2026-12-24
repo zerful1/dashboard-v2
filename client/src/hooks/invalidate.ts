@@ -22,6 +22,7 @@ export const SESSION_READERS = [
   "historyDayNames",
   "workoutStats",
   "liftProgress",
+  "setCounts",
   "trainingGrid",
   "historyExerciseNames",
   "yearDays",

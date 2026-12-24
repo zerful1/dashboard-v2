@@ -26,7 +26,7 @@ export async function truncateAll(): Promise<void> {
               ${T.workoutSessions}, ${T.workoutSets}, ${T.cardioEntries},
               ${T.workoutSplit}, ${T.habits}, ${T.habitCompletions},
               ${T.nutritionTargets}, ${T.foodItems}, ${T.foodLogEntries},
-              ${T.goals}, ${T.timeOff}, ${T.exerciseNotes}
+              ${T.goals}, ${T.timeOff}, ${T.exerciseNotes}, ${T.exerciseMuscles}
      RESTART IDENTITY CASCADE`,
   );
 }

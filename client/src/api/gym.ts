@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import type {
   Exercise,
+  ExerciseMuscles,
   ExerciseNote,
   ExerciseNameRow,
   LiftProgress,
@@ -12,6 +13,8 @@ import type {
   CardioEntry,
   SplitConfig,
   CoachingResult,
+  SetCounts,
+  Worked,
 } from "@dashboard/shared";
 
 /** Plain reps, or both sides of a single-sided set: the server counts the lower. */
@@ -53,6 +56,9 @@ export const gymApi = {
   listExercises: (dayType: number) => api<Exercise[]>(`/api/exercises?day_type=${dayType}`),
   listNotes: () => api<ExerciseNote[]>("/api/exercises/notes"),
   saveNote: (n: ExerciseNote) => api<void>("/api/exercises/notes", { method: "PUT", body: JSON.stringify(n) }),
+  listMuscles: () => api<ExerciseMuscles[]>("/api/exercises/muscles"),
+  saveMuscles: (m: { exercise_name: string; works: Worked | null }) =>
+    api<void>("/api/exercises/muscles", { method: "PUT", body: JSON.stringify(m) }),
   listExerciseNames: () => api<ExerciseNameRow[]>("/api/exercises/names"),
   addExercise: (dayType: number, name: string) =>
     api<Exercise>("/api/exercises", {
@@ -114,6 +120,7 @@ export const gymApi = {
   stats: (exerciseName: string) =>
     api<LiftSetRow[]>(`/api/workouts/stats?exercise_name=${encodeURIComponent(exerciseName)}`),
   progress: (today: string) => api<LiftProgress[]>(`/api/workouts/progress?today=${today}`),
+  setCounts: (since: string) => api<SetCounts>(`/api/workouts/set-counts?since=${since}`),
   sessionDetail: (sessionId: string) =>
     api<{ sets: WorkoutSet[]; cardio: CardioEntry[] }>(
       `/api/workouts/session-detail?session_id=${sessionId}`,

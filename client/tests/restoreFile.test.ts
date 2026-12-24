@@ -111,6 +111,7 @@ describe("missingParts", () => {
       "1 tick",
       "Time off 1",
       "Machine notes 1",
+      "Muscle choices 1",
     ]);
   });
 

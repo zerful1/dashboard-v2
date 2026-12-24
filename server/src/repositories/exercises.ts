@@ -153,17 +153,19 @@ export async function renameExercise(
         WHERE user_id = $1 AND kind = 'lift' AND exercise_name = $2`,
       [userId, oldName, trimmed],
     );
-    // So does the machine note, by the same rule.
-    await client.query(
-      `DELETE FROM ${T.exerciseNotes}
-        WHERE user_id = $1 AND exercise_name = $2 AND $2 <> $3
-          AND EXISTS (SELECT 1 FROM ${T.exerciseNotes} WHERE user_id = $1 AND exercise_name = $3)`,
-      [userId, oldName, trimmed],
-    );
-    await client.query(
-      `UPDATE ${T.exerciseNotes} SET exercise_name = $3 WHERE user_id = $1 AND exercise_name = $2`,
-      [userId, oldName, trimmed],
-    );
+    // So do the machine note and what it works, by the same rule.
+    for (const table of [T.exerciseNotes, T.exerciseMuscles]) {
+      await client.query(
+        `DELETE FROM ${table}
+          WHERE user_id = $1 AND exercise_name = $2 AND $2 <> $3
+            AND EXISTS (SELECT 1 FROM ${table} WHERE user_id = $1 AND exercise_name = $3)`,
+        [userId, oldName, trimmed],
+      );
+      await client.query(
+        `UPDATE ${table} SET exercise_name = $3 WHERE user_id = $1 AND exercise_name = $2`,
+        [userId, oldName, trimmed],
+      );
+    }
     return {
       exercisesUpdated: ex.rowCount ?? 0,
       setsUpdated: sets.rowCount ?? 0,

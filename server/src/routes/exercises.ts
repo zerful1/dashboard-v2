@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { evaluateRename, getDayName, NOTE_MAX } from "@dashboard/shared";
+import { evaluateRename, getDayName, MUSCLES, NOTE_MAX } from "@dashboard/shared";
 import {
   listExercises,
   listAllExerciseNames,
@@ -13,6 +13,7 @@ import {
   renameExercise,
 } from "../repositories/exercises";
 import { listNotes, saveNote } from "../repositories/exerciseNotes";
+import { listMuscles, saveMuscles } from "../repositories/exerciseMuscles";
 import { historyExerciseNames } from "../repositories/stats";
 import { getSplit } from "../repositories/split";
 import { NotFound, Conflict } from "../errors";
@@ -93,6 +94,35 @@ const noteBody = z.object({ exercise_name: z.string().trim().min(1).max(80), not
 exercisesRouter.put("/notes", validate({ body: noteBody }), async (req, res, next) => {
   try {
     await saveNote(req.userId, req.body as z.infer<typeof noteBody>);
+    res.sendStatus(204);
+  } catch (err) {
+    next(err);
+  }
+});
+
+exercisesRouter.get("/muscles", async (req, res, next) => {
+  try {
+    res.json(await listMuscles(req.userId));
+  } catch (err) {
+    next(err);
+  }
+});
+
+const muscleList = z.array(z.enum(MUSCLES));
+
+const muscleBody = z.object({
+  exercise_name: noteBody.shape.exercise_name,
+  works: z
+    .object({ main: muscleList, also: muscleList })
+    // Named twice, its sets would count twice.
+    .refine(({ main, also }) => new Set([...main, ...also]).size === main.length + also.length, "A muscle is named twice")
+    .nullable(),
+});
+
+/** null removes it, back to the guess from the name; two empty lists keep the exercise off the map. */
+exercisesRouter.put("/muscles", validate({ body: muscleBody }), async (req, res, next) => {
+  try {
+    await saveMuscles(req.userId, req.body as z.infer<typeof muscleBody>);
     res.sendStatus(204);
   } catch (err) {
     next(err);
