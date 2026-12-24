@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type MouseEvent } from "react";
-import { Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { Outlet, useLocation, useNavigate, useNavigation, useNavigationType } from "react-router-dom";
 import { useOpenSheet } from "@/lib/openSheets";
 import { useMotionSafe } from "@/lib/motion";
 import { useViewport } from "@/hooks/useViewport";
@@ -28,6 +28,7 @@ export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) 
   const navigationType = useNavigationType();
   const address = useMemo(() => ({ location, navigationType }), [location, navigationType]);
   const navigate = useNavigate();
+  const navigation = useNavigation();
   const view = useViewport();
   const wide = useWide();
   const safe = useMotionSafe();
@@ -52,7 +53,9 @@ export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) 
   /** A swipe over a page lights it in the menu; only the page it stops on goes into the history. */
   const pass = (i: number) => tap(NAV_ITEMS[i]!.to);
   const stop = (i: number) => {
-    if (NAV_ITEMS[i]!.to !== here) void navigate(NAV_ITEMS[i]!.to);
+    const { to } = NAV_ITEMS[i]!;
+    // Also when it stops where it began, if a page swiped to before is still on its way: this calls that one off.
+    if (to !== here || navigation.state !== "idle") void navigate(to, { replace: to === here });
   };
   const onGo = (e: MouseEvent, to: string) => {
     // These open the page in another tab and leave this one where it is.

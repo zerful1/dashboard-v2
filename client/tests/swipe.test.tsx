@@ -40,8 +40,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-async function renderApp(at = "/") {
-  const router = createMemoryRouter([{ element: <AppLayout pages={PAGES} />, children: Object.keys(PAGES).map((path) => ({ path, element: null })) }], { initialEntries: [at] });
+async function renderApp(at = "/", loaders: Record<string, () => Promise<null>> = {}) {
+  const router = createMemoryRouter([{ element: <AppLayout pages={PAGES} />, children: Object.keys(PAGES).map((path) => ({ path, element: null, loader: loaders[path] })) }], { initialEntries: [at] });
   const { container } = render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
@@ -112,6 +112,52 @@ describe("the strip of pages", () => {
     await wait(200);
     expect(open()).toEqual(["/gym"]);
     expect(router.state.historyAction).toBe("POP");
+  });
+
+  it("keeps up when the next swipe comes before the last page has arrived", async () => {
+    // Habits takes a moment to arrive, as on a busy phone.
+    let arrive = () => {};
+    const slow = { "/habits": () => new Promise<null>((done) => (arrive = () => done(null))) };
+    const { drag, over, lift, open, path, wait, strip } = await renderApp("/insights", slow);
+    await drag(5);
+    await lift();
+    await wait(200);
+    expect(path()).toBe("/insights");
+    await drag(5.6);
+    expect(open()).toEqual(["/settings"]);
+    await act(async () => arrive());
+    expect(open()).toEqual(["/settings"]);
+    await over(6);
+    await lift();
+    await wait(200);
+    expect([open(), path(), strip.scrollLeft]).toEqual([["/settings"], "/settings", 6 * window.innerWidth]);
+  });
+
+  it("goes back to a page swiped back to before the other one arrived", async () => {
+    let arrive = () => {};
+    const slow = { "/habits": () => new Promise<null>((done) => (arrive = () => done(null))) };
+    const { drag, lift, open, path, wait } = await renderApp("/insights", slow);
+    await drag(5);
+    await lift();
+    await wait(200);
+    await drag(4);
+    await lift();
+    await wait(200);
+    await act(async () => arrive());
+    await wait(200);
+    expect([open(), path()]).toEqual([["/insights"], "/insights"]);
+  });
+
+  it("waits for the strip to finish when the phone is slow to say it is still moving", async () => {
+    const { drag, over, lift, open, path, wait } = await renderApp("/habits");
+    await drag(5.3);
+    await lift();
+    await wait(500);
+    expect(path()).toBe("/habits");
+    await over(5.7);
+    await over(6);
+    await wait(200);
+    expect([open(), path()]).toEqual([["/settings"], "/settings"]);
   });
 
   it("puts one step in the history for two quick swipes", async () => {

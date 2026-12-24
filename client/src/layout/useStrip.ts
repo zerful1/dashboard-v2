@@ -66,12 +66,27 @@ export function useStrip({ strip, index, going, width, on, pass, stop, rested }:
     (el: HTMLElement) => {
       let timer = 0;
       let down = false;
+      let moved = false;
       const settle = () => {
         window.clearTimeout(timer);
         if (byHand.current && !down) timer = window.setTimeout(rest, REST_MS);
       };
+      const look = () => {
+        const place = el.scrollLeft / width;
+        const at = Math.min(NAV_ITEMS.length - 1, Math.max(0, Math.round(place)));
+        if (at !== over.current) {
+          over.current = at;
+          act.current.pass(at);
+        }
+        return Math.abs(place - at) < 0.02;
+      };
       const rest = () => {
+        // Between two pages: it is still moving, and a busy phone is late to say so.
+        if (moved && !look()) return settle();
         byHand.current = false;
+        // A finger that only tapped or scrolled the page has opened nothing.
+        if (!moved) return;
+        moved = false;
         act.current.stop(over.current);
         act.current.rested();
       };
@@ -87,11 +102,8 @@ export function useStrip({ strip, index, going, width, on, pass, stop, rested }:
       const scroll = (e: Event) => {
         // A page's own scrolling is not the strip's.
         if (e.target !== el || !byHand.current) return;
-        const at = Math.min(NAV_ITEMS.length - 1, Math.max(0, Math.round(el.scrollLeft / width)));
-        if (at !== over.current) {
-          over.current = at;
-          act.current.pass(at);
-        }
+        moved = true;
+        look();
         settle();
       };
       const passive = { passive: true };
