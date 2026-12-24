@@ -233,6 +233,11 @@ names from any rule below it, and only a test on those names shows it. Slips are
 put right in the words listed in `SPELT` and no others: correcting every word
 turned "chains" into "chins".
 
+**Two parts of a rule must never both be able to claim a word.** When "row erg"
+could be split two ways, a long name that repeated it took 2.5 seconds. Don't use
+lookbehind either: Safari before 16.4 can't parse it, and the whole app would
+fail to start there.
+
 **No row in `exercise_muscles` means the guess; two empty lists mean "not on the
 map".** Saving an answer that equals the guess deletes the row, so a better rule
 still reaches it. Rows go by exercise name, as goals and notes do, except that a
