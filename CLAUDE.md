@@ -461,6 +461,8 @@ no library, and only while something moves. Its code is fetched when it is wante
 - **The figure stands behind the hills, but its decimal point never does**, or
   84.2 would read as 842. The camera looks up where the year climbs, to leave it
   room.
+- **The figure is Weight's 7-day average**, so the two screens agree, and it goes
+  away once a week has passed with no weigh-in.
 - **Judge its speed in Chromium with the graphics chip on**
   (`--use-angle=d3d11 --enable-gpu`), or on a phone. Playwright's WebKit on
   Windows draws about 13 frames a second.
