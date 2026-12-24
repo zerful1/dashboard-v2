@@ -22,7 +22,8 @@ describe("EditEntrySheet", () => {
     const { update } = renderSheet();
     await userEvent.clear(screen.getByLabelText("Amount (g)"));
     await userEvent.type(screen.getByLabelText("Amount (g)"), "40");
-    expect(screen.getByText("152 kcal · P 5 · C 26 · F 3")).toBeInTheDocument();
+    expect(screen.getByText("152").parentElement).toHaveTextContent(/^152 kcal$/);
+    expect(screen.getByText("5 g protein, 26 g carbs, 3 g fat")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     // No logged_at at all: an untouched time never moves the entry.
     expect(update.mutate.mock.calls).toEqual([[{ id: "e1", quantity: 40 }]]);

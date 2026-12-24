@@ -1,11 +1,12 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { deriveHome, nextUp, todaysWorkout, workoutProgress, type HomeTop, type WorkoutProgress } from "@dashboard/shared";
+import { deriveHome, mondayOf, nextUp, plannedDays, shiftISO, todaysWorkout, workoutProgress, type HomeTop, type WorkoutProgress } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { useSplit } from "@/hooks/useSplit";
 import { useWeights } from "@/hooks/useWeights";
 import { useDiary } from "@/hooks/useDiary";
 import { useTargets } from "@/hooks/useTargets";
+import { useTimeOff } from "@/hooks/useTimeOff";
 import { goalsQueryOptions } from "@/hooks/useGoals";
 import { exercisesQueryOptions } from "@/hooks/useExercises";
 import { workoutDayQueryOptions } from "@/hooks/useWorkoutDay";
@@ -27,6 +28,7 @@ export function useHomeDay(today: string) {
   const diary = useDiary(today, { errorToast: false });
   const targets = useTargets({ errorToast: false });
   const goals = useQuery(goalsQueryOptions(user?.id));
+  const { timeOff, isPending: offPending } = useTimeOff();
   const sessions = useQuery({
     queryKey: ["homeSessions", userId],
     queryFn: () => gymApi.getSessions({ limit: RECENT_LIMIT }),
@@ -56,7 +58,7 @@ export function useHomeDay(today: string) {
 
   const isPending =
     splitPending || sessions.isPending || weights.isPending || diary.isPending || targets.isPending ||
-    goals.isPending || (training && (exercises.isPending || sets.isPending)) || (withCardio && cardio.isPending);
+    goals.isPending || offPending || (training && (exercises.isPending || sets.isPending)) || (withCardio && cardio.isPending);
 
   // A source has failed only with nothing to show: a failed refetch keeps the last data and still sets isError.
   const weightsFailed = weights.isError && !weights.hasData;
@@ -81,8 +83,24 @@ export function useHomeDay(today: string) {
     workout: workoutError || !progress ? null : { finished: progress.finished },
   });
 
+  const list = useMemo(
+    () =>
+      progress && exercises.data && sets.data
+        ? exercises.data.map((e) => ({ name: e.exercise_name, sets: sets.data.sets.filter((s) => s.exercise_name === e.exercise_name) }))
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- progress is rebuilt every render; only its presence matters
+    [progress === null, exercises.data, sets.data],
+  );
+
   const weight = useMemo(() => deriveWeightSummary(weights.entries, today), [weights.entries, today]);
   const day = useMemo(() => deriveDay(diary.entries, targets.targets, today), [diary.entries, targets.targets, today]);
+
+  // Which of the week's days still ask for a session: a day off doesn't.
+  const planned = useMemo(() => {
+    if (splitFailed) return null;
+    const trained = home.week.days.flatMap((done, i) => (done ? [shiftISO(mondayOf(today), i)] : []));
+    return plannedDays(split, today, timeOff, new Set(trained));
+  }, [splitFailed, split, home.week.days, today, timeOff]);
 
   return {
     isPending,
@@ -92,6 +110,7 @@ export function useHomeDay(today: string) {
       dayType: workoutToday?.dayType ?? null,
       isRest: workoutToday === null,
       progress,
+      list,
       isError: workoutError,
     },
     food: {
@@ -106,6 +125,13 @@ export function useHomeDay(today: string) {
       saveWeight: weights.saveWeight,
     },
     // The target is the split's: the default's would be a guess.
-    week: { ...home.week, target: splitFailed ? null : home.week.target },
+    week: {
+      ...home.week,
+      // None planned is no target, not one of 0.
+      target: planned?.filter(Boolean).length || null,
+      planned,
+      // Without the sessions the count would read 0, which is a claim about the week.
+      isError: sessions.isError && !sessions.data,
+    },
   };
 }

@@ -16,6 +16,8 @@ import { insightsRouter } from "./routes/insights";
 import { goalsRouter } from "./routes/goals";
 import { exportRouter } from "./routes/export";
 import { habitsRouter } from "./routes/habits";
+import { timeOffRouter } from "./routes/timeOff";
+import { yearRouter } from "./routes/year";
 import { restoreRouter } from "./routes/restore";
 import { pool } from "./db/pool";
 import { config } from "./config";
@@ -92,6 +94,8 @@ export function createApp(options: { signups?: SignupPolicy; rateLimits?: boolea
   app.use("/api/goals", goalsRouter);
   app.use("/api/export", exportRouter);
   app.use("/api/habits", habitsRouter);
+  app.use("/api/time-off", timeOffRouter);
+  app.use("/api/year", yearRouter);
   app.use("/api/restore", restoreRouter);
 
   app.use(errorHandler);

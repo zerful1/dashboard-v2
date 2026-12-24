@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import type { BodyWeightEntry } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
+import { SheetAction } from "@/components/ui/SheetAction";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Field } from "@/components/ui/Field";
@@ -53,6 +54,7 @@ function WeighInForm({ target, onClose, entries, today, save, remove }: Props & 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
 
+  const form = useId();
   const parsed = parseWeighIn(kg);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -63,15 +65,16 @@ function WeighInForm({ target, onClose, entries, today, save, remove }: Props & 
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form id={form} onSubmit={submit} className="space-y-4">
       {target.mode === "log" && (
-        <div className="flex items-center justify-between gap-3">
+        <div>
           <span className="lbl">Date</span>
           <DateSelector value={date} onChange={setDate} today={today} />
         </div>
       )}
       <Field label="Weight (kg)" htmlFor="weigh-in-kg">
         <Input
+          className="figure h-[104px] text-[112px] leading-[104px] font-[250] tracking-[-0.045em]"
           id="weigh-in-kg"
           // Text, as on Home: a number field hands over "" for "80,4", so the comma could never be read.
           inputMode="decimal"
@@ -83,26 +86,27 @@ function WeighInForm({ target, onClose, entries, today, save, remove }: Props & 
       <Field label="Notes" htmlFor="weigh-in-notes">
         <Input id="weigh-in-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
-      <div className="flex gap-2 pt-1">
-        <Button type="submit" className="flex-1" disabled={parsed === null} loading={save.isPending}>
+      {existing && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="text-negative decoration-negative"
+          loading={remove.isPending}
+          // A weigh-in still saving has an id the server never issued.
+          disabled={existing.id.startsWith("optimistic-")}
+          onClick={() => {
+            remove.mutate(existing.id);
+            onClose();
+          }}
+        >
+          Delete
+        </Button>
+      )}
+      <SheetAction>
+        <Button type="submit" form={form} disabled={parsed === null} loading={save.isPending}>
           {target.mode === "edit" ? "Save" : existing ? "Update" : "Log"}
         </Button>
-        {existing && (
-          <Button
-            type="button"
-            variant="danger"
-            loading={remove.isPending}
-            // A weigh-in still saving has an id the server never issued.
-            disabled={existing.id.startsWith("optimistic-")}
-            onClick={() => {
-              remove.mutate(existing.id);
-              onClose();
-            }}
-          >
-            Delete
-          </Button>
-        )}
-      </div>
+      </SheetAction>
     </form>
   );
 }

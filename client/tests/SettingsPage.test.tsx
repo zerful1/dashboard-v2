@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -70,6 +70,18 @@ function mockWithDelete(summary: unknown = SUMMARY, profile = PROFILE) {
   return calls;
 }
 
+/** Presses the red word and answers with the sheet it opens. */
+async function openDelete() {
+  await userEvent.click(await screen.findByRole("button", { name: "Delete account" }));
+  return within(screen.getByRole("dialog", { name: "Delete account" }));
+}
+
+/** Waits out the sheet's exit. */
+const closeSheet = async () => {
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+};
+
 /** Makes the browser report `zone` as its own; a formatter given a zone is untouched. */
 function deviceZone(zone: string) {
   const real = Intl.DateTimeFormat;
@@ -85,8 +97,8 @@ describe("SettingsPage account deletion", () => {
   it("keeps the delete button disabled until a password is typed", async () => {
     mockWithDelete();
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Delete account" }));
-    const button = screen.getByRole("button", { name: "Delete account" });
+    const sheet = await openDelete();
+    const button = sheet.getByRole("button", { name: "Delete account" });
     expect(button).toBeDisabled();
 
     await userEvent.type(screen.getByLabelText(/confirm with your password/i), "hunter2");
@@ -95,22 +107,30 @@ describe("SettingsPage account deletion", () => {
 
   it("sends the typed password with the delete request", async () => {
     const calls = mockWithDelete();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Delete account" }));
-    await userEvent.type(
-      screen.getByLabelText(/confirm with your password/i),
-      "hunter2",
-    );
-    await userEvent.click(screen.getByRole("button", { name: /delete account/i }));
+    const sheet = await openDelete();
+    await userEvent.type(screen.getByLabelText(/confirm with your password/i), "hunter2");
+    await userEvent.click(sheet.getByRole("button", { name: "Delete account" }));
+    expect(confirm).toHaveBeenCalledWith("Delete the account for a@b.com and all its data? This cannot be undone.");
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]!.init?.method).toBe("DELETE");
     expect(JSON.parse(String(calls[0]!.init?.body))).toEqual({ password: "hunter2" });
   });
 
-  it("asks for no password until Delete account is pressed, and forgets it on Cancel", async () => {
+  it("sends nothing when the confirm is refused", async () => {
+    const calls = mockWithDelete();
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderPage();
+    const sheet = await openDelete();
+    await userEvent.type(screen.getByLabelText(/confirm with your password/i), "hunter2");
+    await userEvent.click(sheet.getByRole("button", { name: "Delete account" }));
+    expect(calls).toHaveLength(0);
+  });
+
+  it("asks for no password until Delete account is pressed, and forgets it on Close", async () => {
     mockWithDelete();
     renderPage();
     const reveal = await screen.findByRole("button", { name: "Delete account" });
@@ -119,7 +139,7 @@ describe("SettingsPage account deletion", () => {
 
     await userEvent.click(reveal);
     await userEvent.type(screen.getByLabelText(/confirm with your password/i), "hunter2");
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await closeSheet();
     expect(screen.queryByLabelText(/confirm with your password/i)).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
@@ -128,7 +148,7 @@ describe("SettingsPage account deletion", () => {
 });
 
 describe("SettingsPage password", () => {
-  it("shows the form only once Change password is pressed, and clears it on Cancel", async () => {
+  it("shows the form only once Change password is pressed, and clears it on Close", async () => {
     mockWithDelete();
     renderPage();
     const reveal = await screen.findByRole("button", { name: "Change password" });
@@ -138,9 +158,9 @@ describe("SettingsPage password", () => {
     expect(screen.getByLabelText("Current password")).toHaveFocus();
     await userEvent.type(screen.getByLabelText("Current password"), "old-one");
     await userEvent.type(screen.getByLabelText("New password"), "a-new-password-1");
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await closeSheet();
     expect(screen.queryByLabelText("New password")).toBeNull();
-    // The same button, so a keyboard user is not dropped at the top of the page.
+    // Back on the word that opened it, so a keyboard user is not dropped at the top of the page.
     expect(screen.getByRole("button", { name: "Change password" })).toHaveFocus();
 
     await userEvent.click(screen.getByRole("button", { name: "Change password" }));
@@ -154,7 +174,7 @@ describe("SettingsPage password", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Change password" }));
     await userEvent.type(screen.getByLabelText("Current password"), "old-one");
     await userEvent.type(screen.getByLabelText("New password"), "a-new-password-1");
-    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Change password" }));
     await waitFor(() => expect(screen.queryByLabelText("New password")).toBeNull());
     const sent = calls.find((c) => c.path === "/api/auth/change-password")!;
     expect(JSON.parse(String(sent.init!.body))).toEqual({ currentPassword: "old-one", newPassword: "a-new-password-1" });
@@ -172,9 +192,10 @@ describe("SettingsPage", () => {
     renderPage();
 
     const retry = await screen.findByRole("button", { name: /try again/i });
-    // Restyled like Insights: red words, an outline retry.
+    // Restyled like Insights: red words, a plain underlined retry.
     expect(screen.getByRole("alert")).toHaveClass("text-negative");
-    expect(retry).toHaveClass("border-edge");
+    expect(retry).toHaveClass("underline");
+    expect(retry).not.toHaveClass("bg-accent");
 
     // Both halves matter: an error beside a permanent spinner would satisfy "an error is shown".
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -205,33 +226,39 @@ describe("SettingsPage, redesigned", () => {
     renderPage();
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
     expect(screen.queryByText("Your account")).toBeNull();
-    const names = ["Set on other pages", "Your data", "Password", "App", "Account"];
+    const names = ["Set on other pages", "Your data", "App", "Account"];
     const headings = names.map((name) => screen.getByRole("heading", { level: 2, name }));
     for (let i = 1; i < headings.length; i++) {
       expect(headings[i - 1]!.compareDocumentPosition(headings[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });
 
-  it("has no white action until the password form is open, then only its Change password", async () => {
+  it("has no white action on the page, and one in the password sheet", async () => {
     mockWithDelete();
     const { container } = renderPage();
     await screen.findByRole("heading", { level: 1, name: "Settings" });
     const white = () => [...container.querySelectorAll("button.bg-accent, a.bg-accent")].map((b) => b.textContent);
     expect(white()).toEqual([]);
-    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    expect(white()).toEqual([]);
+    await closeSheet();
+    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
     expect(white()).toEqual(["Change password"]);
   });
 
   it("shows what is stored", async () => {
     mockWithDelete();
     renderPage();
-    expect(
-      await screen.findByText((_, el) => el?.tagName === "P" &&
-        el.textContent === "Since 24 Jun 2026: 108 weigh-ins · 71 sessions · 112 days of food · 2 habits"),
-    ).toBeInTheDocument();
+    await screen.findByText("stored since 24 Jun 2026");
+    const stored = within(screen.getByRole("heading", { level: 2, name: "Your data" }).parentElement!);
+    expect(stored.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "108 weigh-ins",
+      "71 sessions",
+      "112 days of food",
+      "2 habits",
+    ]);
     // Browser pass: "21 / days of food" broke across lines. A count keeps its words.
-    expect(screen.getByText("112").parentElement).toHaveClass("whitespace-nowrap");
+    expect(stored.getByText("days of food")).toHaveClass("whitespace-nowrap");
   });
 
   it("says when nothing is logged yet", async () => {

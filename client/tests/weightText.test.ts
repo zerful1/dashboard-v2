@@ -32,10 +32,10 @@ describe("rateLine", () => {
 
 describe("latestText", () => {
   it("says today, yesterday, or the date", () => {
-    expect(latestText(81.8, TODAY, TODAY)).toBe("latest 81.8 today");
-    expect(latestText(81.8, shiftISO(TODAY, -1), TODAY)).toBe("latest 81.8 yesterday");
-    expect(latestText(81.8, "2026-10-03", TODAY)).toBe("latest 81.8 on 3 Oct");
-    expect(latestText(80, "2025-12-30", TODAY)).toBe("latest 80.0 on 30 Dec 2025");
+    expect(latestText(81.8, TODAY, TODAY)).toBe("81.8 kg today");
+    expect(latestText(81.8, shiftISO(TODAY, -1), TODAY)).toBe("81.8 kg yesterday");
+    expect(latestText(81.8, "2026-10-03", TODAY)).toBe("81.8 kg on 3 Oct");
+    expect(latestText(80, "2025-12-30", TODAY)).toBe("80.0 kg on 30 Dec 2025");
   });
 });
 
@@ -45,15 +45,15 @@ const daily = (n: number, endKg: number, perWeek: number) =>
 describe("goalLine", () => {
   it("names the Monday the trend reaches the goal", () => {
     // From 80 at -0.5 kg a week, 79 is 14 days away: Wed 28 Oct, whose Monday is 26 Oct.
-    expect(goalLine(goal(79), daily(14, 80, -0.5), TODAY)).toBe("Goal 79 kg · around 26 Oct");
+    expect(goalLine(goal(79), daily(14, 80, -0.5), TODAY)).toEqual({ target: "Goal 79 kg", status: "around 26 Oct" });
   });
   it("says reached, moving away, no date, and over a year", () => {
-    expect(goalLine(goal(81), daily(14, 80, -0.5), TODAY)).toBe("Goal 81 kg · reached");
-    expect(goalLine(goal(78), daily(14, 80, 0.5), TODAY)).toBe("Goal 78 kg · moving away");
-    expect(goalLine(goal(78), daily(14, 80, -0.01), TODAY)).toBe("Goal 78 kg · no date at this rate");
-    expect(goalLine(goal(70), daily(14, 80, -0.1), TODAY)).toBe("Goal 70 kg · over a year away");
+    expect(goalLine(goal(81), daily(14, 80, -0.5), TODAY)).toEqual({ target: "Goal 81 kg", status: "reached" });
+    expect(goalLine(goal(78), daily(14, 80, 0.5), TODAY)).toEqual({ target: "Goal 78 kg", status: "moving away" });
+    expect(goalLine(goal(78), daily(14, 80, -0.01), TODAY)).toEqual({ target: "Goal 78 kg", status: "no date at this rate" });
+    expect(goalLine(goal(70), daily(14, 80, -0.1), TODAY)).toEqual({ target: "Goal 70 kg", status: "over a year away" });
   });
   it("names only the target while there is too little to project from", () => {
-    expect(goalLine(goal(78), daily(5, 80, -0.5), TODAY)).toBe("Goal 78 kg");
+    expect(goalLine(goal(78), daily(5, 80, -0.5), TODAY)).toEqual({ target: "Goal 78 kg", status: null });
   });
 });

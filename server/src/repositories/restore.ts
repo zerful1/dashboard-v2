@@ -19,6 +19,8 @@ const REF: Record<RestoredTable, string> = {
   goals: T.goals,
   habits: T.habits,
   habit_completions: T.habitCompletions,
+  time_off: T.timeOff,
+  exercise_notes: T.exerciseNotes,
 };
 
 /** How an already-held parent is recognised: the clash its unique constraint would refuse (habits: id only). */

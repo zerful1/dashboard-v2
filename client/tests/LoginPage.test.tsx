@@ -93,14 +93,15 @@ describe("LoginPage, the project page", () => {
 describe("LoginPage, for a visitor", () => {
   const signedOut = () => vi.spyOn(apiModule, "api").mockRejectedValue(new ApiError(401, "Not authenticated"));
 
-  it("makes the demo the one primary button, with sign-in outlined", async () => {
+  it("makes the demo the one primary button, with sign-in as a plain underlined word", async () => {
     signedOut();
     renderPage();
     const demo = await screen.findByRole("button", { name: "Try the demo" });
     const signIn = screen.getByRole("button", { name: "Sign in" });
     expect(demo).toHaveClass("bg-accent");
     expect(signIn).not.toHaveClass("bg-accent");
-    expect(signIn).toHaveClass("border");
+    expect(signIn).toHaveClass("underline");
+    expect(signIn).not.toHaveClass("border");
   });
 
   it("says sign-ups are by invite, and offers no account", async () => {

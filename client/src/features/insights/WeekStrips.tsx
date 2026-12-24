@@ -1,10 +1,15 @@
 import type { ReviewDay } from "@dashboard/shared";
-import { weekdayInitial } from "@/lib/dates";
+import { spokenDate, weekdayInitial } from "@/lib/dates";
+import { EchoLine } from "@/features/weight/WeightChart";
 
-/** The Monday-to-Sunday strips beside the week's rows, on one 70 px grid so the weekday row lines up. */
-const CELL = 10;
+/** The Monday-to-Sunday drawings of the week: seven equal columns, so they line up down the page. */
+const COL = 100;
+/** The weight drawing's height in px; its width stretches, so y is true to the pixel. */
+const WEIGHT_H = 84;
+const WEIGHT_TOP = 18;
+const WEIGHT_RANGE = 40;
 
-/** A day's bar as percentages of the strip: white to the target, striped past it. Null: nothing logged. */
+/** A day's bar as percentages of the strip: up to the target, striped past it. Null: nothing logged. */
 export function foodBar(kcal: number | null, target: number | null, scale: number): { fill: number; over: number } | null {
   if (kcal === null || scale <= 0) return null;
   const pct = (n: number) => (n / scale) * 100;
@@ -12,25 +17,28 @@ export function foodBar(kcal: number | null, target: number | null, scale: numbe
   return { fill: pct(kcal), over: 0 };
 }
 
-/** Each weigh-in as a point in a 70×28 box; the scale never tighter than 1 kg, centred on the week. */
-export function weightPoints(days: ReviewDay[]): { x: number; y: number }[] {
+/** Each weigh-in at the middle of its day's column; the scale never tighter than 1 kg, centred on the week. */
+export function weightPoints(days: ReviewDay[]): { x: number; y: number; kg: number }[] {
   const kgs = days.map((d) => d.weightKg).filter((k): k is number => k !== null);
   if (kgs.length === 0) return [];
   const mid = (Math.min(...kgs) + Math.max(...kgs)) / 2;
   const half = Math.max((Math.max(...kgs) - Math.min(...kgs)) / 2, 0.5);
   return days.flatMap((d, i) =>
-    d.weightKg === null ? [] : [{ x: i * CELL + CELL / 2, y: Math.round((3 + ((mid + half - d.weightKg) / (2 * half)) * 22) * 10) / 10 }],
+    d.weightKg === null
+      ? []
+      : [{ x: i * COL + COL / 2, y: Math.round((WEIGHT_TOP + ((mid + half - d.weightKg) / (2 * half)) * WEIGHT_RANGE) * 10) / 10, kg: d.weightKg }],
   );
 }
 
 export function TrainingDots({ days }: { days: ReviewDay[] }) {
   return (
-    <span aria-hidden className="grid w-[70px] grid-cols-7 justify-items-center">
+    <span aria-hidden className="relative grid h-11 grid-cols-7 items-center justify-items-center lg:h-[76px]">
+      <span className="absolute inset-x-[7.14%] top-1/2 h-px bg-dim" />
       {days.map((d) => (
         <span
           key={d.date}
           data-part="mark"
-          className={d.trained ? "h-[7px] w-[7px] rounded-full bg-accent" : "h-[7px] w-[7px] rounded-full border border-dim"}
+          className={d.trained ? "relative h-[15px] w-[15px] rounded-full bg-accent lg:h-[23px] lg:w-[23px]" : "relative h-[7px] w-[7px] rounded-full border border-dim bg-bg"}
         />
       ))}
     </span>
@@ -40,50 +48,64 @@ export function TrainingDots({ days }: { days: ReviewDay[] }) {
 export function FoodBars({ days, target }: { days: ReviewDay[]; target: number | null }) {
   const scale = Math.max(target ?? 0, ...days.map((d) => d.kcal ?? 0));
   return (
-    <span aria-hidden className="relative grid h-[30px] w-[70px] grid-cols-7 justify-items-center">
+    <span aria-hidden className="relative mt-3 block h-[88px] lg:mt-0 lg:h-[127px]">
+      <span className="grid h-full grid-cols-7">
+        {days.map((d) => {
+          const bar = foodBar(d.kcal, target, scale);
+          return (
+            <span key={d.date} className="relative h-full w-[18px] justify-self-center lg:w-[34px]">
+              {bar ? (
+                <>
+                  <span className={bar.over > 0 ? "absolute inset-x-0 bottom-0 bg-accent" : "absolute inset-x-0 bottom-0 bg-muted"} style={{ height: `${bar.fill}%` }} />
+                  {bar.over > 0 && <span className="bar-over absolute inset-x-0" style={{ bottom: `${bar.fill}%`, height: `${bar.over}%` }} />}
+                </>
+              ) : (
+                <span className="absolute inset-x-1 bottom-0 h-px bg-muted" />
+              )}
+            </span>
+          );
+        })}
+      </span>
       {/* No target line over an empty week: it marked a level nothing reached. */}
       {target !== null && scale > 0 && days.some((d) => d.kcal !== null) && (
-        <span className="absolute inset-x-0 border-t border-dashed border-dim" style={{ bottom: `${(target / scale) * 100}%` }} />
+        <span className="absolute inset-x-0 border-t border-dashed border-text" style={{ bottom: `${(target / scale) * 100}%` }} />
       )}
-      {days.map((d) => {
-        const bar = foodBar(d.kcal, target, scale);
-        return (
-          <span key={d.date} className="relative h-full w-[6px]">
-            {bar && (
-              <>
-                <span className="absolute inset-x-0 bottom-0 rounded-t-[1px] bg-accent" style={{ height: `${bar.fill}%` }} />
-                {bar.over > 0 && (
-                  <span className="bar-over absolute inset-x-0" style={{ bottom: `${bar.fill}%`, height: `${bar.over}%` }} />
-                )}
-              </>
-            )}
-          </span>
-        );
-      })}
     </span>
   );
 }
 
-export function WeightDots({ days }: { days: ReviewDay[] }) {
+export function WeightLine({ days }: { days: ReviewDay[] }) {
   const pts = weightPoints(days);
-  const last = pts[pts.length - 1];
+  if (pts.length === 0) return <span className="block h-4" />;
+  const left = (x: number) => `${x / (7 * COL) * 100}%`;
   return (
-    <svg aria-hidden width="70" height="28" viewBox="0 0 70 28">
-      {pts.length > 1 && (
-        <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="var(--color-text)" strokeWidth="1.5" />
-      )}
+    <span aria-hidden className="relative block" style={{ height: WEIGHT_H }}>
+      <svg
+        width="100%"
+        height={WEIGHT_H}
+        viewBox={`0 0 ${7 * COL} ${WEIGHT_H}`}
+        preserveAspectRatio="none"
+        className="block overflow-visible [&_path]:[vector-effect:non-scaling-stroke]"
+      >
+        <EchoLine points={pts} />
+      </svg>
       {pts.map((p) => (
-        <circle key={p.x} cx={p.x} cy={p.y} r={p === last ? 2.5 : 2} fill={p === last ? "var(--color-text)" : "var(--color-dim)"} />
+        <span key={p.x} data-part="weigh-in" className="absolute h-[7px] w-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" style={{ left: left(p.x), top: p.y }}>
+          <span className="figure absolute bottom-3 left-1/2 hidden -translate-x-1/2 text-lg font-medium lg:block">{p.kg}</span>
+        </span>
       ))}
-    </svg>
+    </span>
   );
 }
 
 export function WeekdayRow({ days }: { days: ReviewDay[] }) {
   return (
-    <span aria-hidden className="grid w-[70px] grid-cols-7 justify-items-center text-[10px] text-muted">
+    <span aria-hidden className="grid grid-cols-7 justify-items-center text-[13px] text-muted">
       {days.map((d) => (
-        <span key={d.date}>{weekdayInitial(d.date)}</span>
+        <span key={d.date}>
+          <span className="lg:hidden">{weekdayInitial(d.date)}</span>
+          <span className="hidden lg:block">{spokenDate(d.date).slice(0, 3)}</span>
+        </span>
       ))}
     </span>
   );

@@ -4,7 +4,7 @@ import { PASSWORD_MIN_LENGTH } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { ApiError } from "@/lib/api";
 import { AuthShell } from "@/layout/AuthShell";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Field } from "@/components/ui/Field";
 import { FormError } from "@/components/ui/FormError";
@@ -42,7 +42,7 @@ export function RegisterPage() {
       subtitle="Sign-ups are by invite only. Your data is private to you."
       footer={
         <>
-          Already have one? <Link to="/login" className="text-text underline underline-offset-4">Sign in</Link>
+          Already have one? <Link to="/login" className={buttonClass("ghost")}>Sign in</Link>
         </>
       }
     >
@@ -76,7 +76,7 @@ export function RegisterPage() {
 
         {error && Object.keys(fieldErrors).length === 0 && <FormError>{error}</FormError>}
 
-        <Button type="submit" loading={busy} className="w-full">
+        <Button type="submit" loading={busy} className="mt-2 w-full">
           Create account
         </Button>
       </form>

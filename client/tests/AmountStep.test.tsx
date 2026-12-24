@@ -74,6 +74,21 @@ describe("AmountStep", () => {
     const labels = { fibre: 9, satFat: 1.2, salt: 0.3 };
     const labelled: FoodHit = { ...oats, servings: [{ ...oats.servings[0]!, ...labels }], per100g: { ...per100g, ...labels } };
     render(<AmountStep choice={hitToChoice(labelled)} date="2026-09-20" onAdd={() => {}} onBack={() => {}} />);
-    expect(screen.getByText("Fibre 9 g · Sugar — · Sat fat 1 g · Salt 0.3 g")).toBeInTheDocument();
+    expect(screen.getByText("Fibre 9 g, sugar —, sat fat 1 g, salt 0.3 g")).toBeInTheDocument();
   });
+
+  // A quick amount is a way of typing: the preview and the write must both take it.
+  it("sets the amount in one tap, in grams and in servings", async () => {
+    const onAdd = vi.fn();
+    render(<AmountStep choice={hitToChoice(oats)} date="2026-09-20" onAdd={onAdd} onBack={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "150 g" }));
+    expect(screen.getByLabelText("Amount (g)")).toHaveValue("150");
+    expect(screen.getByRole("button", { name: "150 g" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("570 kcal")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Serving" }));
+    await userEvent.click(screen.getByRole("button", { name: "1.5 servings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ unit: "serving", quantity: 1.5, calories: 570 }));
+  });
+
 });

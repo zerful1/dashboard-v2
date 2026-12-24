@@ -46,6 +46,11 @@ describe("the app shell's headers", () => {
     expect(csp["script-src"]).toEqual(["'self'", "'wasm-unsafe-eval'"]);
   });
 
+  it("shows the page names, which are pictures the app makes in memory", () => {
+    // Without blob: every page's name is blank on the deployed site and fine locally.
+    expect(policy("/")["img-src"]).toEqual(["'self'", "data:", "blob:"]);
+  });
+
   it("lets the toasts add their stylesheet", () => {
     // sonner writes a <style> element at run time, which has no fixed hash to allow.
     expect(policy("/")["style-src"]).toEqual(["'self'", "'unsafe-inline'"]);

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { toLocalISO, type Exercise, type HabitSummary } from "@dashboard/shared";
+import { shiftISO, toLocalISO, type Exercise, type HabitSummary } from "@dashboard/shared";
 import { ExerciseRow } from "../src/features/gym/ExerciseRow";
 import { HabitRow } from "../src/features/habits/HabitRow";
 import { WeekLine } from "../src/features/home/WeekLine";
@@ -22,7 +22,7 @@ const habit: HabitSummary = {
   id: "h1", user_id: "u1", name: "Skincare", emoji: null, per_week: null, sort_order: 1, created_at: "", streak: 0, recent: [],
 };
 
-/** The resting "not done" mark must be findable on black, outdoors: one ring colour everywhere, `dim`. */
+/** The resting "not done" mark must be findable on black, outdoors. Habits and the week line use `muted`; the gym set keeps `dim`. */
 describe("unticked done marks", () => {
   it("rings an unticked gym set in dim", () => {
     const exercise: Exercise = { id: "e1", user_id: "u1", day_type: 1, exercise_name: "Squat", sort_order: 1 };
@@ -33,20 +33,33 @@ describe("unticked done marks", () => {
     expect(container.querySelector('[data-part="mark"]')).toHaveClass("border-dim");
   });
 
-  it("rings an unticked day on the habit strip in dim, with its letter in grey", () => {
+  it("rings an unticked day on the habit road in muted, and today's in white", () => {
     const { container } = render(
-      <div role="list"><HabitRow habit={habit} days={[today]} today={today} locked={false} onToggle={() => {}} onOpen={() => {}} /></div>,
+      <div role="list">
+        <HabitRow habit={habit} days={[shiftISO(today, -1), today]} today={today} locked={false} onToggle={() => {}} onOpen={() => {}} />
+      </div>,
     );
-    expect(container.querySelector('[data-part="mark"]')).toHaveClass("border-dim", "text-muted");
+    const [before, now] = container.querySelectorAll('[data-part="mark"]');
+    expect(before).toHaveClass("border-muted");
+    expect(before).not.toHaveClass("border-dim", "bg-accent");
+    expect(now).toHaveClass("border-accent");
+    expect(now).not.toHaveClass("bg-accent");
+    // A faint tick in the ring looked half done.
+    expect(container.querySelector('[data-part="mark"] svg')).toBeNull();
   });
 
-  // The positive complement: Home's week dots already use dim.
-  it("rings an unlogged day of the week in dim, on Home's week line", () => {
-    const { container } = render(<WeekLine week={{ logged: 0, target: 4, days: [false, false, false, false, false, false, false] }} />);
-    expect(container.querySelector('[data-part="mark"]')).toHaveClass("border-dim");
+  // A planned day not yet logged is an empty ring; a rest day is a dash with no ring to read as missed.
+  it("rings an unlogged planned day in muted, on Home's week line", () => {
+    const planned = [true, true, true, true, true, true, true];
+    const { container } = render(
+      <WeekLine today={today} week={{ logged: 0, target: 4, days: [false, false, false, false, false, false, false], planned }} />,
+    );
+    const first = container.querySelector('[data-part="mark"]');
+    expect(first).toHaveClass("border-muted");
+    expect(first).not.toHaveClass("border-dim");
   });
 
-  it("rings an unticked habit on Home in dim, and leaves it empty", async () => {
+  it("rings an unticked habit on Home in muted, and leaves it empty", async () => {
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
       if (path.startsWith("/api/habits")) return [habit] as never;
       throw new Error(`unexpected ${path}`);
@@ -57,7 +70,8 @@ describe("unticked done marks", () => {
       </QueryClientProvider>,
     );
     const button = await screen.findByRole("button", { name: "Mark Skincare done" });
-    expect(button.querySelector('[data-part="mark"]')).toHaveClass("border-dim");
+    expect(button.querySelector('[data-part="mark"]')).toHaveClass("border-muted");
+    expect(button.querySelector('[data-part="mark"]')).not.toHaveClass("border-dim");
     // A faint tick in the ring looked half done.
     expect(button.querySelector("svg")).toBeNull();
   });

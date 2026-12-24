@@ -1,0 +1,229 @@
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider, createMemoryRouter, useLocation } from "react-router-dom";
+import { AppLayout } from "../src/layout/AppLayout";
+import { createQueryClient } from "../src/lib/queryClient";
+import * as apiModule from "../src/lib/api";
+
+vi.mock("@/auth/AuthProvider", () => ({
+  useAuth: () => ({ user: { id: "u1", email: "a@b.com", demo: false }, loading: false, logout: vi.fn() }),
+}));
+
+const NAMES = { "/": "Home", "/weight": "Weight", "/gym": "Gym", "/nutrition": "Food", "/insights": "Insights", "/habits": "Habits", "/settings": "Settings" };
+const built = vi.fn();
+/** What each page was told its address is, as it was drawn. */
+const told = vi.fn();
+const page = (name: string) =>
+  function Page() {
+    const { pathname, state, search } = useLocation();
+    told(name, pathname, state, search);
+    const [taps, setTaps] = useState(() => (built(name), 0));
+    return (
+      <>
+        <button onClick={() => setTaps(taps + 1)}>
+          {name} {taps}
+        </button>
+      </>
+    );
+  };
+const PAGES = Object.fromEntries(Object.entries(NAMES).map(([to, name]) => [to, page(name)]));
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 23, 22, 0) });
+  vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => Promise.reject(new Error(`unmocked path: ${path}`)));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+async function renderApp(at = "/", loaders: Record<string, () => Promise<null>> = {}) {
+  const router = createMemoryRouter([{ element: <AppLayout pages={PAGES} />, children: Object.keys(PAGES).map((path) => ({ path, element: null, loader: loaders[path] })) }], { initialEntries: [at] });
+  const { container } = render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  // The others are built once the open page has had time to itself.
+  await wait(2000);
+  const panel = (to: string) => container.querySelector<HTMLElement>(`[data-panel="${to}"]`);
+  const all = () => [...container.querySelectorAll<HTMLElement>("[data-panel]")];
+  const strip = panel(at)!.parentElement!.parentElement!;
+  const over = async (pages: number) => {
+    strip.scrollLeft = pages * window.innerWidth;
+    await act(async () => void fireEvent.scroll(strip));
+  };
+  return {
+    router,
+    wait,
+    strip,
+    /** A finger down, and the browser scrolling the strip under it. */
+    drag: async (pages: number) => {
+      fireEvent.touchStart(strip, { touches: [{ clientX: 300, clientY: 300 }] });
+      await over(pages);
+    },
+    lift: () => act(async () => void fireEvent.touchEnd(strip, { touches: [] })),
+    over,
+    /** The pages laid out: the open one and those a swipe can bring in. */
+    out: () => all().filter((p) => p.style.display !== "none").map((p) => p.dataset.panel),
+    open: () => all().filter((p) => !p.hasAttribute("inert")).map((p) => p.dataset.panel),
+    path: () => router.state.location.pathname,
+  };
+}
+
+describe("the strip of pages", () => {
+  it("stands on the open page, with one laid out each side and the rest put aside", async () => {
+    const { out, open, strip } = await renderApp("/gym");
+    expect(strip.scrollLeft).toBe(2 * window.innerWidth);
+    expect(out()).toEqual(["/weight", "/gym", "/nutrition"]);
+    expect(open()).toEqual(["/gym"]);
+    expect(built).toHaveBeenCalledTimes(7);
+  });
+
+  it("opens the page already built once a swipe is past the middle, and moves the address when it stops", async () => {
+    const { drag, over, lift, open, out, path, wait, strip } = await renderApp("/gym");
+    built.mockClear();
+    await drag(2.4);
+    expect(open()).toEqual(["/gym"]);
+    await over(2.6);
+    expect(open()).toEqual(["/nutrition"]);
+    // The browser has hold of the strip, so nothing else may move it.
+    expect(strip.scrollLeft).toBe(2.6 * window.innerWidth);
+    expect(path()).toBe("/gym");
+    await lift();
+    await over(3);
+    await wait(200);
+    expect(path()).toBe("/nutrition");
+    expect(out()).toEqual(["/gym", "/nutrition", "/insights"]);
+    expect(built).not.toHaveBeenCalledWith("Food");
+  });
+
+  it("goes nowhere when a swipe comes back, or while a finger still holds the strip", async () => {
+    const { drag, over, lift, open, path, wait, router } = await renderApp("/gym");
+    await drag(2.6);
+    await wait(1000);
+    expect(path()).toBe("/gym");
+    await over(2);
+    await lift();
+    await wait(200);
+    expect(open()).toEqual(["/gym"]);
+    expect(router.state.historyAction).toBe("POP");
+  });
+
+  it("keeps up when the next swipe comes before the last page has arrived", async () => {
+    // Habits takes a moment to arrive, as on a busy phone.
+    let arrive = () => {};
+    const slow = { "/habits": () => new Promise<null>((done) => (arrive = () => done(null))) };
+    const { drag, over, lift, open, path, wait, strip } = await renderApp("/insights", slow);
+    await drag(5);
+    await lift();
+    await wait(200);
+    expect(path()).toBe("/insights");
+    await drag(5.6);
+    expect(open()).toEqual(["/settings"]);
+    await act(async () => arrive());
+    expect(open()).toEqual(["/settings"]);
+    await over(6);
+    await lift();
+    await wait(200);
+    expect([open(), path(), strip.scrollLeft]).toEqual([["/settings"], "/settings", 6 * window.innerWidth]);
+  });
+
+  it("goes back to a page swiped back to before the other one arrived", async () => {
+    let arrive = () => {};
+    const slow = { "/habits": () => new Promise<null>((done) => (arrive = () => done(null))) };
+    const { drag, lift, open, path, wait } = await renderApp("/insights", slow);
+    await drag(5);
+    await lift();
+    await wait(200);
+    await drag(4);
+    await lift();
+    await wait(200);
+    await act(async () => arrive());
+    await wait(200);
+    expect([open(), path()]).toEqual([["/insights"], "/insights"]);
+  });
+
+  it("waits for the strip to finish when the phone is slow to say it is still moving", async () => {
+    const { drag, over, lift, open, path, wait } = await renderApp("/habits");
+    await drag(5.3);
+    await lift();
+    await wait(500);
+    expect(path()).toBe("/habits");
+    await over(5.7);
+    await over(6);
+    await wait(200);
+    expect([open(), path()]).toEqual([["/settings"], "/settings"]);
+  });
+
+  it("puts one step in the history for two quick swipes", async () => {
+    const { drag, over, lift, path, wait, router, strip } = await renderApp("/gym");
+    await drag(3);
+    await lift();
+    await wait(50);
+    await drag(3.6);
+    await over(4);
+    await lift();
+    await wait(200);
+    expect(path()).toBe("/insights");
+    expect(strip.scrollLeft).toBe(4 * window.innerWidth);
+    await act(() => router.navigate(-1));
+    expect(path()).toBe("/gym");
+    expect(strip.scrollLeft).toBe(2 * window.innerWidth);
+  });
+
+  it("does not take the phone being turned for a swipe", async () => {
+    const { over, open } = await renderApp("/gym");
+    await over(4);
+    expect(open()).toEqual(["/gym"]);
+  });
+
+  it("does not take the move a tapped link makes for a swipe", async () => {
+    const { strip, lift, over, open, router, wait } = await renderApp("/settings");
+    fireEvent.touchStart(strip, { touches: [{ clientX: 300, clientY: 300 }] });
+    await lift();
+    await act(() => router.navigate("/nutrition"));
+    await over(2);
+    await wait(200);
+    expect(open()).toEqual(["/nutrition"]);
+  });
+
+  it("builds a page afresh once it has been left", async () => {
+    const { wait, drag, lift } = await renderApp("/gym");
+    fireEvent.click(screen.getByText("Gym 0"));
+    expect(screen.getByText("Gym 1")).toBeInTheDocument();
+    await drag(3);
+    expect(screen.getByText("Gym 1")).toBeInTheDocument();
+    await lift();
+    await wait(200);
+    expect(screen.getByText("Gym 0")).toBeInTheDocument();
+  });
+
+  it("builds the others again when the day changes, and leaves the open one as it is", async () => {
+    const { wait } = await renderApp("/gym");
+    fireEvent.click(screen.getByText("Gym 0"));
+    built.mockClear();
+    await wait(3 * 60 * 60_000);
+    expect(built.mock.calls.flat().sort()).toEqual(["Food", "Habits", "Home", "Insights", "Settings", "Weight"]);
+    expect(screen.getByText("Gym 1")).toBeInTheDocument();
+  });
+
+  it("gives a page what a link sent it, on a fresh start, and tells no other page", async () => {
+    const { router, wait } = await renderApp("/");
+    built.mockClear();
+    told.mockClear();
+    await act(() => router.navigate("/gym?open=split", { state: { lift: "Row" } }));
+    await wait(100);
+    expect(built).toHaveBeenCalledWith("Gym");
+    expect(told).toHaveBeenCalledWith("Gym", "/gym", { lift: "Row" }, "?open=split");
+    const others = told.mock.calls.filter(([name]) => name !== "Gym");
+    expect(others.length).toBeGreaterThan(0);
+    for (const [name, pathname, state, search] of others) {
+      expect([pathname, state, search]).toEqual([Object.entries(NAMES).find(([, n]) => n === name)![0], null, ""]);
+    }
+  });
+});

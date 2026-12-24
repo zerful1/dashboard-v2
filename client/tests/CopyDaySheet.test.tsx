@@ -42,6 +42,15 @@ describe("CopyDaySheet", () => {
     expect(copy.mutate).toHaveBeenCalledWith({ from: "2026-09-22", to: "2026-09-23" }, expect.anything());
   });
 
+  it("lists what the button would copy, meal by meal", async () => {
+    mockDiary({ "2026-09-22": [{ ...row("porridge"), logged_at: at(8) }, { ...row("curry"), logged_at: at(19) }] });
+    renderSheet();
+    const listed = () => screen.getAllByRole("listitem").map((li) => li.textContent);
+    await waitFor(() => expect(listed()).toEqual(["porridge 1 serving100", "curry 1 serving100"]));
+    await userEvent.click(screen.getByRole("button", { name: "Dinner" }));
+    expect(listed()).toEqual(["curry 1 serving100"]);
+  });
+
   const at = (h: number) => new Date(2026, 8, 22, h).toISOString();
   const meals = [
     { ...row("a"), logged_at: at(8) }, { ...row("b"), logged_at: at(12) }, { ...row("c"), logged_at: at(13) },

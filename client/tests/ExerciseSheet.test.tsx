@@ -56,6 +56,7 @@ const row = (n: number) => within(screen.getByRole("rowheader", { name: `Set ${n
 const weight = () => screen.getByLabelText(/weight/i);
 const added = () => screen.getByLabelText("Added (kg)");
 const reps = () => screen.getByLabelText(/reps/i);
+const bodyweight = () => screen.getByRole("button", { name: "Bodyweight" });
 const sidesToggle = () => screen.getByRole("button", { name: /left \/ right/i });
 
 afterEach(() => vi.restoreAllMocks());
@@ -84,21 +85,23 @@ describe("ExerciseSheet, logging", () => {
   it("logs plain bodyweight when nothing is added", async () => {
     mockCoaching(null);
     const { onLogSet } = renderSheet();
-    await userEvent.click(screen.getByRole("button", { name: /mark as bodyweight/i }));
+    await userEvent.click(bodyweight());
     expect(added()).toHaveValue(null);
     await userEvent.type(reps(), "9");
     await userEvent.click(screen.getByRole("button", { name: /add bw set 1/i }));
     expect(onLogSet).toHaveBeenCalledWith(0, 9, true, 1);
   });
 
-  // A selected toggle once dropped its border and shifted everything below by 2px; both states keep 1px.
+  // A selected toggle once dropped its border and shifted everything below; only the colour may differ.
   it("keeps the bodyweight toggle the same size when it is switched on", async () => {
     mockCoaching(null);
     renderSheet();
-    const off = screen.getByRole("button", { name: /mark as bodyweight/i });
-    expect(off).toHaveClass("border");
-    await userEvent.click(off);
-    expect(screen.getByRole("button", { name: /bodyweight: on/i })).toHaveClass("border");
+    const shape = () => bodyweight().className.split(" ").filter((c) => !/^text-(text|muted)$/.test(c));
+    const off = shape();
+    expect(off).toContain("min-h-11");
+    await userEvent.click(bodyweight());
+    expect(bodyweight()).toHaveAttribute("aria-pressed", "true");
+    expect(shape()).toEqual(off);
   });
 
   it("requires reps, and requires weight unless bodyweight", async () => {
@@ -138,7 +141,10 @@ describe("ExerciseSheet, logging", () => {
       headline: "Heavy for now — stay at 12.5 kg if it moved well, or go back to 11.3 kg and build to 8",
     });
     renderSheet();
-    expect(await screen.findByText("Heavy")).toHaveClass("text-caution");
+    const tag = await screen.findByText("Heavy");
+    expect(tag.parentElement).toHaveClass("border-l-caution");
+    expect(tag.parentElement!.outerHTML).not.toContain("negative");
+    expect(screen.getByText("Heavy for now, stay at 12.5 kg if it moved well, or go back to 11.3 kg and build to 8")).toBeInTheDocument();
   });
 
   it("renders nothing for coaching when the API returns null", async () => {
@@ -183,6 +189,15 @@ describe("ExerciseSheet, last time", () => {
     const { onDeleteSet } = renderSheet({ todaySets: [aSet(1)] });
     await userEvent.click(row(1).getByRole("button", { name: "Delete set 1" }));
     expect(onDeleteSet).toHaveBeenCalledWith("s1");
+  });
+
+  // Brushed by a thumb mid-set, the figure itself must do nothing.
+  it("deletes from the cross alone, not from the set's own figure", async () => {
+    mockCoaching(null);
+    const { onDeleteSet } = renderSheet({ todaySets: [aSet(1)] });
+    await userEvent.click(row(1).getByText("100 × 5"));
+    expect(onDeleteSet).not.toHaveBeenCalled();
+    expect(row(1).getByRole("button", { name: "Delete set 1" })).toBeInTheDocument();
   });
 
   it("can't delete a set still saving, whose id the server never issued", async () => {
@@ -264,21 +279,21 @@ describe("ExerciseSheet, last time", () => {
   it("starts with bodyweight on after a bodyweight set today", () => {
     mockCoaching(null);
     renderSheet({ todaySets: [aSet(1, { is_bodyweight: true, weight_kg: 0, reps: 10 })] });
-    expect(screen.getByRole("button", { name: /bodyweight: on/i })).toHaveAttribute("aria-pressed", "true");
+    expect(bodyweight()).toHaveAttribute("aria-pressed", "true");
   });
 
   it("follows last time's bodyweight when it loads late, until the switch is touched", async () => {
     mockCoaching(null);
     const bw = lastTime([aSet(1, { is_bodyweight: true, weight_kg: 0, reps: 10 })]);
     const { update } = renderSheet();
-    expect(screen.getByRole("button", { name: /mark as bodyweight/i })).toHaveAttribute("aria-pressed", "false");
+    expect(bodyweight()).toHaveAttribute("aria-pressed", "false");
     update({ last: bw });
-    expect(screen.getByRole("button", { name: /bodyweight: on/i })).toHaveAttribute("aria-pressed", "true");
+    expect(bodyweight()).toHaveAttribute("aria-pressed", "true");
     // The user turns it off. Data changing afterwards must not overrule them.
-    await userEvent.click(screen.getByRole("button", { name: /bodyweight: on/i }));
+    await userEvent.click(bodyweight());
     update({ last: null });
     update({ last: bw });
-    expect(screen.getByRole("button", { name: /mark as bodyweight/i })).toHaveAttribute("aria-pressed", "false");
+    expect(bodyweight()).toHaveAttribute("aria-pressed", "false");
   });
 
   it("keeps what you typed when last time arrives after the sheet opened", async () => {
@@ -319,7 +334,7 @@ describe("ExerciseSheet, last time", () => {
     const { update } = renderSheet({ lastPending: true });
     await userEvent.type(weight(), "90");
     update({ lastPending: false, last: lastTime([aSet(1, { is_bodyweight: true, weight_kg: 0, reps: 10 })]) });
-    expect(screen.getByRole("button", { name: /mark as bodyweight/i })).toHaveAttribute("aria-pressed", "false");
+    expect(bodyweight()).toHaveAttribute("aria-pressed", "false");
     expect(weight()).toBeEnabled();
     expect(weight()).toHaveValue(90);
   });
@@ -519,7 +534,7 @@ describe("ExerciseSheet, left / right", () => {
 
 describe("ExerciseSheet, added weight", () => {
   const bw = (n: number, kg: number, over: Partial<WorkoutSet> = {}) => aSet(n, { is_bodyweight: true, weight_kg: kg, reps: 8, ...over });
-  const bwToggle = () => screen.getByRole("button", { name: /bodyweight/i });
+  const bwToggle = bodyweight;
   const add = () => screen.getByRole("button", { name: /^add/i });
 
   it("logs the weight added to a bodyweight set, and keeps it for the next", async () => {

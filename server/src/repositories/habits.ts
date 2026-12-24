@@ -1,6 +1,7 @@
 import { bestStreak, habitStreak, shiftISO, MAX_HABITS, type Habit, type HabitMonth, type HabitSummary } from "@dashboard/shared";
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
+import { listTimeOff } from "./timeOff";
 
 // created_at as an ISO string, as the type says (see nutritionTargets.ts).
 const COLS = `id, user_id, name, emoji, per_week, sort_order,
@@ -18,10 +19,11 @@ export async function listHabits(userId: string, today: string): Promise<HabitSu
       WHERE user_id = $1 AND completed_date <= $2::date`,
     [userId, today],
   );
+  const off = await listTimeOff(userId);
   const from = shiftISO(today, -6);
   return habits.rows.map((h) => {
     const dates = days.rows.filter((d) => d.habit_id === h.id).map((d) => d.date);
-    return { ...h, streak: habitStreak(dates, h.per_week, today), recent: dates.filter((d) => d >= from).sort() };
+    return { ...h, streak: habitStreak(dates, h.per_week, today, off), recent: dates.filter((d) => d >= from).sort() };
   });
 }
 
@@ -38,7 +40,8 @@ export async function habitMonth(userId: string, id: string, month: string, toda
   );
   const h = rows[0];
   if (!h) return null;
-  return { days: h.dates.filter((d) => d.startsWith(month)), best: bestStreak(h.dates, h.per_week, today), per_week: h.per_week };
+  const off = await listTimeOff(userId);
+  return { days: h.dates.filter((d) => d.startsWith(month)), best: bestStreak(h.dates, h.per_week, today, off), per_week: h.per_week };
 }
 
 export async function addHabit(
@@ -122,4 +125,14 @@ export async function setDone(userId: string, habitId: string, date: string, don
     [userId, habitId, date],
   );
   return rows[0]!.n > 0;
+}
+
+/** How many habits were done on each day that had any. */
+export async function habitCounts(userId: string, from: string, to: string): Promise<{ date: string; done: number }[]> {
+  const { rows } = await pool.query<{ date: string; done: number }>(
+    `SELECT completed_date::text AS date, COUNT(*)::int AS done FROM ${T.habitCompletions}
+      WHERE user_id = $1 AND completed_date BETWEEN $2 AND $3 GROUP BY completed_date ORDER BY completed_date`,
+    [userId, from, to],
+  );
+  return rows;
 }

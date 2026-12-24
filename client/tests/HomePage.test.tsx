@@ -60,7 +60,7 @@ function renderPage() {
 interface Overrides {
   splitNeverResolves?: boolean;
   splitFails?: boolean;
-  sessions?: WorkoutSession[];
+  sessions?: WorkoutSession[] | Error;
   weights?: unknown[] | Error;
   exercises?: unknown[];
   sets?: unknown[];
@@ -83,7 +83,7 @@ function mockApi(o: Overrides = {}) {
       if (o.splitFails) throw new ApiError(500, "boom");
       return o.splitNeverResolves ? new Promise(() => {}) : DEFAULT_SPLIT;
     }],
-    ["GET /api/workouts/sessions", () => o.sessions ?? []],
+    ["GET /api/workouts/sessions", () => { if (o.sessions instanceof Error) throw o.sessions; return o.sessions ?? []; }],
     ["GET /api/workouts/session?", () => session(WED, 1, "Legs", "s1")],
     ["GET /api/workouts/sets", () => o.sets ?? []],
     ["GET /api/exercises", () => o.exercises ?? [exercise("Squat"), exercise("Lunge")]],
@@ -150,11 +150,12 @@ describe("HomePage, today at a glance", () => {
   it("puts the weigh-in on top until today has one", async () => {
     freeze(WED);
     mockApi({ weights: [weighIn("2026-08-25", 81)] });
-    renderPage();
+    const { container } = renderPage();
     expect(await screen.findByLabelText("Today's weight (kg)")).toBeInTheDocument();
-    expect(screen.getByText(/Last: 81\.0 kg yesterday/)).toBeInTheDocument();
-    // The workout waits below with an outlined Start.
-    expect(screen.getByRole("link", { name: /^start$/i })).toBeInTheDocument();
+    expect(container.querySelector("[data-top]")).toHaveAttribute("data-top", "weigh-in");
+    expect(screen.getByText(/81\.0 kg yesterday/)).toBeInTheDocument();
+    // The workout waits below as a plain link, not the white action.
+    expect(screen.getByRole("link", { name: /start workout/i })).toBeInTheDocument();
   });
 
   // The hand-over happens without a refresh.
@@ -184,17 +185,20 @@ describe("HomePage, today at a glance", () => {
   it("links the food figure to the Food page, on top or below, with Add food outside the link", async () => {
     freeze(WED);
     mockApi({ weights: [weighIn("2026-08-25")] });
-    renderPage();
+    const first = renderPage();
     const compact = await screen.findByRole("link", { name: /^Food/ });
+    expect(first.container.querySelector("[data-top]")).toHaveAttribute("data-top", "weigh-in");
     expect(compact).toHaveAttribute("href", "/nutrition");
     expect(compact).toHaveTextContent("2,300kcal left");
+    expect(compact.querySelector("[data-glide=kcal]")).toHaveClass("text-[74px]");
     expect(compact.querySelector("button")).toBeNull();
     cleanup();
     vi.restoreAllMocks();
     mockApi({ weights: [weighIn(WED)], sets: [set("Squat"), set("Lunge")] });
-    renderPage();
+    const second = renderPage();
     const prominent = await screen.findByRole("link", { name: /^Food/ });
-    expect(prominent.querySelector(".text-5xl")).not.toBeNull();
+    expect(second.container.querySelector("[data-top]")).toHaveAttribute("data-top", "food");
+    expect(prominent.querySelector("[data-glide=kcal]")).toHaveClass("text-[min(172px,44vw)]");
     expect(prominent).toHaveAttribute("href", "/nutrition");
     expect(prominent.querySelector("button")).toBeNull();
   });
@@ -229,17 +233,21 @@ describe("HomePage, today at a glance", () => {
   it("puts the workout on top once weighed in, with its progress", async () => {
     freeze(WED);
     mockApi({ weights: [weighIn(WED)], sets: [set("Squat"), set("Squat")] });
-    renderPage();
+    const { container } = renderPage();
     expect(await screen.findByRole("link", { name: /continue workout/i })).toHaveAttribute("href", "/gym");
-    expect(screen.getByText("1 of 2 exercises · 2 sets")).toBeInTheDocument();
+    expect(container.querySelector("[data-top]")).toHaveAttribute("data-top", "workout");
+    expect(screen.getByText("1 of 2 exercises, 2 sets")).toBeInTheDocument();
   });
 
   it("puts food on top once every exercise has a set, and shows the workout done", async () => {
     freeze(WED);
     mockApi({ weights: [weighIn(WED)], sets: [set("Squat"), set("Lunge")] });
-    renderPage();
-    expect(await screen.findByText("Legs · done")).toBeInTheDocument();
-    expect(screen.getByText(/kcal left/)).toBeInTheDocument();
+    const { container } = renderPage();
+    expect(await screen.findByText("Done")).toBeInTheDocument();
+    expect(container.querySelector("[data-top]")).toHaveAttribute("data-top", "food");
+    expect(screen.getByText("Legs")).toBeInTheDocument();
+    expect(screen.getByText("2 of 2 exercises, 2 sets")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Food/ })).toHaveTextContent("kcal left");
     expect(screen.getByRole("button", { name: "Add food" })).toBeInTheDocument();
   });
 
@@ -263,8 +271,10 @@ describe("HomePage, today at a glance", () => {
   it("shows kcal eaten and Set targets without a target", async () => {
     freeze(THU);
     mockApi({ weights: [weighIn(THU)], targets: [] });
-    renderPage();
-    expect(await screen.findByText(/kcal eaten/)).toBeInTheDocument();
+    const { container } = renderPage();
+    // The visible unit; the link also carries it in words for screen readers.
+    expect(await screen.findByText(/kcal eaten/, { selector: "span[aria-hidden='true']" })).toBeInTheDocument();
+    expect(container.querySelector("[data-top]")).toHaveAttribute("data-top", "food");
     expect(screen.getByRole("link", { name: "Set targets" })).toHaveAttribute("href", "/nutrition");
   });
 
@@ -282,8 +292,17 @@ describe("HomePage, today at a glance", () => {
     mockApi({ splitFails: true, weights: [weighIn(WED)], sessions: [session("2026-08-24", 3, "Push")] });
     renderPage();
     expect(await screen.findByText("Couldn't load your workout.")).toBeInTheDocument();
-    expect(screen.getByText(/This week · 1 session$/)).toBeInTheDocument();
+    // No target: the count stands alone, not "1 of N".
+    expect(screen.getByRole("list", { name: "1 session this week" })).toBeInTheDocument();
     expect(screen.queryByText("Legs")).toBeNull();
+  });
+
+  it("says the week couldn't load rather than counting no sessions", async () => {
+    freeze(WED);
+    mockApi({ weights: [weighIn(WED)], sessions: new ApiError(500, "boom") });
+    renderPage();
+    expect(await screen.findByText("Couldn't load your week.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: /sessions? this week/ })).toBeNull();
   });
 
   it("counts the week", async () => {
@@ -291,7 +310,7 @@ describe("HomePage, today at a glance", () => {
     // Mon and Tue of this week; DEFAULT_SPLIT has five training days.
     mockApi({ weights: [weighIn(WED)], sessions: [session("2026-08-25", 2, "Pull"), session("2026-08-24", 3, "Push")] });
     renderPage();
-    expect(await screen.findByText(/2 of 5 sessions/)).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "2 of 5 sessions this week" })).toBeInTheDocument();
   });
 
   it("shows today's habits", async () => {
@@ -309,12 +328,15 @@ describe("HomePage, today at a glance", () => {
     ["weigh-in", { weights: [weighIn("2026-08-25")] }],
     ["workout", { weights: [weighIn(WED)] }],
     ["food", { weights: [weighIn(WED)], sets: [set("Squat"), set("Lunge")] }],
-  ])("keeps exactly one white action with the %s on top", async (_name, data) => {
+  ])("keeps exactly one white action with the %s on top", async (top, data) => {
     freeze(WED);
     mockApi(data);
     const { container } = renderPage();
     await waitFor(() => expect(screen.queryByLabelText(/loading your day/i)).toBeNull());
+    expect(container.querySelector("[data-top]")).toHaveAttribute("data-top", top);
     expect(container.querySelectorAll("button.bg-accent, a.bg-accent")).toHaveLength(1);
+    // And that one is inside the item on top, not a stop below it.
+    expect(container.querySelector(`[data-item="${top}"] .bg-accent`)).not.toBeNull();
     cleanup();
   });
 
@@ -322,13 +344,14 @@ describe("HomePage, today at a glance", () => {
   it("rolls over at midnight, and puts the weigh-in back on top", async () => {
     freeze(WED);
     mockApi({ weights: [weighIn(WED)] });
-    renderPage();
+    const { container } = renderPage();
     expect(await screen.findByRole("link", { name: /start workout/i })).toBeInTheDocument();
     vi.setSystemTime(new Date(2026, 7, 27, 7));
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     expect(await screen.findByLabelText("Today's weight (kg)")).toBeInTheDocument();
+    expect(container.querySelector("[data-top]")).toHaveAttribute("data-top", "weigh-in");
   });
 
   it("shows a cardio-only day as done, and puts food on top", async () => {
@@ -337,8 +360,9 @@ describe("HomePage, today at a glance", () => {
       weights: [weighIn(WED)],
       cardio: [{ id: "c1", user_id: "1", session_id: "s1", exercise: "Treadmill", distance_miles: null, duration_minutes: 20, speed: null, incline: null, calories_burned: null }],
     });
-    renderPage();
-    expect(await screen.findByText("Legs · done")).toBeInTheDocument();
+    const { container } = renderPage();
+    expect(await screen.findByText("Done")).toBeInTheDocument();
+    expect(container.querySelector("[data-top]")).toHaveAttribute("data-top", "food");
     expect(screen.getByText("Cardio only")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add food" })).toBeInTheDocument();
   });

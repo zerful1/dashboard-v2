@@ -1,0 +1,102 @@
+import { describe, it, expect } from "vitest";
+import { shiftISO } from "@dashboard/shared";
+import { LAND_WEEKS, heightAt, landFrom } from "../src/land/field";
+import { cell, sample } from "../src/land/contour";
+import { boxOf, placeIndex } from "../src/land/places";
+import { setName, sizeToFit } from "../src/land/letters";
+
+const TODAY = "2026-12-23"; // a Wednesday
+const START = shiftISO("2026-12-21", -7 * (LAND_WEEKS - 1));
+/** A weigh-in on each of the last `n` days. */
+const weighIns = (n: number, kg: (i: number) => number) =>
+  Array.from({ length: n }, (_, i) => ({ date: shiftISO(TODAY, -i), weight_kg: kg(i) }));
+
+describe("the land", () => {
+  it("puts each weigh-in on its own weekday and week", () => {
+    const land = landFrom([...weighIns(10, () => 80), { date: START, weight_kg: 90 }], TODAY);
+    expect(land.heights).toHaveLength(LAND_WEEKS * 7);
+    expect(land.heights[0]).toBe(90);
+    expect(land.heights[(LAND_WEEKS - 1) * 7 + 2]).toBe(80); // today, the third day of the last week
+    expect(land.firstWeek).toBe(0);
+  });
+
+  it("joins the days between two weigh-ins with a slope, and holds the last one", () => {
+    const land = landFrom(
+      [START, shiftISO(START, 4), ...[8, 12, 16].map((d) => shiftISO(START, d))].map((date, i) => ({ date, weight_kg: 80 + i * 4 })),
+      TODAY,
+    );
+    expect(land.heights.slice(0, 5)).toEqual([80, 81, 82, 83, 84]);
+    expect(land.heights.at(-1)).toBe(96);
+  });
+
+  it("stands in for an account with next to nothing logged, the same way every time", () => {
+    const none = landFrom([], TODAY);
+    expect(landFrom(weighIns(4, () => 80), shiftISO(TODAY, 0))).toEqual(none);
+    expect(new Set(none.heights).size).toBeGreaterThan(50);
+    // No weight may be read off invented ground.
+    expect(none.firstWeek).toBe(LAND_WEEKS);
+  });
+
+  it("invents only the weeks before the first weigh-in, and says where they end", () => {
+    const land = landFrom(weighIns(10, (i) => 80 + i), TODAY);
+    expect(land.firstWeek).toBe(LAND_WEEKS - 2); // ten days back is the Monday before last
+    const first = land.heights.lastIndexOf(89);
+    expect(Math.abs(land.heights[first - 1]! - 89)).toBeLessThan(2); // no cliff where the two meet
+  });
+
+  it("ignores weigh-ins older than the weeks it shows", () => {
+    const recent = weighIns(30, (i) => 80 + (i % 3));
+    expect(landFrom([...recent, { date: "2020-01-01", weight_kg: 300 }], TODAY)).toEqual(landFrom(recent, TODAY));
+  });
+
+  it("spaces the lines by the ground, so a steady weight has as much to look at as a moving one", () => {
+    const wave = (size: number) => landFrom(weighIns(119, (i) => 80 + size * Math.sin(i * 1.7)), TODAY).step;
+    expect(wave(0.1)).toBeLessThan(wave(0.5));
+    expect(wave(0.5)).toBeLessThan(wave(3));
+  });
+
+  it("is smooth, and carries on past its edge", () => {
+    const land = landFrom(weighIns(119, () => 80), TODAY);
+    expect(heightAt(land, 3.4, 8.2)).toBeCloseTo(80);
+    expect(heightAt(land, -5, LAND_WEEKS + 5)).toBeCloseTo(80);
+  });
+});
+
+describe("contours", () => {
+  it("draws a line where the ground crosses each interval, and none on flat ground", () => {
+    const lines: number[][] = [];
+    const slope = sample(1, 1, (x) => x); // rises from 0 to 1, left to right
+    cell(slope, 0, 0, 0.4, (...l) => lines.push(l));
+    expect(lines.map((l) => l[0])).toEqual([1, 2]); // 0.4 and 0.8; the line at 0 only touches the edge
+    expect(lines[0]![1]).toBeCloseTo(0.4);
+    cell(sample(1, 1, () => 5.1), 0, 0, 0.4, (...l) => lines.push(l));
+    expect(lines).toHaveLength(2);
+  });
+});
+
+describe("the map", () => {
+  const phone = { w: 390, h: 844, wide: false };
+  it("keeps every page inside one country, none on top of another", () => {
+    const boxes = Array.from({ length: 7 }, (_, i) => boxOf(i, phone));
+    for (const b of boxes) {
+      expect(b.x + phone.w).toBeLessThan(b.world.w);
+      expect(b.y + phone.h).toBeLessThan(b.world.h);
+    }
+    expect(new Set(boxes.map((b) => `${b.x},${b.y}`)).size).toBe(7);
+  });
+
+  it("stands an address with no page of its own at Home", () => {
+    expect(placeIndex("/gym")).toBe(2);
+    expect(placeIndex("/nowhere")).toBe(0);
+  });
+});
+
+describe("setting a name", () => {
+  it("fills the width it is given", () => {
+    const size = sizeToFit("Settings", 350, 0.06);
+    const s = setName("Settings", size, 0.06);
+    expect(s.letters.join("")).toBe("SETTINGS");
+    expect(s.width - 0.06 * size).toBeCloseTo(350);
+    expect(s.xs[0]).toBe(0);
+  });
+});

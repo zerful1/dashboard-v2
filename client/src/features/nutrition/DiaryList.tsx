@@ -1,7 +1,9 @@
-import { List } from "@/components/ui/List";
 import { isSaving } from "@/hooks/useDiary";
 import type { FoodLogEntry } from "@dashboard/shared";
-import { groupByMeal } from "./meals";
+import { Node } from "@/features/home/Node";
+import { FOCUS } from "@/lib/focus";
+import { cn } from "@/lib/cn";
+import { groupByMeal, type Meal } from "./meals";
 
 /** logged_at is an INSTANT (timestamptz), so parsing it into a Date is right; the string rule is for `date` columns. */
 export function timeOf(iso: string): string {
@@ -15,49 +17,80 @@ export function amountOf(e: Pick<FoodLogEntry, "quantity" | "unit">): string {
   return e.quantity === 1 ? "1 serving" : `${fmt(e.quantity)} servings`;
 }
 
-/** "P 7 · C 36 · F 4", as the amount step writes them. */
 export function macrosOf(e: Pick<FoodLogEntry, "protein_g" | "carbs_g" | "fat_g">): string {
-  return `P ${Math.round(e.protein_g)} · C ${Math.round(e.carbs_g)} · F ${Math.round(e.fat_g)}`;
+  return `${Math.round(e.protein_g)} g protein, ${Math.round(e.carbs_g)} g carbs, ${Math.round(e.fat_g)} g fat`;
 }
 
 export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSelect: (e: FoodLogEntry) => void }) {
-  if (entries.length === 0) {
-    return (
-      <p className="py-6 text-center text-sm text-muted">
-        Nothing logged
-      </p>
-    );
-  }
+  if (entries.length === 0) return <EmptyRoad />;
+  const groups = groupByMeal(entries);
   return (
-    <div className="space-y-5">
-      {groupByMeal(entries).map((g) => (
-        <section key={g.meal} aria-label={g.meal}>
-          <div className="mb-1.5 flex items-baseline justify-between gap-3">
-            <h2 className="lbl">{g.meal}</h2>
-            <span className="tnum text-xs text-muted">{Math.round(g.kcal).toLocaleString()} kcal</span>
+    <div className="space-y-4">
+      {groups.map((g, i) => (
+        <section key={g.meal} aria-label={g.meal} className="relative pl-10">
+          {/* The road on to the next meal. */}
+          {i < groups.length - 1 && (
+            <span aria-hidden="true" className="absolute top-[22px] -bottom-[38px] left-[10.5px] border-l border-accent" />
+          )}
+          <Node state="passed" className="top-[22px] left-[11px]" />
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <h2 className="place text-base">{g.meal}</h2>
+            <span className="figure text-2xl font-normal tracking-normal whitespace-nowrap">
+              {Math.round(g.kcal).toLocaleString("en-GB")} kcal
+            </span>
           </div>
-          <List>
-            {g.entries.map((e) => (
-              <button
-                key={e.id}
-                // Not yet saved: it has no server id to edit or delete.
-                disabled={isSaving(e)}
-                onClick={() => onSelect(e)}
-                className="flex w-full items-center gap-3 py-3 text-left hover:bg-accent/5 disabled:opacity-60"
-              >
-                <span className="tnum w-11 shrink-0 text-xs text-muted">{timeOf(e.logged_at)}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm">
-                    <span>{e.name}</span> <span className="text-muted">· {amountOf(e)}</span>
-                  </span>
-                  <span className="tnum mt-0.5 block truncate text-xs text-muted">{macrosOf(e)}</span>
+          {g.entries.map((e) => (
+            <button
+              key={e.id}
+              // Not yet saved: it has no server id to edit or delete.
+              disabled={isSaving(e)}
+              onClick={() => onSelect(e)}
+              className={cn("flex min-h-12 w-full items-baseline gap-3 py-1.5 text-left hover:bg-accent/5 disabled:opacity-60", FOCUS)}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 [overflow-wrap:anywhere]">
+                  <span>{e.name}</span> <span className="text-[13px] text-muted">{amountOf(e)}</span>
                 </span>
-                <span className="tnum text-sm font-bold">{Math.round(e.calories)}</span>
-              </button>
-            ))}
-          </List>
+                <span className="tnum flex flex-wrap gap-x-3 text-[13px] text-muted">
+                  <span>{timeOf(e.logged_at)}</span>
+                  <span>{macrosOf(e)}</span>
+                </span>
+              </span>
+              <span className="figure text-[19px] font-normal tracking-normal">{Math.round(e.calories)}</span>
+            </button>
+          ))}
         </section>
       ))}
+    </div>
+  );
+}
+
+/** Where each meal's empty stop sits: the node's centre, in px. */
+const STOPS: [Meal, number, number][] = [
+  ["Breakfast", 19, 13],
+  ["Lunch", 83, 71],
+  ["Snacks", 51, 129],
+  ["Dinner", 115, 187],
+];
+
+/** A day with nothing in it: the four meals as stops still ahead, on a road not yet taken. */
+function EmptyRoad() {
+  return (
+    <div>
+      <p className="text-muted">Nothing logged</p>
+      <div aria-hidden="true" className="relative mt-3 h-[204px]">
+        <svg width="140" height="204" className="absolute top-0 left-0 overflow-visible text-muted">
+          <path d={`M19 -8L${STOPS.map(([, x, y]) => `${x} ${y}`).join("L")}`} fill="none" stroke="currentColor" strokeDasharray="5 5" />
+        </svg>
+        {STOPS.map(([meal, x, y]) => (
+          <div key={meal}>
+            <Node style={{ left: x, top: y }} />
+            <p className="place absolute -translate-y-1/2 text-base whitespace-nowrap text-muted" style={{ left: x + 34, top: y }}>
+              {meal} <span className="font-normal font-stretch-normal">–</span>
+            </p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

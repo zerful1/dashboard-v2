@@ -45,7 +45,7 @@ function freeze() {
   vi.setSystemTime(new Date(2026, 9, 6, 12)); // Tue 2026-10-06
 }
 
-/** Inside a <main>, the app's scroll container (AppLayout), whose scrollTop is recorded. */
+/** Inside a <main> standing in for the page's scroll container (PagePanel), whose scrollTop is recorded. */
 function renderTab(seed?: (qc: QueryClient) => void) {
   const qc = createQueryClient();
   const def = qc.getDefaultOptions();
@@ -67,9 +67,15 @@ function renderTab(seed?: (qc: QueryClient) => void) {
 
 const group = (name: string) => within(screen.getByRole("region", { name }));
 
+/** jsdom has no media queries, so a test is a phone unless it says otherwise. */
+function desktop() {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 1024px)", addEventListener() {}, removeEventListener() {} }));
+}
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("Stats, the overview", () => {
@@ -91,7 +97,7 @@ describe("Stats, the overview", () => {
   it("folds lifts not trained lately away, and unfolds them on tap", async () => {
     mockApi({ "/api/workouts/progress": LIFTS });
     renderTab();
-    const fold = await screen.findByRole("button", { name: /Not lately · 1/ });
+    const fold = await screen.findByRole("button", { name: "Not lately 1" });
     expect(fold).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Seated Row (old)")).toBeNull();
     await userEvent.click(fold);
@@ -150,8 +156,9 @@ describe("Stats, a lift's detail", () => {
     await userEvent.type(await screen.findByRole("textbox", { name: "Search lifts" }), "lat");
     await userEvent.click(screen.getByRole("button", { name: /Lat Pulldown/ }));
     expect(await screen.findByRole("heading", { name: "Lat Pulldown" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /All lifts/ }));
-    expect(await screen.findByRole("textbox", { name: "Search lifts" })).toHaveValue("lat");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("textbox", { name: "Search lifts" })).toHaveValue("lat");
   });
 
   it("shows the best, and the all-time line only when it is higher", async () => {
@@ -185,10 +192,13 @@ describe("Stats, a lift's detail", () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: /Lat Pulldown/ }));
     const recent = within(await screen.findByRole("region", { name: "Recent sessions" }));
-    expect(recent.getByText("Recent sessions · 7 in all")).toBeInTheDocument();
-    expect(recent.getAllByText("70 × 8 · 70 × 7")).toHaveLength(5);
+    expect(recent.getByRole("heading", { name: "Recent sessions" })).toBeInTheDocument();
+    expect(recent.getByText("7 in all")).toBeInTheDocument();
+    // Each set is its own element, so a row is read whole: its two sets, in order, and nothing else.
+    const rows = () => recent.queryAllByText("70 × 8").map((set) => set.parentElement!.parentElement!.textContent!.trim().replace(/\s+/g, " "));
+    expect(rows()).toEqual(Array(5).fill("70 × 8 70 × 7"));
     await userEvent.click(recent.getByRole("button", { name: "Show all" }));
-    expect(recent.getAllByText("70 × 8 · 70 × 7")).toHaveLength(7);
+    expect(rows()).toEqual(Array(7).fill("70 × 8 70 × 7"));
   });
 
   it("reads a bodyweight-only lift in reps", async () => {
@@ -200,7 +210,7 @@ describe("Stats, a lift's detail", () => {
     expect(within(await screen.findByRole("region", { name: "Best" })).getByText("BW × 11")).toBeInTheDocument();
   });
 
-  // Back once re-folded Not lately and dropped you near the top.
+  // Closing a lift must leave the list as it was: unfolded, at the same place.
   it("keeps Not lately open, and your place in the list, coming back from a lift", async () => {
     freeze();
     mockApi({ "/api/workouts/progress": LIFTS, "/api/workouts/stats": [row("2025-03-01", 60, 8)] });
@@ -208,10 +218,10 @@ describe("Stats, a lift's detail", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Not lately/ }));
     main.scrollTop = 420;
     await userEvent.click(screen.getByRole("button", { name: /Seated Row \(old\)/ }));
-    await screen.findByRole("heading", { name: "Seated Row (old)" });
-    expect(main.scrollTop).toBe(0);
-    await userEvent.click(screen.getByRole("button", { name: /All lifts/ }));
-    expect(await screen.findByRole("button", { name: /Not lately/ })).toHaveAttribute("aria-expanded", "true");
+    await screen.findByRole("dialog", { name: "Seated Row (old)" });
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("button", { name: /Not lately/ })).toHaveAttribute("aria-expanded", "true");
     expect(main.scrollTop).toBe(420);
   });
 
@@ -225,7 +235,7 @@ describe("Stats, a lift's detail", () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: /Not lately/ }));
     await userEvent.click(screen.getByRole("button", { name: /Seated Row \(old\)/ }));
-    expect(await screen.findByRole("img", { name: /all history/i })).toBeInTheDocument();
+    expect(await screen.findByRole("slider", { name: /all history/i })).toBeInTheDocument();
     expect(screen.queryByText(/Not enough sessions/)).toBeNull();
   });
 
@@ -279,8 +289,9 @@ describe("Stats, the training-day filter", () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Pull" }));
     await userEvent.click(screen.getByRole("button", { name: /Lat Pulldown/ }));
-    await userEvent.click(await screen.findByRole("button", { name: /All lifts/ }));
-    expect(await screen.findByRole("button", { name: "Pull" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(await screen.findByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("button", { name: "Pull" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("Squat")).toBeNull();
   });
 
@@ -309,7 +320,24 @@ describe("Stats, a lift with weight added", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Lat Pulldown/ }));
     const bestOf = within(await screen.findByRole("region", { name: "Best" }));
     expect(bestOf.getByText("BW+10 × 5")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /^Most added weight/ })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /^Most added weight/ })).toBeInTheDocument();
+  });
+});
+
+describe("Stats on a desktop", () => {
+  it("shows the first lift beside the list, and whichever is chosen, with no sheet", async () => {
+    desktop();
+    freeze();
+    mockApi({ "/api/workouts/progress": [LIFTS[2]!, LIFTS[0]!], "/api/workouts/stats": [row("2026-10-02", 75, 8)] });
+    renderTab();
+    // The first of the list as drawn (Moving before Stalled), not the first the server sent.
+    expect(await screen.findByRole("heading", { level: 2, name: "Lat Pulldown" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Lat Pulldown/ })).toHaveAttribute("aria-current", "true");
+    await userEvent.click(screen.getByRole("button", { name: /Preacher Curl/ }));
+    expect(screen.getByRole("heading", { level: 2, name: "Preacher Curl" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Preacher Curl/ })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: /^Lat Pulldown/ })).not.toHaveAttribute("aria-current");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

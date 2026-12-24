@@ -53,6 +53,19 @@ describe("HabitsPage", () => {
     expect(screen.queryByText("Daily habits")).toBeNull();
   });
 
+  // The road is unbroken only between two days both done.
+  it("joins neighbouring done days, and no others", async () => {
+    mockApi(async () => [habit({ recent: [shiftISO(today, -3), shiftISO(today, -2), today] })]);
+    renderPage();
+    const day = (ago: number) => screen.getByRole("button", { name: `Skincare on ${shiftISO(today, -ago)}` });
+    await screen.findByRole("button", { name: `Skincare on ${today}` });
+    const joins = (ago: number) => [...day(ago).querySelectorAll("[data-road]")].map((s) => s.getAttribute("data-road"));
+    expect(joins(3)).toEqual(["out"]);
+    expect(joins(2)).toEqual(["in"]);
+    expect(joins(1)).toEqual([]);
+    expect(joins(0)).toEqual([]);
+  });
+
   it("lists the habits as rows, while editing too", async () => {
     mockApi(async () => [habit({}), habit({ id: "h2", name: "Put on retainer", sort_order: 2 })]);
     renderPage();
@@ -144,12 +157,16 @@ describe("HabitsPage", () => {
     const calls = mockApi(async () => [habit({})]);
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await userEvent.click(screen.getByRole("button", { name: "Delete Skincare" }));
-    expect(confirm).toHaveBeenCalledWith("Delete Skincare and its history?");
+    expect(screen.getByText("Delete Skincare and its history?")).toBeInTheDocument();
+    // Asking is not deleting, and the safe answer has the focus.
+    expect(screen.getByRole("button", { name: "Keep" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Keep" }));
+    expect(screen.queryByText("Delete Skincare and its history?")).toBeNull();
+    expect(screen.getByRole("button", { name: "Delete Skincare" })).toHaveFocus();
     expect(keys(calls)).not.toContain("DELETE /api/habits/h1");
-    confirm.mockReturnValue(true);
     await userEvent.click(screen.getByRole("button", { name: "Delete Skincare" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(keys(calls)).toContain("DELETE /api/habits/h1"));
   });
 
@@ -221,9 +238,13 @@ describe("HabitsPage", () => {
       throw new ApiError(500, "boom");
     });
     renderPage();
-    expect(await screen.findByText("Couldn't load your habits.")).toHaveClass("text-negative");
-    // An outline, as on Insights: retrying is not the screen's one white action.
-    expect(screen.getByRole("button", { name: "Retry" })).toHaveClass("border-edge");
+    const said = await screen.findByText("Couldn't load your habits.");
+    // Problem marks a failure with its red cross.
+    expect(said.parentElement!.querySelector('[data-node="problem"]')).toHaveClass("text-negative");
+    // A plain underlined word, as on Insights: retrying is not the screen's one white action.
+    const retry = screen.getByRole("button", { name: "Retry" });
+    expect(retry).toHaveClass("underline");
+    expect(retry).not.toHaveClass("bg-accent");
   });
 });
 
@@ -253,6 +274,9 @@ describe("a habit's month", () => {
     });
     return calls;
   }
+  /** The open month's big numbers with their words. */
+  const streaks = () =>
+    within(screen.getByRole("dialog")).queryAllByText(/ streak$/).map((words) => words.parentElement!.textContent);
   async function open() {
     await userEvent.click(await screen.findByRole("button", { name: /Skincare$/ }));
     return within(await screen.findByRole("dialog", { name: "🫧 Skincare" }));
@@ -271,7 +295,7 @@ describe("a habit's month", () => {
     expect(grid.getByRole("button", { name: "Tuesday 13 October" })).toHaveAttribute("aria-pressed", "true");
     expect(grid.getByRole("button", { name: "Wednesday 14 October" })).toBeEnabled();
     expect(grid.getByRole("button", { name: "Thursday 15 October" })).toBeDisabled();
-    expect(sheet.getByText("1-day streak · Best 9-day streak")).toBeInTheDocument();
+    expect(streaks()).toEqual(["1 day streak", "9 best streak"]);
   });
 
   it("steps back through the months, and never past this one", async () => {
@@ -289,6 +313,16 @@ describe("a habit's month", () => {
     expect(sheet.getByRole("button", { name: "Next month" })).toBeDisabled();
   });
 
+  it("goes from the month to editing", async () => {
+    freeze();
+    mockMonth();
+    renderPage();
+    const sheet = await open();
+    await userEvent.click(sheet.getByRole("button", { name: "Edit" }));
+    expect(await screen.findByRole("textbox", { name: "Name for Skincare" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("ticks a day in the month and the list behind it at once", async () => {
     freeze();
     const calls = mockMonth({ tick: () => new Promise(() => {}) });
@@ -296,7 +330,7 @@ describe("a habit's month", () => {
     const sheet = await open();
     await userEvent.click(await sheet.findByRole("button", { name: "Wednesday 14 October" }));
     await waitFor(() => expect(sheet.getByRole("button", { name: "Wednesday 14 October" })).toHaveAttribute("aria-pressed", "true"));
-    expect(sheet.getByText("2-day streak · Best 9-day streak")).toBeInTheDocument();
+    expect(streaks()).toEqual(["2 day streak", "9 best streak"]);
     expect(screen.getByRole("button", { name: "Skincare on 2026-10-14", hidden: true })).toHaveAttribute("aria-pressed", "true");
     // Older than the strip: the month alone shows it.
     await userEvent.click(sheet.getByRole("button", { name: "Friday 2 October" }));
@@ -324,7 +358,8 @@ describe("a habit's month", () => {
     expect(await screen.findByText("1 of 3 this week")).toBeInTheDocument();
     expect(screen.getByText("2-week streak")).toBeInTheDocument();
     const sheet = await open();
-    expect(await sheet.findByText("1 of 3 this week · 2-week streak · Best 4-week streak")).toBeInTheDocument();
+    await waitFor(() => expect(streaks()).toEqual(["2 week streak", "4 best streak"]));
+    expect(sheet.getByText("1 of 3 this week")).toBeInTheDocument();
   });
 
   // Counted in days before the edit: read as weeks it would be a streak nobody had.
@@ -333,8 +368,10 @@ describe("a habit's month", () => {
     mockMonth({ habit: { per_week: 3, streak: 2 }, month: async () => ({ days: ["2026-10-13"], best: 30, per_week: null }) });
     renderPage();
     const sheet = await open();
-    expect(await sheet.findByText("1 of 3 this week · 2-week streak")).toBeInTheDocument();
-    expect(sheet.queryByText(/Best/)).toBeNull();
+    await sheet.findByRole("group", { name: "October" });
+    expect(streaks()).toEqual(["2 week streak"]);
+    expect(sheet.getByText("1 of 3 this week")).toBeInTheDocument();
+    expect(sheet.queryByText(/best/i)).toBeNull();
   });
 
   // Days are ticked in quick runs: the first one's refetch reads the server before the second has landed.
@@ -400,14 +437,14 @@ describe("a habit's month", () => {
     }
   });
 
-  // On its side a phone is shorter than the month, and the arrows went off the top.
+  // On its side a phone is shorter than the month: the sheet's own body scrolls, arrows and all.
   it("scrolls inside the sheet when the screen is short", async () => {
     freeze();
     mockMonth();
     renderPage();
     const sheet = await open();
     const box = (await sheet.findByRole("group", { name: "October" })).closest(".overflow-y-auto");
-    expect(box).toHaveClass("max-h-[70vh]");
+    expect(screen.getByRole("dialog")).toContainElement(box as HTMLElement);
     expect(box).toContainElement(sheet.getByRole("button", { name: "Previous month" }));
   });
 
@@ -416,7 +453,8 @@ describe("a habit's month", () => {
     mockMonth({ month: async () => { throw new ApiError(500, "boom"); } });
     renderPage();
     const sheet = await open();
-    expect(await sheet.findByText("Couldn't load this month.")).toHaveClass("text-negative");
+    const said = await sheet.findByText("Couldn't load this month.");
+    expect(said.parentElement!.querySelector('[data-node="problem"]')).toHaveClass("text-negative");
     expect(sheet.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
@@ -432,5 +470,59 @@ describe("a habit's month", () => {
     } finally {
       onlineManager.setOnline(true);
     }
+  });
+});
+
+describe("HabitsPage on a wide desktop", () => {
+  const wide = (iso: string) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${iso}T12:00:00`));
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal("innerWidth", 1440);
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  /** The list, and one habit's month. */
+  function mockMonth(list: HabitSummary[], month: () => Promise<HabitMonth>) {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/habits/h1/days?")) return (await month()) as never;
+      if (path.startsWith("/api/habits?")) return list as never;
+      throw new Error(`unexpected ${path}`);
+    });
+  }
+  const day = (d: string) => screen.queryByRole("button", { name: `Skincare on ${d}` });
+
+  it("runs the road down the whole month, with the best streak beside it", async () => {
+    wide("2026-09-23");
+    mockMonth([habit({ streak: 2, recent: ["2026-09-22", "2026-09-23"] })], async () => ({ days: ["2026-09-02", "2026-09-22", "2026-09-23"], best: 9, per_week: null }));
+    renderPage();
+    await screen.findByText("best 9");
+    expect(day("2026-09-02")).toHaveAttribute("aria-pressed", "true");
+    expect(day("2026-09-03")).toHaveAttribute("aria-pressed", "false");
+    expect(day("2026-09-23")).toHaveAttribute("aria-pressed", "true");
+    // Days to come are drawn, not offered.
+    expect(day("2026-09-24")).toBeNull();
+  });
+
+  // An empty ring would read as a day missed.
+  it("claims nothing about older days until the month is in", async () => {
+    wide("2026-09-23");
+    mockMonth([habit({ recent: ["2026-09-23"] })], () => new Promise(() => {}));
+    renderPage();
+    await waitFor(() => expect(day("2026-09-23")).toHaveAttribute("aria-pressed", "true"));
+    expect(day("2026-09-17")).toHaveAttribute("aria-pressed", "false");
+    expect(day("2026-09-16")).toBeNull();
+    expect(screen.queryByText(/^best/)).toBeNull();
+  });
+
+  it("keeps the last seven days at the start of a month", async () => {
+    wide("2026-10-01");
+    mockMonth([habit({ recent: ["2026-09-30"] })], async () => ({ days: [], best: 1, per_week: null }));
+    renderPage();
+    await waitFor(() => expect(day("2026-09-30")).toHaveAttribute("aria-pressed", "true"));
+    expect(day("2026-09-25")).toBeInTheDocument();
+    expect(day("2026-09-24")).toBeNull();
   });
 });

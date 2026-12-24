@@ -73,6 +73,22 @@ describe("YourDataCard", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  // One line each while they fit, then more to a line, and always the same in every row, so rows can be compared.
+  it.each([
+    [{ weighIns: 41, sessions: 20, foodDays: 1, habits: 0 }, ["41 weigh-ins", "20 sessions", "1 day of food"], ["41", "20", "1"]],
+    [{ weighIns: 100, sessions: 60, foodDays: 1200, habits: 0 }, ["100 weigh-ins", "60 sessions", "1,200 days of food"], ["5", "3", "60"]],
+  ])("shows what is stored, with ticks on one scale: %j", async (stored, words, ticks) => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path === "/api/export/summary") return { since: null, ...stored } as never;
+      throw new Error(`unexpected ${path}`);
+    });
+    renderCard();
+    const rows = await screen.findAllByRole("listitem");
+    expect(rows.map((li) => li.textContent)).toEqual(words);
+    expect(rows.map((li) => li.querySelector("svg")?.getAttribute("data-ticks"))).toEqual(ticks);
+    expect(screen.queryByText(/stored since/)).toBeNull();
+  });
+
   it("opens the restore sheet from Restore…", async () => {
     mockApi(async () => FILE);
     renderCard();

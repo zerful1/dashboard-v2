@@ -1,30 +1,44 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
-import { cardioLine } from "@dashboard/shared";
+import { cardioFacts } from "@dashboard/shared";
+import { Arrow } from "@/components/ui/Arrow";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { List } from "@/components/ui/List";
+import { Sheet } from "@/components/ui/Sheet";
+import { SheetAction } from "@/components/ui/SheetAction";
 import { useCardio } from "@/hooks/useCardio";
 
 const FIELDS = [
-  { key: "distance_miles", label: "Distance (mi)" },
-  { key: "duration_minutes", label: "Duration (min)" },
-  { key: "speed", label: "Speed" },
-  { key: "incline", label: "Incline" },
-  { key: "calories_burned", label: "Calories" },
+  { key: "distance_miles", label: "Distance", unit: "mi" },
+  { key: "duration_minutes", label: "Duration", unit: "min" },
+  { key: "speed", label: "Speed", unit: "mph" },
+  { key: "incline", label: "Incline", unit: "%" },
+  { key: "calories_burned", label: "Calories", unit: "kcal" },
 ] as const;
 
+const NAMES: Record<(typeof FIELDS)[number]["key"], string> = {
+  distance_miles: "Distance (mi)",
+  duration_minutes: "Duration (min)",
+  speed: "Speed",
+  incline: "Incline",
+  calories_burned: "Calories",
+};
+
+/** The last stops on the day's road: what was done, then adding more. */
 export function CardioSection({
   sessionId,
   date,
   dayType,
+  here = false,
 }: {
   sessionId: string | null;
   date: string;
   dayType: number;
+  /** Every exercise is done, so this is the next stop. */
+  here?: boolean;
 }) {
   const { entries, addCardio, deleteCardio } = useCardio(sessionId, date, dayType);
   const [open, setOpen] = useState(false);
+  // Held here, so closing the sheet keeps what was typed.
   const [exercise, setExercise] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
 
@@ -49,68 +63,83 @@ export function CardioSection({
   };
 
   return (
-    <List>
+    <>
       {entries.map((e) => (
-        <div
-          key={e.id}
-          className="flex items-center justify-between gap-2 py-2.5"
-        >
-          <span className="truncate text-xs text-text">{cardioLine(e)}</span>
+        <div key={e.id} className="relative flex min-h-[64px] items-center gap-2 pl-11">
+          <svg data-node="passed" aria-hidden="true" width="15" height="15" className="absolute top-1/2 left-[10.5px] -translate-y-1/2 text-accent">
+            <circle cx="7.5" cy="7.5" r="7.5" fill="currentColor" />
+          </svg>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <span className="block font-bold">{e.exercise}</span>
+            <span className="text-muted tnum">{cardioFacts(e)}</span>
+          </span>
           <button
+            type="button"
             onClick={() => deleteCardio.mutate(e.id)}
             aria-label={`Delete ${e.exercise}`}
-            // 40px to tap; the negative margin keeps the row its own height.
-            className="-my-2.5 flex h-10 w-10 shrink-0 items-center justify-end pr-1 text-negative"
+            className="flex h-11 w-11 shrink-0 items-center justify-end pr-1 text-muted hover:text-negative"
           >
-            <Trash2 size={13} />
+            <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <path d="M1 1l8 8M9 1L1 9" />
+            </svg>
           </button>
         </div>
       ))}
 
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between py-3 text-muted"
-      >
-        <span className="lbl">{entries.length > 0 ? "Add another" : "Add cardio"}</span>
-        {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-      </button>
+      <div className="relative flex min-h-[64px] items-center pl-11">
+        <i
+          data-node={here ? "here" : "ahead"}
+          aria-hidden="true"
+          className="absolute top-1/2 left-[18px] h-[15px] w-[15px] -translate-1/2 rounded-full border-[1.5px] border-dim bg-bg"
+        />
+        <Button variant="ghost" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          {entries.length > 0 ? "Add another" : "Add cardio"}
+          <Arrow />
+        </Button>
+      </div>
 
-      {open && (
-        <div className="space-y-2 pb-3 pt-3">
-          <Input
-            placeholder="Exercise (e.g. Treadmill)"
-            value={exercise}
-            onChange={(e) => setExercise(e.target.value)}
-            aria-label="Cardio exercise"
-          />
-          <div className="grid grid-cols-2 gap-2">
-            {FIELDS.map(({ key, label }) => (
-              <div key={key}>
-                <label htmlFor={`cardio-${key}`} className="lbl">
-                  {label}
-                </label>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Cardio">
+        <label htmlFor="cardio-exercise" className="lbl block">
+          Exercise
+        </label>
+        <Input
+          id="cardio-exercise"
+          placeholder="e.g. Treadmill"
+          value={exercise}
+          onChange={(e) => setExercise(e.target.value)}
+          aria-label="Cardio exercise"
+        />
+        <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
+          {FIELDS.map(({ key, label, unit }) => (
+            <div key={key}>
+              <label htmlFor={`cardio-${key}`} className="lbl block">
+                {label}
+              </label>
+              <div className="relative">
                 <Input
                   id={`cardio-${key}`}
                   type="number"
                   inputMode="decimal"
                   step="any"
+                  aria-label={NAMES[key]}
+                  className="pr-12"
                   value={values[key] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
                 />
+                <span aria-hidden="true" className="pointer-events-none absolute right-0 bottom-3 text-muted">
+                  {unit}
+                </span>
               </div>
-            ))}
-          </div>
-          <Button
-            className="w-full"
-            onClick={submit}
-            disabled={!exercise.trim()}
-            loading={addCardio.isPending}
-          >
+            </div>
+          ))}
+        </div>
+        {/* POST /api/cardio creates the session itself, so no "log a set first" guard. */}
+        <SheetAction>
+          <Button className="w-full" onClick={submit} disabled={!exercise.trim()} loading={addCardio.isPending}>
             Log cardio
           </Button>
-          {/* POST /api/cardio creates the session itself, so no "log a set first" guard. */}
-        </div>
-      )}
-    </List>
+        </SheetAction>
+      </Sheet>
+    </>
   );
 }

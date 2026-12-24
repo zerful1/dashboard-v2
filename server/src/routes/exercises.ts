@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { evaluateRename } from "@dashboard/shared";
+import { evaluateRename, NOTE_MAX } from "@dashboard/shared";
 import {
   listExercises,
   listAllExerciseNames,
@@ -12,6 +12,7 @@ import {
   reorderExercises,
   renameExercise,
 } from "../repositories/exercises";
+import { listNotes, saveNote } from "../repositories/exerciseNotes";
 import { NotFound, Conflict } from "../errors";
 
 export const exercisesRouter = Router();
@@ -71,6 +72,26 @@ exercisesRouter.post("/undo-delete", validate({ body: undoBody }), async (req, r
 exercisesRouter.get("/names", async (req, res, next) => {
   try {
     res.json(await listAllExerciseNames(req.userId));
+  } catch (err) {
+    next(err);
+  }
+});
+
+exercisesRouter.get("/notes", async (req, res, next) => {
+  try {
+    res.json(await listNotes(req.userId));
+  } catch (err) {
+    next(err);
+  }
+});
+
+const noteBody = z.object({ exercise_name: z.string().trim().min(1).max(80), note: z.string().trim().max(NOTE_MAX) });
+
+/** Blank removes it. The exercise needn't be in the split: sets outlive the template, and so does its note. */
+exercisesRouter.put("/notes", validate({ body: noteBody }), async (req, res, next) => {
+  try {
+    await saveNote(req.userId, req.body as z.infer<typeof noteBody>);
+    res.sendStatus(204);
   } catch (err) {
     next(err);
   }

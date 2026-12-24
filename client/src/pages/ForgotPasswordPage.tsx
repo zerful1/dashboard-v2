@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { RESET_TTL_MINUTES } from "@dashboard/shared";
 import { api } from "@/lib/api";
 import { AuthShell } from "@/layout/AuthShell";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Field } from "@/components/ui/Field";
 
@@ -34,7 +34,7 @@ export function ForgotPasswordPage() {
         title="Check your email"
         subtitle={`If an account exists for ${email}, a reset link is on its way. The link expires in ${RESET_TTL_MINUTES} minutes.`}
         footer={
-          <Link to="/login" className="text-text underline underline-offset-4">
+          <Link to="/login" className={buttonClass("ghost")}>
             Back to sign in
           </Link>
         }
@@ -47,7 +47,7 @@ export function ForgotPasswordPage() {
       title="Reset your password"
       subtitle="We'll email you a link."
       footer={
-        <Link to="/login" className="text-text underline underline-offset-4">
+        <Link to="/login" className={buttonClass("ghost")}>
           Back to sign in
         </Link>
       }

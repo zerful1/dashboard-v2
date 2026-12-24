@@ -13,7 +13,7 @@ describe("DemoBanner", () => {
   it("tells a demo visitor that nothing is saved, and lets them leave", async () => {
     auth.demo = true;
     render(<DemoBanner />);
-    expect(screen.getByRole("status")).toHaveTextContent("Demo · browse freely, changes aren't saved");
+    expect(screen.getByRole("status")).toHaveTextContent("Demo: browse freely, changes aren't saved");
     await userEvent.click(screen.getByRole("button", { name: "Leave demo" }));
     expect(auth.logout).toHaveBeenCalled();
   });

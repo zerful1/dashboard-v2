@@ -36,7 +36,7 @@ describe("fonts", () => {
       expect(externalFontRefs(remote), remote).not.toEqual([]);
     }
     for (const local of [
-      'import "@fontsource-variable/inter";',
+      'import "@fontsource-variable/mona-sans/wdth.css";',
       "@font-face { font-family: X; src: url(./files/x.woff2); }",
       '<link rel="manifest" href="/manifest.webmanifest" />',
     ]) {
@@ -52,8 +52,8 @@ describe("fonts", () => {
   });
 
   // The positive complement: without it, a deleted import passes the test above.
-  it("bundles Inter and puts it first in the sans stack", () => {
-    expect(readFileSync(join(CLIENT, "src/index.tsx"), "utf8")).toContain('import "@fontsource-variable/inter";');
-    expect(readFileSync(join(CLIENT, "src/styles.css"), "utf8")).toMatch(/--font-sans:\s*'Inter Variable'/);
+  it("bundles Mona Sans and puts it first in the sans stack", () => {
+    expect(readFileSync(join(CLIENT, "src/index.tsx"), "utf8")).toContain('import "@fontsource-variable/mona-sans/wdth.css";');
+    expect(readFileSync(join(CLIENT, "src/styles.css"), "utf8")).toMatch(/--font-sans:\s*'Mona Sans Variable'/);
   });
 });

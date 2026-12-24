@@ -1,9 +1,8 @@
-import { Check } from "lucide-react";
 import type { SplitDay } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { cn } from "@/lib/cn";
 
-/** The split's days, behind Gym's title. The current one is tinted: a selection, not an action. */
+/** The split's days, behind Gym's title, as a road: the current one is the filled stop. */
 export function DayPickerSheet({
   open,
   days,
@@ -19,7 +18,8 @@ export function DayPickerSheet({
 }) {
   return (
     <Sheet open={open} onClose={onClose} title="Training day">
-      <div className="space-y-1">
+      {/* Sits at the foot of a phone's sheet, under the thumb. */}
+      <div className="flex min-h-[calc(var(--seen,100dvh)-190px)] flex-col justify-end lg:min-h-0">
         {days.map(({ day_type, label }) => {
           const active = day_type === selected;
           return (
@@ -32,12 +32,16 @@ export function DayPickerSheet({
                 onClose();
               }}
               className={cn(
-                "flex w-full items-center justify-between rounded-lg px-3 py-3 text-left text-sm",
-                active ? "bg-accent/10 font-semibold text-accent" : "text-text hover:bg-accent/5",
+                "group relative flex min-h-16 w-full items-center pl-[34px] text-left hover:text-text",
+                active ? "text-text" : "text-muted",
               )}
             >
-              {label}
-              {active && <Check size={14} aria-hidden="true" />}
+              <span aria-hidden="true" className="absolute top-[40px] left-[7px] h-[49px] w-[1.5px] bg-dim group-last:hidden" />
+              <span
+                aria-hidden="true"
+                className={cn("absolute left-0 size-[15px] rounded-full border", active ? "border-accent bg-accent" : "border-muted bg-bg")}
+              />
+              <span className="place min-w-0 text-[28px] [overflow-wrap:anywhere]">{label}</span>
             </button>
           );
         })}

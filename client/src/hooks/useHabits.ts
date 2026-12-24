@@ -17,13 +17,13 @@ const monthKey = (userId: string | undefined, id: string, month: string, today: 
   ["habitMonth", userId ?? "anon", id, month, today] as const;
 
 /** One habit's month ('YYYY-MM'). Ticked through useHabits' setDone, which writes here too. */
-export function useHabitMonth(id: string, month: string, today: string) {
+export function useHabitMonth(id: string, month: string, today: string, enabled = true) {
   const { user } = useAuth();
   return useQuery({
     queryKey: monthKey(user?.id, id, month, today),
     queryFn: () => habitsApi.month(id, month, today),
-    enabled: !!user,
-    // The sheet renders its own failure.
+    enabled: !!user && enabled,
+    // The sheet renders its own failure, and a road shows the days it has.
     meta: { errorToast: false },
   });
 }
@@ -43,9 +43,9 @@ export function useHabits() {
     meta: { errorToast: false },
   });
 
-  // The weekly review counts each habit's days, so it is stale too.
+  // The weekly review and the map diary count each day's habits, so they are stale too.
   const refresh = () => {
-    for (const prefix of ["habits", "habitMonth", "insightsReview"]) void qc.invalidateQueries({ queryKey: [prefix] });
+    for (const prefix of ["habits", "habitMonth", "insightsReview", "yearDays"]) void qc.invalidateQueries({ queryKey: [prefix] });
   };
 
   /** CLAUDE.md's optimistic shape: onMutate snapshots, onError rolls back only, onSettled refetches. */

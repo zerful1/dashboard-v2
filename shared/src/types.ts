@@ -124,6 +124,32 @@ export interface Habit {
   created_at: string;
 }
 
+/** GET /api/year: what each day since `from` holds, for the map diary. Days with nothing are absent. */
+export interface YearDays {
+  sessions: SessionSummary[];
+  food: { date: string; calories: number }[];
+  habits: { date: string; done: number }[];
+}
+
+/** How a machine is set up, by exercise name, so it holds on every day. */
+export interface ExerciseNote {
+  exercise_name: string;
+  note: string;
+}
+
+/** The longest machine note: two lines on a phone. */
+export const NOTE_MAX = 120;
+
+/** Days away or ill, both ends included (011_time_off). */
+export interface TimeOff {
+  id: string;
+  user_id: string;
+  start_date: string;
+  end_date: string;
+  reason: string | null;
+  created_at: string;
+}
+
 /** GET /api/habits: a habit with what the screens show of it. */
 export interface HabitSummary extends Habit {
   /** Consecutive days, or weeks for a habit with a `per_week`, up to now (habitStreak). */

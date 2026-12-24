@@ -156,12 +156,6 @@ describe("AboutPage", () => {
     expect(signIn.className).toBe(container.querySelector("button")!.className);
   });
 
-  it("draws the eyebrow white, as the app's page eyebrows are", async () => {
-    mockApi();
-    renderPage();
-    expect(screen.getByText("Project info")).toHaveClass("text-accent");
-  });
-
   it("says so when the demo can't be opened", async () => {
     mockApi({ demo: new ApiError(503, "The demo is unavailable") });
     renderPage();
@@ -183,7 +177,6 @@ describe("AboutPage", () => {
     renderPage();
     await screen.findByRole("button", { name: "Try the demo" });
     const copy = [
-      "Project info",
       "A personal tracker for training, body weight, food and habits: my own single-user app, rebuilt as a full-stack, multi-user web app.",
       "What it does",
       "Logs gym sessions set by set, and suggests the next set from your history",
@@ -200,8 +193,8 @@ describe("AboutPage", () => {
       "Designed and directed by me, built with Claude Code as an AI pair programmer. Every change started as a written spec, was built test-first and reviewed before merging.",
     ];
     for (const text of copy) expect(screen.getByText(text)).toBeInTheDocument();
-    // Seven chips, grouped; Vitest is left out because the chips are the stack a visitor would recognise.
-    const chips = ["TypeScript", "React 19", "TanStack Query", "Tailwind 4", "Node · Express", "PostgreSQL · Supabase", "Vercel"];
+    // Seven names, grouped; Vitest is left out because they are the stack a visitor would recognise.
+    const chips = ["TypeScript", "React 19", "TanStack Query", "Tailwind 4", "Node, Express", "PostgreSQL, Supabase", "Vercel"];
     expect(chips.map((c) => screen.getAllByText(c).length)).toEqual(chips.map(() => 1));
     expect(screen.queryByText("Vitest")).toBeNull();
   });

@@ -11,9 +11,17 @@ describe("Button, disabled", () => {
     expect(button).not.toHaveClass("disabled:bg-raised");
   });
 
-  // The positive complement: a disabled action still turns dark grey.
-  it("still greys a disabled primary", () => {
+  // A disabled primary is an outline, not a grey block: a faded white would still read as the action.
+  it("outlines a disabled primary rather than greying it", () => {
     render(<Button disabled>Save</Button>);
-    expect(screen.getByRole("button", { name: "Save" })).toHaveClass("disabled:bg-raised");
+    const button = screen.getByRole("button", { name: "Save" });
+    expect(button).toHaveClass("disabled:bg-transparent", "disabled:border-edge", "disabled:text-muted");
+    expect(button).not.toHaveClass("disabled:bg-raised");
+  });
+
+  // The positive complement: enabled, the primary is the one white block.
+  it("is a white block when enabled", () => {
+    render(<Button>Save</Button>);
+    expect(screen.getByRole("button", { name: "Save" })).toHaveClass("bg-accent", "text-bg");
   });
 });

@@ -76,4 +76,6 @@ export const T = {
   foodLogEntries: `${S}.food_log_entries`,
   cofidFoods: `${S}.cofid_foods`,
   goals: `${S}.goals`,
+  timeOff: `${S}.time_off`,
+  exerciseNotes: `${S}.exercise_notes`,
 } as const;

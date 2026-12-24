@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import type { ReviewDay, WeekNumbers, WeeklyReview } from "@dashboard/shared";
 import { WeekRows } from "../src/features/insights/WeekRows";
-import { FoodBars, foodBar, weightPoints } from "../src/features/insights/WeekStrips";
+import { WeekHabits } from "../src/features/insights/WeekHabits";
+import { FoodBars, WeightLine, foodBar, weightPoints } from "../src/features/insights/WeekStrips";
 
 const MON = "2026-09-21";
 const day = (i: number, over: Partial<ReviewDay> = {}): ReviewDay => ({
@@ -25,15 +26,20 @@ const review = (over: Partial<WeeklyReview> = {}): WeeklyReview => ({
 describe("WeekRows", () => {
   it("reads training as days of the target, with sets, volume and its change", () => {
     render(<WeekRows review={review()} goalKg={null} />);
-    expect(screen.getByText("of 5 days")).toBeInTheDocument();
-    expect(screen.getByText("38 sets · 9,120 kg (+6%)")).toBeInTheDocument();
+    const row = screen.getByRole("region", { name: "Training" });
+    // "4 of 5" large, "days" for a screen reader.
+    expect(row).toHaveTextContent("4 of 5 days");
+    expect(within(row).getByText("38 sets, 9,120 kg")).toBeInTheDocument();
+    expect(within(row).getByText("+6% volume")).toBeInTheDocument();
     expect(screen.getByText("Trained Monday, Tuesday, Thursday and Friday")).toBeInTheDocument();
   });
 
   it("reads food as the average against the target, with protein and the days logged", () => {
     render(<WeekRows review={review()} goalKg={null} />);
     expect(screen.getByText("2,310")).toBeInTheDocument();
-    expect(screen.getByText("of 2,402 · 168 of 180 g protein · 3 days logged")).toBeInTheDocument();
+    expect(screen.getByText("kcal average of 2,402")).toBeInTheDocument();
+    expect(screen.getByText("168 of 180 g protein")).toBeInTheDocument();
+    expect(screen.getByText("3 days logged")).toBeInTheDocument();
   });
 
   it("turns the food figure amber when the average is over the target, and only then", () => {
@@ -71,7 +77,7 @@ describe("WeekRows", () => {
     render(<WeekRows review={flat} goalKg={80} />);
     const change = screen.getByText("0.0").closest("[data-tone]");
     expect(change).toHaveAttribute("data-tone", "neutral");
-    expect(change).not.toHaveTextContent(/[▲▼]/);
+    expect(change).toHaveTextContent(/^0\.0$/);
   });
 
   it("says there were no weigh-ins", () => {
@@ -79,25 +85,30 @@ describe("WeekRows", () => {
     expect(screen.getByText("No weigh-ins")).toBeInTheDocument();
   });
 
-  it("lists each habit's days of its target", () => {
-    render(<WeekRows review={review({ habits: [
-      { id: "h1", name: "Stretch 10 min", emoji: null, done: 6, target: 7 },
-      { id: "h2", name: "Run", emoji: "🏃", done: 2, target: 3 },
-    ] })} goalKg={null} />);
-    const rows = within(screen.getByRole("region", { name: "Habits" })).getAllByRole("listitem");
-    expect(rows.map((r) => r.textContent)).toEqual(["Stretch 10 min6 of 7", "🏃Run2 of 3"]);
-  });
-
-  it("has no habits section without habits", () => {
-    render(<WeekRows review={review()} goalKg={null} />);
-    expect(screen.getByRole("region", { name: "Weight" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Habits" })).toBeNull();
-  });
-
   it("marks the days trained and rings the others", () => {
     const { container } = render(<WeekRows review={review()} goalKg={null} />);
     expect(container.querySelectorAll('[data-part="mark"].bg-accent')).toHaveLength(4);
     expect(container.querySelectorAll('[data-part="mark"].border-dim')).toHaveLength(3);
+  });
+});
+
+describe("WeekHabits", () => {
+  it("lists each habit's days of its target, in figures and in words", () => {
+    render(<WeekHabits habits={[
+      { id: "h1", name: "Stretch 10 min", emoji: null, done: 6, target: 7 },
+      { id: "h2", name: "Run", emoji: "🏃", done: 2, target: 3 },
+    ]} />);
+    const rows = within(screen.getByRole("region", { name: "Habits" })).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual(["Stretch 10 min6/7", "🏃Run2/3"]);
+    expect(rows.map((r) => within(r).getByRole("img").getAttribute("aria-label"))).toEqual(["6 of 7", "2 of 3"]);
+  });
+
+  // Amber means over a target: a habit done more than asked is not that.
+  it("draws no warning past a habit's target, and still says the true count", () => {
+    const { container } = render(<WeekHabits habits={[{ id: "h1", name: "Run", emoji: null, done: 5, target: 3 }]} />);
+    expect(screen.getByRole("img", { name: "5 of 3" })).toBeInTheDocument();
+    expect(screen.getByText("5/3")).toBeInTheDocument();
+    expect(container.querySelector(".bar-over")).toBeNull();
   });
 });
 
@@ -123,18 +134,35 @@ describe("FoodBars", () => {
     const { container } = render(<FoodBars days={[0, 1, 2, 3, 4, 5, 6].map((i) => day(i, { kcal: i === 2 ? 2100 : null }))} target={2402} />);
     expect(container.querySelectorAll(".border-dashed")).toHaveLength(1);
   });
+  it("is white only on a day over target, striped past it", () => {
+    const { container } = render(<FoodBars days={[0, 1, 2, 3, 4, 5, 6].map((i) => day(i, { kcal: i === 2 ? 2900 : i === 3 ? 2000 : null }))} target={2402} />);
+    expect(container.querySelectorAll(".bg-accent")).toHaveLength(1);
+    expect(container.querySelectorAll(".bar-over")).toHaveLength(1);
+  });
+});
+
+describe("WeightLine", () => {
+  const week = (kgs: (number | null)[]) => kgs.map((kg, i) => day(i, { weightKg: kg }));
+  it("dots every weigh-in and draws the line through two or more", () => {
+    const { container, rerender } = render(<WeightLine days={week([80, null, 79.5, null, null, null, null])} />);
+    expect(container.querySelectorAll('[data-part="weigh-in"]')).toHaveLength(2);
+    expect(container.querySelector("path[data-line]")).not.toBeNull();
+    rerender(<WeightLine days={week([80, null, null, null, null, null, null])} />);
+    expect(container.querySelectorAll('[data-part="weigh-in"]')).toHaveLength(1);
+    expect(container.querySelector("path[data-line]")).toBeNull();
+  });
 });
 
 describe("weightPoints", () => {
   it("places each weigh-in at its day, never on a scale tighter than 1 kg", () => {
     const pts = weightPoints([0, 1, 2, 3, 4, 5, 6].map((i) => day(i, { weightKg: i === 0 ? 80 : i === 6 ? 79.8 : null })));
-    expect(pts.map((p) => p.x)).toEqual([5, 65]);
-    // 0.2 kg apart on a 1 kg scale: a small step, not the full height.
-    expect(Math.abs(pts[1]!.y - pts[0]!.y)).toBeLessThan(6);
+    expect(pts.map((p) => p.x)).toEqual([50, 650]);
+    // 0.2 kg apart on a 1 kg scale of 40 px: a fifth of the height, not all of it.
+    expect(Math.abs(pts[1]!.y - pts[0]!.y)).toBeCloseTo(8);
   });
   it("places a single weigh-in in the middle", () => {
     const pts = weightPoints([0, 1, 2, 3, 4, 5, 6].map((i) => day(i, { weightKg: i === 3 ? 80 : null })));
-    expect(pts).toEqual([{ x: 35, y: 14 }]);
+    expect(pts).toEqual([{ x: 350, y: 38, kg: 80 }]);
   });
   it("is empty with no weigh-ins", () => {
     expect(weightPoints([0, 1, 2, 3, 4, 5, 6].map((i) => day(i)))).toEqual([]);

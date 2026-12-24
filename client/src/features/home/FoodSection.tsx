@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { Arrow } from "@/components/ui/Arrow";
+import { Problem } from "@/components/ui/Problem";
 import { cn } from "@/lib/cn";
 import type { DaySummary } from "@/features/nutrition/deriveDay";
+import { Macros } from "@/features/nutrition/Macros";
 import type { useDiary } from "@/hooks/useDiary";
 
 export interface HomeFood {
@@ -12,58 +14,88 @@ export interface HomeFood {
 }
 
 /** Today's food: what's left (or eaten, with no target), and Add food. */
-export function FoodSection({ food, prominent = false, onAdd }: { food: HomeFood; prominent?: boolean; onAdd: () => void }) {
-  if (food.isError) {
-    return (
-      <Card>
-        <div className="lbl">Food</div>
-        <p className="mt-1 text-sm text-muted">Couldn't load your food.</p>
-      </Card>
-    );
-  }
+export function FoodSection({ food, prominent = false, wide = false, onAdd, onRetry }: {
+  food: HomeFood;
+  prominent?: boolean;
+  wide?: boolean;
+  onAdd: () => void;
+  onRetry?: () => void;
+}) {
+  if (food.isError) return <Problem onRetry={onRetry}>Couldn&apos;t load your food.</Problem>;
   const { kcal, target, left, bars } = food.day;
   const over = left !== null && left < 0;
   const figure = target === null || left === null ? kcal : Math.abs(left);
   const unit = target === null ? "kcal eaten" : over ? "kcal over" : "kcal left";
-  const pct = target ? Math.min(100, (kcal / target.calories) * 100) : 0;
-  const setTargets = (
-    <Link to="/nutrition" className="text-sm text-muted underline underline-offset-4 hover:text-text">
+  const setTargets = target === null && (
+    <Link to="/nutrition" className="inline-flex min-h-11 items-center text-muted underline decoration-dim underline-offset-[6px] hover:text-text">
       Set targets
     </Link>
   );
+  // Amber only past the target: the signal colour's one job.
+  const number = (size: string) => (
+    <Link to="/nutrition" className="block w-max max-w-full">
+      <span className="sr-only">Food </span>
+      <span data-glide="kcal" className={cn("figure inline-block", size, over && "text-caution")}>
+        {figure.toLocaleString()}
+      </span>
+      <span className="sr-only">{unit}</span>
+    </Link>
+  );
+  const add = prominent ? (
+    <Button onClick={onAdd}>Add food</Button>
+  ) : (
+    <Button variant="ghost" onClick={onAdd}>
+      Add food
+      <Arrow />
+    </Button>
+  );
 
-  return (
-    <Card className={prominent ? "py-5" : undefined}>
-      <div className="flex items-end justify-between gap-3">
-        <Link to="/nutrition" className="min-w-0 flex-1">
-          <div className="lbl">Food</div>
-          {/* Amber only past the target: the signal colour's one job. */}
-          <div className={cn("figure mt-1", prominent ? "text-5xl" : "text-3xl", over && "text-caution")}>
-            {figure.toLocaleString()}
-            <span className="ml-1 text-sm font-normal tracking-normal text-muted">{unit}</span>
-          </div>
-        </Link>
-        {!prominent && (
-          <Button variant="ghost" onClick={onAdd}>
-            Add food
-          </Button>
-        )}
-      </div>
-      {target ? (
-        <div className="mt-3 h-1 overflow-hidden rounded-full bg-raised">
-          <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
+  if (wide) {
+    return (
+      <>
+        {prominent && <h2 className="place text-xl xl:text-[22px]">Food</h2>}
+        <div className={prominent ? "mt-[18px] mb-6" : "mt-1 mb-3.5"}>
+          {number(prominent ? "-ml-[0.055em] text-[min(250px,32vh,18vw)] font-[250] tracking-[-0.05em]" : "-ml-[0.055em] text-[76px] xl:text-[92px]")}
         </div>
-      ) : (
-        <div className="mt-2">{setTargets}</div>
-      )}
-      {prominent && bars.length > 0 && (
-        <p className="tnum mt-2 text-xs text-muted">{bars.map((b) => `${b.label} ${b.eaten}/${b.target}`).join(" · ")}</p>
-      )}
-      {prominent && (
-        <Button className="mt-4 w-full" onClick={onAdd}>
-          Add food
-        </Button>
-      )}
-    </Card>
+        <div data-glide="food">
+          <div className="mb-4 flex flex-wrap items-center gap-x-[26px]">
+            <span aria-hidden="true">{unit}</span>
+            {!prominent && add}
+          </div>
+          <div className="max-w-[560px]">{bars.length > 0 ? <Macros bars={bars} /> : setTargets}</div>
+          {prominent && <div className="mt-[26px]">{add}</div>}
+        </div>
+      </>
+    );
+  }
+  if (prominent) {
+    return (
+      <>
+        {number("-ml-[0.07em] text-[min(172px,44vw)] font-[250] tracking-[-0.05em]")}
+        <div data-glide="food">
+          <div className="mt-4 mb-2 flex items-center justify-between">
+            <span aria-hidden="true" className="text-lg">
+              {unit}
+            </span>
+            {add}
+          </div>
+          {bars.length > 0 ? <Macros bars={bars} /> : setTargets}
+        </div>
+      </>
+    );
+  }
+  return (
+    <div className="flex items-end gap-3">
+      {number("-ml-[0.06em] text-[74px]")}
+      <div data-glide="food" className="-mb-2.5 leading-tight">
+        <span aria-hidden="true" className="text-muted">
+          {unit}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-5">
+          {add}
+          {setTargets}
+        </span>
+      </div>
+    </div>
   );
 }

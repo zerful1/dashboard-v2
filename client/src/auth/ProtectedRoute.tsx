@@ -2,33 +2,31 @@ import { Navigate, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useAuth } from "./AuthProvider";
 import { Spinner } from "@/components/ui/Spinner";
-import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { AuthShell } from "@/layout/AuthShell";
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading, sessionError, refreshAuth } = useAuth();
   const location = useLocation();
 
   // "Still checking" must not redirect, or every returning user bounces to /login before /me resolves.
-  if (loading) return <Spinner label="Checking your session" />;
+  if (loading) {
+    return (
+      // Where a page's own wait stands, so the two are one.
+      <div className="px-5 pt-28 lg:px-(--m)">
+        <Spinner label="Checking your session" />
+      </div>
+    );
+  }
 
   // A non-401 failure means the check broke, not that the user is signed out: offer a retry, never a redirect.
   if (sessionError) {
     return (
-      <div className="flex min-h-dvh items-center justify-center px-5 py-10">
-        <Card className="w-full max-w-sm space-y-3 text-center">
-          {/* role="alert" like every other inline error here. The case it is
-              for is the second failure: "Try again" fails again, the card
-              re-renders identically, and without a live region nothing at all
-              is announced to say the retry has been and gone. */}
-          <p role="alert" className="text-sm leading-relaxed text-muted">
-            Something went wrong reaching the server. We couldn&apos;t check your session.
-          </p>
-          <Button className="w-full" onClick={() => void refreshAuth()}>
-            Try again
-          </Button>
-        </Card>
-      </div>
+      <AuthShell alert title="Something went wrong reaching the server." subtitle="We couldn't check your session.">
+        <Button className="w-full" onClick={() => void refreshAuth()}>
+          Try again
+        </Button>
+      </AuthShell>
     );
   }
 

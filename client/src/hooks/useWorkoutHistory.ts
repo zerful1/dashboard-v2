@@ -29,6 +29,8 @@ export function useWorkoutHistory(dayName: string | null) {
     loadMore: query.fetchNextPage,
     // isPending, not isLoading: a disabled query reports isLoading false and would show "No sessions logged yet".
     isPending: query.isPending,
+    // Failed with nothing to show, which is not the same as nothing logged.
+    failed: query.isError && !query.data,
     isFetchingMore: query.isFetchingNextPage,
   };
 }

@@ -1,18 +1,10 @@
-import { Check, ChevronRight, GripVertical, Trash2 } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { outranks, setLong } from "@dashboard/shared";
+import { setCell } from "@dashboard/shared";
 import type { Exercise, WorkoutSet } from "@dashboard/shared";
 import { cn } from "@/lib/cn";
-
-function topSet(sets: WorkoutSet[]): WorkoutSet | null {
-  if (sets.length === 0) return null;
-  // Bodyweight sets never compare with weighted ones; among them, most added weight wins, then most reps.
-  const weighted = sets.filter((s) => !s.is_bodyweight);
-  return weighted.length
-    ? weighted.reduce((best, s) => (s.weight_kg > best.weight_kg ? s : best), weighted[0]!)
-    : sets.reduce((best, s) => (outranks(s, best) ? s : best), sets[0]!);
-}
+import { FOCUS } from "@/lib/focus";
+import { topSet } from "./topSet";
 
 interface Props {
   exercise: Exercise;
@@ -24,6 +16,12 @@ interface Props {
   onRename: () => void;
   /** Last time is still loading: say nothing rather than "No history". */
   lastPending?: boolean;
+  /** How far east the stop sits, in px: heavier lifts further. */
+  x?: number;
+  /** The next one to do. */
+  next?: boolean;
+  /** The one in the desktop's panel; undefined on a phone, where a stop opens a sheet. */
+  selected?: boolean;
 }
 
 export function ExerciseRow({
@@ -35,40 +33,66 @@ export function ExerciseRow({
   onDelete,
   onRename,
   lastPending = false,
+  x = 18,
+  next = false,
+  selected,
 }: Props) {
   if (editMode) return <EditRow exercise={exercise} onDelete={onDelete} onRename={onRename} />;
 
   const done = todaySets.length > 0;
   const top = done ? topSet(todaySets) : topSet(lastSets);
-  const meta = done
-    ? `${todaySets.length} set${todaySets.length === 1 ? "" : "s"}${top ? ` · top ${setLong(top)}` : ""}`
+  const count = `${todaySets.length} set${todaySets.length === 1 ? "" : "s"}`;
+  const figure = top ? setCell(top) : "";
+  const spoken = done
+    ? `done, ${count}, top ${figure}`
     : top
-      ? `Last · ${setLong(top)}`
+      ? `last time ${figure}`
       : lastPending
-        ? " " // keeps the row's height while last time loads
+        ? ""
         : "No history";
 
   return (
     <button
+      type="button"
       onClick={onOpen}
-      className="flex w-full items-center gap-3 py-3 text-left hover:bg-accent/5"
+      aria-label={spoken ? `${exercise.exercise_name}, ${spoken}` : exercise.exercise_name}
+      aria-current={next ? "step" : undefined}
+      aria-pressed={selected}
+      className={cn("group relative flex min-h-[76px] w-full items-center py-1.5 text-left", FOCUS)}
     >
       <span
+        aria-hidden="true"
+        className={cn("pointer-events-none absolute inset-y-0 -inset-x-2", selected ? "bg-accent/10" : "lg:group-hover:bg-accent/5")}
+      />
+      <i
+        data-node={next ? "here" : done ? "passed" : "ahead"}
         data-part="mark"
+        aria-hidden="true"
+        style={{ left: x }}
         className={cn(
-          "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border",
-          done ? "border-accent bg-accent" : "border-dim",
+          "absolute top-1/2 h-[15px] w-[15px] -translate-1/2 rounded-full border-[1.5px]",
+          done ? "border-accent bg-accent" : "border-dim bg-bg",
         )}
-      >
-        {done && <Check size={11} strokeWidth={3} className="text-bg" />}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={cn("block text-sm", done ? "text-muted" : "text-text")}>
+      />
+      <span className="relative min-w-0 flex-1" style={{ marginLeft: x + 24 }}>
+        <span
+          className={cn(
+            "block leading-tight [overflow-wrap:anywhere]",
+            next ? "text-[21px] font-extrabold font-stretch-[115%]" : "text-[17px] font-bold",
+          )}
+        >
           {exercise.exercise_name}
         </span>
-        <span className="lbl mt-0.5 block text-muted">{meta}</span>
+        {top ? (
+          <span className="mt-1 flex flex-wrap items-baseline gap-x-3">
+            <span className={cn("figure text-[27px] leading-none font-[350]", done ? "text-text" : "text-muted")}>{figure}</span>
+            {done && <span className="lbl">{count}</span>}
+          </span>
+        ) : (
+          // The space keeps the stop's height while last time loads.
+          <span className="lbl mt-1 block leading-[27px]">{lastPending ? "\u00a0" : "No history"}</span>
+        )}
       </span>
-      <ChevronRight size={14} className="shrink-0 text-dim" />
     </button>
   );
 }
@@ -82,31 +106,36 @@ function EditRow({ exercise, onDelete, onRename }: Pick<Props, "exercise" | "onD
       ref={setNodeRef}
       data-exercise-row
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("flex items-center gap-2 py-3", isDragging && "relative z-10 bg-bg")}
+      className={cn("flex min-h-[58px] items-center border-t border-raised", isDragging && "relative z-10 bg-bg")}
     >
       <button
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
         aria-label={`Drag ${exercise.exercise_name}`}
-        className="shrink-0 cursor-grab touch-none p-1 text-muted active:cursor-grabbing"
+        className="flex h-11 w-11 shrink-0 cursor-grab touch-none items-center text-muted active:cursor-grabbing"
       >
-        <GripVertical size={15} />
+        <svg width="16" height="12" viewBox="0 0 16 12" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+          <path d="M0 1h16M0 6h16M0 11h16" />
+        </svg>
       </button>
       {/* Dotted underline signals the name is editable without a second control. */}
       <button
+        type="button"
         onClick={onRename}
-        className="min-w-0 flex-1 truncate text-left text-sm underline decoration-muted decoration-dotted underline-offset-4"
+        className="min-h-11 min-w-0 flex-1 py-2 text-left text-[17px] leading-tight font-bold [overflow-wrap:anywhere]"
       >
-        {exercise.exercise_name}
+        <span className="underline decoration-dim decoration-dotted underline-offset-[6px]">{exercise.exercise_name}</span>
       </button>
       <button
+        type="button"
         onClick={onDelete}
         aria-label={`Delete ${exercise.exercise_name}`}
-        // 40px to tap; the negative margin keeps the row its own height.
-        className="-my-2.5 flex h-10 w-10 shrink-0 items-center justify-end pr-1 text-negative"
+        className="flex h-11 w-11 shrink-0 items-center justify-end pr-1 text-muted hover:text-negative"
       >
-        <Trash2 size={15} />
+        <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+          <path d="M1 1l8 8M9 1L1 9" />
+        </svg>
       </button>
     </div>
   );

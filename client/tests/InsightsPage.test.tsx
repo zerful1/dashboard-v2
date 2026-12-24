@@ -83,8 +83,11 @@ describe("Insights: the week", () => {
     expect(screen.getByRole("heading", { name: "Insights" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Last week" })).toBeInTheDocument();
     expect(calls).toContain("/api/insights/review?week=2026-09-21");
-    expect(await screen.findByText("38 sets · 9,120 kg (+6%)")).toBeInTheDocument();
-    expect(screen.getByText("of 2,402 · 168 of 180 g protein · 3 days logged")).toBeInTheDocument();
+    expect(await screen.findByText("38 sets, 9,120 kg")).toBeInTheDocument();
+    expect(screen.getByText("+6% volume")).toBeInTheDocument();
+    expect(screen.getByText("kcal average of 2,402")).toBeInTheDocument();
+    expect(screen.getByText("168 of 180 g protein")).toBeInTheDocument();
+    expect(screen.getByText("3 days logged")).toBeInTheDocument();
   });
 
   it("steps back a week, and cannot step past the last full week", async () => {
@@ -135,7 +138,7 @@ describe("Insights: the week", () => {
     const client = renderPage();
     // The week has arrived; only the goals are outstanding.
     await waitFor(() => expect(client.getQueryData(["insightsReview", "u1", "2026-09-21"])).toBeDefined());
-    expect(screen.queryByText("38 sets · 9,120 kg (+6%)")).toBeNull();
+    expect(screen.queryByText("38 sets, 9,120 kg")).toBeNull();
     expect(screen.queryByText("+0.8")).toBeNull();
     await act(async () => release([WEIGHT_GOAL]));
     expect((await screen.findByText("+0.8")).closest("[data-tone]")).toHaveAttribute("data-tone", "good");
@@ -149,7 +152,7 @@ describe("Insights: the week", () => {
     client.setQueryData(["insightsReview", "u1", "2026-09-21"], review("2026-09-21"));
     onlineManager.setOnline(false);
     renderPage(client);
-    expect(await screen.findByText("38 sets · 9,120 kg (+6%)")).toBeInTheDocument();
+    expect(await screen.findByText("38 sets, 9,120 kg")).toBeInTheDocument();
   });
 
   // #40's deferred minor: drawn without goals offline, the signal returning refetches them and the week spun.
@@ -160,13 +163,13 @@ describe("Insights: the week", () => {
     client.setQueryData(["insightsReview", "u1", "2026-09-21"], review("2026-09-21"));
     onlineManager.setOnline(false);
     renderPage(client);
-    expect(await screen.findByText("38 sets · 9,120 kg (+6%)")).toBeInTheDocument();
+    expect(await screen.findByText("38 sets, 9,120 kg")).toBeInTheDocument();
 
     await act(async () => onlineManager.setOnline(true));
     await waitFor(() => expect(client.getQueryState(["goals", "u1"])?.fetchStatus).toBe("fetching"));
     await act(async () => {}); // let the page re-render on that state
     expect(screen.queryByRole("status", { name: "Loading the week" })).toBeNull();
-    expect(screen.getByText("38 sets · 9,120 kg (+6%)")).toBeInTheDocument();
+    expect(screen.getByText("38 sets, 9,120 kg")).toBeInTheDocument();
   });
 
   it("shows an error card with Retry when the week cannot load", async () => {
@@ -177,7 +180,7 @@ describe("Insights: the week", () => {
     expect(await screen.findByText("Could not load this week")).toBeInTheDocument();
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("38 sets · 9,120 kg (+6%)")).toBeInTheDocument();
+    expect(await screen.findByText("38 sets, 9,120 kg")).toBeInTheDocument();
   });
 
   it("keeps the week on a failed refresh", async () => {
@@ -185,11 +188,11 @@ describe("Insights: the week", () => {
     let fail = false;
     mockApi({ review: (w) => { if (fail) throw new ApiError(500, "Server error"); return review(w); } });
     const client = renderPage();
-    await screen.findByText("38 sets · 9,120 kg (+6%)");
+    await screen.findByText("38 sets, 9,120 kg");
     fail = true;
     await act(() => client.refetchQueries({ queryKey: ["insightsReview"] }));
     expect(await screen.findByText("Couldn't refresh — showing saved data.")).toBeInTheDocument();
-    expect(screen.getByText("38 sets · 9,120 kg (+6%)")).toBeInTheDocument();
+    expect(screen.getByText("38 sets, 9,120 kg")).toBeInTheDocument();
   });
 });
 

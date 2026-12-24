@@ -38,8 +38,7 @@ it is. The plan is a proposal, not a record of what shipped; the two can drift.
 BST `toISOString()` gives the previous day. Half a year's rows shift by one and
 the other half do not, which looks like corruption rather than a bug. So every
 query selects `date::text`, calendar arithmetic uses `shiftISO` (pure string
-maths), and a charting library that demands `Date` objects is disqualified on
-that alone.
+maths), and the charts place points by day count, never by parsing a date.
 
 **`toLocalISO()` is for the client, `todayISO(timeZone)` for the server.** A
 deployed server is UTC for everyone, so server-side work must be handed the
@@ -212,9 +211,25 @@ and ignored is out of date.
 Comparing against the last session of the same `day_type` reached into another
 split era, and showed nothing when that session skipped the exercise.
 
+**A machine note belongs to an exercise name** (`exercise_notes`), as goals and
+sets do, so one note holds on every day and survives a pruned template. A rename
+moves it; a merge keeps the note of the name that stays.
+
 **Stats trends look back 32 weeks** (`liftProgress` in shared): the last 6
 against the 26 before. Against all-time bests, a lift rebuilt after a layoff
 would read "Going back" for months while it climbed.
+
+---
+
+## Time off: only the empty days off are left out
+
+Days in `time_off` don't break a streak and don't count towards a weekly
+average or target, but **anything logged on one still counts**. So a figure
+leaves out the days off with nothing logged (`emptyDaysOff`, and
+`plannedDays` for the split, in `shared/src/domain/timeOff.ts`). A new streak,
+average or weekly target must take time off too, or two screens disagree in the
+week after a holiday. Two spells can't overlap: the server answers 409, because
+replacing one would delete it without asking.
 
 ---
 
@@ -331,15 +346,48 @@ still land.
 
 ## Design system
 
-**White is the only accent, with four roles.** A filled white **pill**
+**Every page is a place on one map ("Atlas").** The contour lines behind the
+pages, and inside the page names, are the last 17 weeks of weigh-ins drawn as
+hills (`client/src/land/`). Its shape is set once per visit and never redrawn
+while someone logs. Fewer than 5 weigh-ins, or nobody signed in, gives a fixed
+invented land, so a page outside the app can never show real figures. Every draw
+returns early without a canvas, which is every test.
+
+**A page change has to stay cheap.** A page's name is drawn once per land and
+size and kept (`linesFor` in `PlaceName.tsx`), as a `blob:` address. It was a
+data URL, and the browser re-read the whole picture for every letter on every
+change: two thirds of the style work on a slow phone. Judge speed on a
+production build; the dev server is about 60% slower.
+
+**On a phone the pages stand side by side on a strip that the browser scrolls and snaps** (`useStrip`, `usePanels`, `PagePanel`). Don't move it from a touch handler: that was tried, and on an iPhone it moved every other frame, because each step waited for the page to finish drawing. Native scrolling carries on while the page is busy. 1.5 s after opening, all seven are built: the open page and one each side are laid out, and the rest sit in a hidden `<Activity>`, which runs no effects and asks the server for nothing. So:
+- **A page can be built long before it is opened.** Once left it is built afresh, and so are all but the open one when the day changes, or Food would open on yesterday. A link carrying state or a query also gets a fresh page.
+- **A page beside the open one sees its own plain address**, never the router's, or it could take what a link sent to another page.
+- **A swipe opens a page at the halfway point, but the address changes only when the strip rests**, so passing over a page leaves nothing in the history.
+- **For a tap, slide the pages, never their places on the strip.** A snap point moves with its element, and the browser followed one to the wrong page.
+- **No transform on a page or the strip at rest.** A sheet is `fixed` inside its page, and a transform would pin it to the page instead of the screen.
+- The routes for the seven have no element. `AppLayout` shows them from `PAGES` in `routes.tsx`.
+- Playwright's default headless Chromium doesn't scroll for a touch. `channel: "chromium"` does.
+
+**The menu moves at the tap, before the address does** (`useTapped`), and a page from further along follows a moment later. A desktop builds one page at a time and keeps the old one up until the next is ready. `DataAhead` asks for every
+page's figures once, 1.5 s after the app opens, through the pages' own hooks. A
+page that gains a query needs it added there, or its first visit fills in late.
+
+**The same map is a diary** (`client/src/features/year/`): one row a week, newest
+at the top, for the last 53 weeks. It isn't a calendar year, which would be blank
+every January. It opens on yesterday, since today is usually unfinished. What it
+opens on another page travels as `location.state` and is taken once by `useSent`,
+which clears it, or Back and a reload would open it again.
+
+**White is the only accent, with four roles.** A filled white **block**
 (`bg-accent text-bg`: the `primary` Button, or `buttonClass("primary")` on a
 link) is *the one action to take*, at most one per screen. **Tinted**
-(`bg-accent/10 text-accent`) is *the selected item in a set*, a state, never an
-action. A small filled white **circle** (24 px or less: a set tick, a habit
-tick, a week dot) is a *done mark*. And **identity chrome**: the wordmark, the
-page eyebrow, the active tab. White as data ink, such as a chart's line, is the
-data, not a role. `tests/accentRule.test.ts` lists every file allowed a solid
-white fill (`bg-accent`, `bg-text`, `bg-white`) with its reason; adding one is a
+(`bg-accent/10`) is *the selected item in a set*, a state, never an action. A
+small filled white **circle** (24 px or less: a set tick, a habit tick, a week
+dot), and the road joining two of them, is a *done mark*. And **identity
+chrome**: the page's name and its dot on the trail. White as data ink, such as a
+chart's line, is the data, not a role. `tests/accentRule.test.ts` lists every
+file allowed a solid white fill (`bg-accent`, `bg-text`, `bg-white`) with its
+reason, and fails on a listed file that no longer has one; adding one is a
 decision.
 
 **`dim` is decoration, never words.** `dim` (#555) is 2.8:1 on black:
@@ -360,12 +408,19 @@ lifts. Agreement was chosen over a faster smoothed rate, so changing the method
 in one place makes screens contradict each other. The big figure above is the
 7-day average on purpose.
 
-**No boxes.** Grouping is `Card` (content under a hairline) or `List` (rows
-between hairlines). `rounded-card` is for media only (the barcode camera).
+**No boxes, and no " · " between facts.** Space and hairlines group things;
+facts in a row are separated by a comma or a gap. `rounded-card` is for media
+only (the barcode camera).
 
-**`figure` for big numbers, `lbl` for labels.** `figure` is light and tabular;
-`lbl` is 11 px grey sentence case. Neither uppercases, so write labels the way
-they should read. **`raised` is borders and gridlines only**, never data.
+**One font, two widths.** `place` is wide and heavy: names and headings.
+`figure` is narrow, light and tabular: big numbers. `lbl` is a small grey
+sentence-case label. None of them uppercases, so write words the way they should
+read. **`raised` is borders and gridlines only**, never data.
+
+**Words over the land need a clear ground, and get it two ways.** On a phone
+they carry a black halo (`land-words`; `no-halo` where the ground is already
+plain or white). On a desktop `DeskLand` measures the page and leaves lines out
+near text, drawings and anything marked `data-solid`.
 
 ---
 
@@ -396,11 +451,12 @@ with `meta: { errorToast: false }`; otherwise the failure goes unreported. A
 query shows its error card only when it has no data: a failed refetch keeps the
 last good data, so `isError` alone doesn't mean nothing to show.
 
-**Only `client/src/features/weight/WeightChart.tsx` imports a charting
-library**, "THE swappable boundary". A new chart is a new export from it, never
-a second import site.
+**Every line chart is drawn in `client/src/features/weight/WeightChart.tsx`**, by
+hand, in SVG. There is no charting library. A new chart is a new export from it.
+A chart, or anything else that is dragged sideways, needs `data-noswipe`, or the
+drag also changes page on a phone.
 
-**Inter is bundled** (`@fontsource-variable/inter`). Never load a font from a
+**Mona Sans is bundled** (`@fontsource-variable/mona-sans`, the width-axis file). Never load a font from a
 CDN: the app must draw offline, and a font host is a third-party request on
 every first visit. `tests/fonts.test.ts` fails on any remote font source.
 
@@ -411,16 +467,24 @@ the whole page sideways for it; Chromium doesn't, so no desktop check sees it.
 pans too; pinch zoom stays, so never lock the viewport.
 `tests/viewportFit.test.ts` pins both.
 
-**Breakpoint pairs must be exact complements**: `lg:hidden` against `lg:flex`
-(the rail takes over at 1024 px). A mismatch opens a band of widths with no
-navigation, and jsdom never evaluates media queries, so no test catches it.
+**Breakpoint pairs must be exact complements**: `lg:hidden` against `lg:block`
+(the header takes over from the trail at 1024 px). A mismatch opens a band of
+widths with no navigation, and jsdom never evaluates media queries;
+`tests/navBreakpoints.test.tsx` can only compare the class names. `useWide()` is
+for markup that truly differs. It answers false in jsdom, so a test sees the
+phone unless it stubs `matchMedia`.
 
 **A shared link's card names the production domain.** `og:image` and `og:url`
 in `src/index.html` must be absolute, so they spell out
 `dashboard-v2-nine-phi.vercel.app`. A new domain means editing both, or the card
 silently loses its picture. `public/og.png` is rendered from
-`scripts/og-image.html` (the command is in its comment) at 1200 × 630
+`scripts/og-image.mts` (the commands are in its comment) at 1200 × 630
 (`linkPreview.test`). Redraw it there, not by hand.
+
+**The logo is code**: `client/scripts/logo.mjs`. `generate-icons.mjs` writes
+every icon from it, the tab icon included, so change the drawing and run it
+again. A phone keeps the icon it was installed with, so a new one shows only
+after the app is removed from the home screen and added again.
 
 **The barcode decoder is served by this app.** Without a native
 `BarcodeDetector` (every iPhone), `barcodeDetector.ts` loads the
@@ -435,8 +499,9 @@ back as `index.html` to be cached as the decoder: see Offline). Remove
 it.** `npm run dev:web` sends no such header: something loaded from another
 origin works locally and is refused in production. `'wasm-unsafe-eval'` is for
 the barcode decoder and `style-src 'unsafe-inline'` for the `<style>` elements
-libraries add at run time (sonner's toasts). `tests/shellHeaders.test.ts` pins
-the policy.
+libraries add at run time (sonner's toasts). `img-src blob:` is for the page
+names; without it they are blank in production only. `tests/shellHeaders.test.ts`
+pins the policy.
 
 ---
 

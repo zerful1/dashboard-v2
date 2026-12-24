@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { RecordEvent } from "@dashboard/shared";
-import { List } from "@/components/ui/List";
 import { Button } from "@/components/ui/Button";
+import { Dots } from "@/components/ui/Dots";
 import { orderRecords, recordLine } from "./recordLine";
 
 const SHOWN = 5;
@@ -15,31 +15,33 @@ export function RecordList({ title, events, empty }: { title: string; events: Re
 
   return (
     <section>
-      <div className="flex items-baseline justify-between">
-        <h2 className="lbl">{title}</h2>
-        {events.length > 0 && <span className="tnum text-xs text-muted">{events.length}</span>}
+      <div className="flex items-baseline gap-2.5">
+        <h2 className="place text-[19px]">{title}</h2>
+        {events.length > 0 && <span className="figure text-[26px] font-normal text-muted">{events.length}</span>}
       </div>
       {events.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">{empty}</p>
+        <p className="mt-2 text-muted">{empty}</p>
       ) : (
         <>
-          <List role="list" aria-label={title} className="mt-2">
+          <ul aria-label={title} className="mt-1">
             {shown.map((e) => {
               const l = recordLine(e);
               return (
                 // One record per exercise per date, so this key is unique.
-                <div role="listitem" key={`${e.date}-${e.exercise_name}`}>
-                  <Link to="/gym" state={{ lift: e.exercise_name }} className="tnum flex min-h-10 items-center gap-3 py-2.5 text-sm">
-                    <span className="min-w-0 flex-1 truncate">{e.exercise_name}</span>
-                    <span className="font-semibold">{l.value}</span>
-                    <span className="w-12 text-right text-muted">{l.change}</span>
+                <li key={`${e.date}-${e.exercise_name}`}>
+                  <Link to="/gym" state={{ lift: e.exercise_name }} className="group flex min-h-11 items-baseline py-2.5">
+                    <span className="min-w-0 leading-tight [overflow-wrap:anywhere] group-hover:underline group-hover:underline-offset-4">{e.exercise_name}</span>
+                    <Dots />
+                    <span className="figure text-xl font-normal whitespace-nowrap">
+                      {l.value} <span className="text-good">{l.change}</span>
+                    </span>
                   </Link>
-                </div>
+                </li>
               );
             })}
-          </List>
+          </ul>
           {!all && ordered.length > SHOWN && (
-            <Button variant="subtle" className="mt-1 px-0" onClick={() => setAll(true)}>
+            <Button variant="subtle" className="px-0 underline decoration-dim underline-offset-[6px]" onClick={() => setAll(true)}>
               {ordered.length - SHOWN} more
             </Button>
           )}

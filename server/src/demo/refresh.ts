@@ -31,7 +31,7 @@ export async function refreshDemoIfStale(userId: string, today: string): Promise
     if (newest !== null && newest >= shiftISO(today, -1)) return false;
 
     // Sets and cardio go with their sessions, completions with their habits (ON DELETE CASCADE).
-    for (const table of [T.workoutSessions, T.exercises, T.bodyWeight, T.foodLogEntries, T.nutritionTargets, T.workoutSplit, T.goals, T.habits]) {
+    for (const table of [T.workoutSessions, T.exercises, T.bodyWeight, T.foodLogEntries, T.nutritionTargets, T.workoutSplit, T.goals, T.exerciseNotes, T.habits]) {
       await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
     }
 
@@ -68,6 +68,7 @@ export async function refreshDemoIfStale(userId: string, today: string): Promise
     );
     await insertMany(client, T.goals, ["user_id", "kind", "exercise_name", "target_kg", "start_kg"],
       d.goals.map((g) => [userId, g.kind, g.exercise_name, g.target_kg, g.start_kg]));
+    await insertMany(client, T.exerciseNotes, ["user_id", "exercise_name", "note"], d.notes.map((n) => [userId, n.exercise_name, n.note]));
     if (d.habits.length) {
       const values = d.habits.map((_, i) => `($1, $${i * 3 + 2}, $${i * 3 + 3}, $${i * 3 + 4})`).join(", ");
       const inserted = await client.query<{ id: string; sort_order: number }>(

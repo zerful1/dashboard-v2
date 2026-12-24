@@ -32,6 +32,11 @@ export function markDay(h: HabitSummary, date: string, done: boolean, today: str
   return { ...h, recent, streak }
 }
 
+/** How many habits there were to do on a day: those added by then, and never fewer than were done. */
+export function habitsOn(habits: readonly Pick<HabitSummary, 'created_at'>[], date: string, done: number): number {
+  return Math.max(done, habits.filter(h => h.created_at.slice(0, 10) <= date).length)
+}
+
 /** The month view's half of the same optimistic tick. `best` awaits the refetch. */
 export function markMonthDay(m: HabitMonth, date: string, done: boolean): HabitMonth {
   if (m.days.includes(date) === done) return m

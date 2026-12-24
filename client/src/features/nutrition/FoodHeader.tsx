@@ -1,28 +1,48 @@
 import { Button } from "@/components/ui/Button";
 import { DateEyebrow } from "@/components/ui/DateEyebrow";
+import { prettyDate } from "@/lib/dates";
+import { cn } from "@/lib/cn";
 
-/** Food's header: the open day as the eyebrow, Targets on the right. */
+const QUIET = "text-muted decoration-dim hover:text-text";
+
+/** The open day as Food's heading (it is the date control), with Targets and Copy day beside it. */
 export function FoodHeader({
   date,
   today,
+  wide,
   onDate,
   onTargets,
+  onCopy,
 }: {
   date: string;
-  /** The page's today, so the eyebrow and the page agree on it. */
+  /** The page's today, so the heading and the page agree on it. */
   today: string;
+  wide: boolean;
   onDate: (d: string) => void;
   onTargets: () => void;
+  /** Missing until the day has loaded. */
+  onCopy?: () => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-2">
-      <div className="min-w-0">
-        <DateEyebrow date={date} today={today} onDate={onDate} />
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Food</h1>
+    <div className={cn("flex items-center gap-x-5", wide ? "gap-x-8" : "flex-wrap justify-between")}>
+      <DateEyebrow
+        date={date}
+        today={today}
+        onDate={onDate}
+        className={cn("place font-extrabold leading-none", wide ? "text-[28px] xl:text-4xl" : date === today ? "text-[34px]" : "text-[28px]")}
+      >
+        {date === today ? "Today" : prettyDate(date)}
+      </DateEyebrow>
+      <div className="ml-auto flex gap-x-5">
+        <Button variant="ghost" className={QUIET} onClick={onTargets}>
+          Targets
+        </Button>
+        {onCopy && (
+          <Button variant="ghost" className={QUIET} onClick={onCopy}>
+            Copy day
+          </Button>
+        )}
       </div>
-      <Button variant="ghost" onClick={onTargets}>
-        Targets
-      </Button>
     </div>
   );
 }

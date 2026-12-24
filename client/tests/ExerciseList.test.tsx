@@ -141,11 +141,15 @@ describe("ExerciseList, a row's top set", () => {
 
   it("is the bodyweight set with the most added, then the most reps", () => {
     renderRow([bw(1, 0, 12), bw(2, 10, 5), bw(3, 10, 6)]);
-    expect(screen.getByText("3 sets · top BW+10 × 6")).toBeInTheDocument();
+    const row = screen.getByRole("button", { name: "Pull Ups, done, 3 sets, top BW+10 × 6" });
+    expect(within(row).getByText("BW+10 × 6")).toBeInTheDocument();
+    expect(within(row).getByText("3 sets")).toBeInTheDocument();
   });
 
   it("is the most reps when nothing was added", () => {
     renderRow([bw(1, 0, 9), bw(2, 0, 11)]);
-    expect(screen.getByText("2 sets · top BW × 11")).toBeInTheDocument();
+    const row = screen.getByRole("button", { name: "Pull Ups, done, 2 sets, top BW × 11" });
+    expect(within(row).getByText("BW × 11")).toBeInTheDocument();
+    expect(within(row).getByText("2 sets")).toBeInTheDocument();
   });
 });

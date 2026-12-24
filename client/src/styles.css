@@ -22,19 +22,21 @@
   --color-caution: #e8c27a; /* over a target; warnings; "hold" advice. 12.4:1 */
   --color-negative: #ff6b6b; /* errors and destructive actions. 7.6:1 */
 
-  /* Inter is bundled so it works offline; never a font CDN. */
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Mona Sans is bundled so it works offline; never a font CDN. Its width axis is the design: wide names, narrow figures. */
+  --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* The bottom tabs' label size; lib/cn.ts tells tailwind-merge it is a font size, or it is dropped beside a colour. */
-  --text-label: 0.625rem;
-  --text-label--line-height: 1;
 
   /* Media only (the barcode camera). Grouping is hairlines, not rounded boxes. */
   --radius-card: 11px;
 }
 
 @layer base {
+  :root {
+    /* The desktop page's side margin, and its name's size (land/PlaceName.tsx does the same sum). */
+    --m: clamp(40px, 4.4vw, 88px);
+    --ts: min(10.4vw, 17.2vh, 172px);
+  }
+
   html {
     /* Painted here as well as on body so overscroll never reveals white. */
     background-color: var(--color-bg);
@@ -46,6 +48,18 @@
   body {
     @apply bg-bg text-text font-sans antialiased;
     margin: 0;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  /* No little arrows in number fields: they sit in the figure's way, and Safari shows them all the time. */
+  input[type="number"] {
+    appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
   }
 
   /* Keyboard focus is always visible; the accent doubles as the focus colour. */
@@ -54,20 +68,14 @@
     outline-offset: 2px;
   }
 
-  /* Recharts makes its chart focusable; suppress the box for pointer focus only. */
-  .recharts-wrapper:focus:not(:focus-visible),
-  .recharts-surface:focus:not(:focus-visible) {
-    outline: none;
-  }
-
-  /* Recharts 3 makes a Bar layer focusable at tabindex -1, which only a pointer can reach. */
-  .recharts-wrapper [tabindex="-1"]:focus {
-    outline: none;
-  }
-
   /* No double-tap zoom (a zoomed page pans), but pinch stays (WCAG 1.4.4); :where() so utilities still win. */
   :where(*) {
     touch-action: manipulation;
+  }
+
+  /* Dragged sideways itself, so the strip of pages must not take the finger. */
+  [data-noswipe] {
+    touch-action: pan-y pinch-zoom;
   }
 }
 
@@ -81,20 +89,104 @@
   }
 }
 
-/* Labels: 11px, medium, grey, sentence case; nothing uppercases, so write them as they should read. */
+/* A place's or a section's name: Mona Sans at its widest. The size stays with each page. */
+@utility place {
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+/* Small grey words beside a figure or over a field. */
 @utility lbl {
-  font-size: 0.6875rem;
-  line-height: 1.2;
-  font-weight: 500;
+  font-size: 0.875rem;
+  line-height: 1.3;
   color: var(--color-muted);
 }
 
-/* Large numbers: light, tight and tabular. The size stays with each page. */
+/* Numbers: Mona Sans at its narrowest, light and tabular. The size stays with each page. */
 @utility figure {
+  font-stretch: 75%;
   font-weight: 300;
-  letter-spacing: -0.04em;
-  line-height: 1;
+  letter-spacing: -0.025em;
+  line-height: 0.8;
   font-variant-numeric: tabular-nums;
+}
+
+/* Words over the land on a phone: a black halo knocks the lines out behind them, as on a printed map. */
+@utility land-words {
+  @media (max-width: 1023px) {
+    font-kerning: none;
+    -webkit-text-stroke: 7px var(--color-bg);
+    paint-order: stroke fill;
+  }
+}
+
+/* Black on white, or on plain black: no halo. */
+@utility no-halo {
+  -webkit-text-stroke: 0;
+}
+
+/* The thin line round a page's name. */
+@utility cut-edge {
+  color: var(--color-bg);
+  -webkit-text-stroke: 2px var(--color-muted);
+  paint-order: stroke fill;
+}
+
+/* The one white block: the action to take. */
+@utility block-action {
+  display: inline-flex;
+  min-height: 56px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding-inline: 24px;
+  font-size: 17px;
+  font-stretch: 112%;
+  font-weight: 750;
+  line-height: 1.1;
+  -webkit-text-stroke: 0;
+}
+
+/* Something that arrives: it rises a little and stops. */
+@utility arrive {
+  animation: arrive 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+/* A cover that slides off a drawing from the left, once, so a new range is seen being drawn. */
+@utility uncover {
+  animation: uncover 320ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  transform-origin: 100% 50%;
+  transform-box: fill-box;
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+@keyframes uncover {
+  to {
+    transform: scaleX(0);
+  }
+}
+/* A road being drawn while its data is on the way: once, never a loop. */
+@utility draw-down {
+  animation: draw-down 900ms cubic-bezier(0.3, 0.5, 0.3, 1) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes draw-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
 }
 
 /* The part of a bar past its target: amber stripes over the track. */
@@ -111,10 +203,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* iOS zooms focused controls under 16px, so raise it on coarse pointers; unlayered to beat `text-sm`. */
+/* iOS zooms focused controls under 16px, so raise it on coarse pointers; unlayered to beat `text-sm`. A `figure` field is far bigger. */
 @media (pointer: coarse) {
-  input,
-  select,
+  input:not(.figure),
+  select:not(.figure),
   textarea {
     font-size: 16px;
   }

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AddFood } from "../src/features/nutrition/AddFood";
 import { AddFoodSheet } from "../src/features/nutrition/AddFoodSheet";
 import * as apiModule from "../src/lib/api";
 import type { FoodSearchResult, RecentFood } from "@dashboard/shared";
@@ -153,8 +154,8 @@ describe("AddFoodSheet", () => {
   it("credits the food data", () => {
     mockApi();
     renderSheet();
-    expect(screen.getByText(/Open Food Facts \(ODbL\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Open Government Licence v3\.0/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Food Facts" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Government Licence v3.0" })).toBeInTheDocument();
   });
 
   // Most adds are a repeat, but the sheet always opened on Search.
@@ -388,7 +389,8 @@ describe("AddFoodSheet, finding a food", () => {
     renderSheet();
     const box = await screen.findByLabelText("Filter recent foods");
     expect(screen.getByText("Food 3")).toBeInTheDocument();
-    expect(screen.getByText("103 kcal")).toBeInTheDocument();
+    // The figure is drawn bare; its unit is still said.
+    expect(screen.getByRole("button", { name: /^Food 3 50 g\s*103\s*kcal$/ })).toBeInTheDocument();
     await userEvent.type(box, "PLAIN greek");
     expect(screen.getByText("Greek yoghurt, plain")).toBeInTheDocument();
     expect(screen.queryByText("Food 3")).not.toBeInTheDocument();
@@ -413,5 +415,60 @@ describe("AddFoodSheet, finding a food", () => {
     renderSheet();
     await screen.findByText("Food 5");
     expect(screen.queryByLabelText("Filter recent foods")).not.toBeInTheDocument();
+  });
+});
+
+/** A day with 190 kcal logged against a target of `target`. */
+function mockDay(target: number | null, diary = async () => [RECENT[0]!.entry]) {
+  vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+    if (path.startsWith("/api/nutrition/recents")) return RECENT as never;
+    if (path.startsWith("/api/nutrition/diary")) return (await diary()) as never;
+    if (path.startsWith("/api/nutrition/targets")) {
+      return (target === null ? [] : [{ id: "t", effective_from: "2026-01-01", calories: target, protein_g: 150, fat_g: 70, carbs_g: 200 }]) as never;
+    }
+    throw new Error(`unexpected ${path}`);
+  });
+}
+
+describe("AddFoodSheet, what the day has left", () => {
+  it.each([
+    [2400, "2,210", "kcal left"],
+    [100, "90", "kcal over"],
+    [null, "190", "kcal eaten"],
+  ])("with a target of %s shows %s %s", async (target, figure, unit) => {
+    mockDay(target);
+    renderSheet();
+    expect(await screen.findByText(unit)).toBeInTheDocument();
+    expect(screen.getByText(unit).parentElement!.textContent).toBe(`${figure}${unit}`);
+  });
+
+  // Without the diary, "2,400 kcal left" would be a real-looking wrong number.
+  it("says nothing until the diary is in", async () => {
+    mockDay(2400, () => new Promise(() => {}));
+    renderSheet();
+    await screen.findByText("Oats, rolled");
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+    expect(screen.queryByText(/kcal (left|over|eaten)/)).not.toBeInTheDocument();
+  });
+});
+
+describe("AddFood in a page", () => {
+  it("has nothing to close, and is ready for the next food after Add", async () => {
+    mockApi();
+    const addEntry = { mutate: vi.fn() };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <AddFood date="2026-09-23" addEntry={addEntry as never} />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByText("Oats, rolled"));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(addEntry.mutate).toHaveBeenCalledTimes(1);
+    expect(status()).toHaveTextContent("Added Oats, rolled");
+    expect(screen.getByText("Oats, rolled")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    // Focus must not fall to the page when the Add button goes.
+    expect(screen.getByRole("tab", { name: "Recent" })).toHaveFocus();
   });
 });

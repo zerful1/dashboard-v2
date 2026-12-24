@@ -9,8 +9,9 @@ const goal = (over: Partial<Goal>): Goal => ({
 
 describe("splitText", () => {
   it("counts the training days and names the rest days", () => {
-    expect(splitText(split([1, 2, "rest", 3, 4, 5, "rest"]))).toBe("5 days, rest Wed · Sun");
+    expect(splitText(split([1, 2, "rest", 3, 4, 5, "rest"]))).toBe("5 days, rest Wed and Sun");
     expect(splitText(split([1, 2, 3, 4, 5, 6, "rest"]))).toBe("6 days, rest Sun");
+    expect(splitText(split([1, "rest", 2, "rest", 3, "rest", 4]))).toBe("4 days, rest Tue, Thu and Sat");
   });
   it("says only the count with no rest day", () => {
     expect(splitText(split([1, 2, 3, 4, 5, 6, 7]))).toBe("7 days");
@@ -19,7 +20,7 @@ describe("splitText", () => {
 
 describe("targetText", () => {
   it("gives calories and protein", () => {
-    expect(targetText({ calories: 2402, protein_g: 180 } as NutritionTarget)).toBe("2,402 kcal · 180 g protein");
+    expect(targetText({ calories: 2402, protein_g: 180 } as NutritionTarget)).toBe("2,402 kcal, 180 g protein");
   });
   it("says Not set without one", () => {
     expect(targetText(null)).toBe("Not set");
@@ -28,7 +29,7 @@ describe("targetText", () => {
 
 describe("goalsText", () => {
   it("gives the weight goal and counts the lifts", () => {
-    expect(goalsText([goal({}), goal({ id: "l", kind: "lift", exercise_name: "Squat", target_kg: 140 })])).toBe("78 kg · 1 lift");
+    expect(goalsText([goal({}), goal({ id: "l", kind: "lift", exercise_name: "Squat", target_kg: 140 })])).toBe("78 kg, 1 lift");
     expect(goalsText([goal({ kind: "lift", exercise_name: "A" }), goal({ id: "b", kind: "lift", exercise_name: "B" })])).toBe("2 lifts");
   });
   it("says Not set without any", () => {

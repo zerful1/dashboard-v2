@@ -1,4 +1,5 @@
 import { mondayOf, shiftISO } from './date'
+import { emptyDaysOff, type OffSpan } from './timeOff'
 import type { WorkoutSession } from '../types'
 
 export type SessionRef = Pick<WorkoutSession, 'id' | 'date' | 'day_name'>
@@ -13,7 +14,7 @@ export interface GridDay<S extends SessionRef = SessionRef> {
 export interface TrainingGrid<S extends SessionRef = SessionRef> {
   /** 12 Monday-first weeks, oldest first; each holds Monday to Sunday. */
   weeks: GridDay<S>[][]
-  /** Distinct trained days in the 84 days ending today, over 12, to one decimal. */
+  /** Distinct trained days in the 84 days ending today, per seven of them, to one decimal. Days off not trained on are left out of the 84. */
   perWeek: number
 }
 
@@ -25,7 +26,7 @@ export function gridSince(today: string): string {
 }
 
 /** History's 12-week grid. The current week is the last column. */
-export function trainingGrid<S extends SessionRef>(sessions: S[], today: string): TrainingGrid<S> {
+export function trainingGrid<S extends SessionRef>(sessions: S[], today: string, off: readonly OffSpan[] = []): TrainingGrid<S> {
   const firstMonday = shiftISO(mondayOf(today), -(GRID_WEEKS - 1) * 7)
   const byDate = new Map<string, S[]>()
   for (const s of sessions) {
@@ -42,5 +43,6 @@ export function trainingGrid<S extends SessionRef>(sessions: S[], today: string)
   )
   const since = gridSince(today)
   const trained = new Set(sessions.filter((s) => s.date >= since && s.date <= today).map((s) => s.date))
-  return { weeks, perWeek: Math.round((trained.size / GRID_WEEKS) * 10) / 10 }
+  const days = GRID_WEEKS * 7 - emptyDaysOff(off, since, today, trained)
+  return { weeks, perWeek: days ? Math.round((trained.size / days) * 70) / 10 : 0 }
 }

@@ -1,8 +1,12 @@
 import { Link } from "react-router-dom";
-import { Check } from "lucide-react";
-import type { WorkoutProgress } from "@dashboard/shared";
-import { Card } from "@/components/ui/Card";
+import { setCell, type WorkoutProgress, type WorkoutSet } from "@dashboard/shared";
 import { buttonClass } from "@/components/ui/Button";
+import { Arrow } from "@/components/ui/Arrow";
+import { Problem } from "@/components/ui/Problem";
+import { topSet } from "@/features/gym/topSet";
+import { useLastTimes } from "@/hooks/useLastTimes";
+import { cn } from "@/lib/cn";
+import { fitWord } from "@/lib/fitWord";
 
 export interface HomeWorkout {
   label: string;
@@ -10,80 +14,107 @@ export interface HomeWorkout {
   dayType: number | null;
   isRest: boolean;
   progress: WorkoutProgress | null;
+  /** Today's exercises, each with today's sets. */
+  list: { name: string; sets: WorkoutSet[] }[];
   isError: boolean;
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** "5 exercises · not started", "3 of 5 exercises · 9 sets", or "9 sets" with an empty list. */
+/** "5 exercises, not started", "3 of 5 exercises, 9 sets", or "9 sets" with an empty list. */
 function detail(p: WorkoutProgress): string {
   // A cardio-only day is done.
   if (p.sets === 0 && p.cardio > 0) return "Cardio only";
-  if (!p.started) return p.total > 0 ? `${plural(p.total, "exercise")} · not started` : "Not started";
-  return p.total > 0 ? `${p.done} of ${plural(p.total, "exercise")} · ${plural(p.sets, "set")}` : plural(p.sets, "set");
+  if (!p.started) return p.total > 0 ? `${plural(p.total, "exercise")}, not started` : "Not started";
+  return p.total > 0 ? `${p.done} of ${plural(p.total, "exercise")}, ${plural(p.sets, "set")}` : plural(p.sets, "set");
 }
 
-/** Today's workout: big with the white action in the top slot, compact below it. */
-export function WorkoutSection({ workout, prominent = false }: { workout: HomeWorkout; prominent?: boolean }) {
-  if (workout.isError) {
-    return (
-      <Card>
-        <div className="lbl">Workout</div>
-        <p className="mt-1 text-sm text-muted">Couldn't load your workout.</p>
-      </Card>
-    );
-  }
-  if (workout.isRest) {
-    // A rest day is not a task: no button.
-    return (
-      <Card>
-        <div className="lbl">Workout</div>
-        <p className="mt-1 text-[15px] font-semibold">Rest day</p>
-      </Card>
-    );
-  }
+/** Today's workout: huge with the white action in the top slot, smaller below it. A desktop lists the exercises too. */
+export function WorkoutSection({ workout, prominent = false, wide = false, width = 350, today, onRetry }: {
+  workout: HomeWorkout;
+  prominent?: boolean;
+  wide?: boolean;
+  /** The room for the day's name, in px. */
+  width?: number;
+  today: string;
+  onRetry?: () => void;
+}) {
+  if (workout.isError) return <Problem onRetry={onRetry}>Couldn&apos;t load your workout.</Problem>;
+  // A rest day is not a task: no button.
+  if (workout.isRest) return <h2 className={cn("place", wide ? "text-[44px] tracking-[-0.03em]" : "text-[31px]")}>Rest day</h2>;
   const p = workout.progress;
   if (!p) return null;
   const verb = p.started ? "Continue" : "Start";
   // Open Gym on the day named here: on a swapped day the scheduled one would show nothing ticked.
   const toDay = workout.dayType === null ? undefined : { gymDay: workout.dayType };
+  const size = prominent ? fitWord(workout.label, width, wide ? 136 : 88) : fitWord(workout.label, width, wide ? 44 : 31);
+  const name = (
+    <h2
+      data-glide="day"
+      className={cn("place w-max max-w-full", prominent ? "-ml-[0.055em] font-black tracking-[-0.045em] leading-[0.88]" : "tracking-[-0.02em]")}
+      style={{ fontSize: size }}
+    >
+      {workout.label}
+    </h2>
+  );
+  const start = (
+    <Link to="/gym" state={toDay} className={buttonClass(prominent ? "primary" : "ghost")}>
+      {verb} workout
+      <Arrow />
+    </Link>
+  );
+  const list = wide && workout.list.length > 0 && <Exercises list={workout.list} today={today} big={prominent} toDay={toDay} />;
 
   if (prominent) {
     return (
-      <Card className="py-5">
-        <div className="lbl">Workout</div>
-        <div className="mt-1 text-3xl font-semibold tracking-tight">{workout.label}</div>
-        <p className="mt-1 text-xs text-muted">{detail(p)}</p>
-        {p.total > 0 && (
-          <div className="mt-3 h-1 overflow-hidden rounded-full bg-raised">
-            <div className="h-full bg-accent" style={{ width: `${(p.done / p.total) * 100}%` }} />
-          </div>
-        )}
-        <Link to="/gym" state={toDay} className={buttonClass("primary", "mt-4 w-full py-3")}>
-          {verb} workout
-        </Link>
-      </Card>
+      <>
+        {name}
+        <div data-glide="workout" className="mt-4 flex flex-col items-start gap-[18px] lg:mt-10 lg:mb-5 lg:flex-row lg:items-center lg:gap-[26px]">
+          <p className="text-lg lg:order-1 lg:text-base lg:text-muted">{detail(p)}</p>
+          {start}
+        </div>
+        {list}
+      </>
     );
   }
-
   return (
-    <Card>
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="lbl">Workout</div>
-          <div className="mt-1 truncate text-[15px] font-semibold">{p.finished ? `${workout.label} · done` : workout.label}</div>
-          <p className="text-xs text-muted">{detail(p)}</p>
-        </div>
-        {p.finished ? (
-          <span role="img" aria-label="Done" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-bg">
-            <Check size={12} strokeWidth={3} aria-hidden />
-          </span>
-        ) : (
-          <Link to="/gym" state={toDay} className={buttonClass("ghost", "shrink-0 py-2")}>
-            {verb}
-          </Link>
-        )}
+    <>
+      {name}
+      <div data-glide="workout">
+        <p className="text-muted lg:mt-2 lg:mb-3">{detail(p)}</p>
+        {p.finished && <span className="sr-only">Done</span>}
+        {list}
+        {!p.finished && start}
       </div>
-    </Card>
+    </>
+  );
+}
+
+/** Each exercise with what it was last time, or today's best set once it has one. */
+function Exercises({ list, today, big, toDay }: { list: HomeWorkout["list"]; today: string; big: boolean; toDay?: { gymDay: number } }) {
+  const { byName } = useLastTimes(list.map((e) => e.name), today);
+  return (
+    <ul className={cn("mb-2", big ? "text-lg" : "text-base")}>
+      {list.map((e) => {
+        const done = e.sets.length > 0;
+        const top = topSet(done ? e.sets : (byName[e.name]?.sets ?? []));
+        return (
+          <li key={e.name}>
+            <Link to="/gym" state={toDay} className="flex min-h-[34px] items-baseline gap-3 py-1.5 leading-tight pointer-coarse:min-h-11 pointer-coarse:py-3 hover:underline hover:decoration-1 hover:underline-offset-4">
+              <span
+                aria-hidden="true"
+                data-part="mark"
+                className={cn("h-2 w-2 shrink-0 self-center rounded-full border-[1.5px]", done ? "border-accent bg-accent" : "border-muted")}
+              />
+              <span className="flex-1 font-medium">
+                {e.name}
+                {done && <span className="sr-only">, done</span>}
+              </span>
+              {top && <span className={cn("figure font-normal whitespace-nowrap", big ? "text-2xl" : "text-xl", !done && "text-muted")}>{setCell(top)}</span>}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

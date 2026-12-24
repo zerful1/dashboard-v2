@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { PASSWORD_MIN_LENGTH } from "@dashboard/shared";
 import { api, ApiError } from "@/lib/api";
 import { AuthShell } from "@/layout/AuthShell";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Field } from "@/components/ui/Field";
 import { FormError } from "@/components/ui/FormError";
@@ -22,7 +22,7 @@ export function ResetPasswordPage() {
         title="Link is incomplete"
         subtitle="That reset link is missing its token. Request a new one."
         footer={
-          <Link to="/forgot-password" className="text-text underline underline-offset-4">
+          <Link to="/forgot-password" className={buttonClass("ghost")}>
             Request a new link
           </Link>
         }
@@ -55,11 +55,11 @@ export function ResetPasswordPage() {
       // The footer follows the error because a rejection is usually an expired token, which sign-in can't help.
       footer={
         error ? (
-          <Link to="/forgot-password" className="text-text underline underline-offset-4">
+          <Link to="/forgot-password" className={buttonClass("ghost")}>
             Request a new link
           </Link>
         ) : (
-          <Link to="/login" className="text-text underline underline-offset-4">
+          <Link to="/login" className={buttonClass("ghost")}>
             Back to sign in
           </Link>
         )

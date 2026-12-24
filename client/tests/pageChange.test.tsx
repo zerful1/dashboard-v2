@@ -1,0 +1,149 @@
+import { lazy, type ReactElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider, createMemoryRouter } from "react-router-dom";
+import { AppLayout } from "../src/layout/AppLayout";
+import { createQueryClient } from "../src/lib/queryClient";
+import * as apiModule from "../src/lib/api";
+import { StandInLand } from "../src/land/LandProvider";
+import { PlaceName } from "../src/land/PlaceName";
+import { drawLetters } from "../src/land/draw";
+
+vi.mock("../src/land/draw", async (real) => ({
+  ...(await real<typeof import("../src/land/draw")>()),
+  drawLetters: vi.fn(() => ({ url: "blob:name", h: 10, top: 0, picture: new Image() })),
+}));
+
+vi.mock("@/auth/AuthProvider", () => ({
+  useAuth: () => ({ user: { id: "u1", email: "a@b.com", demo: false }, loading: false, logout: vi.fn() }),
+}));
+// Only the change of page is tested, so every read is refused.
+beforeEach(() => void vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => Promise.reject(new Error(`unmocked path: ${path}`))));
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const page = (name: string) => () => <h1>{name} page</h1>;
+const PAGES = {
+  "/": page("Home"),
+  "/weight": page("Weight"),
+  "/gym": page("Gym"),
+  "/nutrition": page("Food"),
+  "/insights": page("Insights"),
+  "/habits": page("Habits"),
+  "/settings": page("Settings"),
+};
+
+describe("a page change", () => {
+  /** Weight never finishes loading until `arrive` is called, as on a slow connection. */
+  function renderApp() {
+    let arrive = () => {};
+    const Weight = lazy(() => new Promise<{ default: () => ReactElement }>((done) => (arrive = () => done({ default: () => <h1>Weight page</h1> }))));
+    const pages = { ...PAGES, "/weight": Weight };
+    const router = createMemoryRouter([{ element: <AppLayout pages={pages} />, children: Object.keys(pages).map((path) => ({ path, element: null })) }], { initialEntries: ["/"] });
+    const { container } = render(
+      <QueryClientProvider client={createQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    const menu = container.querySelector<HTMLElement>("nav.lg\\:hidden")!;
+    const tap = (name: string, how = {}) => act(async () => void fireEvent.click(within(menu).getByRole("link", { name }), how));
+    return { tap, router, arrive: () => act(async () => arrive()), going: () => [...menu.querySelectorAll("[data-going]")].map((e) => e.textContent) };
+  }
+  const shown = (text: string) => {
+    const el = screen.queryByText(text);
+    return !!el && !el.closest("[inert]");
+  };
+
+  it("changes the menu and the page at the tap, and fills the page in when it is built", async () => {
+    const { tap, arrive, going, router } = renderApp();
+    expect(shown("Home page")).toBe(true);
+    await tap("Weight");
+    expect(going()).toEqual(["Weight"]);
+    expect(shown("Home page")).toBe(false);
+    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
+
+    await arrive();
+    await waitFor(() => expect(shown("Weight page")).toBe(true));
+    expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
+
+    // The address decides again: a link inside a page changes it with no tap on the menu.
+    await act(() => router.navigate("/"));
+    expect(going()).toEqual(["Home"]);
+    expect(shown("Home page")).toBe(true);
+  });
+
+  it("on a desktop keeps the old page up until the new one is built", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }));
+    const { tap, arrive, going } = renderApp();
+    await tap("Weight");
+    expect(going()).toEqual(["Weight"]);
+    expect(shown("Home page")).toBe(true);
+    await arrive();
+    await waitFor(() => expect(shown("Weight page")).toBe(true));
+  });
+
+  it("goes to the last page tapped when two are tapped quickly", async () => {
+    const { tap, going } = renderApp();
+    await tap("Weight");
+    await tap("Gym");
+    await waitFor(() => expect(shown("Gym page")).toBe(true));
+    expect(going()).toEqual(["Gym"]);
+  });
+
+  it("shows the old page again after Back before the new one arrived", async () => {
+    const { tap, router, going } = renderApp();
+    await tap("Weight");
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await router.navigate(-1);
+    });
+    expect(going()).toEqual(["Home"]);
+    expect(shown("Home page")).toBe(true);
+  });
+
+  it("stays put when the tap opens another tab, or is on the page already open", async () => {
+    const { tap, going } = renderApp();
+    await tap("Weight", { ctrlKey: true });
+    await tap("Home");
+    expect(going()).toEqual(["Home"]);
+    expect(shown("Home page")).toBe(true);
+  });
+
+  it("asks for the other pages' figures once the open page has had time to load", async () => {
+    vi.useFakeTimers();
+    const asked = () => vi.mocked(apiModule.api).mock.calls.map(([path]) => path.split("?")[0]);
+    renderApp();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(asked()).not.toContain("/api/insights/records");
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(asked()).toEqual(expect.arrayContaining(["/api/insights/records", "/api/insights/review", "/api/nutrition/days", "/api/profile"]));
+    vi.useRealTimers();
+  });
+
+  describe("the page's name", () => {
+    beforeEach(() => vi.mocked(drawLetters).mockReset().mockReturnValue({ url: "blob:name", h: 10, top: 0, picture: new Image() }));
+
+    it("is drawn once, and the other names are drawn ahead", () => {
+      vi.useFakeTimers();
+      const view = { w: 390, h: 780 };
+      const name = (index: number, label: string) => (
+        <StandInLand>
+          <PlaceName key={label} name={label} index={index} view={view} wide={false} />
+        </StandInLand>
+      );
+      const { rerender, container } = render(name(0, "Home"));
+      expect(drawLetters).toHaveBeenCalledTimes(1);
+      expect(container.innerHTML).toContain("blob:name");
+      vi.advanceTimersByTime(5000);
+      expect(drawLetters).toHaveBeenCalledTimes(7);
+      rerender(name(2, "Gym"));
+      rerender(name(0, "Home"));
+      expect(drawLetters).toHaveBeenCalledTimes(7);
+      vi.useRealTimers();
+    });
+  });
+});

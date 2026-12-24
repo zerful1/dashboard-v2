@@ -18,10 +18,10 @@ export function rateLine(fit: TrendFit, goal: Pick<Goal, "target_kg" | "start_kg
   };
 }
 
-/** "latest 81.8 today", "… yesterday", "… on 3 Oct". */
+/** "81.8 kg today", "… yesterday", "… on 3 Oct". */
 export function latestText(kg: number, date: string, today: string): string {
   const when = date === today ? "today" : date === shiftISO(today, -1) ? "yesterday" : `on ${dayMonth(date, today)}`;
-  return `latest ${kg.toFixed(1)} ${when}`;
+  return `${kg.toFixed(1)} kg ${when}`;
 }
 
 /** What follows "Goal 80 kg": the projection's status without its rate, which the line above shows. */
@@ -43,15 +43,15 @@ function goalStatus(p: Projection, today: string): string | null {
   }
 }
 
-/** "Goal 80 kg · around 16 Nov": projectGoal as Insights runs it; `stale` keeps only the target. */
+/** "Goal 80 kg" and "around 16 Nov": projectGoal as Insights runs it; `stale` keeps only the target. */
 export function goalLine(
   goal: Pick<Goal, "id" | "kind" | "target_kg" | "start_kg">,
   points: { date: string; kg: number }[],
   today: string,
   stale = false,
-): string {
+): { target: string; status: string | null } {
   const status = stale
     ? null
     : goalStatus(projectGoal(goal, points.map((p) => ({ date: p.date, value: p.kg })), today), today);
-  return `Goal ${goal.target_kg} kg${status ? ` · ${status}` : ""}`;
+  return { target: `Goal ${goal.target_kg} kg`, status };
 }

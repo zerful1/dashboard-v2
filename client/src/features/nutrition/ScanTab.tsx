@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { hitToChoice, itemToChoice, type FoodChoice } from "@dashboard/shared";
 import { nutritionApi } from "@/api/nutrition";
 import { ApiError } from "@/lib/api";
 import { useOnline } from "@/hooks/useOnline";
 import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Spinner } from "@/components/ui/Spinner";
 import { useBarcodeCamera, type CameraState } from "./useBarcodeCamera";
@@ -33,11 +34,20 @@ function CameraView({ onCode, ignore }: { onCode: (code: string) => void; ignore
   const video = useRef<HTMLVideoElement>(null);
   const state = useBarcodeCamera(video, onCode, ignore);
   return (
-    <div className="space-y-2">
+    <div>
       {(state === "starting" || state === "scanning") && (
-        <video ref={video} aria-label="Camera" muted playsInline autoPlay className="aspect-[4/3] w-full rounded-card bg-black object-cover" />
+        <div className="relative mt-3">
+          <video ref={video} aria-label="Camera" muted playsInline autoPlay className="block aspect-[4/3] w-full rounded-card bg-black object-cover" />
+          {/* Corners to aim by. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-[16%] inset-y-[24%]">
+            <i className="absolute top-0 left-0 size-[30px] border-t-2 border-l-2 border-accent" />
+            <i className="absolute top-0 right-0 size-[30px] border-t-2 border-r-2 border-accent" />
+            <i className="absolute bottom-0 left-0 size-[30px] border-b-2 border-l-2 border-accent" />
+            <i className="absolute right-0 bottom-0 size-[30px] border-r-2 border-b-2 border-accent" />
+          </div>
+        </div>
       )}
-      <p className="text-sm text-muted">{CAMERA_TEXT[state]}</p>
+      <p className="mt-3 font-semibold">{CAMERA_TEXT[state]}</p>
     </div>
   );
 }
@@ -52,6 +62,7 @@ export function ScanTab({ onFound, onAddYourself, ignore = null }: {
   const online = useOnline();
   const [status, setStatus] = useState<Status>({ kind: "scanning" });
   const [typed, setTyped] = useState("");
+  const codeId = useId();
   // An answer belongs to the lookup that asked: a newer lookup, or leaving the tab, makes it stale.
   const latest = useRef(0);
   useEffect(() => () => void latest.current++, []);
@@ -76,30 +87,33 @@ export function ScanTab({ onFound, onAddYourself, ignore = null }: {
     if (CODE.test(code)) void lookUp(code);
   }
 
-  if (!online) return <p className="text-sm text-muted">Scanning needs a connection.</p>;
+  if (!online) return <p className="pt-[18px] text-muted">Scanning needs a connection.</p>;
 
   return (
     <div className="space-y-3">
       {status.kind === "scanning" && <CameraView ignore={ignore} onCode={(code) => void lookUp(code)} />}
       {status.kind === "looking" && <Spinner label="Looking up the barcode" />}
       {status.kind === "missing" && (
-        <div className="space-y-2">
-          <p className="text-sm">That barcode isn&apos;t in Open Food Facts</p>
-          <div className="flex gap-2">
-            <Button className="flex-1" onClick={() => onAddYourself(status.code)}>Add it yourself</Button>
-            <Button variant="ghost" onClick={() => setStatus({ kind: "scanning" })}>Scan again</Button>
+        <div className="space-y-2 pt-3">
+          <p className="font-semibold">That barcode isn&apos;t in Open Food Facts</p>
+          <div className="flex flex-wrap gap-x-6">
+            <Button variant="ghost" onClick={() => onAddYourself(status.code)}>Add it yourself</Button>
+            <Button variant="subtle" className="px-0 underline underline-offset-[6px]" onClick={() => setStatus({ kind: "scanning" })}>Scan again</Button>
           </div>
         </div>
       )}
       {status.kind === "failed" && (
-        <div className="space-y-2">
-          <p className="text-sm text-muted">{status.message}</p>
+        <div className="space-y-2 pt-3">
+          <p className="text-muted">{status.message}</p>
           <Button variant="ghost" onClick={() => setStatus({ kind: "scanning" })}>Scan again</Button>
         </div>
       )}
-      <form onSubmit={submitTyped} className="flex gap-2">
-        <Input aria-label="Type the barcode" placeholder="Type the barcode" inputMode="numeric" value={typed}
-          onChange={(e) => setTyped(e.target.value)} className="min-w-0 flex-1" />
+      <form onSubmit={submitTyped} className="flex items-end gap-4">
+        <div className="min-w-0 flex-1">
+          <Field label="Type the barcode" htmlFor={codeId}>
+            <Input id={codeId} inputMode="numeric" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          </Field>
+        </div>
         <Button type="submit" variant="ghost" disabled={!CODE.test(typed.trim())}>Look up</Button>
       </form>
     </div>

@@ -156,3 +156,18 @@ describe("createQueryClient's retry", () => {
     expect(await fetchCount(new ApiError(500, "boom"))).toBe(2);
   });
 });
+
+describe("query failures", () => {
+  const fail = (qc: ReturnType<typeof createQueryClient>, key: string, message: string) =>
+    qc.fetchQuery({ queryKey: [key], queryFn: () => Promise.reject(new ApiError(500, message)), retry: false }).catch(() => {});
+
+  // The menu's figures read several lists at once; sonner shows one toast per id.
+  it("share one toast when the message is the same, and not when it differs", async () => {
+    const qc = createQueryClient();
+    await Promise.all([fail(qc, "a", "Something went wrong"), fail(qc, "b", "Something went wrong"), fail(qc, "c", "Too many searches")]);
+    const ids = vi.mocked(toast.error).mock.calls.map(([, options]) => options?.id);
+    expect(ids).toHaveLength(3);
+    expect(ids.every(Boolean)).toBe(true);
+    expect(new Set(ids).size).toBe(2);
+  });
+});

@@ -3,6 +3,7 @@ import type { FoodInput } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { SheetAction } from "@/components/ui/SheetAction";
 import { parseDecimal } from "@/lib/number";
 
 type Basis = "100g" | "serving";
@@ -60,22 +61,35 @@ export function CustomFoodForm({ onNext, barcode = null }: { onNext: (food: Food
     });
   };
 
-  const num = (id: keyof typeof EMPTY, text: string) => (
+  // The unit sits on the line; the field's spoken name still carries it.
+  const num = (id: keyof typeof EMPTY, text: string, unit: string, big = false) => (
     <Field label={text} htmlFor={`custom-${id}`}>
-      <Input id={`custom-${id}`} inputMode="decimal" value={f[id]} onChange={set(id)} />
+      <div className="relative">
+        <Input
+          id={`custom-${id}`}
+          aria-label={text.endsWith("(optional)") ? `${text.replace("(optional)", "")}(${unit}, optional)` : `${text} (${unit})`}
+          inputMode="decimal"
+          value={f[id]}
+          onChange={set(id)}
+          className={big ? "figure h-[72px] pr-12 text-[56px]" : "pr-6"}
+        />
+        <span aria-hidden="true" className="pointer-events-none absolute right-0 bottom-3 text-muted">
+          {unit}
+        </span>
+      </div>
     </Field>
   );
 
   return (
-    <div className="space-y-3">
-      {barcode && <p className="tnum text-xs text-muted">Barcode {barcode}, saved with this food</p>}
+    <div className="space-y-4 pt-3">
+      {barcode && <p className="tnum text-sm text-muted">Barcode {barcode}, saved with this food</p>}
       <Field label="Name" htmlFor="custom-name">
         <Input id="custom-name" value={f.name} onChange={set("name")} />
       </Field>
       <Field label="Brand (optional)" htmlFor="custom-brand">
         <Input id="custom-brand" value={f.brand} onChange={set("brand")} />
       </Field>
-      <div className="flex gap-2">
+      <div className="-mx-2.5 flex gap-1">
         <Button variant={basis === "100g" ? "selected" : "subtle"} onClick={() => setBasis("100g")}>
           Per 100 g
         </Button>
@@ -84,31 +98,38 @@ export function CustomFoodForm({ onNext, barcode = null }: { onNext: (food: Food
         </Button>
       </div>
       {basis === "serving" && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-5">
           <Field label="Serving" htmlFor="custom-servingDescription">
             <Input id="custom-servingDescription" placeholder="1 wrap" value={f.servingDescription} onChange={set("servingDescription")} />
           </Field>
-          {num("servingGrams", "Weight (g, optional)")}
+          {num("servingGrams", "Weight (optional)", "g")}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        {num("kcal", "Calories (kcal)")}
-        {num("protein", "Protein (g)")}
-        {num("carbs", "Carbs (g)")}
-        {num("fat", "Fat (g)")}
+      {num("kcal", "Calories", "kcal", true)}
+      <div className="grid grid-cols-3 gap-5">
+        {num("protein", "Protein", "g")}
+        {num("carbs", "Carbs", "g")}
+        {num("fat", "Fat", "g")}
       </div>
-      <details className="border-t border-raised pt-3">
-        <summary className="cursor-pointer text-xs text-muted">Label nutrients (optional)</summary>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {num("fibre", "Fibre (g)")}
-          {num("sugar", "Sugar (g)")}
-          {num("satFat", "Sat fat (g)")}
-          {num("salt", "Salt (g)")}
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+          Label nutrients (optional)
+          <svg width="14" height="9" viewBox="0 0 14 9" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" className="group-open:rotate-180">
+            <path d="M1 1l6 6 6-6" />
+          </svg>
+        </summary>
+        <div className="mt-3 grid grid-cols-2 gap-5">
+          {num("fibre", "Fibre", "g")}
+          {num("sugar", "Sugar", "g")}
+          {num("satFat", "Sat fat", "g")}
+          {num("salt", "Salt", "g")}
         </div>
       </details>
-      <Button className="w-full" disabled={!valid} onClick={next}>
-        Next
-      </Button>
+      <SheetAction>
+        <Button className="w-full" disabled={!valid} onClick={next}>
+          Next
+        </Button>
+      </SheetAction>
     </div>
   );
 }

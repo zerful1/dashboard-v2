@@ -46,10 +46,12 @@ describe("WeekStrip", () => {
     expect(bar(/^Monday 5 October/)).toHaveAccessibleName("Monday 5 October: 2,380 kcal, protein 181 of 180 g");
   });
 
-  it("draws an over day white to the target, then stripes, with an amber number", () => {
+  it("draws an over day solid to the target, then stripes, with an amber number", () => {
     renderStrip();
     const tue = bar(/^Tuesday 6 October/);
-    expect(tue.querySelector('[data-part="fill"]')).toHaveClass("bg-accent");
+    expect(tue.querySelector('[data-part="fill"]')).toHaveClass("bg-muted");
+    // White is the open day's bar.
+    expect(bar(/^Wednesday 7 October/).querySelector('[data-part="fill"]')).toHaveClass("bg-accent");
     expect(tue.querySelector('[data-part="over"]')).toHaveClass("bar-over");
     expect(within(tue).getByText("3.0k")).toHaveClass("text-caution");
     // The positive complement: an under day has no stripes, and a plain number.
@@ -75,7 +77,7 @@ describe("WeekStrip", () => {
   it("sums up the days over and the average of the complete ones", () => {
     renderStrip();
     // Over: Fri 2,520 and Tue 2,979. Average: Fri, Mon, Tue; today left out.
-    expect(summary()).toHaveTextContent("Last 7 days · 2 over · avg 2,626");
+    expect(summary()).toHaveTextContent("Last 7 days 2 over avg 2,626");
   });
 
   it("with no targets, draws no line, no dots and no over", () => {
@@ -83,13 +85,13 @@ describe("WeekStrip", () => {
     expect(document.querySelector('[data-part="target"]')).toBeNull();
     expect(document.querySelector('[data-part="protein"]')).toBeNull();
     expect(document.querySelector('[data-part="over"]')).toBeNull();
-    expect(summary()).toHaveTextContent("Last 7 days · avg 2,626");
+    expect(summary()).toHaveTextContent("Last 7 days avg 2,626");
   });
 
   it("names a past week by its range, and says none over", () => {
     renderStrip({ end: "2026-09-30", open: "2026-09-30", strip: weekStrip([], [cut], "2026-09-30", WED) });
     expect(screen.getByRole("group", { name: "24–30 Sep" })).toBeInTheDocument();
-    expect(summary()).toHaveTextContent("24–30 Sep · none over");
+    expect(summary()).toHaveTextContent("24–30 Sep none over");
   });
 
   it("claims nothing while loading", () => {

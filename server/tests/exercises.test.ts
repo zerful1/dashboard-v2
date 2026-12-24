@@ -112,3 +112,42 @@ describe("exercise ownership scoping", () => {
     expect((await listExercises(aliceId, 1))[0]!.sort_order).toBe(1);
   });
 });
+
+describe("machine notes", () => {
+  const notes = async (agent: Awaited<ReturnType<typeof signedIn>>) => (await agent.get("/api/exercises/notes")).body as unknown;
+  const put = (agent: Awaited<ReturnType<typeof signedIn>>, exercise_name: string, note: string) => agent.put("/api/exercises/notes").send({ exercise_name, note });
+
+  it("keeps one note an exercise, replaced by the next and removed by a blank", async () => {
+    const agent = await signedIn(alice);
+    expect((await put(agent, "Hack Squat", " Seat 4 ")).status).toBe(204);
+    await put(agent, "Hack Squat", "Seat 5");
+    expect(await notes(agent)).toEqual([{ exercise_name: "Hack Squat", note: "Seat 5" }]);
+    await put(agent, "Hack Squat", "  ");
+    expect(await notes(agent)).toEqual([]);
+    expect((await put(agent, "Hack Squat", "x".repeat(121))).status).toBe(400);
+  });
+
+  it("never shows, changes or removes another user's", async () => {
+    const one = await signedIn(alice);
+    const two = await signedIn(bob);
+    await put(one, "Hack Squat", "Seat 4");
+    expect(await notes(two)).toEqual([]);
+    await put(two, "Hack Squat", "Seat 9");
+    await put(two, "Hack Squat", "");
+    expect(await notes(one)).toEqual([{ exercise_name: "Hack Squat", note: "Seat 4" }]);
+  });
+
+  it("follows a rename, and a merge keeps the note of the name that stays", async () => {
+    const agent = await signedIn(alice);
+    for (const [day_type, exercise_name] of [[1, "Hack Squat"], [1, "Curl"], [2, "Cable Curl"]] as const) {
+      await agent.post("/api/exercises").send({ day_type, exercise_name });
+      await put(agent, exercise_name, `${exercise_name} note`);
+    }
+    await agent.post("/api/exercises/rename").send({ old_name: "Hack Squat", day_type: 1, new_name: "Machine Squat" });
+    await agent.post("/api/exercises/rename").send({ old_name: "Curl", day_type: 1, new_name: "Cable Curl" });
+    expect(await notes(agent)).toEqual([
+      { exercise_name: "Cable Curl", note: "Cable Curl note" },
+      { exercise_name: "Machine Squat", note: "Hack Squat note" },
+    ]);
+  });
+});

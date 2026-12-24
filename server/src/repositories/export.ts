@@ -21,6 +21,8 @@ const TABLES: { name: string; ref: string; orderBy: string }[] = [
   { name: "goals", ref: T.goals, orderBy: "t.created_at, t.id" },
   { name: "habits", ref: T.habits, orderBy: "t.sort_order, t.created_at, t.id" },
   { name: "habit_completions", ref: T.habitCompletions, orderBy: "t.completed_date, t.id" },
+  { name: "time_off", ref: T.timeOff, orderBy: "t.start_date, t.id" },
+  { name: "exercise_notes", ref: T.exerciseNotes, orderBy: "t.exercise_name, t.id" },
 ];
 
 /** The tables a download holds, by name. Restore's table split is held to this list. */

@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { shiftISO } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
+import { SheetAction } from "@/components/ui/SheetAction";
 import { DateSelector } from "@/components/ui/DateSelector";
 import { isSaving, useDiary } from "@/hooks/useDiary";
 import { prettyDate } from "@/lib/dates";
+import { amountOf } from "./DiaryList";
 import { groupByMeal, type Meal } from "./meals";
 
 export function CopyDaySheet({
@@ -40,11 +42,14 @@ export function CopyDaySheet({
   // Disabled while pending: there is no optimistic write to hide a double tap behind.
   const blocked = same || source.isPending || source.isError || n === 0 || copy.isPending;
 
+  // What the button would copy, listed so it can be checked before it is.
+  const listed = same ? [] : picked ? picked.entries : source.entries;
+
   return (
     <Sheet open={open} onClose={onClose} title={`Copy into ${prettyDate(to)}`}>
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-muted">Copy from</span>
+        <div>
+          <span className="lbl block">Copy from</span>
           <DateSelector
             value={from}
             onChange={(d) => {
@@ -55,7 +60,7 @@ export function CopyDaySheet({
         </div>
         {!same && meals.length > 0 && (
           // Wraps: five choices don't fit across a phone.
-          <div role="group" aria-label="What to copy" className="flex flex-wrap gap-2">
+          <div role="group" aria-label="What to copy" className="-mx-2.5 flex flex-wrap">
             <Button variant={picked ? "subtle" : "selected"} aria-pressed={!picked} onClick={() => setMeal(null)}>
               Whole day
             </Button>
@@ -71,18 +76,31 @@ export function CopyDaySheet({
             ))}
           </div>
         )}
-        {same && <p className="text-sm text-muted">Pick a different day.</p>}
-        {!same && empty && <p className="text-sm text-muted">Nothing logged on {prettyDate(from)}.</p>}
-        <Button
-          className="w-full"
-          disabled={blocked}
-          loading={copy.isPending}
-          onClick={() =>
-            copy.mutate({ from, to, ...(picked && { ids: picked.entries.map((e) => e.id) }) }, { onSuccess: onClose })
-          }
-        >
-          {n > 0 && !same ? `Copy ${n} ${n === 1 ? "food" : "foods"} from ${prettyDate(from)}` : "Copy"}
-        </Button>
+        {same && <p className="text-muted">Pick a different day.</p>}
+        {!same && empty && <p className="text-muted">Nothing logged on {prettyDate(from)}.</p>}
+        {listed.length > 0 && (
+          <ul>
+            {listed.map((e) => (
+              <li key={e.id} className="flex min-h-[46px] items-center gap-3 border-t border-raised py-2">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  {e.name} <span className="text-muted">{amountOf(e)}</span>
+                </span>
+                <span className="figure text-xl font-normal tracking-normal">{Math.round(e.calories)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <SheetAction>
+          <Button
+            disabled={blocked}
+            loading={copy.isPending}
+            onClick={() =>
+              copy.mutate({ from, to, ...(picked && { ids: picked.entries.map((e) => e.id) }) }, { onSuccess: onClose })
+            }
+          >
+            {n > 0 && !same ? `Copy ${n} ${n === 1 ? "food" : "foods"} from ${prettyDate(from)}` : "Copy"}
+          </Button>
+        </SheetAction>
       </div>
     </Sheet>
   );

@@ -10,7 +10,14 @@ import { parseDecimal } from "@/lib/number";
 
 const MAX_LIFTS = 5;
 
-/** Setting and changing goals; stays open across several changes and closes on Done. */
+/** The unit after a field's line; the field's own name says it already. */
+const Unit = () => (
+  <span aria-hidden className="-ml-3 pb-2 text-muted">
+    kg
+  </span>
+);
+
+/** Setting and changing goals; stays open across several changes until closed. */
 export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onClose: () => void; historyNames: string[] }) {
   const g = useGoals();
   const [weight, setWeight] = useState("");
@@ -25,22 +32,25 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
 
   return (
     <Sheet open={open} onClose={onClose} title="Goals">
-      <div className="space-y-5">
-        <div className="space-y-1">
+      <div className="space-y-8">
+        <div className="space-y-2">
           {/* Said in words: a placeholder is too faint to carry the current target. */}
-          {weightGoal && <p className="text-xs text-muted">Target now {weightGoal.target_kg} kg</p>}
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
-              <Field label="Target weight (kg)" htmlFor="goal-weight">
+          {weightGoal && <p className="text-muted">Target now {weightGoal.target_kg} kg</p>}
+          <div className="flex items-end gap-4">
+            <div className="min-w-0 flex-1">
+              <Field label="Target weight" htmlFor="goal-weight">
                 <Input
                   id="goal-weight"
+                  aria-label="Target weight (kg)"
                   inputMode="decimal"
                   value={weight}
                   placeholder={weightGoal ? String(weightGoal.target_kg) : "75"}
                   onChange={(e) => setWeight(e.target.value)}
+                  className="figure h-14 text-[40px]"
                 />
               </Field>
             </div>
+            <Unit />
             <Button
               variant="ghost"
               disabled={weightValue === null || weightValue <= 0}
@@ -51,39 +61,45 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
               Save
             </Button>
             {weightGoal && (
-              <Button variant="ghost" onClick={() => g.remove.mutate(weightGoal.id)}>
+              <Button variant="subtle" className="px-0 underline decoration-dim underline-offset-[6px]" onClick={() => g.remove.mutate(weightGoal.id)}>
                 Clear
               </Button>
             )}
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div>
+          <h3 className="place mb-2 text-[19px]">Lifts</h3>
           {lifts.map((x) => (
-            <div key={x.id} className="flex items-center justify-between gap-2 text-sm">
-              <span>{x.exercise_name} → {x.target_kg} kg</span>
-              <button aria-label={`Remove ${x.exercise_name} goal`} onClick={() => g.remove.mutate(x.id)} className="p-1 text-muted hover:text-text">
-                <X size={14} />
+            <div key={x.id} className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-3 border-t border-raised">
+              <span className="[overflow-wrap:anywhere]">{x.exercise_name}</span>
+              <span className="figure text-2xl">
+                <span className="sr-only">target </span>
+                {x.target_kg} kg
+              </span>
+              <button type="button" aria-label={`Remove ${x.exercise_name} goal`} onClick={() => g.remove.mutate(x.id)} className="grid h-11 w-11 place-items-center text-muted hover:text-text">
+                <X size={16} />
               </button>
             </div>
           ))}
           {lifts.length >= MAX_LIFTS ? (
-            <p className="text-xs text-muted">
+            <p className="mt-3 text-muted">
               {MAX_LIFTS} of {MAX_LIFTS} lift goals
             </p>
           ) : (
-            <div className="space-y-2">
-              <div className="flex items-end gap-2">
-                <div className="flex-1">
+            <div className="mt-3">
+              <div className="flex items-end gap-4">
+                <div className="min-w-0 flex-1">
                   <Field label="Lift" htmlFor="goal-lift">
-                    <Input id="goal-lift" value={lift} placeholder="Lat Pulldown" onChange={(e) => setLift(e.target.value)} />
+                    <Input id="goal-lift" value={lift} placeholder="Lat Pulldown" onChange={(e) => setLift(e.target.value)} className="h-14" />
                   </Field>
                 </div>
-                <div className="w-24">
-                  <Field label="Target (kg)" htmlFor="goal-lift-kg">
-                    <Input id="goal-lift-kg" inputMode="decimal" value={liftKg} onChange={(e) => setLiftKg(e.target.value)} />
+                <div className="w-[76px] shrink-0">
+                  <Field label="Target" htmlFor="goal-lift-kg">
+                    <Input id="goal-lift-kg" aria-label="Target (kg)" inputMode="decimal" value={liftKg} onChange={(e) => setLiftKg(e.target.value)} className="figure h-14 text-[32px]" />
                   </Field>
                 </div>
+                <Unit />
                 <Button
                   variant="ghost"
                   disabled={!lift.trim() || liftValue === null || liftValue <= 0}
@@ -104,14 +120,10 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
                 </Button>
               </div>
               {suggestions.length > 0 && (
-                <ul aria-label="Suggestions" className="flex flex-wrap gap-1.5">
+                <ul aria-label="Suggestions" className="mt-2 border-l border-dim pl-3.5">
                   {suggestions.map((n) => (
                     <li key={n}>
-                      <button
-                        type="button"
-                        onClick={() => setLift(n)}
-                        className="rounded-full border border-edge px-3 py-1 text-xs text-muted hover:text-text"
-                      >
+                      <button type="button" onClick={() => setLift(n)} className="min-h-11 w-full text-left text-muted hover:text-text">
                         {n}
                       </button>
                     </li>
@@ -121,10 +133,6 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
             </div>
           )}
         </div>
-
-        <Button variant="subtle" className="w-full" onClick={onClose}>
-          Done
-        </Button>
       </div>
     </Sheet>
   );

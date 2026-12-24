@@ -5,7 +5,7 @@ import type { NutritionTarget } from '../src/types'
 import { periodRows } from '../src/domain/weight'
 
 // 2026-09-21 is a Monday; its week runs to Sunday 2026-09-27.
-const empty: ReviewInputs = { sessionDates: [], sets: [], food: [], weights: [], habits: [], habitDays: [] }
+const empty: ReviewInputs = { sessionDates: [], sets: [], food: [], weights: [], habits: [], habitDays: [], timeOff: [] }
 const set = (date: string, weight_kg: number, reps: number, is_bodyweight = false) =>
   ({ date, weight_kg, reps, is_bodyweight })
 const target = (effective_from: string, calories: number, protein_g: number): NutritionTarget => ({

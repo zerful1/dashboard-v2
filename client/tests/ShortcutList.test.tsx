@@ -63,18 +63,20 @@ describe("ShortcutList", () => {
   it("shows each current value", async () => {
     mockApi();
     renderList();
-    expect(await screen.findByText("5 days, rest Wed · Sun")).toBeInTheDocument();
-    expect(await screen.findByText("2,402 kcal · 180 g protein")).toBeInTheDocument();
+    expect(await screen.findByText("5 days, rest Wed and Sun")).toBeInTheDocument();
+    expect(await screen.findByText("2,402 kcal, 180 g protein")).toBeInTheDocument();
     expect(await screen.findByText("78 kg")).toBeInTheDocument();
     expect(await screen.findByText("2 habits")).toBeInTheDocument();
   });
 
-  // Browser pass: its closing line sat 24 px above Your data's, a double hairline.
-  it("draws no closing line under the list", async () => {
+  // An index, not a table: a dotted leader joins each name to its value, and is not read out.
+  it("draws a leader, not a hairline, and keeps the leader silent", async () => {
     mockApi();
     renderList();
     await screen.findByText("2 habits");
-    expect(screen.getByRole("link", { name: /Habits/ }).parentElement).toHaveClass("border-b-0");
+    const link = screen.getByRole("link", { name: "Habits 2 habits" });
+    expect(link.querySelector("[aria-hidden=true]")).toHaveClass("border-dotted");
+    for (const row of [link, link.parentElement!, link.closest("ul")!]) expect(row.className).not.toMatch(/border|divide/);
   });
 
   // useSplit answers DEFAULT_SPLIT until the real one loads.

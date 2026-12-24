@@ -8,16 +8,18 @@ const SRC = clientPath("src");
 /** Where a SOLID white fill may appear, and why; anything else filled white reads as a second action. */
 const ALLOWED: Record<string, string> = {
   "components/ui/Button.tsx": "the primary variant (Button, and buttonClass on a Link): the one action",
-  "features/home/WorkoutSection.tsx": "its progress bar (data ink) and the done tick",
-  "features/home/FoodSection.tsx": "the kcal bar's fill: data ink",
+  "components/ui/Tick.tsx": "the done mark: a white circle once done (the habit tick on Today)",
+  "features/home/WorkoutSection.tsx": "the dot of an exercise with a set logged: a small done mark",
   "features/home/WeekLine.tsx": "week dots: small done marks",
-  "features/gym/ExerciseRow.tsx": "the set-done tick",
+  "features/home/Node.tsx": "a passed stop on the day's road: a done mark; the 'here' stop: identity chrome, where you are",
+  "features/gym/ExerciseRow.tsx": "a done stop on the day's road",
+  "features/gym/DayPickerSheet.tsx": "the chosen training day's stop: where you are on the split's road",
+  "features/gym/SplitEditorSheet.tsx": "the week's training days, against hollow rest days: small marks",
   "features/gym/TrainingGrid.tsx": "trained days on History's grid: small done marks",
-  "features/habits/TodayHabitsCard.tsx": "habit ticks",
-  "features/habits/HabitRow.tsx": "habit ticks on the week strip",
+  "features/habits/HabitRow.tsx": "the road between done days: a done mark",
   "features/habits/HabitMonthSheet.tsx": "habit ticks on the month view",
-  "layout/BottomTabs.tsx": "the active tab's dot: identity chrome",
-  "features/nutrition/DayFigure.tsx": "the macro bars' fill: data, inside its track",
+  "layout/Trail.tsx": "the current page's dot on the trail: identity chrome",
+  "layout/TrailHeader.tsx": "the current place's dot in the header: identity chrome",
   "features/nutrition/WeekStrip.tsx": "the bars' fill (data ink) and the protein dot (a small done mark)",
   "features/weight/PeriodList.tsx": "week dots: small done marks",
   "features/insights/WeekStrips.tsx": "days trained (small done marks) and the food bars' fill (data ink)",
@@ -50,6 +52,8 @@ describe("the accent rule", () => {
       .filter((f) => SOLID_WHITE.test(readFileSync(f, "utf8")))
       .map((f) => relative(SRC, f).replaceAll("\\", "/"));
     expect(found.filter((f) => !(f in ALLOWED))).toEqual([]);
+    // A file that lost its white fill leaves the list, or it could take one back unnoticed.
+    expect(Object.keys(ALLOWED).filter((f) => !found.includes(f))).toEqual([]);
   });
 
   // The positive complement: a pattern that matched nothing would pass above.

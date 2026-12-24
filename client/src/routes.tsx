@@ -1,7 +1,8 @@
-import { lazy } from "react";
+import { lazy, type ComponentType } from "react";
 import type { RouteObject } from "react-router-dom";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AppLayout } from "@/layout/AppLayout";
+import type { NAV_ITEMS } from "@/layout/navItems";
 import { TitledOutlet } from "@/layout/TitledOutlet";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
@@ -10,31 +11,38 @@ import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { AboutPage } from "@/pages/AboutPage";
 import { RouteErrorPage } from "@/pages/RouteErrorPage";
 
+const loads: (() => Promise<unknown>)[] = [];
 /** Pages are lazy chunks under AppLayout's Suspense so the nav stays up; the auth screens stay unsplit. */
-const HomePage = lazy(() =>
-  import("@/pages/HomePage").then((m) => ({ default: m.HomePage })),
-);
-const WeightPage = lazy(() =>
-  import("@/features/weight/WeightPage").then((m) => ({ default: m.WeightPage })),
-);
-const SettingsPage = lazy(() =>
-  import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
-);
-const GymPage = lazy(() =>
-  import("@/features/gym/GymPage").then((m) => ({ default: m.GymPage })),
-);
-const NutritionPage = lazy(() =>
-  import("@/features/nutrition/NutritionPage").then((m) => ({ default: m.NutritionPage })),
-);
-const InsightsPage = lazy(() =>
-  import("@/features/insights/InsightsPage").then((m) => ({ default: m.InsightsPage })),
-);
-const HabitsPage = lazy(() =>
-  import("@/features/habits/HabitsPage").then((m) => ({ default: m.HabitsPage })),
-);
-const NotFoundPage = lazy(() =>
-  import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
-);
+function page(load: () => Promise<{ default: ComponentType }>) {
+  loads.push(load);
+  return lazy(load);
+}
+
+/** Loads every page's code, one after another, so the first visit to each is as quick as the second. */
+export async function loadPagesAhead(): Promise<void> {
+  // A page that fails here is asked for again when it is opened.
+  for (const load of loads) await load().catch(() => undefined);
+}
+
+const HomePage = page(() => import("@/pages/HomePage").then((m) => ({ default: m.HomePage })));
+const WeightPage = page(() => import("@/features/weight/WeightPage").then((m) => ({ default: m.WeightPage })));
+const SettingsPage = page(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const GymPage = page(() => import("@/features/gym/GymPage").then((m) => ({ default: m.GymPage })));
+const NutritionPage = page(() => import("@/features/nutrition/NutritionPage").then((m) => ({ default: m.NutritionPage })));
+const InsightsPage = page(() => import("@/features/insights/InsightsPage").then((m) => ({ default: m.InsightsPage })));
+const HabitsPage = page(() => import("@/features/habits/HabitsPage").then((m) => ({ default: m.HabitsPage })));
+const NotFoundPage = page(() => import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })));
+
+/** The seven pages by address, for AppLayout's strip. */
+const PAGES = {
+  "/": HomePage,
+  "/weight": WeightPage,
+  "/gym": GymPage,
+  "/nutrition": NutritionPage,
+  "/insights": InsightsPage,
+  "/habits": HabitsPage,
+  "/settings": SettingsPage,
+} satisfies Record<(typeof NAV_ITEMS)[number]["to"], ComponentType>;
 
 /** The route table (each `handle.title` names the browser tab; Home has none), apart from the router, so tests can build a memory router without the browser one. */
 export const routes: RouteObject[] = [
@@ -52,17 +60,18 @@ export const routes: RouteObject[] = [
       {
         element: (
           <ProtectedRoute>
-            <AppLayout />
+            <AppLayout pages={PAGES} />
           </ProtectedRoute>
         ),
         children: [
-          { path: "/", element: <HomePage /> },
-          { path: "/weight", element: <WeightPage />, handle: { title: "Weight" } },
-          { path: "/gym", element: <GymPage />, handle: { title: "Gym" } },
-          { path: "/nutrition", element: <NutritionPage />, handle: { title: "Food" } },
-          { path: "/insights", element: <InsightsPage />, handle: { title: "Insights" } },
-          { path: "/habits", element: <HabitsPage />, handle: { title: "Habits" } },
-          { path: "/settings", element: <SettingsPage />, handle: { title: "Settings" } },
+          // No elements: AppLayout shows these seven itself, from PAGES.
+          { path: "/", element: null },
+          { path: "/weight", element: null, handle: { title: "Weight" } },
+          { path: "/gym", element: null, handle: { title: "Gym" } },
+          { path: "/nutrition", element: null, handle: { title: "Food" } },
+          { path: "/insights", element: null, handle: { title: "Insights" } },
+          { path: "/habits", element: null, handle: { title: "Habits" } },
+          { path: "/settings", element: null, handle: { title: "Settings" } },
           // Inside the protected children so an unmatched address keeps the nav; static paths outrank a splat.
           { path: "*", element: <NotFoundPage />, handle: { title: "Page not found" } },
         ],

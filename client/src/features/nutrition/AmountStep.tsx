@@ -4,11 +4,17 @@ import type { DiaryEntryInput, FoodLogUnit } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { SheetAction } from "@/components/ui/SheetAction";
 import { parseDecimal } from "@/lib/number";
 import { brandLabel } from "./brandLabel";
 import { LABEL_ROWS } from "./LabelStrip";
 
 const MAX_AMOUNT = 100000;
+/** One tap instead of typing: the usual amounts of each unit. */
+const QUICK = {
+  g: [50, 100, 150, 200].map((n) => ({ n, text: `${n}`, name: `${n} g` })),
+  serving: [0.5, 1, 1.5, 2].map((n, i) => ({ n, text: ["½", "1", "1½", "2"][i]!, name: `${n} ${n === 1 ? "serving" : "servings"}` })),
+};
 
 export function AmountStep({
   choice,
@@ -47,18 +53,18 @@ export function AmountStep({
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{choice.name}</p>
-          {choice.brand && <p className="truncate text-xs text-muted">{brandLabel(choice.brand)}</p>}
+    <div className="space-y-3 pt-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <p className="text-lg leading-tight font-bold">{choice.name}</p>
+          {choice.brand && <p className="text-[13px] text-muted">{brandLabel(choice.brand)}</p>}
         </div>
         <Button variant="ghost" onClick={onBack}>
           Back
         </Button>
       </div>
 
-      <div className="flex gap-2">
+      <div className="-mx-2.5 flex gap-1">
         <Button variant={effectiveUnit === "g" ? "selected" : "subtle"} disabled={!canWeigh} onClick={() => switchUnit("g")}>
           g
         </Button>
@@ -72,7 +78,7 @@ export function AmountStep({
           aria-label="Serving size"
           value={servingIdx}
           onChange={(e) => setServingIdx(Number(e.target.value))}
-          className="w-full rounded-xl border border-edge bg-surface px-3 py-2.5 text-sm text-text"
+          className="min-h-12 w-full border-b border-dim bg-bg text-base font-medium text-text focus:border-accent"
         >
           {choice.servings.map((s, i) => (
             <option key={`${s.label}-${i}`} value={i}>
@@ -83,35 +89,61 @@ export function AmountStep({
       )}
 
       <Field label={effectiveUnit === "g" ? "Amount (g)" : "Servings"} htmlFor="amount">
-        <Input id="amount" inputMode="decimal" value={raw} onChange={(e) => setRaw(e.target.value)} />
+        <Input
+          id="amount"
+          inputMode="decimal"
+          value={raw}
+          onChange={(e) => setRaw(e.target.value)}
+          className="figure h-[72px] text-[64px]"
+        />
       </Field>
 
-      <p className="tnum text-sm text-muted">
-        {m
-          ? `${Math.round(m.kcal)} kcal · P ${Math.round(m.p)} · C ${Math.round(m.c)} · F ${Math.round(m.f)}`
-          : "Enter an amount"}
-      </p>
+      <div className="-mx-2.5 flex flex-wrap gap-1">
+        {QUICK[effectiveUnit].map((a) => (
+          <Button
+            key={a.n}
+            variant={quantity === a.n ? "selected" : "subtle"}
+            aria-label={a.name}
+            aria-pressed={quantity === a.n}
+            onClick={() => setRaw(String(a.n))}
+            className="tnum min-w-14"
+          >
+            {a.text}
+          </Button>
+        ))}
+      </div>
+
+      {m ? (
+        <div>
+          <p className="figure text-[34px]">{`${Math.round(m.kcal)} kcal`}</p>
+          <p className="tnum mt-2 text-[15px]">{`${Math.round(m.p)} g protein, ${Math.round(m.c)} g carbs, ${Math.round(m.f)} g fat`}</p>
+        </div>
+      ) : (
+        <p className="text-muted">Enter an amount</p>
+      )}
       {labels && (
         // The label nutrients, unknown as "—", never as 0.
-        <p className="tnum text-xs text-muted">
-          {LABEL_ROWS.map((r) => {
+        <p className="tnum text-sm text-muted">
+          {LABEL_ROWS.map((r, i) => {
             const v = labels[r.key];
-            return `${r.label} ${v === null ? "—" : `${v.toFixed(r.dp)} g`}`;
-          }).join(" · ")}
+            return `${i ? r.label.toLowerCase() : r.label} ${v === null ? "—" : `${v.toFixed(r.dp)} g`}`;
+          }).join(", ")}
         </p>
       )}
 
-      <Button
-        className="w-full"
-        disabled={quantity === null}
-        onClick={() => {
-          if (quantity === null || added.current) return;
-          added.current = true;
-          onAdd(buildEntryInput(choice, picked, quantity, effectiveUnit, date));
-        }}
-      >
-        Add
-      </Button>
+      <SheetAction>
+        <Button
+          className="w-full"
+          disabled={quantity === null}
+          onClick={() => {
+            if (quantity === null || added.current) return;
+            added.current = true;
+            onAdd(buildEntryInput(choice, picked, quantity, effectiveUnit, date));
+          }}
+        >
+          Add
+        </Button>
+      </SheetAction>
     </div>
   );
 }

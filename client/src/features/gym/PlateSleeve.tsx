@@ -1,3 +1,4 @@
+import { useWide } from "@/hooks/useWide";
 import { cn } from "@/lib/cn";
 
 export interface PlateSleeveProps {
@@ -7,8 +8,10 @@ export interface PlateSleeveProps {
   outer?: number[];
 }
 
-/** Each size's own height: to scale, the three lightest were all too short for a label and came out alike. */
-const PLATE_PX: Record<number, number> = { 1.25: 28, 2.5: 40, 5: 52, 10: 64, 15: 76, 20: 88, 25: 100 };
+/** Height and thickness of each size before scaling: to scale, the three lightest would come out alike. */
+const PLATE_PX: Record<number, [number, number]> = {
+  1.25: [28, 12], 2.5: [40, 13], 5: [52, 16], 10: [64, 20], 15: [76, 24], 20: [88, 27], 25: [100, 30],
+};
 
 /** "15 kg", "10 kg and 2.5 kg", "25 kg, 20 kg and 10 kg". */
 function kgList(kgs: number[]): string {
@@ -26,30 +29,52 @@ function sleeveLabel(inner: number[], outer: number[]): string {
   return `Each side: ${kgList(inner)} ${stay}; ${kgList(outer)} ${move}`;
 }
 
+/** The end of the machine's sleeve, holding the plates on. Decoration only. */
+function Collar({ k }: { k: number }) {
+  return (
+    <svg width={29 * k} height={60 * k} viewBox="0 0 29 60" aria-hidden="true" className="relative mr-1 shrink-0 text-muted">
+      <rect x=".5" y=".5" width="21" height="59" className="fill-bg" stroke="currentColor" />
+      {[4, 9, 14, 19].map((x) => (
+        <path key={x} d={`M${x} 3V57`} className="stroke-dim" />
+      ))}
+      <rect x="22" y="18" width="6.5" height="24" className="fill-bg" stroke="currentColor" />
+    </svg>
+  );
+}
+
 export function PlateSleeve({ inner, outer = [] }: PlateSleeveProps) {
+  const k = useWide() ? 1.9 : 1.32;
   const plates = [
     ...inner.map((kg) => ({ kg, moves: false })),
     ...outer.map((kg) => ({ kg, moves: true })),
   ];
   return (
-    <div role="img" aria-label={sleeveLabel(inner, outer)} className="flex max-w-full items-center gap-1 overflow-x-auto">
-      {/* The bar stub and the collar that holds the plates on. Decoration only. */}
-      <div aria-hidden="true" className="h-2 w-3 bg-raised" />
-      <div aria-hidden="true" className="h-8 w-1.5 bg-raised" />
-      {plates.map(({ kg, moves }, i) => (
-        <div
-          key={i}
-          aria-hidden="true"
-          data-moves={String(moves)}
-          style={{ height: PLATE_PX[kg] }}
-          className={cn(
-            "flex w-7 items-center justify-center border text-label text-muted tabular-nums",
-            moves ? "border-dashed border-muted" : "border-text",
-          )}
-        >
-          {String(kg)}
-        </div>
-      ))}
+    <div role="img" aria-label={sleeveLabel(inner, outer)} className="relative flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain">
+      <div aria-hidden="true" style={{ height: 9 * k }} className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-y border-dim" />
+      <Collar k={k} />
+      {plates.map(({ kg, moves }, i) => {
+        const [tall, thick] = PLATE_PX[kg]!;
+        return (
+          // Never narrower than its number, so the numbers can't run into each other; the plate gives way first.
+          <div key={i} aria-hidden="true" data-moves={String(moves)} style={{ flex: `0 1 ${thick * k}px` }} className="relative flex min-w-min flex-col items-center">
+            <span className="h-6 text-sm font-medium font-stretch-75% text-text tabular-nums lg:text-[17px]">{String(kg)}</span>
+            <div
+              data-plate
+              style={{ height: tall * k, maxWidth: thick * k }}
+              className={cn("relative w-full border-[1.6px] bg-bg", moves ? "border-dashed border-text" : "border-text")}
+            >
+              {!moves && (
+                <>
+                  <i className="absolute inset-y-[5px] left-[28%] w-px bg-muted" />
+                  <i className="absolute inset-y-[5px] left-[52%] w-px bg-dim" />
+                  <i className="absolute inset-y-[5px] left-[76%] w-px bg-edge" />
+                </>
+              )}
+            </div>
+            <span className="h-6" />
+          </div>
+        );
+      })}
     </div>
   );
 }

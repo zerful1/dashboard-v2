@@ -5,7 +5,7 @@ export function FormError({ children }: { children: ReactNode }) {
   return (
     <p
       role="alert"
-      className="rounded-lg border border-negative/40 bg-negative/10 px-3 py-2 text-xs text-negative"
+      className="border-l-2 border-negative py-0.5 pl-3 text-negative"
     >
       {children}
     </p>

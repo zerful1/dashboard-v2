@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { LiftChartPoint } from "@dashboard/shared";
-import { dayAt, LIFT_TICK, liftReadout, liftTick, repCountShown } from "../src/features/weight/WeightChart";
-import { axisDomain } from "../src/lib/axisDomain";
+import { dayAt, liftReadout, repCountShown } from "../src/features/weight/WeightChart";
 
 const point = (date: string, set: Partial<LiftChartPoint["set"]>, isBest = false): LiftChartPoint => ({
   date,
@@ -10,7 +9,7 @@ const point = (date: string, set: Partial<LiftChartPoint["set"]>, isBest = false
   set: { date, weight_kg: 0, reps: 0, reps_left: null, reps_right: null, is_bodyweight: false, ...set },
 });
 
-// A tap picks the day whose column it lands in; on a phone Recharts' own click carries no active day.
+// A tap picks the day whose column it lands in; the columns share the width equally.
 describe("LiftChart's tap target", () => {
   const plot = { x: 32, width: 320 }; // 4 days: columns of 80 px from x = 32
 
@@ -43,34 +42,18 @@ describe("LiftChart's rep counts", () => {
 // The tap's answer: the exact set, in a fixed line that never leaves the screen.
 describe("LiftChart's readout", () => {
   it("names the day and the exact set", () => {
-    expect(liftReadout(point("2026-10-02", { weight_kg: 75, reps: 8 }), "2026-11-07")).toBe("2 Oct · 75 × 8");
+    expect(liftReadout(point("2026-10-02", { weight_kg: 75, reps: 8 }), "2026-11-07")).toEqual(["75 × 8", "2 Oct"]);
   });
 
   it("says so on a new high", () => {
-    expect(liftReadout(point("2026-10-02", { weight_kg: 75, reps: 8 }, true), "2026-11-07")).toBe("2 Oct · 75 × 8 · new high");
+    expect(liftReadout(point("2026-10-02", { weight_kg: 75, reps: 8 }, true), "2026-11-07")).toEqual(["75 × 8", "2 Oct, new high"]);
   });
 
   it("shows both sides, bodyweight, and the year outside today's", () => {
-    expect(liftReadout(point("2026-10-02", { weight_kg: 30, reps: 9, reps_left: 10, reps_right: 9 }), "2026-11-07")).toBe(
-      "2 Oct · 30 × L10 R9",
-    );
-    expect(liftReadout(point("2025-03-14", { reps: 12, is_bodyweight: true }), "2026-11-07")).toBe("14 Mar 2025 · BW × 12");
-  });
-});
-
-// A fixed "dataMin - 2" domain gave decimal ticks such as 128.7 whose leading digit the margin clipped.
-describe("LiftChart's axis", () => {
-  it("rounds the domain to whole numbers around the data", () => {
-    expect(axisDomain([88.67, 128.7])).toEqual([88, 129]);
-    expect(axisDomain([9, 11])).toEqual([9, 11]);
-  });
-
-  it("labels ticks as whole numbers", () => {
-    expect(liftTick(128.7)).toBe("129");
-  });
-
-  // CLAUDE.md: words a person reads are muted or brighter; Recharts' default is #666.
-  it("draws tick text in muted", () => {
-    expect(LIFT_TICK).toEqual({ fontSize: 10, fill: "var(--color-muted)" });
+    expect(liftReadout(point("2026-10-02", { weight_kg: 30, reps: 9, reps_left: 10, reps_right: 9 }), "2026-11-07")).toEqual([
+      "30 × L10 R9",
+      "2 Oct",
+    ]);
+    expect(liftReadout(point("2025-03-14", { reps: 12, is_bodyweight: true }), "2026-11-07")).toEqual(["BW × 12", "14 Mar 2025"]);
   });
 });

@@ -1,10 +1,11 @@
 import { pool } from "../db/pool";
 import { T } from "../config";
+import { listTimeOff } from "./timeOff";
 import type { RecordSetRow, ReviewInputs } from "@dashboard/shared";
 
 /** Everything a weekly review reads between two dates inclusive, for one user. */
 export async function reviewInputs(userId: string, from: string, to: string): Promise<ReviewInputs> {
-  const [sessions, sets, food, weights, habits, habitDays] = await Promise.all([
+  const [sessions, sets, food, weights, habits, habitDays, timeOff] = await Promise.all([
     pool.query<{ date: string }>(
       `SELECT date::text AS date FROM ${T.workoutSessions} WHERE user_id = $1 AND date BETWEEN $2 AND $3`,
       [userId, from, to],
@@ -37,6 +38,7 @@ export async function reviewInputs(userId: string, from: string, to: string): Pr
          FROM ${T.habitCompletions} WHERE user_id = $1 AND completed_date BETWEEN $2 AND $3`,
       [userId, from, to],
     ),
+    listTimeOff(userId),
   ]);
   return {
     sessionDates: sessions.rows.map((r) => r.date),
@@ -45,6 +47,7 @@ export async function reviewInputs(userId: string, from: string, to: string): Pr
     weights: weights.rows,
     habits: habits.rows,
     habitDays: habitDays.rows,
+    timeOff,
   };
 }
 
