@@ -241,10 +241,11 @@ still reaches it. Rows go by exercise name, as goals and notes do.
 figure can end in ½. The 4-week average is a weekly average like any other here:
 it leaves out empty days off.
 
-**Only whole weeks are averaged.** A lift done once a week is done twice in 8
-days, so a new account's average would read high. Until there are four weeks,
-"4 weeks" shows the sets so far (`averaged` is false) and the words beside it
-don't say "a week".
+**Only whole weeks are averaged** (`wholeWeeks`), up to 4. A lift done once a week
+is done twice in 8 days, so a new account's average would read high. The second
+button says how many weeks there are ("3 weeks"), and isn't there until there are
+two. Each lift's row is its part of that average week, so the rows add up to the
+figure above them.
 
 **`profiles.map_body` only picks the drawing.** Don't read it from `sex` or write
 it there: `sex` feeds the calorie estimate.
@@ -253,10 +254,11 @@ it there: `sex` feeds the calorie estimate.
 `bodies.json` from an npm package that is not a dependency (its header has the
 commands), and decides where each pointer lands. Change the script, not the JSON.
 
-**The numbers and their dots are placed so that no two lines cross** (`FROM` in
-`pointers.ts`, `POINT_AT` in the script). Moving one can cross others at another
-size; `tests/muscleBody.test.ts` tries eight screens, leaving out every pair of
-muscles in turn.
+**The numbers and their dots were placed together, by a search** (`FROM` in
+`pointers.ts`, `POINT_AT` in the script), so that no two lines cross and none
+passes within 8 px of another muscle's dot. Moving one by hand can break another
+at another size; `tests/muscleBody.test.ts` tries eight screens with every
+combination of muscles.
 
 **The lines inside a muscle are drawn after the next paint**, so on a slow phone
 the outlines and numbers answer the tap first. Each line is cut at the muscle's
