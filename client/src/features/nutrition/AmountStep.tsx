@@ -25,12 +25,12 @@ export function AmountStep({
 }: {
   choice: FoodChoice;
   date: string;
-  /** The amount last logged, when the food came from Recent. */
-  initial?: { quantity: number; unit: FoodLogUnit };
+  /** The amount last logged, when the food came from Recent, and the serving it was of. */
+  initial?: { quantity: number; unit: FoodLogUnit; serving?: number };
   onAdd: (input: DiaryEntryInput) => void;
   onBack: () => void;
 }) {
-  const [servingIdx, setServingIdx] = useState(0);
+  const [servingIdx, setServingIdx] = useState(initial?.serving ?? 0);
   const picked = choice.servings[servingIdx] ?? choice.servings[0]!;
   // Grams need either per-100 g values or the serving's weight.
   const canWeigh = choice.per100g !== null || picked.grams > 0;
@@ -65,10 +65,10 @@ export function AmountStep({
       </div>
 
       <div className="-mx-2.5 flex gap-1">
-        <Button variant={effectiveUnit === "g" ? "selected" : "subtle"} disabled={!canWeigh} onClick={() => switchUnit("g")}>
+        <Button variant={effectiveUnit === "g" ? "selected" : "subtle"} aria-pressed={effectiveUnit === "g"} disabled={!canWeigh} onClick={() => switchUnit("g")}>
           g
         </Button>
-        <Button variant={effectiveUnit === "serving" ? "selected" : "subtle"} onClick={() => switchUnit("serving")}>
+        <Button variant={effectiveUnit === "serving" ? "selected" : "subtle"} aria-pressed={effectiveUnit === "serving"} onClick={() => switchUnit("serving")}>
           Serving
         </Button>
       </div>
