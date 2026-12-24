@@ -66,11 +66,14 @@ export function InsightsPage() {
     <section key="week" aria-label="The week" className="min-w-0 lg:col-span-4">
       {wide ? (
         <Band>
-          <div className="flex flex-col items-end gap-2">
-            {name}
+          {/* Arrows over the dates, not beside: two months or another year would reach the page's name. */}
+          <div className="flex flex-col items-end">
+            <div className="flex items-center gap-3">
+              {name}
+              {arrows}
+            </div>
             {dates}
           </div>
-          <div className="-mb-3">{arrows}</div>
         </Band>
       ) : (
         <div className="mb-3">

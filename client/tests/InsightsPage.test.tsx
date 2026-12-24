@@ -267,3 +267,18 @@ describe("Insights: records", () => {
     expect(await screen.findByRole("list", { name: "Records that week" })).toHaveTextContent("Bench");
   });
 });
+
+// Level with the page's name, so no wider than the dates: the arrows stand over them, beside the label.
+describe("Insights: the title line on a desktop", () => {
+  it("puts the arrows with the week's label, not beside its dates", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    freeze();
+    mockApi();
+    renderPage();
+    const label = await screen.findByRole("heading", { level: 2, name: "Last week" });
+    const dates = screen.getByText("21–27 Sep");
+    expect(label.parentElement).toContainElement(screen.getByRole("button", { name: "Previous week" }));
+    expect(label.parentElement).not.toContainElement(dates);
+    vi.unstubAllGlobals();
+  });
+});
