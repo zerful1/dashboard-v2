@@ -21,6 +21,14 @@ export default defineConfig(
     rules: {
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "error",
+      // tsc thinks a scroll returns nothing. In newer Chrome it is a promise, which React calls as the effect's clean-up, and the page crashes.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.name=/^use(Layout|Insertion)?Effect$/] > ArrowFunctionExpression[expression=true] CallExpression[callee.property.name=/^scroll(To|By|IntoView)?$/]",
+          message: "Put the effect in braces: it must not return what a scroll returns.",
+        },
+      ],
     },
   },
 );

@@ -32,7 +32,7 @@ export function mapLayout(sex: Sex, w: number, most: number, rem: number) {
   const text = Math.min(rem, (w - BODY_ROOM) / 2 / NAME);
   const named = text >= Math.min(rem, SMALLEST);
   // Room beside the bodies, between them, and from one number to the next.
-  const { side, between, room, type } = named ? { side: Math.round(text * NAME), between: 26, room: 38, type: 30 * Math.min(1, text / TEXT) } : w > 480 ? { side: 44, between: 16, room: 32, type: 27 } : { side: 21, between: 4, room: 32, type: 22 };
+  const { side, between, room, type } = named ? { side: Math.round(text * NAME), between: 26, room: 38, type: 30 * Math.min(1, text / TEXT) } : w > 480 ? { side: 44, between: 16, room: 32, type: 27 } : { side: w < 320 ? 21 : 25, between: 4, room: 32, type: 22 };
   // Without names the numbers grow with it instead, as far as the next number.
   const wish = named ? type : type * Math.max(1, rem / TEXT);
   const h = Math.floor(Math.min(most, ((w - 2 * side - between) / (BODIES[sex].front.width + BODIES[sex].back.width)) * TALL));

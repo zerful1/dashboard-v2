@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { ExerciseMuscles, Worked } from "@dashboard/shared";
 import { toast } from "sonner";
+import { Sheet } from "../src/components/ui/Sheet";
 import { WorksLine } from "../src/features/gym/muscles/WorksLine";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
@@ -131,11 +132,38 @@ describe("putting it right", () => {
     expect(seen).toEqual(["What it works", "Works lats and forearms. Upper back helps."]);
   });
 
+  // Handed back by an effect, it is called as the effect's clean-up, and the whole page goes with the editor.
+  it("closes where a scroll gives back a promise, as newer Chrome's does", async () => {
+    mockApi();
+    Element.prototype.scrollIntoView = () => Promise.resolve() as never;
+    show();
+    await userEvent.click(await button(/^Works lats/));
+    await userEvent.click(await button("Cancel"));
+    expect(await button("Works lats. Biceps and upper back help.")).toHaveFocus();
+  });
+
+  it("has Save and Cancel together at the foot of a sheet, above whatever comes after the editor", async () => {
+    mockApi();
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <Sheet open onClose={() => {}} title="Pull Ups">
+          <WorksLine exercise="Pull Ups" />
+        </Sheet>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await button(/^Works lats/));
+    const bar = (await button("Close")).parentElement!;
+    expect(within(bar).getAllByRole("button").map((b) => b.textContent)).toEqual(["Cancel", "Save", ""]);
+  });
+
   it("has Save beside Cancel, where it has no sheet to stand at the foot of", async () => {
     mockApi();
     show();
     await userEvent.click(await button(/^Works lats/));
-    expect((await button("Save")).parentElement).toBe((await button("Cancel")).parentElement);
+    const row = (await button("Save")).parentElement!;
+    expect((await button("Cancel")).parentElement).toBe(row);
+    // The panel it is in there can be too short for the whole editor.
+    expect(row).toHaveClass("sticky", "bottom-0");
   });
 
   it("keeps no answer that is only the guess again, so a better guess can still reach it", async () => {
@@ -173,6 +201,30 @@ describe("putting it right", () => {
     await userEvent.click(await button("Leave off the map"));
     expect(await button("Not on the muscle map")).toBeInTheDocument();
     expect(sent).toEqual([{ exercise_name: "Shrugs", works: { main: [], also: [] } }]);
+  });
+
+  // A lift it can't read is opened to say what it works, and the white block there said to leave it off.
+  it("has no white block before a muscle is chosen, and then Save is it", async () => {
+    mockApi();
+    show("Burpees");
+    await userEvent.click(await button("Say what this works"));
+    expect(await button("Leave off the map")).not.toHaveClass("block-action");
+    await userEvent.click(await button("Quads"));
+    expect(await button("Save")).toHaveClass("block-action");
+  });
+
+  it("lights a muscle with its word under a mouse, and the word with its muscle", async () => {
+    mockApi();
+    const { container } = show();
+    await userEvent.click(await button(/^Works lats/));
+    const [word, shape] = [await button("Chest"), container.querySelector('path[data-muscle="chest"]')!];
+    const lit = () => [shape.classList.contains("stroke-text"), word.classList.contains("text-text")];
+    for (const over of [word, shape]) {
+      expect(lit()).toEqual([false, false]);
+      fireEvent.pointerOver(over, { pointerType: "mouse" });
+      expect(lit()).toEqual([true, true]);
+      fireEvent.pointerOver(await button("Calves"), { pointerType: "mouse" });
+    }
   });
 
   it("doesn't offer a guess where there is none to go back to", async () => {

@@ -12,6 +12,8 @@ const REACH = 14;
 const AGAIN = 8;
 /** On a phone these share 15 px, so a tap can only guess between them. */
 const HEADS: readonly Muscle[] = ["front-delts", "side-delts", "rear-delts"];
+/** The canvas is black whatever the theme, so high contrast's own colours could be black on it. */
+const ON_BLACK = "forced-colors:[--color-text:white] forced-colors:[--color-accent:white] forced-colors:[--color-dim:gray] forced-colors:[--color-edge:dimgray]";
 
 type Sets = Readonly<Record<Muscle, number>>;
 
@@ -80,7 +82,7 @@ export function MuscleBodies({ sex, sets, w, h, middle, selected = null, under =
       ))}
       <svg aria-hidden="true" width={w} height={h} fill="none" className="absolute inset-0 overflow-visible">
         {SIDES.map((side) => (
-          <g key={side} transform={`translate(${middle[side]} 0) scale(${k})`} className="*:[vector-effect:non-scaling-stroke]">
+          <g key={side} transform={`translate(${middle[side]} 0) scale(${k})`} className={cn("*:[vector-effect:non-scaling-stroke]", ON_BLACK)}>
             <path d={BODIES[sex][side].outline} className="stroke-dim" />
             <path d={BODIES[sex][side].plain} className="stroke-edge" />
             {BODIES[sex][side].shapes.map(([muscle, d]) => (

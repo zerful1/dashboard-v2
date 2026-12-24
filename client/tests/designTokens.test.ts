@@ -51,6 +51,10 @@ describe("the palette", () => {
     expect(names(theirs, "(?:Canvas|CanvasText|GrayText)")).toEqual(names(ours, "#[0-9a-f]{6}"));
   });
 
+  it("lays no box over the words of a white block in high contrast", () => {
+    expect(CSS.slice(CSS.indexOf("@media (forced-colors"))).toMatch(/\.text-bg \{\s*forced-color-adjust: none;/);
+  });
+
   it("names colours by their job, so sage and gold are gone", () => {
     expect(CSS).not.toMatch(/--color-(sage|gold)\b/);
   });

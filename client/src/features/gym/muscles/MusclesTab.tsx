@@ -60,11 +60,10 @@ function Behind({ top, muscle, weeks, map, days, own, today, onLift }: {
   const parts = halvesOf(n, lifts.map(counted));
   return (
     <section aria-label={MUSCLE_NAMES[muscle]}>
-      {/* The margins are the map's own height on a phone and the first three lifts, so all of it comes into view together. */}
+      {/* The margins are the map's own height on a phone, and the first three lifts: only one on a short screen, or the number pressed would be gone. */}
       <div
         ref={top}
-        className="flex scroll-mt-[min(520px,48vh)] items-end gap-4 pb-[18px] lg:scroll-mt-14 lg:pt-5"
-        style={{ scrollMarginBottom: 12 + 46 * Math.min(3, lifts.length || past.length) }}
+        className="flex scroll-mt-[min(520px,48vh)] scroll-mb-[58px] items-end gap-4 pb-[18px] lg:scroll-mt-14 lg:scroll-mb-[150px] lg:pt-5 [@media(min-height:740px)]:scroll-mb-[150px]"
       >
         {/* Its box is taller than its line, and would take the clicks meant for the words above it, or hide them in high contrast. */}
         <p className="figure pointer-events-none -ml-[3px] text-[84px] forced-color-adjust-none xl:text-[128px]">{halves(n)}</p>
@@ -151,8 +150,12 @@ export function MusclesTab() {
     setLift(name);
   };
   const said = weeks > 1 ? `the last ${weeks} weeks` : "the last 7 days";
-  // Sets can be logged and work nothing here, such as a neck curl's.
-  const blank = map.logged ? `Nothing on the map in ${said}.` : counts.first ? `Nothing logged in ${said}.` : "Log some sets and the muscles they work will show here.";
+  // Sets can be logged and work nothing here, such as a neck curl's. After a long time away, none of the weeks looked at has any.
+  const blank = map.logged
+    ? `Nothing on the map in ${said}.`
+    : counts.first
+      ? `Nothing logged in ${counts.days.length ? said : `the last ${COUNTED_WEEKS} weeks`}.`
+      : "Log some sets and the muscles they work will show here.";
   // With no number to press, what the last day worked, or only a tap on the drawing would look back at it.
   const empty = none.length === MUSCLES.length;
   const before = empty ? lastDay(counts.days, own, today) : null;
@@ -186,7 +189,7 @@ export function MusclesTab() {
             {empty ? blank : "Nothing for "}
             {before && (
               <>
-                {" "}Last {map.logged ? "on it" : "trained"} <span className="whitespace-nowrap">{shortDate(before.date, today)}</span>:{" "}
+                {" "}Last worked <span className="whitespace-nowrap">{shortDate(before.date, today)}</span>:{" "}
               </>
             )}
             <Words words={words} last={empty ? "and" : "or"} />

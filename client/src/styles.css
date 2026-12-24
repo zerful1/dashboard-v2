@@ -109,6 +109,18 @@
     --color-caution: CanvasText;
     --color-negative: CanvasText;
   }
+
+  /* It also lays a box in the page's colour behind every line of text, which hides words on a white block. */
+  .text-bg {
+    forced-color-adjust: none;
+  }
+
+  /* And one big figure's box cuts the foot off the figure above. Narrower than this, it is what keeps the land out of them. */
+  @media (min-width: 1024px) {
+    .figure:not(input) {
+      forced-color-adjust: none;
+    }
+  }
 }
 
 /* From iOS 26 an installed app's top 40px or so is blurred into the status bar, and no setting turns it off. WebKit
@@ -176,6 +188,11 @@
   color: var(--color-bg);
   -webkit-text-stroke: 2px var(--color-muted);
   paint-order: stroke fill;
+  /* Solid, with no box of its own: the second line of "Not found" would cut the first in half. */
+  @media (forced-colors: active) {
+    color: var(--color-text);
+    forced-color-adjust: none;
+  }
 }
 
 /* The one white block: the action to take. */

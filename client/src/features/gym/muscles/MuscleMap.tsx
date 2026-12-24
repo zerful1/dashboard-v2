@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useRef, useState } from "react";
 import { halves, MUSCLES, MUSCLE_NAMES, setWord, type Muscle, type Sex } from "@dashboard/shared";
 import { useGlide } from "@/hooks/useGlide";
 import { useSize } from "@/hooks/useSize";
@@ -7,6 +7,7 @@ import { useWide } from "@/hooks/useWide";
 import { cn } from "@/lib/cn";
 import { MuscleBodies } from "./MuscleBodies";
 import { mapLayout, mapMost, pointersTo } from "./pointers";
+import { useUnder } from "./useUnder";
 
 /** From a number to its line, and how far along the line a number can still be pressed, in px. */
 const GAP = 6;
@@ -27,10 +28,7 @@ export function MuscleMap({ sex, perWeek, weeks, selected, onSelect }: {
   const numbers = useRef<HTMLDivElement>(null);
   useGlide(numbers, `${sex} ${weeks}`);
   // With a mouse on a muscle its number lights, and with it on a number the muscle does.
-  const [under, setUnder] = useState<Muscle | null>(null);
-  const point = (e: PointerEvent) => {
-    if (e.pointerType === "mouse") setUnder(((e.target as Element).closest<HTMLElement | SVGElement>("[data-muscle]")?.dataset.muscle as Muscle | undefined) ?? null);
-  };
+  const { under, over } = useUnder();
 
   const [rem] = useState(() => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
   const { named, text, side, h, room, type, middle } = mapLayout(sex, w, mapMost(wide, view), rem);
@@ -38,7 +36,7 @@ export function MuscleMap({ sex, perWeek, weeks, selected, onSelect }: {
 
   return (
     <div ref={host}>
-      <div ref={numbers} className="relative" onPointerOver={point} onPointerLeave={() => setUnder(null)}>
+      <div ref={numbers} className="relative" {...over}>
         <MuscleBodies sex={sex} sets={perWeek} w={w} h={h} middle={middle} selected={selected} under={under} onTap={onSelect}>
           <g key={`${sex} ${weeks}`} className="arrive pointer-events-none">
             {/* The chosen one last, over the lines it meets. */}
@@ -69,8 +67,9 @@ export function MuscleMap({ sex, perWeek, weeks, selected, onSelect }: {
               className={cn("absolute flex min-w-[44px] items-center gap-2 whitespace-nowrap", from === "front" ? "justify-end" : "flex-row-reverse justify-end")}
               style={{ top: y - room / 2, height: room, [from === "front" ? "right" : "left"]: w - side - OVER, [from === "front" ? "paddingRight" : "paddingLeft"]: GAP + OVER }}
             >
+              {/* Bold and a little narrower takes the room it had in grey, or the longest would hang past the page's edge. */}
               {named && (
-                <span className={on ? "font-bold" : muscle === under ? "" : "text-muted"} style={{ fontSize: text * 0.875 }}>
+                <span className={on ? "font-bold font-stretch-[94%]" : muscle === under ? "" : "text-muted"} style={{ fontSize: text * 0.875 }}>
                   {MUSCLE_NAMES[muscle]}
                 </span>
               )}

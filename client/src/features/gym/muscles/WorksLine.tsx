@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { guessMuscles, MUSCLES, MUSCLE_NAMES, musclesOf, worksText, type Muscle, type Worked } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
-import { SheetAction } from "@/components/ui/SheetAction";
+import { SheetAction, SheetBar } from "@/components/ui/SheetAction";
 import { useExerciseMuscles, useSavingMuscles } from "@/hooks/useExerciseMuscles";
 import { useMapBody } from "@/hooks/useMapBody";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
@@ -10,7 +10,9 @@ import { useViewport } from "@/hooks/useViewport";
 import { cn } from "@/lib/cn";
 import { useMotionSafe } from "@/lib/motion";
 import { standing } from "./body";
+import { FULL } from "./drawMuscles";
 import { MuscleBodies } from "./MuscleBodies";
+import { useUnder } from "./useUnder";
 
 const NOTHING: Worked = { main: [], also: [] };
 /** Room above it for the sheet's own title, when closing the editor brings it back into view. */
@@ -118,7 +120,9 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
   // The line pressed to get here is gone, and a screen reader would be left at the top of the page.
   useEffect(() => words.current?.querySelector("button")?.focus({ preventScroll: true }), []);
   // Much taller than that line, it can reach past the end of what is in sight.
-  useEffect(() => top.current?.scrollIntoView?.({ block: "nearest", behavior: safe ? "smooth" : "auto" }), [safe]);
+  useEffect(() => {
+    top.current?.scrollIntoView?.({ block: "nearest", behavior: safe ? "smooth" : "auto" });
+  }, [safe]);
   // Save can't be pressed while it saves, so it loses the focus. Still here after that, it didn't save, and gets it back.
   const action = useRef<HTMLButtonElement>(null);
   const saved = useRef(false);
@@ -128,57 +132,70 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
   }, [saving]);
   const [host, { w }] = useSize<HTMLDivElement>({ w: 353, h: 0 });
   const view = useViewport();
-  // On a short window Save must still fit under it.
-  const h = Math.floor(Math.min(w * 0.8, Math.max(220, Math.min(300, view.h * 0.33))));
+  // On a short window the lift's name must still fit above it, and every word below.
+  const h = Math.floor(Math.min(w * 0.8, Math.max(200, Math.min(300, view.h * 0.29))));
   const turn = (m: Muscle) => setDraft((d) => turned(d, m));
+  const { under, over } = useUnder();
+  const nothing = draft.main.length + draft.also.length === 0;
+  const inSheet = useContext(SheetBar) !== undefined;
   // Drawn as the fullest week on what it works, and a light one on what helps, to be told apart.
-  const sets = useMemo(() => Object.fromEntries(MUSCLES.map((m) => [m, draft.main.includes(m) ? 15 : draft.also.includes(m) ? 3 : 0])) as Record<Muscle, number>, [draft]);
+  const sets = useMemo(() => Object.fromEntries(MUSCLES.map((m) => [m, draft.main.includes(m) ? FULL : draft.also.includes(m) ? 3 : 0])) as Record<Muscle, number>, [draft]);
 
   return (
-    <section ref={top} aria-label="What it works" className="pb-4">
+    <section ref={top} aria-label="What it works" className="scroll-mt-28 pb-4 lg:scroll-mt-20">
       <p className="lbl pb-3">Tap to switch a muscle: works, helps, off.</p>
       {/* Not while it saves: what was tapped then would be gone with the editor. */}
-      <div inert={saving} className={cn("transition-opacity duration-200", saving && "opacity-50")}>
-        <div ref={host}>{sex && <MuscleBodies sex={sex} sets={sets} w={w} h={h} middle={standing(sex, w, h, 20)} onTap={turn} />}</div>
-        <div ref={words} className="-mx-2.5 mt-3 flex flex-wrap">
+      <div inert={saving} className={cn("transition-opacity duration-200", saving && "opacity-50")} {...over}>
+        <div ref={host}>{sex && <MuscleBodies sex={sex} sets={sets} w={w} h={h} middle={standing(sex, w, h, 20)} under={under} onTap={turn} />}</div>
+        <div ref={words} className="-mx-2.5 mt-3 flex flex-wrap *:scroll-mb-20">
           {MUSCLES.map((m) => {
             const [main, also] = [draft.main.includes(m), draft.also.includes(m)];
             return (
               <Button
                 key={m}
                 type="button"
+                data-muscle={m}
                 variant={main ? "selected" : "subtle"}
                 aria-pressed={main || (also && "mixed")}
                 aria-label={`${MUSCLE_NAMES[m]}${main ? ", works" : also ? ", helps" : ""}`}
                 onClick={() => turn(m)}
-                className={cn("grid justify-items-start gap-0 *:[grid-area:1/1]", also && "text-text")}
+                className={cn("grid justify-items-start gap-0 *:[grid-area:1/1]", (also || m === under) && "text-text")}
               >
                 <span>
                   {MUSCLE_NAMES[m]}
                   {also && " ½"}
                 </span>
                 {/* Room for the widest it gets, so the words after it stay under the finger. */}
-                <span aria-hidden="true" className="invisible font-medium">{MUSCLE_NAMES[m]} ½</span>
+                <span aria-hidden="true" className="invisible font-medium font-stretch-normal">{MUSCLE_NAMES[m]} ½</span>
                 <span aria-hidden="true" className="invisible font-extrabold font-stretch-expanded">{MUSCLE_NAMES[m]}</span>
               </Button>
             );
           })}
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
-        {/* Not while it saves: it couldn't stop that, and the save would close the editor if opened again. */}
-        <Button type="button" variant="ghost" disabled={saving} onClick={onCancel}>
-          Cancel
-        </Button>
+      {/* The panel in Stats has no bar to put them in, and on a laptop is too short for all of this. */}
+      <div className={cn("mt-2 flex flex-wrap items-center gap-x-6 gap-y-2", !inSheet && "sticky bottom-0 bg-bg pb-1")}>
         {mine && (
           <Button type="button" variant="ghost" disabled={saving} onClick={() => onSave(null)}>
             {guess ? "Use the app's guess" : "Remove my answer"}
           </Button>
         )}
         <SheetAction>
+          {/* Not while it saves: it couldn't stop that, and the save would close the editor if opened again. */}
+          <Button type="button" variant="ghost" disabled={saving} onClick={onCancel} className="mr-2.5">
+            Cancel
+          </Button>
           {/* An answer that is only the guess again isn't kept, so a better guess later on still reaches it. */}
-          <Button ref={action} type="button" loading={saving} onClick={() => onSave(guess && same(draft, guess) ? null : draft)} className="min-w-[150px] flex-1">
-            {draft.main.length + draft.also.length > 0 ? "Save" : "Leave off the map"}
+          <Button
+            ref={action}
+            type="button"
+            // Nobody comes here to leave a lift off, so that isn't the white block before a muscle is chosen.
+            variant={nothing ? "ghost" : "primary"}
+            loading={saving}
+            onClick={() => onSave(guess && same(draft, guess) ? null : draft)}
+            className={cn(!nothing && "min-w-[130px] flex-1")}
+          >
+            {nothing ? "Leave off the map" : "Save"}
           </Button>
         </SheetAction>
       </div>

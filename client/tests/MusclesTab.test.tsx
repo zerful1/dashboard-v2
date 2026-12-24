@@ -175,19 +175,20 @@ describe("Muscles, the last 7 days", () => {
   it("brings a pressed muscle's figures into view, and moves nothing on opening", async () => {
     const seen: string[] = [];
     Element.prototype.scrollIntoView = function (this: Element, how) {
-      seen.push(`${this.textContent} ${(how as ScrollIntoViewOptions).block} ${(this as HTMLElement).style.scrollMarginBottom}`);
+      // With what stands right under the figures, or the menu covers all that says why: three lifts, or one where the map leaves no more.
+      expect(this).toHaveClass("scroll-mb-[58px]", "[@media(min-height:740px)]:scroll-mb-[150px]");
+      seen.push(`${this.textContent} ${(how as ScrollIntoViewOptions).block}`);
     };
     try {
-      const more = ["Seated Cable Row", "T Bar Row", "Face Pull"].map((name) => day("2026-12-23", name, 2));
-      mockApi({ "/api/workouts/set-counts": { ...COUNTS, days: [...COUNTS.days, ...more] } });
+      mockApi();
       show();
       await panel("Chest");
       expect(seen).toEqual([]);
       await userEvent.click(screen.getByRole("button", { name: "Triceps, 2½ sets" }));
-      expect(seen).toEqual(["2½Tricepssets, usually 2 a week nearest 58px"]);
-      // With the first three of its lifts, or the press would seem to change a figure and nothing more.
-      await userEvent.click(screen.getByRole("button", { name: "Upper back, 6½ sets" }));
-      expect(seen[1]).toMatch(/^6½Upper back.* nearest 150px$/);
+      expect(seen).toEqual(["2½Tricepssets, usually 2 a week nearest"]);
+      // One with no lift at all has a line there that says so.
+      await userEvent.click(screen.getByRole("button", { name: "abs" }));
+      expect(seen[1]).toBe("0Abssets, usually none nearest");
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView;
     }
@@ -442,7 +443,7 @@ describe("Muscles with nothing to draw", () => {
     mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-10-30", "Leg Press", 3), day("2026-11-02", "Bench Press", 3)] } });
     show();
     const said = await screen.findByText(/^Nothing logged/);
-    expect(said).toHaveTextContent(`Nothing logged in the last 7 days. Last trained ${on("2026-11-02")}: chest, front shoulder and triceps`);
+    expect(said).toHaveTextContent(`Nothing logged in the last 7 days. Last worked ${on("2026-11-02")}: chest, front shoulder and triceps`);
     await userEvent.click(within(said).getByRole("button", { name: "triceps" }));
     expect(rows(await panel("Triceps"))).toEqual([`Bench PressLast ${on("2026-11-02")}`]);
   });
@@ -454,10 +455,21 @@ describe("Muscles with nothing to draw", () => {
     expect(screen.queryByText(/Nothing logged/)).toBeNull();
   });
 
-  it("doesn't call the last day on the map the last day trained, when there was a later one", async () => {
-    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-12-15", "Leg Curl", 3), day("2026-12-23", "Neck Curl", 4)] } });
+  // "Last trained" there was untrue: the neck was, and later.
+  it.each([
+    ["in these 7 days", "2026-12-23", "Nothing on the map in the last 7 days."],
+    ["before them", "2026-12-17", "Nothing logged in the last 7 days."],
+  ])("looks back past a later day that worked nothing here, %s", async (_when, later, said) => {
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-12-15", "Leg Curl", 3), day(later, "Neck Curl", 4)] } });
     show();
-    expect(await screen.findByText(/^Nothing on the map/)).toHaveTextContent(`Nothing on the map in the last 7 days. Last on it ${on("2026-12-15")}: hamstrings`);
+    expect(await screen.findByText(/^Nothing (on the map|logged)/)).toHaveTextContent(`${said} Last worked ${on("2026-12-15")}: hamstrings`);
+  });
+
+  // Only 12 weeks are asked for, so "the last 7 days" would leave out that there is nothing to look back at either.
+  it("says how long it has been when there is nothing in any of the weeks", async () => {
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [] } });
+    show();
+    expect(await screen.findByText("Nothing logged in the last 12 weeks.")).toBeInTheDocument();
   });
 
   it("says what will be here to someone who has logged no set at all", async () => {
@@ -517,17 +529,34 @@ describe("Muscles under a mouse", () => {
     const { container } = show();
     await panel("Chest");
     const [number, shape] = [screen.getByRole("button", { name: "Biceps, 1½ sets" }), container.querySelector('path[data-muscle="biceps"]')!];
-    const lit = () => [shape.classList.contains("stroke-text"), !within(number).getByText("Biceps").classList.contains("text-muted")];
-    for (const over of [within(number).getByText("Biceps"), shape]) {
-      expect(lit()).toEqual([false, false]);
-      fireEvent.pointerOver(over, { pointerType: "mouse" });
-      expect(lit()).toEqual([true, true]);
-      fireEvent.pointerOver(screen.getByRole("button", { name: "Chest, 8 sets" }), { pointerType: "mouse" });
+    // The lines between them, but for the chosen muscle's, which is always white.
+    const lines = () => container.querySelectorAll("g.arrive path.stroke-text").length - 1;
+    const lit = () => [shape.classList.contains("stroke-text"), !within(number).getByText("Biceps").classList.contains("text-muted"), lines() === 1];
+    const leave = [
+      () => fireEvent.pointerOver(screen.getByRole("button", { name: "Chest, 8 sets" }), { pointerType: "mouse" }),
+      // Off the map altogether, which goes over nothing on it.
+      () => fireEvent.pointerLeave(number.parentElement!),
+    ];
+    for (const off of leave) {
+      for (const over of [within(number).getByText("Biceps"), shape]) {
+        expect(lit()).toEqual([false, false, false]);
+        fireEvent.pointerOver(over, { pointerType: "mouse" });
+        expect(lit()).toEqual([true, true, true]);
+        off();
+      }
     }
     // A finger's press chooses, and would leave this lit behind it.
     fireEvent.pointerOver(shape, { pointerType: "touch" });
-    expect(lit()).toEqual([false, false]);
+    expect(lit()).toEqual([false, false, false]);
   });
+});
+
+// The land's lines would run between the numbers and the body, and read as pointers.
+it("keeps the land clear of the whole map", async () => {
+  mockApi();
+  show();
+  await panel("Chest");
+  expect(screen.getByRole("button", { name: "Chest, 8 sets" }).closest("[data-solid]")).not.toBeNull();
 });
 
 describe("Muscles with room for names", () => {

@@ -17,11 +17,13 @@ const HIGH = 1 / Math.hypot(1, STEEP);
 const TIP = 1.4;
 /** A line shorter than this, in px, is only a speck. */
 const SPECK = 2;
+/** The sets a week that fill a muscle: from there up the lines are as close as they can be and still be lines. */
+export const FULL = 15;
 
 /** The room between two lines, how wide they are and how white, for so many sets a week. By spacing alone 9 sets looked like 15. */
 export function look(sets: number): { gap: number; wide: number; white: number } {
-  // From 15 up the lines are as close as they can be and still be lines. The greyest must be brighter than the muscle's own edge.
-  const less = 1 - Math.min(1, sets / 15);
+  // The greyest must be brighter than the muscle's own edge.
+  const less = 1 - Math.min(1, sets / FULL);
   return { gap: 3.2 + 8 * less ** 2, wide: 1.6 - 0.5 * less, white: Math.round(255 * (1 - 0.6 * less ** 1.5)) };
 }
 

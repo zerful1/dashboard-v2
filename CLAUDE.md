@@ -484,6 +484,9 @@ plain or white). On a desktop `DeskLand` measures the page and leaves lines out
 near text, drawings and anything marked `data-solid`. High contrast paints a halo
 in the text's own colour, so `styles.css` drops them all there. It leaves drawings
 in the app's own colours, so there each `--color-*` is one of the system's.
+Chromium also lays a box in the page's colour behind every line of text, which
+hides the words on a white block, so text on a solid fill needs
+`forced-color-adjust: none` there (`text-bg` has it).
 
 ---
 
@@ -503,6 +506,12 @@ routes insert and never replace, so a slot logged again since answers 409. A
 session that went with its last entry comes back under the `day_name` it had;
 the ordinary POST would name it from today's split. Food and cardio go back under
 their old id: a restore knows them by nothing else, and would add them twice.
+
+**An effect must not return what a scroll returns.** In newer Chrome
+`scrollIntoView` and `scrollTo` return a promise. React calls whatever an effect
+returns when the component goes, so `useEffect(() => el.scrollIntoView())` took
+the whole page down as an editor closed. TypeScript still says they return
+nothing, and Safari's really do. A lint rule refuses it.
 
 **Back closes the open sheet**, through the router's one `useBlocker`
 (`useBackClosesSheet`). React Router allows one blocker at a time, so a second

@@ -30,7 +30,7 @@ export function WeekStacks({ weeks, lit, today }: { weeks: readonly number[]; li
             <g key={i}>
               <path d={`M${x} ${h}h${long}`} className="stroke-raised" />
               {/* Never thinner than 1 px: beside one huge week, the lines of the others would fade out. */}
-              <path d={lines.join("")} strokeWidth={Math.max(1, Math.min(1.5, room * 0.5))} className={cn("transition-[stroke] duration-200", now ? "stroke-text" : "stroke-muted")} />
+              <path d={lines.join("")} strokeWidth={Math.max(1, Math.min(1.5, room * 0.5))} className={cn("transition-[stroke] duration-200", now ? "stroke-text" : "stroke-muted forced-colors:stroke-dim")} />
               {/* A steady run says its figure once, where it starts, and the latest week always says its own. */}
               {n > 0 && (n !== weeks[i - 1] || i === weeks.length - 1) && (
                 <text x={x + long / 2} y={h - lines.length * room - 5} textAnchor="middle" className={cn("figure text-[15px] font-normal transition-[fill] duration-200", now ? "fill-text" : "fill-muted")}>
