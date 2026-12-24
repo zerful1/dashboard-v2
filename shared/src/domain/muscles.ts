@@ -70,6 +70,8 @@ const RULES: [RegExp, Worked][] = [
   // Nothing on the map. A stretch isn't a set for what it stretches.
   [/\b(stretch(es|ing)?|foam roll\w*|mobility)\b/, works('')],
   [/^neck$|^(?!.*\bbehind\b).*\bneck (\w+ )?(curls?|extensions?|flexions?|harness|bridges?|raises?|rotations?|resistance|exercises?|bends?|tilts?|holds?|machines?)\b|\bhip flex(ors?|ions?)\b|\btib(ialis)?( anterior)? raises?\b|\btibialis\b/, works('')],
+  // Cardio, or an "incline walk" would count as an incline press.
+  [/\b(treadmills?|(incline|hill) (walk|run|jog|sprint)\w*|stair ?(masters?|climbers?)|ellipticals?|cross ?trainers?|(air|assault|exercise|fan|spin|stationary) bikes?|rowing machines?|cycling|jogging|running|swimming|skipping|jump ropes?|rope jumping)\b/, works('')],
 
   [/\bshrugs?\b/, works('traps')],
   [/\b((internal|external) (\w+ )?rotations?|cuban)\b/, works('rear-delts')],
@@ -88,7 +90,7 @@ const RULES: [RegExp, Worked][] = [
   [/\b(ab+d?uct(ion|or)s?|outer thighs?|clam ?shells?|fire hydrants?|(monster|crab|lateral|banded|band) walks?|side (lying )?leg (lifts?|raises?))\b/, works('abductors', 'glutes')],
   [/\b(cal(f|ves?|fs)|soleus|toe (press(es)?|raises?)|heel raises?)\b/, works('calves')],
   [/\breverse nordics?\b/, works('quads')],
-  [/\b(nordics?|(leg|hams?|hamstrings?|hamm(y|ies)) curls?|glute ham|ghr|ghd raises?)\b/, works('hamstrings')],
+  [/\b(nordics?|(leg|hams?|hamstrings?|hamm(y|ies)) curls?|ham(string)? raises?|glute ham|ghr|ghd raises?)\b/, works('hamstrings')],
   [/\b((leg|knee) extensions?|quads?|sissy|wall sits?)\b/, works('quads')],
   [/\btri(s|ceps?)?\b.*\b(dips?|push ?ups?)\b|\b(bench|diamond|(close|narrow) grip) (dips?|push ?ups?)\b/, works('triceps', 'chest front-delts')],
   [/\btri(s|ceps?)?\b/, works('triceps')],
@@ -102,7 +104,7 @@ const RULES: [RegExp, Worked][] = [
   // "45 Extension" is the 45 degree back extension bench.
   [/\b((back|lumbar|spinal|trunk|torso) (extensions?|raises?)|hyper ?extensions?|hypers?|supermans?)\b|\b45\b.*\bextensions?\b/, works('lower-back', 'glutes hamstrings')],
   [/\b(glute|leg|legged|cable|donkey|hip) (\w+ )?kick ?backs?\b|\bdonkey kicks?\b/, works('glutes', 'hamstrings')],
-  [/\b(hip (thrusts?|extensions?|lifts?|raises?)|glutes?|bridg(es?|ing)|pull ?throughs?|frog pumps?)\b/, works('glutes', 'hamstrings')],
+  [/\b(hip (thrusts?|extensions?|lifts?|raises?|press(es)?)|glutes?|bridg(es?|ing)|pull ?throughs?|frog pumps?)\b/, works('glutes', 'hamstrings')],
   [/\bsumo dead/, works('glutes hamstrings', 'quads adductors lower-back')],
   [/\b(trap|hex) bar dead/, works('quads glutes', 'hamstrings lower-back traps')],
   [/\b(dead ?lifts?|rack pulls?|block pulls?)\b/, works('hamstrings glutes lower-back', 'traps forearms')],
@@ -115,11 +117,12 @@ const RULES: [RegExp, Worked][] = [
   // Shoulders
   [/\bhand ?stands?\b|\bpike push/, works('front-delts', 'side-delts triceps')],
   [/\bplanches?\b/, works('front-delts', 'chest triceps abs')],
-  [/\brear (delts?|deltoids?|laterals?|(\w+ )?(fl[yi]e?s?|raises?))\b|\b(back|reverse) (\w+ )?(fl[yi]e?s?|pecs?|butterfl(y|ies)|cross ?overs?)\b|\b(fl[yi]e?s?|pec decks?|butterfl(y|ies)) reverse\b(?! grip)|\bface ?pulls?\b|\bbent ?over (\w+ )?(laterals?|raises?|fl[yi]e?s?)\b|\bpull ?aparts?\b|\b[tw] raises?\b/, works('rear-delts', 'upper-back')],
+  [/\brear (delts?|deltoids?|laterals?|(\w+ )?(fl[yi]e?s?|raises?|pecs?|butterfl(y|ies)))\b|\b(back|reverse) (\w+ )?(fl[yi]e?s?|pecs?|butterfl(y|ies)|cross ?overs?)\b|\b(fl[yi]e?s?|pec decks?|butterfl(y|ies)) reverse\b(?! grip)|\bface ?pulls?\b|\bbent ?over (\w+ )?(laterals?|raises?|fl[yi]e?s?)\b|\bpull ?aparts?\b|\b[tw] raises?\b/, works('rear-delts', 'upper-back')],
   [/\b(upright (\w+ )?rows?|high pulls?)\b/, works('side-delts traps')],
-  [/\bfront\b.*\braises?\b|\bfront (delts?|deltoids?)\b/, works('front-delts')],
+  [/\bfront\b.*\braises?\b|\bfront (delts?|deltoids?)\b|\bplate raises?\b/, works('front-delts')],
   // Some people write "lateral pulldown", and mean the lats.
   [/\blaterals?\b(?! (pull|row|bounds?\b|(cone )?hops?\b|shuffles?\b))|\bside (delts?|deltoids?)\b|\b(lats?|side|shoulder|delts?) (\w+ )?raises?\b|\blu raises?\b|\bscaptions?\b/, works('side-delts')],
+  [/\bdelts? fl[yi]e?s?\b/, works('rear-delts', 'upper-back')],
   [/\by raises?\b/, works('side-delts rear-delts', 'upper-back')],
   [/\bhalos?\b/, works('front-delts', 'side-delts')],
   [/\bthrusters?\b|\bwall ?balls?\b/, works('quads glutes', 'front-delts triceps')],
@@ -139,12 +142,12 @@ const RULES: [RegExp, Worked][] = [
   [/\bupper back\b/, works('upper-back', 'lats rear-delts biceps')],
   [/\b(rows?|rowing|bench pulls?|t ?bars?)\b/, works('lats upper-back', 'biceps rear-delts')],
   [/\b(reverse|hammer|zottman) (\w+ )*curls?\b|\bhammers?\b(?!.*\b(grip|press|bench)\b)/, works('biceps forearms')],
-  [/\b(curls?|biceps?|preachers?)\b/, works('biceps', 'forearms')],
+  [/\b(curls?|biceps?|preachers?|21s)\b/, works('biceps', 'forearms')],
 
   // Chest, then whatever is left that says "press"
   [/\b(fl[yi]e?s?|pecs?|cross ?overs?|butterfl(y|ies)|svend)\b/, works('chest', 'front-delts')],
   [/\bdips?\b/, works('chest triceps', 'front-delts')],
-  [/\b(ohp|military|arnolds?|(push|z|bradford|viking|landmine|log|axle|jammer) press|behind (the )?neck|(shoulders?|over ?head) (\w+ )*press(es)?)\b/, works('front-delts', 'side-delts triceps')],
+  [/\b(ohp|military|arn(olds?|ies?)|(push|strict|z|bradford|viking|landmine|log|axle|jammer) press|behind (the )?neck|(shoulders?|over ?head) (\w+ )*press(es)?)\b/, works('front-delts', 'side-delts triceps')],
   [/\b(bench|chest|incline|decline|flat|floor press|push ?ups?|press ?ups?)\b/, works('chest', 'front-delts triceps')],
   [/\b(standing|seated|alternating|kettlebell|kb) (\w+ )*press(es)?\b/, works('front-delts', 'side-delts triceps')],
   [/\bpress(es)?\b/, works('chest', 'front-delts triceps')],
@@ -153,12 +156,13 @@ const RULES: [RegExp, Worked][] = [
   [/\btraps?\b(?! bar)/, works('traps')],
   [/\bhamstrings?\b/, works('hamstrings')],
   [/\blower back\b/, works('lower-back')],
+  [/\broman chairs?\b/, works('lower-back', 'glutes hamstrings')],
 ]
 
 /** Shorthand for a word that changes the answer: "OH press" is not a chest press, nor a "rev fly" a chest fly. */
 const SHORT: Record<string, string> = {
   bp: 'bench press', btn: 'behind the neck', cgbp: 'close grip bench press', dl: 'deadlift', dls: 'deadlift', ext: 'extension', exts: 'extension',
-  hlr: 'hanging leg raise', lpd: 'lat pulldown', mil: 'military', oh: 'overhead', rev: 'reverse', shldr: 'shoulder', t2b: 'toes to bar', ttb: 'toes to bar',
+  hlr: 'hanging leg raise', lpd: 'lat pulldown', mil: 'military', oh: 'overhead', peck: 'pec', rev: 'reverse', shldr: 'shoulder', t2b: 'toes to bar', ttb: 'toes to bar',
 }
 
 /**
@@ -197,7 +201,7 @@ function guessFrom(name: string): Worked | null {
     // The machine maker, and its split-arm range: neither says which muscle.
     .replace(/\bhammer strength\b|\biso ?lateral\b/g, ' ')
     .replace(/(.)\1\1+/g, '$1$1')
-    .replace(/\b(bench|calf|chest|hammer|hip|lat|leg|shoulder)(curl|extension|press|pulldown|raise|thrust)/g, '$1 $2')
+    .replace(/\b(bench|calf|chest|hammer|hip|lat|leg|shoulder)(curl|extension|press|pulldown|pull|raise|thrust)/g, '$1 $2')
     .trim()
     .split(/\s+/)
     .map((word) => SHORT[word] ?? (word.length < 5 || SPELT.includes(word) ? word : (SPELT.find((right) => slipped(word, right)) ?? word)))
@@ -228,13 +232,15 @@ export function worksText({ main, also }: Worked): string {
 
 /** To the nearest half: 9½, 12. Anything above none is at least ½. */
 export function halves(n: number): string {
-  const twice = n > 0 ? Math.max(1, Math.round(n * 2)) : 0
+  // One set in four weeks is not half a set a week, nor none.
+  if (n > 0 && n < 0.5) return '<½'
+  const twice = Math.round(n * 2)
   const whole = Math.floor(twice / 2)
   return twice % 2 === 0 ? String(whole) : `${whole || ''}½`
 }
 
 /** The word after a figure, which goes by what is shown: 1.1 shows as 1, so "1 set". */
-export const setWord = (n: number): string => (['½', '1'].includes(halves(n)) ? 'set' : 'sets')
+export const setWord = (n: number): string => (['<½', '½', '1'].includes(halves(n)) ? 'set' : 'sets')
 
 /** One lift's part in a muscle's total. */
 export interface MuscleLift {
@@ -319,6 +325,8 @@ export const MONTH_DAYS = 28
 export interface MuscleMap extends MuscleTotals {
   /** Sets a week: the last 7 days as they are, or the average over 4 weeks. */
   perWeek: Record<Muscle, number>
+  /** Whether `perWeek` is that average; for someone with less than 4 weeks to share out, it is their sets so far. */
+  averaged: boolean
   /** For the last 7 days: the average of the 4 weeks before them. Null with under two of those to go on. */
   usual: Record<Muscle, number> | null
 }
@@ -329,7 +337,7 @@ function weeksIn(counts: SetCounts, off: readonly OffSpan[], from: string, to: s
   return (daysBetweenISO(from, to) + 1 - emptyDaysOff(off, from, to, trained)) / 7
 }
 
-/** Everything the map shows of one span ending `today`. The averages start no earlier than the first set ever logged. */
+/** Everything the map shows of one span ending `today`. Only whole weeks are averaged: a lift done weekly is done twice in 8 days. */
 export function muscleMap(
   counts: SetCounts,
   own: readonly ExerciseMuscles[],
@@ -337,10 +345,6 @@ export function muscleMap(
   today: string,
   span: 'week' | 'month',
 ): MuscleMap {
-  const since = (days: number) => {
-    const from = shiftISO(today, 1 - days)
-    return counts.first && counts.first > from ? counts.first : from
-  }
   const average = (from: string, to: string, least: number) => {
     const weeks = weeksIn(counts, off, from, to)
     if (weeks < least) return null
@@ -349,11 +353,13 @@ export function muscleMap(
   }
 
   if (span === 'month') {
-    const totals = muscleTotals(counts.days, own, shiftISO(today, 1 - MONTH_DAYS), today)
-    // Someone three days in has done three days' sets, not nine days' worth a week.
-    return { ...totals, perWeek: average(since(MONTH_DAYS), today, 1) ?? totals.sets, usual: null }
+    const from = shiftISO(today, 1 - MONTH_DAYS)
+    const totals = muscleTotals(counts.days, own, from, today)
+    const perWeek = counts.first && counts.first <= from ? average(from, today, 1) : null
+    return { ...totals, perWeek: perWeek ?? totals.sets, averaged: perWeek !== null, usual: null }
   }
   const totals = muscleTotals(counts.days, own, shiftISO(today, 1 - WEEK_DAYS), today)
   const before = shiftISO(today, -WEEK_DAYS)
-  return { ...totals, perWeek: totals.sets, usual: average(since(WEEK_DAYS + MONTH_DAYS), before, 2) }
+  const whole = counts.first ? Math.min(4, Math.floor((daysBetweenISO(counts.first, before) + 1) / 7)) : 0
+  return { ...totals, perWeek: totals.sets, averaged: false, usual: average(shiftISO(before, 1 - whole * 7), before, 2) }
 }

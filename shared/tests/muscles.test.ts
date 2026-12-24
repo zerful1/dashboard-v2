@@ -10,6 +10,7 @@ import {
   musclesOf,
   muscleTotals,
   setWord,
+  shiftISO,
   weeklySets,
   worksText,
   type SetCounts,
@@ -134,7 +135,20 @@ describe('what an exercise works, from its name', () => {
     // Only the last word to go by.
     ['Upper Back Row', 'upper-back'],
     ['Smith Machine Press', 'chest'],
-    ['Plate Raises', 'side-delts'],
+    ['Dumbbell Raises', 'side-delts'],
+    ['Plate Raise', 'front-delts'],
+    ['Strict Press', 'front-delts'],
+    ['Arnie Press', 'front-delts'],
+    ['Rear Pec Deck', 'rear-delts'],
+    ['Delt Fly', 'rear-delts'],
+    ['Side Delt Fly', 'side-delts'],
+    ['Ham Raise', 'hamstrings'],
+    ['Hip Press', 'glutes'],
+    ['21s', 'biceps'],
+    ['Peck Deck', 'chest'],
+    ['Latpull', 'lats'],
+    ['Roman Chair', 'lower-back'],
+    ['Roman Chair Sit Up', 'abs'],
     ['Twists', 'obliques'],
     ['Trap Machine', 'traps'],
     ['Hamstring Machine', 'hamstrings'],
@@ -190,8 +204,15 @@ describe('what an exercise works, from its name', () => {
     expect(guessMuscles('')).toBeNull()
   })
 
-  it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads'])('knows %s works nothing on the map', (name) => {
+  it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads', 'Incline Walk', 'Treadmill Incline Walk', 'Stairmaster', 'Rowing Machine'])('knows %s works nothing on the map', (name) => {
     expect(guessMuscles(name)).toEqual({ main: [], also: [] })
+  })
+
+  it('keeps a lift that only shares a word with cardio', () => {
+    expect(main('Incline Bench')).toBe('chest')
+    expect(main('Walking Lunges')).toBe('quads glutes')
+    expect(main("Farmer's Walk")).toBe('forearms')
+    expect(main('Box Jumps')).toBe('quads glutes')
   })
 
   it('knows behind the neck is not a neck lift', () => {
@@ -231,12 +252,12 @@ describe('the words for it', () => {
 
   it('writes halves as halves', () => {
     expect([0, 0.5, 1, 9.5, 12, 9.2, 9.3, 9.75].map(halves)).toEqual(['0', '½', '1', '9½', '12', '9', '9½', '10'])
-    // A little is not none.
-    expect(halves(0.1)).toBe('½')
+    // A little is not none, and one set in four weeks is not half a set a week.
+    expect([0.125, 0.25, 0.49].map(halves)).toEqual(['<½', '<½', '<½'])
   })
 
   it('says set or sets by the figure it shows, not the one behind it', () => {
-    expect([0, 0.5, 1, 1.125, 1.5, 2].map((n) => `${halves(n)} ${setWord(n)}`)).toEqual(['0 sets', '½ set', '1 set', '1 set', '1½ sets', '2 sets'])
+    expect([0, 0.25, 0.5, 1, 1.125, 1.5, 2].map((n) => `${halves(n)} ${setWord(n)}`)).toEqual(['0 sets', '<½ set', '½ set', '1 set', '1 set', '1½ sets', '2 sets'])
   })
 })
 
@@ -367,11 +388,20 @@ describe('the map over a week and over four', () => {
     expect(muscleMap(counts, [], off, TODAY, 'week').usual?.chest).toBeCloseTo(16 / (16 / 7))
   })
 
-  it('starts the averages at the first set ever logged', () => {
+  it('averages four weeks only once there are four, and shows the sets so far until then', () => {
     const days = [bench('2026-12-11', 4), bench('2026-12-23', 4)]
-    // 14 days of training, not 28.
-    expect(muscleMap({ first: '2026-12-11', days }, [], [], TODAY, 'month').perWeek.chest).toBe(4)
-    expect(muscleMap({ first: '2026-06-01', days }, [], [], TODAY, 'month').perWeek.chest).toBe(2)
+    expect(muscleMap({ first: '2026-12-11', days }, [], [], TODAY, 'month')).toMatchObject({ averaged: false, perWeek: { chest: 8 } })
+    expect(muscleMap({ first: '2026-11-27', days }, [], [], TODAY, 'month')).toMatchObject({ averaged: true, perWeek: { chest: 2 } })
+  })
+
+  // 8 days hold two of a lift done weekly, which is not two a week.
+  it('calls a steady week usual, however few weeks came before it', () => {
+    for (let age = 1; age <= 60; age++) {
+      const first = shiftISO(TODAY, -age)
+      const days = Array.from({ length: 12 }, (_, i) => shiftISO(first, i * 7)).filter((d) => d <= TODAY).map((d) => bench(d, 9))
+      const usual = muscleMap({ first, days }, [], [], TODAY, 'week').usual
+      expect([age, usual && usual.chest]).toEqual([age, age < 20 ? null : 9])
+    }
   })
 
   it('does not stretch a first few days into a week', () => {
