@@ -233,6 +233,11 @@ names from any rule below it, and only a test on those names shows it. Slips are
 put right in the words listed in `SPELT` and no others: correcting every word
 turned "chains" into "chins".
 
+**A name that could be two things is asked about** (a rule whose answer is
+`null`). "Cable fly stretch" may be a fly or a stretch, and "warm up row" a lift
+or the machine. Guessing was tried both ways, and each was wrong for half of
+them.
+
 **Two parts of a rule must never both be able to claim a word.** When "row erg"
 could be split two ways, a long name that repeated it took 2.5 seconds. Don't use
 lookbehind either: Safari before 16.4 can't parse it, and the whole app would

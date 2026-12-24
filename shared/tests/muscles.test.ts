@@ -251,8 +251,7 @@ describe('what an exercise works, from its name', () => {
     ['Stretch Push Up', 'chest'],
     ['Stretch Skullcrushers', 'triceps'],
     ['Cable Curl (Stretch)', 'biceps'],
-    ['Calf Raise (Stretch)', 'calves'],
-    ['Incline Dumbbell Fly Stretch', 'chest'],
+    ['Bayesian Curl, Deep Stretch', 'biceps'],
     ['Deep Stretch Chin Ups', 'lats'],
     ['Stretch Hip Thrust', 'glutes'],
     ['Stretch Glute Bridge', 'glutes'],
@@ -267,13 +266,17 @@ describe('what an exercise works, from its name', () => {
     ['One-Arm Swing', 'glutes hamstrings'],
     ['Kipping Swing Pull-Up', 'lats'],
     ['Swing Curl', 'biceps'],
+    ['KB Pendulum', 'glutes hamstrings'],
     ['Lying Knee Curl', 'hamstrings'],
     ['Stairmaster Kickbacks', 'glutes'],
-    ['Plate Hold', 'forearms'],
+    ['20kg Plate Hold', 'forearms'],
+    ['Front Plate Raise Hold', 'front-delts'],
     ['Overhead Plate Hold', 'front-delts'],
+    ['Overhead KB Hold', 'front-delts'],
     ['Overhead Squat Hold', 'quads'],
+    ['Overhead Lunge Walk', 'quads glutes'],
     ['Rowing', 'lats upper-back'],
-    ['Warm Up Row', 'lats upper-back'],
+    ['Warm Up Rows', 'lats upper-back'],
     ['Row 3 Sec Pause', 'lats upper-back'],
   ])('%s: %s', (name, expected) => {
     expect(main(name)).toBe(expected)
@@ -338,8 +341,13 @@ describe('what an exercise works, from its name', () => {
     expect(guessMuscles('')).toBeNull()
   })
 
+  // A lift held in its stretch or the stretch itself, and the rowing machine or a first light set.
+  it.each(['Calf Raise (Stretch)', 'Cable Fly Stretch', 'Hip Thrust Stretch', 'Squat Rack Chest Stretch', 'Warm Up Row', 'Row Warm-Up'])('asks about %s, which could be two things', (name) => {
+    expect(guessMuscles(name)).toBeNull()
+  })
+
   it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads', 'Internal Cable Rotation', 'Incline Walk', 'Treadmill Incline Walk', 'Stairmaster', 'Rowing Machine', 'Run', 'Walking', 'Sprints', 'Hike', 'Bike', 'Rower', 'Ski Erg', 'Boxing', 'Yoga', 'Warm-Up', 'Cardio', 'Shin Raises', 'Shins', 'Dorsiflexion Machine', 'Incline Hiking', 'Arc Trainer', 'Recumbent Bike', 'Upright Bike', 'Airdyne', 'Stepmill', 'SkiErg Intervals', "Jacob's Ladder", 'Vertical Climber', 'VersaClimber', 'HIIT Session', 'Dynamic Warm-Up', 'General Warm Up', 'Cat-Cow', "Child's Pose", 'Downward Dog', 'Pigeon Pose',
-    'Hamstring Stretch', 'Thread the Needle', 'Seated Forward Fold', 'Jumping Jacks', 'High Knees', 'Arm Circles', 'Hip Circles', 'Brisk Walk', 'Outdoor Run', 'Run 5k', '30 min Walk', 'Cool-Down', 'Shadow Boxing', 'Spin Class', 'HIIT', 'HIIT Bike', 'Shadowboxing', 'Rowing Erg', 'Erg Row', 'Rowing Intervals', 'Sprint Intervals', 'Warm-Up Jog', 'Concept 2 Rower', 'Zone 2 Bike', '2.5 km Run', 'Butt Kicks', 'Arm Swings', 'Standing Leg Swings', 'Hip Swings', 'Wrist Circles', 'Thoracic Rotations', 'Thoracic Extension', 'Warrior Pose', 'Lunge Stretch', 'Squat Stretch', 'Hanging Stretch', 'Push Up Stretch', 'Back Extension Stretch', 'Straight Leg Raise Stretch', 'Knee Hugs', 'Stairs', 'Stair Climb', 'Bike Ride', 'Row Erg', 'Erg Rows', 'Row Sprints', '2k Row', '500 m Row', 'Rowing 20 Min'])('knows %s works nothing on the map', (name) => {
+    'Hamstring Stretch', 'Thread the Needle', 'Seated Forward Fold', 'Jumping Jacks', 'High Knees', 'Arm Circles', 'Hip Circles', 'Brisk Walk', 'Outdoor Run', 'Run 5k', '30 min Walk', 'Cool-Down', 'Shadow Boxing', 'Spin Class', 'HIIT', 'HIIT Bike', 'Shadowboxing', 'Rowing Erg', 'Erg Row', 'Rowing Intervals', 'Sprint Intervals', 'Warm-Up Jog', 'Concept 2 Rower', 'Zone 2 Bike', '2.5 km Run', 'Butt Kicks', 'Arm Swings', 'Standing Leg Swings', 'Hip Swings', 'Wrist Circles', 'Thoracic Rotations', 'Thoracic Extension', 'Warrior Pose', 'Lunge Stretch', 'Squat Stretch', 'Hanging Stretch', 'Push Up Stretch', 'Back Extension Stretch', 'Straight Leg Raise Stretch', 'Hanging Lat Stretch', 'Lunge Stretch Hold', 'Deep Squat Stretch 2 Min', 'Wrist Extension Stretch', 'Thoracic Extension Stretch', 'Shoulder Dislocates', 'Sun Salutation', 'Yoga Flow', 'Walk 10k Steps', 'Knee Hugs', 'Stairs', 'Stair Climb', 'Bike Ride', 'Row Erg', 'Erg Rows', 'Row Sprints', 'Cardio Row', 'HIIT Row', 'Row Cardio 20 Min', '2k Row', '2,000m Row', '2.5k Row', '500 m Row', 'Rowing 20 Min'])('knows %s works nothing on the map', (name) => {
     expect(guessMuscles(name)).toEqual({ main: [], also: [] })
   })
 
