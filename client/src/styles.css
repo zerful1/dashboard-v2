@@ -89,6 +89,28 @@
   }
 }
 
+/* From iOS 26 an installed app's top 40px or so is blurred into the status bar, and no setting turns it off. WebKit
+   leaves the blur out when a fixed, full-width box over 10px tall lies on the top edge, and reads that box's colour for
+   the status bar. The background is clipped to text it doesn't have, so nothing is painted. */
+.top-edge {
+  display: none;
+}
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    .top-edge {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto;
+      height: 12px;
+      background-color: var(--color-bg);
+      background-clip: text;
+      /* On top of sheets and the map too, since WebKit looks only at what is uppermost there. */
+      z-index: 2147483647;
+      pointer-events: none;
+    }
+  }
+}
+
 /* A place's or a section's name: Mona Sans at its widest. The size stays with each page. */
 @utility place {
   font-stretch: 125%;

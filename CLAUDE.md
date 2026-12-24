@@ -467,6 +467,15 @@ the whole page sideways for it; Chromium doesn't, so no desktop check sees it.
 pans too; pinch zoom stays, so never lock the viewport.
 `tests/viewportFit.test.ts` pins both.
 
+**iOS 26 and later blur the top of an installed app** (Liquid Glass's scroll edge
+effect), and no meta tag or CSS property turns it off. WebKit leaves the blur out
+only when a fixed, full-width, coloured box over 10px tall is uppermost at the
+top edge (`fixedContainerEdges` in its source). `.top-edge` in `index.html` is that
+box, painting nothing. It needs the opaque status bar, so never add
+`apple-mobile-web-app-status-bar-style`: under `black-translucent` the blur stays,
+and iOS reads the tag only when the icon is added. No browser here shows the
+blur, so check it on an iPhone, from the home screen.
+
 **Breakpoint pairs must be exact complements**: `lg:hidden` against `lg:block`
 (the header takes over from the trail at 1024 px). A mismatch opens a band of
 widths with no navigation, and jsdom never evaluates media queries;
