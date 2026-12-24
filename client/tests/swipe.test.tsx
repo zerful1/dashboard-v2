@@ -25,7 +25,6 @@ const page = (name: string) =>
         <button onClick={() => setTaps(taps + 1)}>
           {name} {taps}
         </button>
-        {name === "Home" && <input aria-label="Box" />}
       </>
     );
   };
@@ -52,74 +51,109 @@ async function renderApp(at = "/") {
   // The others are built once the open page has had time to itself.
   await wait(2000);
   const panel = (to: string) => container.querySelector<HTMLElement>(`[data-panel="${to}"]`);
+  const all = () => [...container.querySelectorAll<HTMLElement>("[data-panel]")];
+  const strip = panel(at)!.parentElement!.parentElement!;
+  const over = async (pages: number) => {
+    strip.scrollLeft = pages * window.innerWidth;
+    await act(async () => void fireEvent.scroll(strip));
+  };
   return {
     router,
     wait,
-    panel,
-    strip: () => panel("/gym")!.parentElement!,
-    /** The pages laid out, in order: the open one and those a finger can bring in. */
-    out: () => [...container.querySelectorAll<HTMLElement>("[data-panel]")].filter((p) => p.style.display !== "none").map((p) => `${p.dataset.panel} ${p.style.left}`),
-    open: () => [...container.querySelectorAll<HTMLElement>("[data-panel]")].filter((p) => !p.hasAttribute("inert")).map((p) => p.dataset.panel),
+    strip,
+    /** A finger down, and the browser scrolling the strip under it. */
+    drag: async (pages: number) => {
+      fireEvent.touchStart(strip, { touches: [{ clientX: 300, clientY: 300 }] });
+      await over(pages);
+    },
+    lift: () => act(async () => void fireEvent.touchEnd(strip, { touches: [] })),
+    over,
+    /** The pages laid out: the open one and those a swipe can bring in. */
+    out: () => all().filter((p) => p.style.display !== "none").map((p) => p.dataset.panel),
+    open: () => all().filter((p) => !p.hasAttribute("inert")).map((p) => p.dataset.panel),
+    path: () => router.state.location.pathname,
   };
-}
-const at = (x: number, y = 300) => ({ touches: [{ clientX: x, clientY: y }], changedTouches: [{ clientX: x, clientY: y }] });
-/** A slow drag, so that only its length counts. */
-async function swipe(on: Element, by: number, letGo = true) {
-  fireEvent.touchStart(on, at(500));
-  fireEvent.touchMove(on, at(500 + by / 2));
-  fireEvent.touchMove(on, at(500 + by));
-  vi.advanceTimersByTime(400);
-  if (letGo) await act(async () => void fireEvent.touchEnd(on, { ...at(500 + by), touches: [] }));
 }
 
 describe("the strip of pages", () => {
-  it("has the pages on each side of the open one laid out beside it, and the rest put aside", async () => {
-    const { out, open } = await renderApp("/gym");
-    expect(out()).toEqual(["/weight -100%", "/gym 0%", "/nutrition 100%"]);
+  it("stands on the open page, with one laid out each side and the rest put aside", async () => {
+    const { out, open, strip } = await renderApp("/gym");
+    expect(strip.scrollLeft).toBe(2 * window.innerWidth);
+    expect(out()).toEqual(["/weight", "/gym", "/nutrition"]);
     expect(open()).toEqual(["/gym"]);
     expect(built).toHaveBeenCalledTimes(7);
   });
 
-  it("follows the finger, and a swipe opens the page already built", async () => {
-    const { strip, open, out, router } = await renderApp("/gym");
+  it("opens the page already built once a swipe is past the middle, and moves the address when it stops", async () => {
+    const { drag, over, lift, open, out, path, wait, strip } = await renderApp("/gym");
     built.mockClear();
-    await swipe(screen.getByText("Gym 0"), -100, false);
-    expect(strip().style.transform).toBe("translateX(-100px)");
+    await drag(2.4);
     expect(open()).toEqual(["/gym"]);
-    expect(built).not.toHaveBeenCalled();
-    await act(async () => void fireEvent.touchEnd(screen.getByText("Gym 0"), { ...at(400), touches: [] }));
+    await over(2.6);
     expect(open()).toEqual(["/nutrition"]);
-    expect(router.state.location.pathname).toBe("/nutrition");
+    // The browser has hold of the strip, so nothing else may move it.
+    expect(strip.scrollLeft).toBe(2.6 * window.innerWidth);
+    expect(path()).toBe("/gym");
+    await lift();
+    await over(3);
+    await wait(200);
+    expect(path()).toBe("/nutrition");
+    expect(out()).toEqual(["/gym", "/nutrition", "/insights"]);
     expect(built).not.toHaveBeenCalledWith("Food");
-    expect(out()).toEqual(["/gym -100%", "/nutrition 0%", "/insights 100%"]);
-    // A transform left behind would pin a sheet to the page instead of the screen.
-    expect(strip().style.transform).toBe("");
   });
 
-  it("stays on the page after a short, slow drag", async () => {
-    const { strip, open } = await renderApp("/gym");
-    await swipe(screen.getByText("Gym 0"), -40);
+  it("goes nowhere when a swipe comes back, or while a finger still holds the strip", async () => {
+    const { drag, over, lift, open, path, wait, router } = await renderApp("/gym");
+    await drag(2.6);
+    await wait(1000);
+    expect(path()).toBe("/gym");
+    await over(2);
+    await lift();
+    await wait(200);
     expect(open()).toEqual(["/gym"]);
-    expect(strip().style.transform).toBe("");
+    expect(router.state.historyAction).toBe("POP");
   });
 
-  it("starts on a box not in use, but leaves one being typed in alone", async () => {
-    const { open } = await renderApp("/");
-    const box = screen.getByLabelText("Box");
-    act(() => box.focus());
-    await swipe(box, -100);
-    expect(open()).toEqual(["/"]);
-    act(() => box.blur());
-    await swipe(box, -100);
-    expect(open()).toEqual(["/weight"]);
+  it("puts one step in the history for two quick swipes", async () => {
+    const { drag, over, lift, path, wait, router, strip } = await renderApp("/gym");
+    await drag(3);
+    await lift();
+    await wait(50);
+    await drag(3.6);
+    await over(4);
+    await lift();
+    await wait(200);
+    expect(path()).toBe("/insights");
+    expect(strip.scrollLeft).toBe(4 * window.innerWidth);
+    await act(() => router.navigate(-1));
+    expect(path()).toBe("/gym");
+    expect(strip.scrollLeft).toBe(2 * window.innerWidth);
+  });
+
+  it("does not take the phone being turned for a swipe", async () => {
+    const { over, open } = await renderApp("/gym");
+    await over(4);
+    expect(open()).toEqual(["/gym"]);
+  });
+
+  it("does not take the move a tapped link makes for a swipe", async () => {
+    const { strip, lift, over, open, router, wait } = await renderApp("/settings");
+    fireEvent.touchStart(strip, { touches: [{ clientX: 300, clientY: 300 }] });
+    await lift();
+    await act(() => router.navigate("/nutrition"));
+    await over(2);
+    await wait(200);
+    expect(open()).toEqual(["/nutrition"]);
   });
 
   it("builds a page afresh once it has been left", async () => {
-    const { wait } = await renderApp("/gym");
+    const { wait, drag, lift } = await renderApp("/gym");
     fireEvent.click(screen.getByText("Gym 0"));
     expect(screen.getByText("Gym 1")).toBeInTheDocument();
-    await swipe(screen.getByText("Gym 1"), -100);
-    await wait(100);
+    await drag(3);
+    expect(screen.getByText("Gym 1")).toBeInTheDocument();
+    await lift();
+    await wait(200);
     expect(screen.getByText("Gym 0")).toBeInTheDocument();
   });
 

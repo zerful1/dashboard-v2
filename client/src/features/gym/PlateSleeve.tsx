@@ -49,7 +49,7 @@ export function PlateSleeve({ inner, outer = [] }: PlateSleeveProps) {
     ...outer.map((kg) => ({ kg, moves: true })),
   ];
   return (
-    <div role="img" aria-label={sleeveLabel(inner, outer)} className="relative flex max-w-full items-center gap-1 overflow-x-auto">
+    <div role="img" aria-label={sleeveLabel(inner, outer)} className="relative flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain">
       <div aria-hidden="true" style={{ height: 9 * k }} className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-y border-dim" />
       <Collar k={k} />
       {plates.map(({ kg, moves }, i) => {

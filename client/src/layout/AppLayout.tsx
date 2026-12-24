@@ -16,9 +16,8 @@ import { TrailHeader } from "./TrailHeader";
 import { MapLayer } from "./MapLayer";
 import { useBackClosesSheet } from "./useBackClosesSheet";
 import { PagePanel } from "./PagePanel";
-import { glide, hold } from "./glide";
 import { usePanels } from "./usePanels";
-import { useSwipe, type LetGo } from "./useSwipe";
+import { useStrip } from "./useStrip";
 import { useTapped } from "./useTapped";
 import { DataAhead } from "./DataAhead";
 
@@ -39,9 +38,7 @@ export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) 
   useBackClosesSheet();
   useOpenSheet(mapOpen, closeMap);
 
-  const area = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
-  const letGo = useRef<LetGo>({ dx: 0, speed: 0 });
   const here = hasPlace(pathname) ? pathname : null;
   // The menu goes at the tap, and on a phone the page with it. A desktop builds one page at a time, so there the old one
   // stays up until the new one is ready.
@@ -52,13 +49,11 @@ export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) 
   const shown = wide ? here : beside ? at : soon;
   const placed = pages !== undefined && shown !== null;
   const index = placeIndex(shown ?? pathname);
-  const go = useCallback(
-    (i: number) => {
-      tap(NAV_ITEMS[i]!.to);
-      void navigate(NAV_ITEMS[i]!.to);
-    },
-    [navigate, tap],
-  );
+  /** A swipe over a page lights it in the menu; only the page it stops on goes into the history. */
+  const pass = (i: number) => tap(NAV_ITEMS[i]!.to);
+  const stop = (i: number) => {
+    if (NAV_ITEMS[i]!.to !== here) void navigate(NAV_ITEMS[i]!.to);
+  };
   const onGo = (e: MouseEvent, to: string) => {
     // These open the page in another tab and leave this one where it is.
     if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) tap(to);
@@ -68,19 +63,15 @@ export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) 
   const [up, setUp] = useState(false);
   useEffect(() => setUp(true), []);
   const held = wide && up;
-  const { panels, arrived, reach } = usePanels({ index, placed, wide, today: useToday(), location });
-  const settle = useCallback((dx: number, speed: number) => glide(strip.current, dx, speed, arrived), [arrived]);
-  useSwipe({ area, strip, letGo, index, go, settle, reach, enabled: !wide && !mapOpen });
+  const { panels, arrived } = usePanels({ index, placed, wide, today: useToday(), location });
+  useStrip({ strip, index, going: placeIndex(at ?? pathname), width: view.w, on: !wide && placed, pass, stop, rested: arrived });
 
-  // The strip has already changed places; it starts from where the last page stood, or where the finger let go, and glides in.
+  // A desktop has no strip: the new page comes in a little from its own side.
   const was = useRef(index);
   useLayoutEffect(() => {
-    if (was.current === index) return;
     const ahead = Math.sign(index - was.current);
     was.current = index;
-    const { dx, speed } = letGo.current;
-    letGo.current = { dx: 0, speed: 0 };
-    if (safe && !wide) return settle(ahead * view.w + (dx || hold(strip.current)), speed);
+    if (!ahead || !wide) return;
     if (safe) {
       strip.current?.querySelector("[data-page]")?.animate?.(
         [{ transform: `translateX(${ahead * 40}px)`, opacity: 0.4 }, { opacity: 1, offset: 0.3 }, { transform: "none", opacity: 1 }],
@@ -88,7 +79,7 @@ export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) 
       );
     }
     arrived();
-  }, [index, safe, view.w, wide, arrived, settle]);
+  }, [index, safe, wide, arrived]);
 
   return (
     <LandProvider>
@@ -101,15 +92,26 @@ export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) 
             {/* Above the pages, not in them: "these numbers may be stale" holds all the way down, and while a page slides. */}
             <DemoBanner />
             <OfflineBanner />
-            <div ref={area} className="relative min-h-0 flex-1 overflow-clip">
-              <div ref={strip} className="absolute inset-0">
-                <Suspense>
-                  {panels.map((p) => (
-                    <PagePanel key={p.index} {...p} address={p.open && placed && here === shown ? address : null} held={held} view={view} wide={wide} Page={pages![NAV_ITEMS[p.index]!.to]!} />
-                  ))}
-                  {!placed && <PagePanel index={index} slot={0} near open address={address} visit={0} held={held} view={view} wide={wide} named={shown !== null} Page={Outlet} />}
-                </Suspense>
-              </div>
+            {/* A dialog stops it, or a sideways finger on a sheet would move the page behind. */}
+            <div
+              ref={strip}
+              className="flex min-h-0 flex-1 snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overflow-y-hidden overscroll-x-contain has-[[role=dialog]]:overflow-x-hidden lg:overflow-x-hidden [&::-webkit-scrollbar]:hidden"
+            >
+              <Suspense>
+                {placed ? (
+                  panels.map(({ built, ...p }) => (
+                    <div key={p.index} hidden={wide && !p.open} className="relative w-full shrink-0 snap-start snap-always">
+                      {built && (
+                        <PagePanel {...p} address={p.open && here === shown ? address : null} held={held} view={view} wide={wide} Page={pages[NAV_ITEMS[p.index]!.to]!} />
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <div className="relative w-full shrink-0">
+                    <PagePanel index={index} near open address={address} visit={0} held={held} view={view} wide={wide} named={shown !== null} Page={Outlet} />
+                  </div>
+                )}
+              </Suspense>
             </div>
           </main>
           <Trail mapOpen={mapOpen} onMap={onMap} onGo={onGo} at={at} />

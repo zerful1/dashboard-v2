@@ -20,12 +20,10 @@ const KeepLastPage = () => use(NEVER);
 
 /**
  * One page on the strip: its land, its name, and its content in a scroller of its own.
- * A page beside the open one is there already, so a finger brings it in with nothing left to build.
+ * A page beside the open one is there already, so a swipe brings it in with nothing left to build.
  */
-export const PagePanel = memo(function PagePanel({ index, slot, near, open, address, visit, held, view, wide, named = true, Page }: {
+export const PagePanel = memo(function PagePanel({ index, near, open, address, visit, held, view, wide, named = true, Page }: {
   index: number;
-  /** Its place on the strip, in screens from the open page. */
-  slot: number;
   /** Laid out and up to date. Otherwise it is built but put aside, and asks the server for nothing. */
   near: boolean;
   open: boolean;
@@ -57,14 +55,14 @@ export const PagePanel = memo(function PagePanel({ index, slot, near, open, addr
   return (
     <Activity mode={near ? "visible" : "hidden"}>
       {/* No transform and no z-index at rest: a sheet opened inside a page is fixed to the screen and rises above the trail. */}
-      <div data-panel={to} inert={!open} className="absolute inset-y-0 w-full" style={{ left: `${slot * 100}%` }}>
+      <div data-panel={to} inert={!open} className="absolute inset-0">
         {!wide && <PhoneLand index={index} view={view} />}
         <div ref={scroller} className="relative h-full overflow-x-hidden overflow-y-auto">
           <div className="relative lg:min-h-full">
             {wide && <DeskLand box={boxOf(index, { ...view, wide })} />}
             <div
               data-page
-              className="land-words relative mx-auto w-full max-w-[1680px] touch-pan-y touch-pinch-zoom px-5 pt-28 pb-10 lg:px-(--m) lg:pt-[calc(var(--ts)*0.73+80px)] lg:pb-[72px]"
+              className="land-words relative mx-auto w-full max-w-[1680px] px-5 pt-28 pb-10 lg:px-(--m) lg:pt-[calc(var(--ts)*0.73+80px)] lg:pb-[72px]"
             >
               {named && (
                 <div className="absolute inset-x-0 top-0 lg:inset-x-(--m)">

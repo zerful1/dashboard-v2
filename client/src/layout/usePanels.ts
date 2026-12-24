@@ -8,8 +8,8 @@ const AHEAD_MS = 1500;
 
 export interface Panel {
   index: number;
-  /** Its place on the strip, in screens from the open page. */
-  slot: number;
+  /** False leaves its place on the strip empty. */
+  built: boolean;
   near: boolean;
   open: boolean;
   visit: number;
@@ -25,7 +25,7 @@ export function usePanels({ index, placed, wide, today, location }: {
   wide: boolean;
   today: string;
   location: Location;
-}): { panels: Panel[]; arrived: () => void; reach: () => void } {
+}): { panels: Panel[]; arrived: () => void } {
   const [ahead, setAhead] = useState(false);
   useEffect(() => {
     if (wide || savesData()) return;
@@ -58,34 +58,29 @@ export function usePanels({ index, placed, wide, today, location }: {
     afresh((i) => i !== index);
   }
 
-  // The page whose neighbours are out. It follows only once a change has come to rest, so bringing one out never lands in a glide.
-  const [reached, setReached] = useState(index);
   const now = useRef(index);
   const left = useRef(new Set<number>());
   useLayoutEffect(() => {
     if (now.current !== index) left.current.add(now.current);
     now.current = index;
   }, [index]);
-  /** Brings the open page's neighbours out now, for a finger that catches the strip before it has come to rest. */
-  const reach = useCallback(() => setReached(now.current), []);
   const arrived = useCallback(() => {
     const old = new Set(left.current);
     old.delete(now.current);
     left.current.clear();
     startTransition(() => {
       setLeaving(null);
-      setReached(now.current);
       if (old.size) setVisits((v) => v.map((n, i) => (old.has(i) ? n + 1 : n)));
     });
   }, []);
 
-  const panels = NAV_ITEMS.flatMap((_, i): Panel[] => {
+  // Its neighbours come out once the page itself has been drawn, or a tap would wait for all three.
+  const [settled, setSettled] = useState(index);
+  useEffect(() => startTransition(() => setSettled(index)), [index]);
+  const panels = NAV_ITEMS.map((_, i): Panel => {
     const open = i === index;
-    // A page being left for one further along still goes out on the next place, so the strip never runs through the pages between.
-    const slot = i === leaving ? Math.sign(i - index) : i - index;
-    const taken = leaving !== null && i !== leaving && slot === Math.sign(leaving - index);
-    const near = open || (!wide && (i === leaving || (ahead && !taken && Math.abs(i - reached) === 1)));
-    return placed && (near || (ahead && !wide)) ? [{ index: i, slot, near, open, visit: visits[i]! }] : [];
+    const near = open || (!wide && (i === leaving || (ahead && Math.abs(i - settled) === 1)));
+    return { index: i, built: placed && (near || (ahead && !wide)), near, open, visit: visits[i]! };
   });
-  return { panels, arrived, reach };
+  return { panels, arrived };
 }

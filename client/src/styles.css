@@ -72,6 +72,11 @@
   :where(*) {
     touch-action: manipulation;
   }
+
+  /* Dragged sideways itself, so the strip of pages must not take the finger. */
+  [data-noswipe] {
+    touch-action: pan-y pinch-zoom;
+  }
 }
 
 /* sonner's phone rule overflows the right edge by 16px, which iOS pans for; let the offsets size the strip. */
