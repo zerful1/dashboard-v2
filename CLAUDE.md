@@ -306,6 +306,13 @@ query or write while signed in makes `AuthProvider` ask `/me`, and `/me` decides
 401 signs the device out and purges, 200 means it was a wrong password and
 nothing changes. A failed check (offline, a 500) purges nothing.
 
+**A sign-out with no signal is owed to the server.** Only the server can end the
+session, since the cookie is `httpOnly`, so `AuthProvider` keeps a flag
+(`oweSignOut` in `savedUser.ts`) and sends the sign-out before it next asks `/me`.
+Without it the device signs itself back in. The cookie is also shared by every tab:
+one that finds a different remembered user asks `/me` again, or it would write to
+the new account while showing the old one.
+
 **A start with no signal opens on the remembered user.** `/me` can't answer, so
 `AuthProvider` falls back to the identity `savedUser.ts` keeps in localStorage,
 and the saved cache has a name to be read under. Only when the server was not
@@ -366,6 +373,7 @@ production build; the dev server is about 60% slower.
 - **For a tap, slide the pages, never their places on the strip.** A snap point moves with its element, and the browser followed one to the wrong page.
 - **No transform on a page or the strip at rest.** A sheet is `fixed` inside its page, and a transform would pin it to the page instead of the screen.
 - The routes for the seven have no element. `AppLayout` shows them from `PAGES` in `routes.tsx`.
+- **A page fails alone.** Each has its own error boundary in `PagePanel`, because all seven are built whether or not they are opened, and one missing chunk offline used to replace the whole app.
 - Playwright's default headless Chromium doesn't scroll for a touch. `channel: "chromium"` does.
 
 **The menu moves at the tap, before the address does** (`useTapped`), and a page from further along follows a moment later. A desktop builds one page at a time and keeps the old one up until the next is ready. `DataAhead` asks for every
