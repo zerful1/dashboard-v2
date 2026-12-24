@@ -62,18 +62,29 @@ const works = (main: string, also = ''): Worked => ({
   also: also.split(' ').filter(Boolean) as Muscle[],
 })
 
+/** What makes a name a lift, whatever cardio or stretch stands beside it: "long walking lunges", "stretch push ups". */
+const LIFT = String.raw`\b(curls?|extensions?|pull ?(downs?|overs?|aparts?|ups?)|fl[yi]e?s?|press(es)?|rows?|raises?|squats?|lunges?|rdls?|dead ?lifts?|(push|step) ?ups?|dips?|(skull ?)?crushers?|crunch(es)?|hanging)\b`
+const unlessLift = (rule: RegExp) => new RegExp(`^(?!.*${LIFT}).*(${rule.source})`)
+
+/** Cardio's own words, and words that only go with them. A name of nothing else is cardio, but "rowing" alone may be a row. */
+const CARDIO = String.raw`cardio|hiit|liss|warm ?ups?|walk(s|ing)?|runs?|jogs?|sprints?|intervals?|hik(es?|ing)|bikes?|rowers?|(row|ski|bike)?erg(s|ometers?)?|(shadow|kick)?boxing|yoga|pilates|spin(ning)?`
+const WITH_CARDIO = String.raw`\d\w*|k|kms?|m|miles?|min(ute)?s?|sec(ond)?s?|zone|concept|c2|incline|hill|trail|brisk|outdoor|indoor|power|easy|long|short|fast|slow|light|steady|state|recovery|dynamic|general|shadow|kick|ski|row(ing)?|machine|sessions?|workouts?|class(es)?|circuits?|training`
+
 /**
  * What a name says it works. The first match wins, so a particular name stands above the general word inside it:
  * "leg curl" above "curl", "lat raise" above "lat".
  */
 const RULES: [RegExp, Worked][] = [
   // Nothing on the map. A stretch isn't a set for what it stretches, but a "stretch position curl" is a curl.
-  [/\bstretch(es|ing)?\b(?! (position|partials?|focus(ed)?|bias(ed)?|mediated)\b)(?!.*\b(curls?|extensions?|pull ?(downs?|overs?|aparts?)|fl[yi]e?s?|press(es)?|rows?|raises?|squats?)\b)|\b(foam roll\w*|mobility|cat (cows?|camels?)|childs? pose|pigeon pose|thread the needle|forward (folds?|bends?))\b|\bdownward (facing )?dogs?\b(?!.*\bpush ?ups?\b)/, works('')],
+  [new RegExp(String.raw`^(?!.*\bcurls? stretch).*\bstretch(es|ing)?\b(?! (position|partials?|focus(ed)?|bias(ed)?|mediated)\b)(?!.*${LIFT})`), works('')],
+  [/\b(foam roll\w*|mobility|thoracic|t ?spine|cat (cows?|camels?)|thread the needle|forward (folds?|bends?))\b|\bposes?$|\bdownward (facing )?dogs?\b(?!.*\bpush ?ups?\b)/, works('')],
   [/^neck$|^(?!.*\bbehind\b).*\bneck (\w+ )?(curls?|extensions?|flexions?|harness|bridges?|raises?|rotations?|resistance|exercises?|bends?|tilts?|holds?|machines?)\b|\bhip flex(ors?|ions?)\b|\btib(ialis)?( anterior)? raises?\b|\btibialis\b|^shins?$|\bshin (raises?|curls?|extensions?|flexions?)\b|^(?!.*\bcal(f|ves)\b).*\bdorsi ?flexions?\b|\binternal (\w+ )?rotations?\b/, works('')],
   // Cardio, or an "incline walk" would count as an incline press.
-  [/\b(treadmills?|(incline|hill|brisk|outdoor|indoor|power|easy|long) (walk|run|jog|sprint)\w*|stair ?(masters?|climbers?)|step ?mills?|jacobs? ladders?|(versa|vertical) ?climbers?|ellipticals?|(arc|cross) ?trainers?|(air|assault|exercise|fan|recumbent|spin|stationary|upright) bikes?(?! crunch)|airdynes?|rowing machines?|ski ?ergs?|cool ?downs?|jumping jacks?|high knees|cycling|jogging|running|swimming|skipping|jump ropes?|rope jumping)\b|\b(arm|shoulder|hip|ankle) circles?$/, works('')],
-  // These only as the whole name, with a distance or a time at most: "walking lunges" and "HIIT squats" are leg work.
-  [/^(\d+ ?\w* )?(cardio|hiit( (sessions?|workouts?|class(es)?|cardio|circuits?|training|intervals?|bikes?|rower|runs?|sprints?))?|((dynamic|general) )?warm ?ups?|walk(s|ing)?|runs?|jogs?|sprints?|hikes?|bikes?|rowers?|((row|ski|bike) ?)?ergs?|((shadow|kick) ?)?boxing|yoga|pilates|spin(ning)?( class(es)?)?)( \d+ ?\w*)?$|^(?!.*\bhip\b).*\bhiking\b/, works('')],
+  [unlessLift(/\b(treadmills?|(incline|hill|brisk|outdoor|indoor|power|easy|long) (walk|run|jog|sprint)\w*|stair ?(masters?|climbers?)|step ?mills?|jacobs? ladders?|(versa|vertical) ?climbers?|ellipticals?|(arc|cross) ?trainers?|(air|assault|exercise|fan|recumbent|spin|stationary|upright) bikes?|airdynes?|rowing machines?|ski ?ergs?|cycling|jogging|running|swimming|skipping|jump ropes?|rope jumping)\b/), works('')],
+  [new RegExp(`^(?=.*\\b(${CARDIO})\\b)((${CARDIO}|${WITH_CARDIO})( |$))+$`), works('')],
+  // Moving about before or after. A one-arm swing is the kettlebell's, and a "hip circle glute bridge" is done in a band of that name.
+  [unlessLift(/\b(cool ?downs?|jumping jacks?|high knees|butt kick(s|ers?)|(arm|shoulder|hip|ankle|wrist|leg) circles?$|(leg|hip) swings?)\b/), works('')],
+  [/^(?!.*\b(single|one|1|two|2|double|alternat\w+|kb|kettle ?bells?|db|dumb ?bells?)\b).*\barm swings?\b/, works('')],
 
   // Leaning over, a shrug pulls the shoulder blades together as a row does. Standing up, it only lifts them.
   [/\bkelsos?\b|\b(incline|bent ?over|chest supported|prone|seal) (\w+ )*shrugs?\b/, works('traps upper-back')],
@@ -102,18 +113,20 @@ const RULES: [RegExp, Worked][] = [
   [/\b((leg|knee) extensions?|quads?|sissy|wall sits?)\b/, works('quads')],
   [/\btri(s|ceps?)?\b.*\b(dips?|push ?ups?)\b|\b(bench|diamond|(close|narrow) grip) (dips?|push ?ups?)\b/, works('triceps', 'chest front-delts')],
   [/\btri(s|ceps?)?\b/, works('triceps')],
-  [/\b(wrists?|forearms?|farmers?|finger curls?|pronations?|supinations?|grip(pers?| (trainer|strength|crush\w*))|(dead|bar) hangs?|plate pinch(es)?|(loaded|(trap|hex) ?bar) (carr(y|ies)|walks?|holds?)|cat ?boys?|meows?)\b/, works('forearms')],
-  [/\b(waiters?|over ?head) (carr(y|ies)|walks?|holds?)\b/, works('front-delts', 'traps forearms')],
+  [/\b(wrists?|forearms?|finger curls?|pronations?|supinations?|grip(pers?| (trainer|strength|crush\w*))|(dead|bar) hangs?|plate pinch(es)?|cat ?boys?|meows?)\b/, works('forearms')],
+  [/\b(waiters?|over ?head) ((\w+ )?carr(y|ies)|walks?|holds?)\b/, works('front-delts', 'traps forearms')],
+  // Held in the hands. One held at the chest is the trunk's work, and is asked about.
+  [/\bfarmers?\b|\b(loaded|(trap|hex) ?bar) (walks?|holds?)\b|^(?!.*\b(racks?|racked|zercher|hug)\b).*\bcarr(y|ies)\b/, works('forearms', 'traps')],
   [/\b(step ?(ups?|downs?)|split squats?|lunges?|bulgarians?|bss)\b/, works('quads glutes', 'hamstrings')],
   [/\b(rear|reverse|prone) leg (raises?|lifts?)\b/, works('glutes', 'hamstrings')],
-  [/\b((legs?|knees?) (hip )?(raises?|ups?|tucks?|lifts?|pull ins?)|(knees?|toes?|elbows?) to (bar|elbows?|chest|knees?)|toe touch(es)?|captains? chair|(flutter|scissor) kicks?|v ?ups?|v ?sits?|l ?sits?(?! (pull|chin))|mountain climbers?|dragon flags?|hanging (\w+ )?(raises?|pikes?))\b/, works('abs')],
+  [/\b((legs?|knees?) (hip )?(raises?|ups?|tucks?|lifts?|pull ins?)|(knees?|toes?|elbows?) to (bar|elbows?|chest|knees?)|toe touch(es)?|captains? chair|(flutter|scissor) kicks?|v ?ups?|v ?sits?|l ?sits?(?! (pull|chin))|mountain climbers?|dragon flags?|hanging (\w+ )?(raises?|pikes?|knees))\b/, works('abs')],
   [/\b(rdls?|sldls?|romanians?|stiff ?leg(ged)?|straight ?leg(ged)? dead|good ?mornings?|hip hinges?)\b/, works('hamstrings', 'glutes lower-back adductors')],
   [/\bjefferson curls?\b/, works('lower-back hamstrings', 'glutes')],
   [/\breverse hyper/, works('glutes hamstrings', 'lower-back')],
   [/^(?=.*\bglutes?\b).*\b(back (extensions?|raises?)|hyper ?extensions?|hypers?)\b/, works('glutes', 'hamstrings lower-back')],
   // "45 Extension" is the 45 degree back extension bench.
-  [/\b((back|lumbar|spinal|trunk|torso) (extensions?|raises?)|hyper ?extensions?|hypers?|supermans?)\b|^swimmers?$|\b45\b.*\bextensions?\b/, works('lower-back', 'glutes hamstrings')],
-  [/\b(glute|leg|legged|cable|donkey|hip|smith|banded) (\w+ )?kick ?backs?\b|\bdonkey kicks?\b/, works('glutes', 'hamstrings')],
+  [/\b((back|lumbar|spinal|trunk|torso) (extensions?|raises?)|hyper ?extensions?|hypers?|supermans?)\b|^swimmers?( raises?)?$|\b45\b.*\bextensions?\b/, works('lower-back', 'glutes hamstrings')],
+  [/\b(glute|butt|leg|legged|cable|donkey|hip|smith|banded) (\w+ )?kick ?backs?\b|\bdonkey kicks?\b/, works('glutes', 'hamstrings')],
   [/\b(hip (thrusts?|extensions?|lifts?|raises?|press(es)?)|glutes?|bridg(es?|ing)|pull ?throughs?|frog pumps?)\b/, works('glutes', 'hamstrings')],
   [/\bsumo dead/, works('glutes hamstrings', 'quads adductors lower-back')],
   [/\bhex deads?\b|\b(trap|hex) ?bar\b(?!.*\b(rows?|press|holds?|walks?|carr(y|ies))\b)/, works('quads glutes', 'hamstrings lower-back traps')],
@@ -150,7 +163,7 @@ const RULES: [RegExp, Worked][] = [
   [/\bmuscle ?ups?\b/, works('lats', 'chest triceps')],
   [/\bfront levers?\b/, works('lats', 'abs upper-back')],
   [/\bhuman flags?\b/, works('obliques lats', 'abs')],
-  [/\b(pull ?downs?|pull ?ups?|chin ?ups?|chins?|lats?|rope climbs?|climbing ropes?)\b/, works('lats', 'biceps upper-back')],
+  [/\b(pull ?downs?|pull ?ups?|chin ?ups?|chins?|lats?|rope climb(s|ing)?|climbing ropes?)\b/, works('lats', 'biceps upper-back')],
   [/\bupper back\b/, works('upper-back', 'traps rear-delts lats biceps')],
   [/\b(rows?|rowing|bench pulls?|t ?bars?)\b/, works('lats upper-back', 'biceps rear-delts')],
   // Palms down, the forearm bends the elbow and the biceps only help.

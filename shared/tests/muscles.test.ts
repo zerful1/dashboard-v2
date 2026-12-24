@@ -226,6 +226,13 @@ describe('what an exercise works, from its name', () => {
     ['Climbing Rope', 'lats'],
     ['Swimmers', 'lower-back'],
     ['JM Bench Press', 'triceps'],
+    ['Rope Climbing', 'lats'],
+    ['Hanging High Knees', 'abs'],
+    ['Swimmer Raise', 'lower-back'],
+    ['Cable Butt Kickback', 'glutes'],
+    ['Kettlebell Carry', 'forearms'],
+    ['Overhead Kettlebell Carry', 'front-delts'],
+    ['Suitcase Carry', 'obliques'],
     // A word that means nothing, or another muscle, in most names it is in.
     ['Shin Box Squat', 'quads'],
     ['Calf Raise With Dorsiflexion', 'calves'],
@@ -239,6 +246,18 @@ describe('what an exercise works, from its name', () => {
     ['Stretch-Position Curl', 'biceps'],
     ['Cable Fly Stretch Partials', 'chest'],
     ['Band Stretch Pull-Apart', 'rear-delts'],
+    ['Stretch Lunges', 'quads glutes'],
+    ['Deficit Stretch RDL', 'hamstrings'],
+    ['Stretch Push Up', 'chest'],
+    ['Stretch Skullcrushers', 'triceps'],
+    ['Cable Curl (Stretch)', 'biceps'],
+    ['Long Walking Lunges', 'quads glutes'],
+    ['Treadmill Walking Lunges', 'quads glutes'],
+    ['Hiking Step-Up', 'quads glutes'],
+    ['High Knees Raise', 'abs'],
+    ['Hip Circle Glute Bridge', 'glutes'],
+    ['One-Arm Swing', 'glutes hamstrings'],
+    ['Rowing', 'lats upper-back'],
   ])('%s: %s', (name, expected) => {
     expect(main(name)).toBe(expected)
   })
@@ -260,6 +279,7 @@ describe('what an exercise works, from its name', () => {
     ['Unilateral Toosa Curl', 'Works biceps. Forearms help.'],
     ['New Machine Preacher Curl', 'Works biceps. Forearms help.'],
     ['TNF Reverse Curl', 'Works forearms. Biceps help.'],
+    ["Farmer's Walk", 'Works forearms. Traps help.'],
     ['Catboy Curls', 'Works forearms.'],
     ['Cuffed Tricep Extension', 'Works triceps.'],
     ['JM Press', 'Works triceps. Chest and front shoulder help.'],
@@ -296,11 +316,13 @@ describe('what an exercise works, from its name', () => {
     expect(guessMuscles('Machine 4')).toBeNull()
     // Two exercises go by it, one for the upper back and one for the lower.
     expect(guessMuscles('Prone Swimmers')).toBeNull()
+    // Held at the chest it is not the grip's work, as a carry in the hands is.
+    expect(guessMuscles('Front Rack Carry')).toBeNull()
     expect(guessMuscles('')).toBeNull()
   })
 
   it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads', 'Internal Cable Rotation', 'Incline Walk', 'Treadmill Incline Walk', 'Stairmaster', 'Rowing Machine', 'Run', 'Walking', 'Sprints', 'Hike', 'Bike', 'Rower', 'Ski Erg', 'Boxing', 'Yoga', 'Warm-Up', 'Cardio', 'Shin Raises', 'Shins', 'Dorsiflexion Machine', 'Incline Hiking', 'Arc Trainer', 'Recumbent Bike', 'Upright Bike', 'Airdyne', 'Stepmill', 'SkiErg Intervals', "Jacob's Ladder", 'Vertical Climber', 'VersaClimber', 'HIIT Session', 'Dynamic Warm-Up', 'General Warm Up', 'Cat-Cow', "Child's Pose", 'Downward Dog', 'Pigeon Pose',
-    'Hamstring Stretch', 'Thread the Needle', 'Seated Forward Fold', 'Jumping Jacks', 'High Knees', 'Arm Circles', 'Hip Circles', 'Brisk Walk', 'Outdoor Run', 'Run 5k', '30 min Walk', 'Cool-Down', 'Shadow Boxing', 'Spin Class', 'HIIT', 'HIIT Bike'])('knows %s works nothing on the map', (name) => {
+    'Hamstring Stretch', 'Thread the Needle', 'Seated Forward Fold', 'Jumping Jacks', 'High Knees', 'Arm Circles', 'Hip Circles', 'Brisk Walk', 'Outdoor Run', 'Run 5k', '30 min Walk', 'Cool-Down', 'Shadow Boxing', 'Spin Class', 'HIIT', 'HIIT Bike', 'Shadowboxing', 'Rowing Erg', 'Erg Row', 'Rowing Intervals', 'Sprint Intervals', 'Warm-Up Jog', 'Concept 2 Rower', 'Zone 2 Bike', '2.5 km Run', 'Butt Kicks', 'Arm Swings', 'Standing Leg Swings', 'Hip Swings', 'Wrist Circles', 'Thoracic Rotations', 'Thoracic Extension', 'Warrior Pose', 'Lunge Stretch'])('knows %s works nothing on the map', (name) => {
     expect(guessMuscles(name)).toEqual({ main: [], also: [] })
   })
 
