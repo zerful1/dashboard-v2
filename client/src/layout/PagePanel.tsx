@@ -1,5 +1,7 @@
 import { Activity, Suspense, memo, use, useDeferredValue, useLayoutEffect, useMemo, useRef, type ComponentType } from "react";
 import { NavigationType, UNSAFE_LocationContext as LocationContext, type Location } from "react-router-dom";
+import { Decor } from "@/components/ui/Decor";
+import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
 import type { Viewport } from "@/hooks/useViewport";
 import { DeskLand } from "@/land/DeskLand";
@@ -71,9 +73,12 @@ export const PagePanel = memo(function PagePanel({ index, near, open, address, v
               )}
               {/* Every page is a lazy chunk; this boundary sits inside the layout, so the trail stays while one loads. */}
               <LocationContext.Provider value={at}>
-                <Suspense key={visit} fallback={held ? <KeepLastPage /> : <Spinner label="Loading" />}>
-                  {filled ? content : <Spinner label="Loading" />}
-                </Suspense>
+                {/* A page fails alone: one built ahead with no signal must not take the open one down. Its code, once refused, is refused until a reload. */}
+                <Decor key={visit} instead={<Problem onRetry={() => window.location.reload()}>This page failed to load.</Problem>}>
+                  <Suspense fallback={held ? <KeepLastPage /> : <Spinner label="Loading" />}>
+                    {filled ? content : <Spinner label="Loading" />}
+                  </Suspense>
+                </Decor>
               </LocationContext.Provider>
             </div>
           </div>

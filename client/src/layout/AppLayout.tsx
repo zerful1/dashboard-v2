@@ -1,5 +1,5 @@
-import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type MouseEvent } from "react";
-import { Outlet, useLocation, useNavigate, useNavigation, useNavigationType } from "react-router-dom";
+import { Suspense, use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type MouseEvent } from "react";
+import { Outlet, UNSAFE_DataRouterContext as DataRouterContext, useLocation, useNavigate, useNavigation, useNavigationType } from "react-router-dom";
 import { useOpenSheet } from "@/lib/openSheets";
 import { useMotionSafe } from "@/lib/motion";
 import { useViewport } from "@/hooks/useViewport";
@@ -43,7 +43,17 @@ export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) 
   const here = hasPlace(pathname) ? pathname : null;
   // The menu goes at the tap, and on a phone the page with it. A desktop builds one page at a time, so there the old one
   // stays up until the new one is ready.
-  const [at, tap] = useTapped(here);
+  const [at, tap, clearTap] = useTapped(here);
+  // Asked of the router itself: it moves before React has drawn the move, and useNavigation doesn't say so.
+  const router = use(DataRouterContext)?.router;
+  const settled = useCallback(
+    () => !router || (router.state.navigation.state === "idle" && router.state.location.pathname === pathname),
+    [router, pathname],
+  );
+  // Back where it began with nothing on its way. Left standing, it would take the next link for a page arriving late.
+  useEffect(() => {
+    if (at === here && settled()) clearTap();
+  }, [at, here, settled, clearTap, location.key, navigation.state]);
   const soon = useDeferredValue(at);
   // A neighbour is laid out already. A page from further along takes a moment to bring out, so the menu goes ahead of it.
   const beside = at !== null && soon !== null && Math.abs(placeIndex(at) - placeIndex(soon)) === 1;
@@ -55,7 +65,7 @@ export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) 
   const stop = (i: number) => {
     const { to } = NAV_ITEMS[i]!;
     // Also when it stops where it began, if a page swiped to before is still on its way: this calls that one off.
-    if (to !== here || navigation.state !== "idle") void navigate(to, { replace: to === here });
+    if (to !== here || !settled()) void navigate(to, { replace: to === here });
   };
   const onGo = (e: MouseEvent, to: string) => {
     // These open the page in another tab and leave this one where it is.
