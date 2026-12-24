@@ -20,7 +20,7 @@ A personal tracker for training, body weight, food and habits. Phone-first, blac
 - **Food:** a diary against your targets, barcode scanning, and the last 7 days at a glance.
 - **Insights:** a weekly review, personal records and goal projections.
 - **Habits:** tick them off on Home or on their own page, aim for so many days a week, and keep a streak going.
-- **Map:** the last year as land, one row a week. Tap a day to see what you logged, or mark time off so a holiday doesn't break a streak.
+- **Map:** the last year as land, one row a week. Tap a day to see what you logged, mark time off so a holiday doesn't break a streak, or fly over the year as hills with your records standing on them.
 
 It installs to the home screen, reads offline from a saved cache, and exports everything you own as one JSON file.
 

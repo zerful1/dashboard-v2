@@ -449,6 +449,22 @@ every January. It opens on yesterday, since today is usually unfinished. What it
 opens on another page travels as `location.state` and is taken once by `useSent`,
 which clears it, or Back and a reload would open it again.
 
+**"Fly" is that land as hills** (`features/year/flight/`), drawn with WebGL2 and
+no library, and only while something moves. Its code is fetched when it is wanted.
+- **It lifts off from the flat map and settles back on it.** At `lift` 0 the land
+  lies exactly where the flat drawing does (`lie`), and its lines start in that
+  drawing's greys and spacing. Change the lines in `drawYear` and `shaders.ts`
+  needs the same change, or the two visibly jump.
+- **A hill's height isn't kilos.** The year's trend is kept low and each day's
+  step off it is raised, or a year's loss would be one long slope. The lines on
+  the hills are kilos, as on the flat map.
+- **The figure stands behind the hills, but its decimal point never does**, or
+  84.2 would read as 842. The camera looks up where the year climbs, to leave it
+  room.
+- **Judge its speed in Chromium with the graphics chip on**
+  (`--use-angle=d3d11 --enable-gpu`), or on a phone. Playwright's WebKit on
+  Windows draws about 13 frames a second.
+
 **White is the only accent, with four roles.** A filled white **block**
 (`bg-accent text-bg`: the `primary` Button, or `buttonClass("primary")` on a
 link) is *the one action to take*, at most one per screen. **Tinted**
@@ -609,6 +625,10 @@ confirm the test fails. Several here first passed for unrelated reasons.
 **Negative assertions need a positive complement.** "Does not cache `/api`" is
 satisfied by a handler that does nothing, so it sits beside "does serve hashed
 build output".
+
+**Don't name a `.tsx` test after a `.ts` one**, even in another case: Windows
+takes `Flight.test.tsx` and `flight.test.ts` for one name, TypeScript keeps the
+`.ts`, and the other is neither type-checked nor linted.
 
 **CI runs on Linux; the suites were written on Windows.** Every PR and push to
 `main` runs lint, typecheck, build and all three suites, the server's against a
