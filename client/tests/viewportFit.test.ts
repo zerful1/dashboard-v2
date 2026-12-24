@@ -41,3 +41,28 @@ describe("the page fits the phone's width", () => {
     expect(HTML).not.toMatch(/maximum-scale|user-scalable\s*=\s*no/);
   });
 });
+
+/** From iOS 26 an installed app gets a blur over its top edge, unless WebKit finds a fixed box there to take a colour from. */
+describe("the top edge in an installed iPhone app", () => {
+  const rule = CSS.match(/@supports \(-webkit-touch-callout: none\) \{\s*@media \(display-mode: standalone\) \{\s*\.top-edge \{([^}]*)\}/)?.[1] ?? "";
+
+  it("has a strip WebKit accepts: fixed, full width, over 10px tall and coloured", () => {
+    expect(HTML).toMatch(/<body>\s*(<!--[\s\S]*?-->\s*)?<div class="top-edge" aria-hidden="true"><\/div>/);
+    expect(rule).toMatch(/display:\s*block/);
+    expect(rule).toMatch(/position:\s*fixed/);
+    expect(rule).toMatch(/inset:\s*0 0 auto/);
+    expect(rule).toMatch(/background-color:\s*var\(--color-bg\)/);
+    expect(Number(rule.match(/height:\s*(\d+)px/)?.[1])).toBeGreaterThan(10);
+  });
+
+  it("paints nothing, takes no taps, and isn't there in a browser tab", () => {
+    expect(rule).toMatch(/background-clip:\s*text/);
+    expect(rule).toMatch(/pointer-events:\s*none/);
+    expect(CSS).toMatch(/^\.top-edge \{\s*display:\s*none/m);
+  });
+
+  // Under a see-through status bar the blur stays whatever the page does.
+  it("keeps the status bar opaque", () => {
+    expect(HTML).not.toMatch(/name="apple-mobile-web-app-status-bar-style"/);
+  });
+});
