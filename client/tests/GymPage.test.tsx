@@ -25,6 +25,7 @@ function freeze() {
 /** By path, longest prefix first (CLAUDE.md). */
 const ROUTES: [string, unknown][] = [
   ["/api/split", DEFAULT_SPLIT],
+  ["/api/exercises/muscles", []],
   ["/api/exercises", [{ id: "e1", user_id: "u1", day_type: 2, exercise_name: "Row & Press", sort_order: 1 }]],
   ["/api/workouts/session-detail", { sets: [], cardio: [] }],
   ["/api/workouts/sessions", []],
@@ -33,7 +34,10 @@ const ROUTES: [string, unknown][] = [
   ["/api/workouts/last-times", {}],
   ["/api/workouts/day-names", []],
   ["/api/workouts/exercise-names", []],
+  ["/api/workouts/set-counts", { first: null, days: [] }],
   ["/api/cardio", []],
+  ["/api/time-off", []],
+  ["/api/profile", { map_body: null }],
 ];
 
 function mockByPath() {
@@ -217,6 +221,26 @@ describe("Gym, when the split fails to load", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Pull");
   });
 
+  // The focus stays in the box Retry was in. With the tabs in that box as well, the next stop was Log, five tabs back.
+  it("goes on from below the tabs when a tab's Retry fails again", async () => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/workouts/set-counts")) {
+        await new Promise((r) => setTimeout(r, 20));
+        throw new ApiError(500, "boom");
+      }
+      return ROUTES.find(([p]) => path.startsWith(p))![1] as never;
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("tab", { name: "Muscles" }));
+    const first = await screen.findByRole("button", { name: "Retry" });
+    first.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    const second = await screen.findByRole("button", { name: "Retry" });
+    await userEvent.tab();
+    expect(second).toHaveFocus();
+  });
+
   // Thursday is DEFAULT_SPLIT's rest day, where falling back to the last logged day latches.
   it("decides the day from the real split when it arrives after a failure", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -246,6 +270,15 @@ describe("Gym's sub-tabs", () => {
     expect(await screen.findByText("Machine starts at")).toBeInTheDocument();
     expect(screen.queryByText("Row & Press")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Gym");
+  });
+
+  it("opens the muscle map on Muscles", async () => {
+    freeze();
+    mockByPath();
+    renderPage();
+    await userEvent.click(await screen.findByRole("tab", { name: "Muscles" }));
+    expect(await screen.findByText("Log some sets and the muscles they work will show here.")).toBeInTheDocument();
+    expect(screen.queryByText("Row & Press")).toBeNull();
   });
 });
 

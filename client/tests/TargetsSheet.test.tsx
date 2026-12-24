@@ -13,7 +13,7 @@ vi.mock("@/auth/AuthProvider", () => ({
 
 const PROFILE: Profile = {
   user_id: "u1", timezone: "Europe/London", updated_at: "",
-  height_cm: null, birth_year: null, sex: null, activity_level: null,
+  height_cm: null, birth_year: null, sex: null, activity_level: null, map_body: null,
 };
 const cut: NutritionTarget = {
   id: "t", user_id: "u1", effective_from: "2026-06-09", goal_mode: "cut",

@@ -18,6 +18,8 @@ export interface Profile {
   birth_year: number | null;
   sex: Sex | null;
   activity_level: ActivityLevel | null;
+  /** The body the muscle map draws; null is the default, male. */
+  map_body: Sex | null;
 }
 
 // Body weight

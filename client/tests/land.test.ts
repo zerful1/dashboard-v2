@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { shiftISO } from "@dashboard/shared";
 import { LAND_WEEKS, heightAt, landFrom } from "../src/land/field";
-import { cell, sample } from "../src/land/contour";
+import { cell, linked, sample, type Piece } from "../src/land/contour";
 import { boxOf, placeIndex } from "../src/land/places";
 import { setName, sizeToFit } from "../src/land/letters";
 
@@ -71,6 +71,33 @@ describe("contours", () => {
     expect(lines[0]![1]).toBeCloseTo(0.4);
     cell(sample(1, 1, () => 5.1), 0, 0, 0.4, (...l) => lines.push(l));
     expect(lines).toHaveLength(2);
+  });
+});
+
+describe("joining a line's pieces", () => {
+  it("makes one line of the pieces that meet, whatever order and way round they come", () => {
+    expect(linked([[2, 0, 3, 1], [1, 0, 0, 0], [9, 9, 8, 9], [1, 0, 2, 0]])).toEqual([
+      [[0, 0], [1, 0], [2, 0], [3, 1]],
+      [[9, 9], [8, 9]],
+    ]);
+  });
+
+  it("ends a ring where it began", () => {
+    const [ring, ...rest] = linked([[0, 0, 1, 0], [1, 1, 0, 0], [1, 0, 1, 1]]);
+    expect(rest).toEqual([]);
+    expect(ring).toHaveLength(4);
+    expect(ring![0]).toEqual(ring!.at(-1));
+  });
+
+  it("keeps every piece of a real hill, each once", () => {
+    // Round, and flat before it reaches the sides: its lines are four whole rings.
+    const hill = sample(20, 20, (x, y) => -Math.min(8.9, Math.hypot(x - 9.8, y - 10.1)));
+    const pieces: Piece[] = [];
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) cell(hill, x, y, 2, (_l, ...p) => pieces.push(p));
+    const lines = linked(pieces);
+    expect(lines.reduce((n, l) => n + l.length - 1, 0)).toBe(pieces.length);
+    expect(lines).toHaveLength(4);
+    for (const line of lines) expect(line[0]).toEqual(line.at(-1));
   });
 });
 

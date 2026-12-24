@@ -38,6 +38,29 @@ describe("the palette", () => {
     expect(token("accent")).toBe("#ffffff");
   });
 
+  // There every word would be a white block: Chrome paints a stroke in the text's colour, whatever it is set to.
+  it("leaves no halo round words in high contrast", () => {
+    expect(CSS).toMatch(/@media \(forced-colors: active\) \{\s*\* \{\s*-webkit-text-stroke: 0 !important;/);
+  });
+
+  // It leaves drawings in our own colours, and white on a white theme is nothing at all.
+  it("has one of the system's colours for each of ours in high contrast", () => {
+    const names = (css: string, value: string) => [...css.matchAll(new RegExp(`--color-([a-z]+): ${value};`, "g"))].map((m) => m[1]).sort();
+    const [ours, theirs] = [CSS.slice(CSS.indexOf("@theme"), CSS.indexOf("@layer")), CSS.slice(CSS.indexOf("@media (forced-colors"))];
+    expect(names(ours, "#[0-9a-f]{6}")).toContain("accent");
+    expect(names(theirs, "(?:Canvas|CanvasText|GrayText)")).toEqual(names(ours, "#[0-9a-f]{6}"));
+  });
+
+  it("lays no box over the words of a white block in high contrast", () => {
+    expect(CSS.slice(CSS.indexOf("@media (forced-colors"))).toMatch(/\.text-bg \{\s*forced-color-adjust: none;/);
+  });
+
+  // The box of one line covers the foot of the line above it.
+  it("draws page names solid there, and big figures without a box", () => {
+    expect(CSS).toMatch(/@utility cut-edge \{[^}]*@media \(forced-colors: active\) \{\s*color: var\(--color-text\);\s*forced-color-adjust: none;/);
+    expect(CSS).toMatch(/@media \(min-width: 1024px\) \{\s*\.figure:not\(input\) \{\s*forced-color-adjust: none;/);
+  });
+
   it("names colours by their job, so sage and gold are gone", () => {
     expect(CSS).not.toMatch(/--color-(sage|gold)\b/);
   });

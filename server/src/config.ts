@@ -78,4 +78,5 @@ export const T = {
   goals: `${S}.goals`,
   timeOff: `${S}.time_off`,
   exerciseNotes: `${S}.exercise_notes`,
+  exerciseMuscles: `${S}.exercise_muscles`,
 } as const;

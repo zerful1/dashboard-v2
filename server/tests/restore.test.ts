@@ -331,3 +331,27 @@ describe("restoreUserData", () => {
     expect([...RESTORED_TABLES, ...NOT_RESTORED].sort()).toEqual([...EXPORT_TABLE_NAMES].sort());
   });
 });
+
+describe("restoring what exercises work", () => {
+  const rows = async (userId: string) =>
+    (await q(`SELECT exercise_name, main, also FROM ${T.exerciseMuscles} WHERE user_id = $1 ORDER BY exercise_name`, [userId])).rows;
+  const add = (userId: string, name: string, main: string[], also: string[]) =>
+    q(`INSERT INTO ${T.exerciseMuscles} (user_id, exercise_name, main, also) VALUES ($1, $2, $3, $4)`, [userId, name, main, also]);
+
+  it("brings back a lost row with its lists, and leaves the account's own", async () => {
+    const id = await signedIn(alice);
+    await add(id, "Neck Curl", [], []);
+    await add(id, "Press", ["chest"], ["front-delts", "triceps"]);
+    await add(id, "Pull", ["lats"], []);
+    const file = await exportUserData(id);
+    await q(`DELETE FROM ${T.exerciseMuscles} WHERE user_id = $1`, [id]);
+    await add(id, "Pull", ["upper-back"], ["biceps"]);
+
+    expect(await restoreUserData(id, file.tables, { dryRun: false })).toEqual({ ...zero, exercise_muscles: 2 });
+    expect(await rows(id)).toEqual([
+      { exercise_name: "Neck Curl", main: [], also: [] },
+      { exercise_name: "Press", main: ["chest"], also: ["front-delts", "triceps"] },
+      { exercise_name: "Pull", main: ["upper-back"], also: ["biceps"] },
+    ]);
+  });
+});
