@@ -188,9 +188,10 @@ exercisesRouter.post("/rename", validate({ body: renameBody }), async (req, res,
 
     // Renaming onto another exercise's name merges them; adopt its exact casing or the merge splits by case.
     const finalName = evaluation.mergeWith ?? new_name;
+    const merged = evaluation.mergeWith !== null;
 
-    const result = await renameExercise(req.userId, old_name, finalName);
-    res.json({ ...result, merged: evaluation.mergeWith !== null });
+    const result = await renameExercise(req.userId, old_name, finalName, merged);
+    res.json({ ...result, merged });
   } catch (err) {
     next(err);
   }

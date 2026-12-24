@@ -212,4 +212,20 @@ describe("what an exercise works", () => {
       { exercise_name: "Machine Press", ...chest },
     ]);
   });
+
+  // With no row, a name the app can read is answered by the guess. One it can't is not answered at all.
+  it("doesn't give a merged lift's answer to a name that has the app's guess", async () => {
+    const agent = await signedIn(alice);
+    for (const [day_type, exercise_name] of [[1, "Machine 4"], [2, "Leg Curl"], [1, "Machine 5"], [2, "The Big One"]] as const) {
+      await agent.post("/api/exercises").send({ day_type, exercise_name });
+    }
+    await put(agent, "Machine 4", back);
+    await put(agent, "Machine 5", back);
+    await agent.post("/api/exercises/rename").send({ old_name: "Machine 4", day_type: 1, new_name: "Leg Curl" });
+    await agent.post("/api/exercises/rename").send({ old_name: "Machine 5", day_type: 1, new_name: "The Big One" });
+    expect(await list(agent)).toEqual([{ exercise_name: "The Big One", ...back }]);
+    // Nothing else was called that, so this is one lift under a new name.
+    await agent.post("/api/exercises/rename").send({ old_name: "The Big One", day_type: 2, new_name: "Hack Squat" });
+    expect(await list(agent)).toEqual([{ exercise_name: "Hack Squat", ...back }]);
+  });
 });
