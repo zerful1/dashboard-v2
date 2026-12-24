@@ -67,6 +67,12 @@ export function spokenDate(iso: string): string {
   return `${weekday(iso)} ${d} ${MONTHS_LONG[m! - 1]}`;
 }
 
+/** "14 June", or "25 December 2025" outside today's year: the day flown over. */
+export function dayMonth(iso: string, today: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS_LONG[m! - 1]}${iso.slice(0, 4) === today.slice(0, 4) ? "" : ` ${y}`}`;
+}
+
 /** "T": a weekday's initial, over a column. */
 export function weekdayInitial(iso: string): string {
   return weekday(iso)[0]!;
