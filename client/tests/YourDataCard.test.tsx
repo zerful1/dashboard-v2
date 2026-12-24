@@ -9,8 +9,9 @@ import { ApiError } from "../src/lib/api";
 import { YourDataCard } from "../src/features/settings/YourDataCard";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+const refreshAuth = vi.hoisted(() => vi.fn());
 vi.mock("@/auth/AuthProvider", () => ({
-  useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }),
+  useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false, refreshAuth }),
 }));
 
 /** The card reads the summary query now, so it needs a client. */
@@ -106,5 +107,17 @@ describe("YourDataCard", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't download your data. Try again."));
     expect(saved).toHaveLength(0);
     await waitFor(() => expect(screen.getByRole("button", { name: "Download my data" })).toBeEnabled());
+  });
+
+  it("signs out instead of saying try again when the session has ended", async () => {
+    refreshAuth.mockResolvedValue(null);
+    mockApi(async () => {
+      throw new ApiError(401, "Not authenticated");
+    });
+    renderCard();
+    await userEvent.click(screen.getByRole("button", { name: "Download my data" }));
+    await waitFor(() => expect(refreshAuth).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Download my data" })).toBeEnabled());
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

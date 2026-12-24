@@ -33,6 +33,8 @@ export function useGymDay(
   const userHasChosen = useRef(false);
   /** False once a date other than today is picked. That date stays put. */
   const onToday = useRef(true);
+  /** A day opened on purpose, as from History: it stays for that date though the split has dropped it. */
+  const opened = useRef<{ dayType: number; date: string } | null>(null);
   const shownDate = useRef(date);
   useEffect(() => {
     shownDate.current = date;
@@ -59,17 +61,27 @@ export function useGymDay(
   }, []);
 
   useEffect(() => {
-    if (userHasChosen.current) return;
     // Decide nothing from DEFAULT_SPLIT: an early rest-day verdict latches the fallback for good.
     if (splitPending) return;
+
+    const inSplit = (d: number) => split.days.some((x) => x.day_type === d);
+    // A removed day would be headed and saved as 'Workout', so even a picked one is left.
+    const leaveRemoved = () =>
+      setDayType((d) => (inSplit(d) || (opened.current?.dayType === d && opened.current.date === date) ? d : initialDay(split)));
+    if (userHasChosen.current) {
+      leaveRemoved();
+      return;
+    }
 
     const todayType = getTodayDayType(split);
     if (todayType !== "rest") {
       setDayType(todayType);
-    } else if (lastLoggedDayType != null) {
+    } else if (lastLoggedDayType != null && inSplit(lastLoggedDayType)) {
       // Rest day: show the last day trained; latch so a later split refetch cannot pull it back.
       setDayType(lastLoggedDayType);
       userHasChosen.current = true;
+    } else {
+      leaveRemoved();
     }
   }, [split, splitPending, lastLoggedDayType, date]);
 
@@ -85,6 +97,7 @@ export function useGymDay(
   const jumpTo = (d: number, dt: string) => {
     userHasChosen.current = true;
     onToday.current = dt === toLocalISO();
+    opened.current = { dayType: d, date: dt };
     setDayType(d);
     setDate(dt);
   };

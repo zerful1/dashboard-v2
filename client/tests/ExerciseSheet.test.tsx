@@ -65,7 +65,7 @@ describe("ExerciseSheet, logging", () => {
   it("logs a weighted set with the next set number", async () => {
     mockCoaching(null);
     const { onLogSet } = renderSheet({ todaySets: [aSet(1), aSet(2)] });
-    expect(weight()).toHaveValue(100);
+    expect(weight()).toHaveValue("100");
     await userEvent.clear(weight());
     await userEvent.type(weight(), "105");
     await userEvent.type(reps(), "5");
@@ -86,7 +86,7 @@ describe("ExerciseSheet, logging", () => {
     mockCoaching(null);
     const { onLogSet } = renderSheet();
     await userEvent.click(bodyweight());
-    expect(added()).toHaveValue(null);
+    expect(added()).toHaveValue("");
     await userEvent.type(reps(), "9");
     await userEvent.click(screen.getByRole("button", { name: /add bw set 1/i }));
     expect(onLogSet).toHaveBeenCalledWith(0, 9, true, 1);
@@ -120,7 +120,7 @@ describe("ExerciseSheet, logging", () => {
     await userEvent.type(weight(), "100");
     await userEvent.type(reps(), "5");
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
-    expect(weight()).toHaveValue(100);
+    expect(weight()).toHaveValue("100");
     expect(reps()).toHaveValue(null);
     // So a stray tap cannot log the same set twice.
     expect(screen.getByRole("button", { name: /add set/i })).toBeDisabled();
@@ -263,7 +263,7 @@ describe("ExerciseSheet, last time", () => {
       todaySets: [aSet(1, { weight_kg: 82.5, reps: 8 })],
       last: lastTime([aSet(1, { weight_kg: 80, reps: 8 }), aSet(2, { weight_kg: 80, reps: 7 })]),
     });
-    expect(weight()).toHaveValue(82.5);
+    expect(weight()).toHaveValue("82.5");
     expect(reps()).toHaveValue(null);
     expect(reps()).toHaveAttribute("placeholder", "7");
   });
@@ -271,7 +271,7 @@ describe("ExerciseSheet, last time", () => {
   it("hints last time's weight and reps before the first set", () => {
     mockCoaching(null);
     renderSheet({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
-    expect(weight()).toHaveValue(null);
+    expect(weight()).toHaveValue("");
     expect(weight()).toHaveAttribute("placeholder", "80");
     expect(reps()).toHaveAttribute("placeholder", "8");
   });
@@ -302,7 +302,7 @@ describe("ExerciseSheet, last time", () => {
     await userEvent.type(weight(), "90");
     await userEvent.type(reps(), "6");
     update({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
-    expect(weight()).toHaveValue(90);
+    expect(weight()).toHaveValue("90");
     expect(reps()).toHaveValue(6);
   });
 
@@ -326,7 +326,7 @@ describe("ExerciseSheet, last time", () => {
     update({ lastPending: false, last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
     expect(weight()).toBe(input);
     expect(input).toHaveFocus();
-    expect(input).toHaveValue(90);
+    expect(input).toHaveValue("90");
   });
 
   it("keeps a typed weight when a bodyweight last time arrives late", async () => {
@@ -336,7 +336,7 @@ describe("ExerciseSheet, last time", () => {
     update({ lastPending: false, last: lastTime([aSet(1, { is_bodyweight: true, weight_kg: 0, reps: 10 })]) });
     expect(bodyweight()).toHaveAttribute("aria-pressed", "false");
     expect(weight()).toBeEnabled();
-    expect(weight()).toHaveValue(90);
+    expect(weight()).toHaveValue("90");
   });
 
   it("keeps the set being logged in view, on open and after each Add set", () => {
@@ -454,17 +454,17 @@ describe("ExerciseSheet, before today's sets load", () => {
     mockCoaching(null);
     const sets = [aSet(1, { weight_kg: 80 }), aSet(2, { weight_kg: 80 }), aSet(3, { weight_kg: 85 })];
     const { update } = renderSheet({ todaySets: sets });
-    expect(weight()).toHaveValue(85);
+    expect(weight()).toHaveValue("85");
     update({ todaySets: sets.slice(0, 2) });
-    expect(weight()).toHaveValue(85);
+    expect(weight()).toHaveValue("85");
   });
 
   it("fills the weight in from today's sets when they arrive after opening", () => {
     mockCoaching(null);
     const { update } = renderSheet({ todayPending: true });
-    expect(weight()).toHaveValue(null);
+    expect(weight()).toHaveValue("");
     update({ todayPending: false, todaySets: [aSet(1, { weight_kg: 82.5 })] });
-    expect(weight()).toHaveValue(82.5);
+    expect(weight()).toHaveValue("82.5");
   });
 });
 
@@ -545,7 +545,7 @@ describe("ExerciseSheet, added weight", () => {
     await userEvent.type(reps(), "6");
     await userEvent.click(add());
     expect(onLogSet).toHaveBeenCalledWith(10, 6, true, 1);
-    expect(added()).toHaveValue(10);
+    expect(added()).toHaveValue("10");
   });
 
   it("never carries a typed weight over as added weight, nor back", async () => {
@@ -553,23 +553,23 @@ describe("ExerciseSheet, added weight", () => {
     const { onLogSet } = renderSheet({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
     await userEvent.type(weight(), "90");
     await userEvent.click(bwToggle());
-    expect(added()).toHaveValue(null);
+    expect(added()).toHaveValue("");
     // Nor last time's ordinary weight, as a hint would.
     expect(added()).toHaveAttribute("placeholder", "0");
     await userEvent.click(add());
     expect(onLogSet).toHaveBeenLastCalledWith(0, 8, true, 1);
     await userEvent.type(added(), "5");
     await userEvent.click(bwToggle());
-    expect(weight()).toHaveValue(90);
+    expect(weight()).toHaveValue("90");
   });
 
   it("starts from last time's added weight, and from today's once there is one", () => {
     mockCoaching(null);
     const last = lastTime([bw(1, 10), bw(2, 10)]);
     const { update } = renderSheet({ last });
-    expect(added()).toHaveValue(10);
+    expect(added()).toHaveValue("10");
     update({ last, todaySets: [bw(1, 12.5)] });
-    expect(added()).toHaveValue(12.5);
+    expect(added()).toHaveValue("12.5");
   });
 
   it("logs plain bodyweight once last time's added weight is cleared", async () => {
@@ -580,7 +580,7 @@ describe("ExerciseSheet, added weight", () => {
     // Cleared is a choice: data arriving again does not refill it.
     update({ last: null });
     update({ last });
-    expect(added()).toHaveValue(null);
+    expect(added()).toHaveValue("");
     await userEvent.click(add());
     expect(onLogSet).toHaveBeenCalledWith(0, 8, true, 1);
   });
@@ -589,7 +589,7 @@ describe("ExerciseSheet, added weight", () => {
     mockCoaching(null);
     const { update } = renderSheet({ lastPending: true });
     update({ lastPending: false, last: lastTime([bw(1, 10)]) });
-    expect(added()).toHaveValue(10);
+    expect(added()).toHaveValue("10");
   });
 
   it("keeps a typed added weight, and bodyweight on, when last time loads late", async () => {
@@ -598,19 +598,19 @@ describe("ExerciseSheet, added weight", () => {
     await userEvent.click(bwToggle());
     await userEvent.type(added(), "5");
     update({ lastPending: false, last: lastTime([bw(1, 10)]) });
-    expect(added()).toHaveValue(5);
+    expect(added()).toHaveValue("5");
     update({ last: lastTime([aSet(1)]) });
-    expect(added()).toHaveValue(5);
+    expect(added()).toHaveValue("5");
   });
 
   it("does not move the field when the set logged from it is deleted", async () => {
     mockCoaching(null);
     const last = lastTime([bw(1, 10)]);
     const { update } = renderSheet({ last, todaySets: [bw(1, 15)] });
-    expect(added()).toHaveValue(15);
+    expect(added()).toHaveValue("15");
     await userEvent.click(add());
     update({ last, todaySets: [] });
-    expect(added()).toHaveValue(15);
+    expect(added()).toHaveValue("15");
   });
 
   // The correction: logged earlier with the wrong reps, deleted and logged again.
@@ -620,7 +620,7 @@ describe("ExerciseSheet, added weight", () => {
     const { onLogSet, update } = renderSheet({ last, todaySets: [bw(1, 15)] });
     await userEvent.click(screen.getByRole("button", { name: "Delete set 1" }));
     update({ last, todaySets: [] });
-    expect(added()).toHaveValue(15);
+    expect(added()).toHaveValue("15");
     await userEvent.click(add());
     expect(onLogSet).toHaveBeenCalledWith(15, 8, true, 1);
   });
@@ -631,7 +631,7 @@ describe("ExerciseSheet, added weight", () => {
     const { onLogSet, update } = renderSheet({ todaySets: [bw(1, 10), aSet(2)] });
     await userEvent.click(screen.getByRole("button", { name: "Delete set 2" }));
     update({ todaySets: [bw(1, 10)] });
-    expect(added()).toHaveValue(10);
+    expect(added()).toHaveValue("10");
     await userEvent.type(reps(), "6");
     await userEvent.click(add());
     expect(onLogSet).toHaveBeenCalledWith(10, 6, true, 2);
@@ -643,5 +643,37 @@ describe("ExerciseSheet, added weight", () => {
     expect(add()).toBeEnabled();
     await userEvent.type(added(), "-5");
     expect(add()).toBeDisabled();
+  });
+});
+
+// A number input in an English locale drops the comma, so "22,5" was saved as 225.
+describe("ExerciseSheet, the weight box", () => {
+  it.each([
+    ["weighted", false],
+    ["added", true],
+  ])("reads a comma as a decimal point (%s)", async (_name, bw) => {
+    mockCoaching(null);
+    const { onLogSet } = renderSheet();
+    if (bw) await userEvent.click(bodyweight());
+    const box = bw ? added() : weight();
+    expect(box).toHaveAttribute("type", "text");
+    expect(box).toHaveAttribute("inputmode", "decimal");
+    await userEvent.clear(box);
+    await userEvent.type(box, "22,5");
+    await userEvent.type(reps(), "5");
+    await userEvent.click(screen.getByRole("button", { name: /set 1/i }));
+    expect(onLogSet).toHaveBeenCalledWith(22.5, 5, bw, 1);
+  });
+
+  it("still steps by half a kilo with the arrow keys, never below nothing", async () => {
+    mockCoaching(null);
+    renderSheet({ todaySets: [aSet(1)] });
+    await userEvent.type(weight(), "{ArrowUp}");
+    expect(weight()).toHaveValue("100.5");
+    await userEvent.type(weight(), "{ArrowDown}{ArrowDown}");
+    expect(weight()).toHaveValue("99.5");
+    await userEvent.clear(weight());
+    await userEvent.type(weight(), "{ArrowDown}");
+    expect(weight()).toHaveValue("0");
   });
 });

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { lastSevenDays, MAX_HABITS, monthGrid, weekdayInitial } from "@dashboard/shared";
 import { isUnsaved, useHabits } from "@/hooks/useHabits";
+import { useTimeOff } from "@/hooks/useTimeOff";
 import { useViewport } from "@/hooks/useViewport";
 import { useWide } from "@/hooks/useWide";
 import { Band } from "@/components/ui/Band";
@@ -20,6 +21,8 @@ const MONTH_FROM = 1280;
 /** The Habits tab: each habit's streak and last 7 days (the whole month where there is room), its month, and editing. */
 export function HabitsPage() {
   const { habits, today, isPending, isError, hasData, refetch, setDone, add, update, remove, reorder } = useHabits();
+  // The weekly targets are lowered by it, so the rows wait for it.
+  const { timeOff, isPending: offPending } = useTimeOff();
   const wide = useWide();
   const { w } = useViewport();
   const long = wide && w >= MONTH_FROM;
@@ -29,7 +32,8 @@ export function HabitsPage() {
   // The first days of a month keep the last seven, so yesterday is always there to tick.
   const days = long ? [...week.filter((d) => d < `${today.slice(0, 7)}-01`), ...monthGrid(today.slice(0, 7)).days] : week;
   const Row = long ? MonthHabitRow : HabitRow;
-  const loaded = !isPending && !(isError && !hasData);
+  const waiting = isPending || offPending;
+  const loaded = !waiting && !(isError && !hasData);
   const doneToday = habits.filter((h) => h.recent.includes(today)).length;
 
   function move(i: number, by: -1 | 1) {
@@ -70,7 +74,7 @@ export function HabitsPage() {
         </Band>
       )}
 
-      {isPending ? (
+      {waiting ? (
         <Spinner label="Loading your habits" />
       ) : isError && !hasData ? (
         <Problem onRetry={() => void refetch()}>Couldn&apos;t load your habits.</Problem>
@@ -111,6 +115,7 @@ export function HabitsPage() {
                     habit={h}
                     days={days}
                     today={today}
+                    off={timeOff}
                     {...(!long && { wide })}
                     locked={isUnsaved(h)}
                     onToggle={(date, done) => setDone.mutate({ id: h.id, date, done })}
@@ -140,6 +145,7 @@ export function HabitsPage() {
         // From the list, so its streak moves with a tick made in the sheet.
         habit={habits.find((h) => h.id === openId) ?? null}
         today={today}
+        off={timeOff}
         onToggle={(id, date, done) => setDone.mutate({ id, date, done })}
         onEdit={() => {
           setOpenId(null);

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
@@ -170,5 +170,30 @@ describe("Sheet focus", () => {
     expect(screen.getByLabelText("first")).toHaveFocus();
     await user.tab({ shift: true });
     expect(closeButton()).toHaveFocus();
+  });
+});
+
+describe("Sheet height", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("ignores a pinch zoom but follows the keyboard", async () => {
+    const vv = Object.assign(new EventTarget(), { height: 844, scale: 1 });
+    vi.stubGlobal("visualViewport", vv);
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByText("open"));
+    const seen = () => dialog().style.getPropertyValue("--seen");
+    const resize = (height: number, scale: number) => {
+      Object.assign(vv, { height, scale });
+      vv.dispatchEvent(new Event("resize"));
+    };
+
+    expect(seen()).toBe("844px");
+    resize(422, 2);
+    expect(seen()).toBe("844px");
+    resize(500, 1);
+    expect(seen()).toBe("500px");
+    resize(250, 2);
+    expect(seen()).toBe("500px");
   });
 });

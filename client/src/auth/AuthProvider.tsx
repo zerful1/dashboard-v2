@@ -4,7 +4,7 @@ import { persister } from "@/lib/persister";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
 import { dismissUndos } from "@/lib/undoToast";
-import { forgetSavedUser, readSavedUser, saveUser } from "./savedUser";
+import { forgetSavedUser, oweSignOut, readSavedUser, saveUser, signOutOwed } from "./savedUser";
 
 /** The check never reached the server (no signal, or api() timed out); a 5xx is an answer, not this. */
 const unreachable = (err: unknown) => !(err instanceof ApiError) || err.status === 0;
@@ -46,10 +46,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signedIn = useRef(false);
   // True while the user on screen is the remembered one, not server-confirmed (opened with no signal).
   const unconfirmed = useRef(false);
+  // Whose data the cache holds, to notice another tab signing in as someone else.
+  const shownId = useRef<string | null>(null);
+
+  // Everything signing out needs, in one place so no caller does half of it.
+  const endSession = useCallback(() => {
+    qc.clear();
+    // clear() empties memory only; the persisted copy must go too, or one user's data stays on disk.
+    void persister.removeClient();
+    forgetSavedUser();
+    dismissUndos();
+    signedIn.current = false;
+    unconfirmed.current = false;
+    shownId.current = null;
+    setUser(null);
+    setSessionError(null);
+  }, [qc]);
 
   const refreshAuth = useCallback(async (): Promise<AuthUser | null> => {
     try {
+      if (signOutOwed()) {
+        // Signed out here with no signal: finish that first, or /me would sign them straight back in.
+        try {
+          await api("/api/auth/logout", { method: "POST" });
+          oweSignOut(false);
+        } catch {
+          endSession();
+          return null;
+        }
+      }
       const me = await api<AuthUser>("/api/auth/me");
+      if (shownId.current !== null && shownId.current !== me.id) {
+        // Another tab signed in as someone else, and the cookie is shared.
+        qc.clear();
+        void persister.removeClient();
+        dismissUndos();
+      }
+      shownId.current = me.id;
       signedIn.current = true;
       unconfirmed.current = false;
       // Remembered for a start with no signal (savedUser.ts).
@@ -60,20 +93,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         // 401 is the signed-out case, and how a session ended elsewhere is found out: purge both cache copies.
-        signedIn.current = false;
-        unconfirmed.current = false;
-        qc.clear();
-        void persister.removeClient();
-        forgetSavedUser();
-        dismissUndos();
-        setUser(null);
-        setSessionError(null);
+        endSession();
       } else if (unreachable(err) && (signedIn.current || readSavedUser())) {
         // No answer from the server: open on the remembered user's saved data until a request settles it.
         if (!signedIn.current) {
           signedIn.current = true;
           unconfirmed.current = true;
-          setUser(readSavedUser());
+          const saved = readSavedUser();
+          shownId.current = saved?.id ?? null;
+          setUser(saved);
         }
         setSessionError(null);
       } else {
@@ -84,19 +112,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [qc]);
+  }, [qc, endSession]);
 
   useEffect(() => {
     void refreshAuth();
   }, [refreshAuth]);
 
-  // Signal is back on a device opened without it: ask /me now, only when the user is the remembered one.
+  // Signal is back: ask /me about a remembered user nobody has confirmed, or finish a sign-out that never arrived.
   useEffect(() => {
     const onOnline = () => {
-      if (unconfirmed.current) void refreshAuth();
+      if (unconfirmed.current || signOutOwed()) void refreshAuth();
     };
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
+  }, [refreshAuth]);
+
+  // Another tab signed out, or in as someone else: this one would show the old person's data and write to the new account.
+  useEffect(() => {
+    const check = () => {
+      if (signedIn.current && readSavedUser()?.id !== shownId.current) void refreshAuth();
+    };
+    window.addEventListener("storage", check);
+    // A tab put to sleep in the background can miss that event.
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("storage", check);
+      document.removeEventListener("visibilitychange", check);
+    };
   }, [refreshAuth]);
 
   // A 401 while signed in may mean the session ended elsewhere: ask /me, one check at a time.
@@ -121,25 +163,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [qc, refreshAuth]);
 
-  // Everything signing out needs, in one place so no caller does half of it.
-  const endSession = useCallback(() => {
-    qc.clear();
-    // clear() empties memory only; the persisted copy must go too, or one user's data stays on disk.
-    void persister.removeClient();
-    forgetSavedUser();
-    dismissUndos();
-    signedIn.current = false;
-    unconfirmed.current = false;
-    setUser(null);
-    setSessionError(null);
-  }, [qc]);
-
   // Forget the remembered user on the way into a new identity, so a dropped signal can't open as them.
   const forgetIdentity = useCallback(() => {
     forgetSavedUser();
     dismissUndos();
     signedIn.current = false;
     unconfirmed.current = false;
+    shownId.current = null;
+    // The new session took the old one's place on the server too.
+    oweSignOut(false);
   }, []);
 
   const login = useCallback(
@@ -186,7 +218,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api("/api/auth/logout", { method: "POST" });
     } catch {
-      // Ends the session locally even on failure, since the next 401 settles it; the toast is the only feedback.
+      // Ends the session locally even on failure, and the server is told once it can be reached.
+      oweSignOut(true);
       toast.error("Signed out on this device — the server did not confirm.");
     } finally {
       endSession();

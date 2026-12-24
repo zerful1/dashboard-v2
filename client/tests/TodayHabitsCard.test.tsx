@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { shiftISO, toLocalISO, type HabitSummary } from "@dashboard/shared";
+import { mondayOf, shiftISO, toLocalISO, type HabitSummary, type TimeOff } from "@dashboard/shared";
 import { createQueryClient } from "../src/lib/queryClient";
 import { TodayHabitsCard } from "../src/features/habits/TodayHabitsCard";
 import * as apiModule from "../src/lib/api";
@@ -20,12 +20,13 @@ const habit = (over: Partial<HabitSummary>): HabitSummary => ({
 });
 
 /** By method and path. `lists` answers the GETs in turn; the last one repeats. */
-function mockApi(lists: (() => Promise<HabitSummary[]>)[], write: (key: string) => Promise<unknown> = async () => undefined) {
+function mockApi(lists: (() => Promise<HabitSummary[]>)[], write: (key: string) => Promise<unknown> = async () => undefined, off: TimeOff[] = []) {
   const calls: string[] = [];
   let n = 0;
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
     const key = `${init?.method ?? "GET"} ${path}`;
     calls.push(key);
+    if (key === "GET /api/time-off") return off as never;
     if (key.startsWith("GET /api/habits")) return (await lists[Math.min(n++, lists.length - 1)]!()) as never;
     if (key.startsWith("PUT /api/habits/") || key.startsWith("DELETE /api/habits/")) return (await write(key)) as never;
     throw new Error(`unexpected ${key}`);
@@ -135,6 +136,73 @@ describe("TodayHabitsCard", () => {
     await waitFor(() => expect(qc.isMutating()).toBe(0));
     expect(screen.getByRole("button", { name: "Mark Skincare done" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "Mark Put on retainer done" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  // The requests hang until both taps are in, as on wifi with no internet.
+  it("keeps a day undone when a tick and its untick both fail", async () => {
+    const fail: (() => void)[] = [];
+    mockApi(
+      [async () => [habit({})], () => new Promise(() => {})],
+      () => new Promise((_, reject) => fail.push(() => reject(new ApiError(500, "boom")))),
+    );
+    const { qc } = renderCard();
+    await userEvent.click(await screen.findByRole("button", { name: "Mark Skincare done" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Mark Skincare not done" }));
+    await waitFor(() => expect(fail).toHaveLength(2));
+    fail[0]!();
+    await waitFor(() => expect(qc.isMutating()).toBe(1));
+    fail[1]!();
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
+    expect(await screen.findByRole("button", { name: "Mark Skincare done" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText(/streak/)?.textContent ?? "0-day streak").toBe("0-day streak");
+  });
+
+  // The untick fails first, while the tick it undid is still on its way and then lands.
+  it("keeps what the server took when only the later write fails", async () => {
+    const answer: { ok: () => void; no: () => void }[] = [];
+    mockApi(
+      [async () => [habit({})], () => new Promise(() => {})],
+      () => new Promise((ok, no) => answer.push({ ok: () => ok(undefined), no: () => no(new ApiError(500, "boom")) })),
+    );
+    const { qc } = renderCard();
+    await userEvent.click(await screen.findByRole("button", { name: "Mark Skincare done" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Mark Skincare not done" }));
+    await waitFor(() => expect(answer).toHaveLength(2));
+    answer[1]!.no();
+    await waitFor(() => expect(qc.isMutating()).toBe(1));
+    answer[0]!.ok();
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
+    expect(await screen.findByRole("button", { name: "Mark Skincare not done" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  const spell = (start_date: string, end_date: string): TimeOff => ({ id: "off1", user_id: "u1", start_date, end_date, reason: null, created_at: "" });
+
+  it("asks a weekly habit for no more days than the week has left after time off", async () => {
+    const monday = mondayOf(today);
+    // Off all week but its Monday.
+    mockApi([async () => [habit({ per_week: 3 })]], undefined, [spell(shiftISO(monday, 1), shiftISO(monday, 6))]);
+    renderCard();
+    expect(await screen.findByText("0 of 1 this week")).toBeInTheDocument();
+  });
+
+  it("says a week wholly off is off", async () => {
+    const monday = mondayOf(today);
+    mockApi([async () => [habit({ per_week: 3 })]], undefined, [spell(monday, shiftISO(monday, 6))]);
+    renderCard();
+    expect(await screen.findByText("Off this week")).toBeInTheDocument();
+    expect(screen.queryByText(/of 0/)).toBeNull();
+  });
+
+  // A failed time-off read must not be asked for again and again as the card comes and goes.
+  it("shows the plain weekly target when time off can't be read", async () => {
+    mockApi([async () => [habit({ per_week: 3 })]]);
+    const base = vi.mocked(apiModule.api).getMockImplementation()!;
+    vi.mocked(apiModule.api).mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === "/api/time-off") throw new ApiError(500, "boom");
+      return base(path, init);
+    });
+    renderCard();
+    expect(await screen.findByText("0 of 3 this week")).toBeInTheDocument();
   });
 
   it("isn't shown to someone with no habits", async () => {

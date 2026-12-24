@@ -9,8 +9,11 @@ export interface Size {
 export function useSize<T extends HTMLElement>(first: Size): [RefObject<T | null>, Size] {
   const ref = useRef<T>(null);
   const [size, setSize] = useState(first);
+  // Looked for after every render: a chart can appear, or be replaced, long after its owner does.
+  const [el, setEl] = useState<T | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the same element again is no update, so it stops there
+  useLayoutEffect(() => setEl(ref.current));
   useLayoutEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const read = () => {
       const [w, h] = [el.clientWidth, el.clientHeight];
@@ -21,6 +24,6 @@ export function useSize<T extends HTMLElement>(first: Size): [RefObject<T | null
     const watch = new ResizeObserver(read);
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
+  }, [el]);
   return [ref, size];
 }

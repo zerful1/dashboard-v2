@@ -1,4 +1,5 @@
 import { daysBetweenISO, mondayOf, shiftISO } from './date'
+import { emptyDaysOff, type OffSpan } from './timeOff'
 import type { HabitMonth, HabitSummary } from '../types'
 
 /** The strip's days: the 7 ending `today`, oldest first. */
@@ -48,9 +49,17 @@ export function streakText(streak: number, perWeek: number | null): string {
   return `${streak}-${perWeek === null ? 'day' : 'week'} streak`
 }
 
+/** This week's target for a weekly habit, as the weekly review counts it: no more than the days left after empty days off. */
+export function weekTarget(perWeek: number, recent: readonly string[], today: string, off: readonly OffSpan[]): number {
+  const monday = mondayOf(today)
+  return Math.min(perWeek, 7 - emptyDaysOff(off, monday, shiftISO(monday, 6), new Set(recent)))
+}
+
 /** "2 of 3 this week"; null for a daily habit. */
-export function weekText(h: Pick<HabitSummary, 'recent' | 'per_week'>, today: string): string | null {
-  return h.per_week === null ? null : `${doneThisWeek(h, today)} of ${h.per_week} this week`
+export function weekText(h: Pick<HabitSummary, 'recent' | 'per_week'>, today: string, off: readonly OffSpan[] = []): string | null {
+  if (h.per_week === null) return null
+  const target = weekTarget(h.per_week, h.recent, today, off)
+  return target === 0 ? 'Off this week' : `${doneThisWeek(h, today)} of ${target} this week`
 }
 
 /** A 'YYYY-MM' moved by whole months. */

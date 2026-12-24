@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { doneThisWeek, lastSevenDays, mondayOf, monthGrid, shiftISO, shiftMonth, weekText, type HabitSummary } from "@dashboard/shared";
+import { doneThisWeek, lastSevenDays, mondayOf, monthGrid, shiftISO, shiftMonth, weekTarget, weekText, type HabitSummary, type TimeOff } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
 import { ScaleBar } from "@/components/ui/ScaleBar";
@@ -13,6 +13,7 @@ import { habitBest } from "./habitBest";
 
 interface Props {
   today: string;
+  off: readonly TimeOff[];
   onToggle: (id: string, date: string, done: boolean) => void;
 }
 
@@ -44,7 +45,7 @@ function Streak({ count, words, quiet }: { count: number; words: string; quiet?:
   );
 }
 
-function HabitMonth({ habit, today, onToggle }: Props & { habit: HabitSummary }) {
+function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSummary }) {
   // Only a month stepped back to is state, so an open sheet follows the clock into a new month.
   const [picked, setPicked] = useState<string | null>(null);
   const latest = today.slice(0, 7);
@@ -57,7 +58,8 @@ function HabitMonth({ habit, today, onToggle }: Props & { habit: HabitSummary })
   const { blanks, days } = monthGrid(month);
   const monday = mondayOf(today);
   const label = monthLabel(`${month}-01`, today);
-  const week = weekText(habit, today);
+  const week = weekText(habit, today, off);
+  const target = habit.per_week === null ? 0 : weekTarget(habit.per_week, habit.recent, today, off);
   const unit = habit.per_week === null ? "day" : "week";
   const best = habitBest(habit, data);
   const arrow = "grid h-11 w-11 place-items-center text-muted hover:text-text disabled:opacity-30";
@@ -72,7 +74,7 @@ function HabitMonth({ habit, today, onToggle }: Props & { habit: HabitSummary })
       {week && (
         <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3.5">
           <p className="tnum">{week}</p>
-          <ScaleBar value={doneThisWeek(habit, today)} target={habit.per_week!} over={false} unit={1} label={week} />
+          {target > 0 && <ScaleBar value={doneThisWeek(habit, today)} target={target} over={false} unit={1} label={week} />}
         </div>
       )}
 

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { customToChoice, entryToChoice, hitToChoice, itemToChoice, type FoodChoice } from "@dashboard/shared";
+import { customToChoice, hitToChoice, recentChoice, type FoodChoice } from "@dashboard/shared";
 import { ApiError } from "@/lib/api";
 import type { FoodHit, FoodLogUnit, RecentFood } from "@dashboard/shared";
 import { cn } from "@/lib/cn";
@@ -16,7 +16,7 @@ import { useTargets } from "@/hooks/useTargets";
 import { useDiary } from "@/hooks/useDiary";
 import { AmountStep } from "./AmountStep";
 import { brandLabel } from "./brandLabel";
-import { CustomFoodForm } from "./CustomFoodForm";
+import { CustomFoodForm, EMPTY_DRAFT } from "./CustomFoodForm";
 import { deriveDay } from "./deriveDay";
 import { amountOf } from "./DiaryList";
 import { barcodeChoice, ScanTab } from "./ScanTab";
@@ -36,7 +36,7 @@ const FILTER_ABOVE = 6;
 
 interface Chosen {
   choice: FoodChoice;
-  initial?: { quantity: number; unit: FoodLogUnit };
+  initial?: { quantity: number; unit: FoodLogUnit; serving?: number };
   /** The barcode it was found by, from Scan. */
   scanned?: string;
 }
@@ -62,6 +62,8 @@ export function AddFood({
   const [q, setQ] = useState("");
   // A scanned code nobody has filed, carried into Custom so it is saved with the food.
   const [customBarcode, setCustomBarcode] = useState<string | null>(null);
+  // What is typed into Custom, lifted so it outlasts the amount step and a failed save.
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
   // The barcode just added: the camera is still pointed at it, and would offer it again as if nothing had been added.
   const [justScanned, setJustScanned] = useState<string | null>(null);
   // Recent's filter, lifted for the same reason.
@@ -130,7 +132,17 @@ export function AddFood({
           date={date}
           onBack={() => setChosen(null)}
           onAdd={(input) => {
-            addEntry.mutate(input);
+            if (input.food?.source === "manual") {
+              const typed = draft;
+              setDraft(EMPTY_DRAFT);
+              addEntry.mutate(input, {
+                // Put back, unless another food is being typed by now.
+                onError: () => {
+                  setDraft((now) => (now === EMPTY_DRAFT ? typed : now));
+                  setCustomBarcode((now) => now ?? input.food!.barcode ?? null);
+                },
+              });
+            } else addEntry.mutate(input);
             ignoreTapsUntil.current = performance.now() + DOUBLE_TAP_MS;
             setAdded(input.name);
             setChosen(null);
@@ -169,12 +181,10 @@ export function AddFood({
             <RecentTab
               q={recentQ}
               setQ={setRecentQ}
-              onPick={(r) =>
-                choose({
-                  choice: r.item ? itemToChoice(r.item) : entryToChoice(r.entry),
-                  initial: { quantity: r.entry.quantity, unit: r.entry.unit },
-                })
-              }
+              onPick={(r) => {
+                const { choice, serving } = recentChoice(r.item, r.entry);
+                choose({ choice, initial: { quantity: r.entry.quantity, unit: r.entry.unit, serving } });
+              }}
             />
           )}
           {shown === "scan" && (
@@ -190,7 +200,7 @@ export function AddFood({
             />
           )}
           {shown === "custom" && (
-            <CustomFoodForm barcode={customBarcode} onNext={(food) => choose({ choice: customToChoice(food) })} />
+            <CustomFoodForm draft={draft} setDraft={setDraft} barcode={customBarcode} onNext={(food) => choose({ choice: customToChoice(food) })} />
           )}
         </>
       )}

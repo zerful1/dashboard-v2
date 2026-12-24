@@ -148,6 +148,8 @@ describe("AddFoodSheet", () => {
         name: "Chicken wrap", unit: "serving", quantity: 1, calories: 610, protein_g: 38,
         food: expect.objectContaining({ source: "manual", external_id: null, kcal_per_serving: 610, kcal_per_100g: null }),
       }),
+      // What to do if the save fails.
+      { onError: expect.any(Function) },
     );
   });
 
@@ -470,5 +472,111 @@ describe("AddFood in a page", () => {
     expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
     // Focus must not fall to the page when the Add button goes.
     expect(screen.getByRole("tab", { name: "Recent" })).toHaveFocus();
+  });
+});
+
+/** A scanned packet: a 30 g label serving, and the "100 g" one behind it. */
+const CRISPS = {
+  id: "i9", user_id: "u1", source: "off" as const, external_id: "500", name: "Crisps", brand: null, barcode: null,
+  serving_description: "1 serving (30 g)", serving_grams: 30,
+  kcal_per_serving: 120, protein_per_serving: 3, fat_per_serving: 6, carbs_per_serving: 15,
+  kcal_per_100g: 400, protein_per_100g: 10, fat_per_100g: 20, carbs_per_100g: 50,
+  fibre_per_100g: null, sugar_per_100g: null, sat_fat_per_100g: null, salt_per_100g: null,
+  fibre_per_serving: null, sugar_per_serving: null, sat_fat_per_serving: null, salt_per_serving: null,
+};
+
+describe("AddFoodSheet, re-logging a serving from Recent", () => {
+  const logged = (calories: number, protein_g: number, fat_g: number, carbs_g: number): RecentFood[] => [
+    {
+      entry: { ...RECENT[0]!.entry, id: "e9", food_item_id: "i9", name: "Crisps", quantity: 2, unit: "serving", calories, protein_g, fat_g, carbs_g, fibre_g: null },
+      item: CRISPS as never,
+    },
+  ];
+  const reLog = async (recent: RecentFood[]) => {
+    mockApi(async () => recent);
+    const addEntry = renderSheet();
+    await userEvent.click(await screen.findByText("Crisps"));
+    return addEntry;
+  };
+
+  it.each([
+    ["100 g", 800, 20, 40, 100],
+    ["1 serving (30 g)", 240, 6, 12, 30],
+  ])("starts on the %s serving it was logged with", async (label, calories, p, f, c) => {
+    const addEntry = await reLog(logged(calories, p, f, c));
+    expect(screen.getByLabelText("Servings")).toHaveValue("2");
+    expect(screen.getByRole<HTMLOptionElement>("option", { name: label }).selected).toBe(true);
+    expect(screen.getByText(`${calories} kcal`)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(addEntry.mutate).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2, calories, carbs_g: c, food_item_id: "i9" }));
+  });
+
+  // The food's figures have changed since, or were never one of these.
+  it("keeps the logged figures when no serving matches them", async () => {
+    const addEntry = await reLog(logged(500, 8, 22, 60));
+    expect(screen.getByText("500 kcal")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(addEntry.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: 2, unit: "serving", calories: 500, protein_g: 8, fat_g: 22, carbs_g: 60, food_item_id: "i9" }),
+    );
+  });
+});
+
+describe("AddFoodSheet, a typed-in food", () => {
+  const typeWrap = async (weight: string) => {
+    await userEvent.click(screen.getByRole("tab", { name: "Custom" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Wrap");
+    await userEvent.click(screen.getByRole("button", { name: "Per serving" }));
+    await userEvent.type(screen.getByLabelText("Weight (g, optional)"), weight);
+    await userEvent.type(screen.getByLabelText("Calories (kcal)"), "300");
+  };
+
+  it.each(["0", "6000", "abc"])("refuses a serving weight of %s at the field", async (weight) => {
+    mockApi();
+    renderSheet();
+    await typeWrap(weight);
+    const box = screen.getByLabelText("Weight (g, optional)");
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(box).toHaveAccessibleDescription("Above 0 and up to 5000, or leave it blank");
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    await userEvent.clear(box);
+    expect(box).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+  });
+
+  const saveWrap = async () => {
+    mockApi();
+    let fail!: () => void;
+    const addEntry = renderSheet({
+      mutate: vi.fn((_input: unknown, options?: { onError?: () => void }) => void (fail = () => options?.onError?.())),
+      isPending: false,
+    });
+    await typeWrap("80");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(addEntry.mutate).toHaveBeenCalledTimes(1);
+    return () => act(() => fail());
+  };
+
+  it("keeps what was typed when the save fails", async () => {
+    const fail = await saveWrap();
+    fail();
+    expect(screen.getByLabelText("Name")).toHaveValue("Wrap");
+    expect(screen.getByLabelText("Weight (g, optional)")).toHaveValue("80");
+    expect(screen.getByLabelText("Calories (kcal)")).toHaveValue("300");
+  });
+
+  it("is blank again after an add", async () => {
+    await saveWrap();
+    expect(screen.getByLabelText("Name")).toHaveValue("");
+  });
+
+  it("keeps what was typed on Back from the amount step", async () => {
+    mockApi();
+    renderSheet();
+    await typeWrap("80");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Wrap");
   });
 });

@@ -1,5 +1,8 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+
+/** Keys that would change a date. */
+const CHANGES = /^(\d|ArrowUp|ArrowDown|PageUp|PageDown|Home|End|Backspace|Delete)$/;
 
 /** A native date input laid transparently over words; it must stay directly tappable, as iOS rejects showPicker(). */
 export function DateOver({ date, onDate, today, now, className, children }: {
@@ -12,6 +15,8 @@ export function DateOver({ date, onDate, today, now, className, children }: {
   className?: string;
   children: ReactNode;
 }) {
+  // Focused by a mouse, the input's segments can't be seen, so typing there must not change them.
+  const byMouse = useRef(false);
   return (
     <span
       className={cn(
@@ -30,6 +35,24 @@ export function DateOver({ date, onDate, today, now, className, children }: {
         value={date}
         max={today}
         aria-label={`Change date — currently ${now}`}
+        onPointerDown={(e) => {
+          byMouse.current = e.pointerType === "mouse";
+        }}
+        onBlur={() => {
+          byMouse.current = false;
+        }}
+        onKeyDown={(e) => {
+          if (byMouse.current && !e.ctrlKey && !e.metaKey && !e.altKey && CHANGES.test(e.key)) e.preventDefault();
+        }}
+        // A desktop opens the calendar only from its own icon, which can't be seen here. A finger's tap opens it anyway.
+        onClick={(e) => {
+          if (!byMouse.current) return;
+          try {
+            e.currentTarget.showPicker?.();
+          } catch {
+            // Refused: its own icon, at the far end, still opens it.
+          }
+        }}
         onChange={(e) => {
           // A cleared picker fires a change with ""; ignore it so an empty value never reaches the API.
           if (e.target.value) onDate(e.target.value);

@@ -238,7 +238,7 @@ export function PlatesTab() {
             {swap && (
               <div className="border-t border-accent pt-3.5">
                 {swap.outer.length === 0 ? (
-                  <p className="text-muted">Same weight, nothing to swap</p>
+                  <p className="text-muted">{youKg === buddyKg ? "Same weight" : "Same plates for both"}, nothing to swap</p>
                 ) : (
                   <>
                     <p className="place text-[19px]">To swap</p>

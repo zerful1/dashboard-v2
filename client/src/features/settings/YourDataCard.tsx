@@ -2,11 +2,13 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { toLocalISO, type DataSummary } from "@dashboard/shared";
 import { exportApi } from "@/api/export";
+import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Arrow } from "@/components/ui/Arrow";
 import { Ticks } from "@/components/ui/Ticks";
 import { useDataSummary } from "@/hooks/useDataSummary";
 import { useSize } from "@/hooks/useSize";
+import { ApiError } from "@/lib/api";
 import { dayMonthYear } from "@/lib/dates";
 import { RestoreSheet } from "./RestoreSheet";
 
@@ -68,12 +70,15 @@ export function YourDataCard({ beside, children }: { beside?: ReactNode; childre
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const summary = useDataSummary();
+  const { refreshAuth } = useAuth();
 
   async function onDownload() {
     setBusy(true);
     try {
       saveJson(`dashboard-export-${toLocalISO()}.json`, await exportApi.download());
-    } catch {
+    } catch (err) {
+      // Not a query, so AuthProvider doesn't see a session that ended elsewhere: trying again would never work.
+      if (err instanceof ApiError && err.status === 401 && !(await refreshAuth())) return;
       toast.error("Couldn't download your data. Try again.");
     } finally {
       setBusy(false);

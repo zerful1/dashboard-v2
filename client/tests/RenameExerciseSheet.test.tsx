@@ -15,10 +15,17 @@ const NAMES = [
   { exercise_name: "Bench Press", day_type: 2 },
 ];
 
+const SPLIT = {
+  days: [{ day_type: 1, label: "Push" }, { day_type: 2, label: "Pull" }],
+  week: [1, 2, "rest", "rest", "rest", "rest", "rest"],
+};
+
 /** By path, per the house rule. */
-function renderSheet() {
+function renderSheet(names = NAMES, history: string[] = []) {
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
-    if (path === "/api/exercises/names") return NAMES;
+    if (path === "/api/exercises/names") return names;
+    if (path === "/api/workouts/exercise-names") return history;
+    if (path === "/api/split") return SPLIT;
     throw new Error(`unexpected ${path}`);
   });
   const onRename = vi.fn();
@@ -106,5 +113,34 @@ describe("RenameExerciseSheet", () => {
     await userEvent.click(screen.getByRole("button", { name: /^rename$/i }));
 
     expect(onRename).toHaveBeenCalledWith("Barbell Bench");
+  });
+});
+
+describe("RenameExerciseSheet against other days and history", () => {
+  it("names the other day that would end up listing the exercise twice", async () => {
+    renderSheet([
+      { exercise_name: "Bench", day_type: 1 },
+      { exercise_name: "Bench", day_type: 2 },
+      { exercise_name: "Dips", day_type: 2 },
+    ]);
+    const input = await screen.findByLabelText("Name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Dips");
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Pull already has an exercise with that name"),
+    );
+    expect(screen.getByRole("button", { name: /^rename$/i })).toBeDisabled();
+  });
+
+  it("warns, and takes its spelling, for a name only logged sets hold", async () => {
+    const { onRename } = renderSheet(NAMES, ["Bench", "Floor Press"]);
+    const input = await screen.findByLabelText("Name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "floor press");
+
+    expect(await screen.findByText(/will merge with/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^rename$/i }));
+    expect(onRename).toHaveBeenCalledWith("Floor Press");
   });
 });

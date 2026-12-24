@@ -9,6 +9,7 @@ import { useCoaching } from "@/hooks/useCoaching";
 import { useExerciseNotes } from "@/hooks/useExerciseNotes";
 import { useViewport } from "@/hooks/useViewport";
 import { prettyDate } from "@/lib/dates";
+import { parseDecimal } from "@/lib/number";
 import { CoachingCard } from "./CoachingCard";
 import { MachineNote } from "./MachineNote";
 import { SetRidge, type RidgeRow } from "./SetRidge";
@@ -69,7 +70,7 @@ function Step({ to, label, d }: { to: Neighbour | null; label: string; d: string
 const NO_SETS: WorkoutSet[] = [];
 
 /** How wide a number runs in the narrow figures, in ems. */
-const ems = (s: string) => Math.max(0.5, [...s].reduce((a, c) => a + (c === "." ? 0.235 : 0.495), 0.03));
+const ems = (s: string) => Math.max(0.5, [...s].reduce((a, c) => a + (c === "." || c === "," ? 0.235 : 0.495), 0.03));
 
 /** One huge number to write in, its unit under it. */
 function Big({ unit, text, inputRef, placeholder, value, ...rest }: InputHTMLAttributes<HTMLInputElement> & { unit: string; text: string; inputRef?: Ref<HTMLInputElement> }) {
@@ -213,11 +214,30 @@ export function ExerciseSheet({
   const r = whole(reps || (defaults.repsHint ?? ""));
   const l = whole(left || (defaults.leftHint ?? ""));
   const rt = whole(right || (defaults.rightHint ?? ""));
-  const w = Number.parseFloat(isBodyweight ? added || "0" : weight || (defaults.weightHint ?? ""));
+  const w = parseDecimal(isBodyweight ? added || "0" : weight || (defaults.weightHint ?? "")) ?? Number.NaN;
   const weightOk = Number.isFinite(w) && (isBodyweight ? w >= 0 : w > 0);
   const valid = weightOk && (sides ? l !== null && rt !== null : r !== null);
   // Enter in the reps field reaches submit without the button, so it checks too.
   const canLog = valid && !todayPending;
+
+  const typeWeight = (v: string) => {
+    // Typing a weight is a choice: a late last time must not flip the switch under it.
+    bodyweightTouched.current = true;
+    if (isBodyweight) {
+      addedTouched.current = true;
+      setAdded(v);
+    } else {
+      weightTouched.current = true;
+      setWeight(v);
+    }
+  };
+  // A text box, so a comma survives (a number input read "22,5" as 225); the arrows step it as before.
+  const weightKeys = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return enterTo(sides ? leftInput : repsInput)(e);
+    e.preventDefault();
+    const from = parseDecimal(isBodyweight ? added : weight) ?? 0;
+    typeWeight(String(Math.max(0, Math.round((from + (e.key === "ArrowUp" ? 0.5 : -0.5)) * 100) / 100)));
+  };
 
   const submit = () => {
     if (!canLog || !exercise) return;
@@ -285,24 +305,13 @@ export function ExerciseSheet({
           aria-label={isBodyweight ? "Added (kg)" : "Weight (kg)"}
           unit={isBodyweight ? "kg added" : "kg"}
           text={weightText}
+          type="text"
           inputMode="decimal"
-          step="0.5"
-          min="0"
           enterKeyHint="next"
-          onKeyDown={enterTo(sides ? leftInput : repsInput)}
+          onKeyDown={weightKeys}
           placeholder={isBodyweight ? "0" : (defaults.weightHint ?? "")}
           value={isBodyweight ? added : weight}
-          onChange={(e) => {
-            // Typing a weight is a choice: a late last time must not flip the switch under it.
-            bodyweightTouched.current = true;
-            if (isBodyweight) {
-              addedTouched.current = true;
-              setAdded(e.target.value);
-            } else {
-              weightTouched.current = true;
-              setWeight(e.target.value);
-            }
-          }}
+          onChange={(e) => typeWeight(e.target.value)}
         />
         <span aria-hidden="true" className="figure mt-[0.2em] w-6 shrink-0 text-center text-[min(54px,0.4em)] font-[200] text-muted">
           ×

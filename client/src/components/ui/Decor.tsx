@@ -1,12 +1,12 @@
 import { Component, type ReactNode } from "react";
 
-/** Decoration that may fail without taking its page along: the screen that reports a crash is drawn with it too. */
-export class Decor extends Component<{ children: ReactNode }, { failed: boolean }> {
+/** What may fail without taking the rest along: decoration, which leaves nothing behind, or a page, which says so. */
+export class Decor extends Component<{ children: ReactNode; instead?: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   override render() {
-    return this.state.failed ? null : this.props.children;
+    return this.state.failed ? this.props.instead : this.props.children;
   }
 }

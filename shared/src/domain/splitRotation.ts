@@ -3,6 +3,9 @@
 // day_type is a free integer keying `exercises` and `workout_sessions`; 'rest' only fills a week slot.
 export type DayType = number | 'rest'
 
+/** The longest day name the server accepts. */
+export const SPLIT_LABEL_MAX = 30
+
 export interface SplitDay {
   day_type: number
   label: string
@@ -47,8 +50,9 @@ export function historyFilterNames(
   currentLabels: string[],
   historicalNames: string[],
 ): string[] {
-  const result = [...currentLabels]
+  // Two days saved under one name share their sessions' day_name, so one chip covers both.
   const seen = new Set(currentLabels)
+  const result = [...seen]
   for (const name of historicalNames) {
     if (!seen.has(name)) {
       seen.add(name)

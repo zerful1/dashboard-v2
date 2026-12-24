@@ -102,3 +102,10 @@ describe('reducers compose into a full custom split', () => {
     expect(cfg.week[3]).toBe(6)
   })
 })
+
+describe('addDay names', () => {
+  it('gives each new day a name no other day has', () => {
+    const three = addDay(addDay(addDay({ days: [], week: [] })))
+    expect(three.days.map((d) => d.label)).toEqual(['New day', 'New day 2', 'New day 3'])
+  })
+})

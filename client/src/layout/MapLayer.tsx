@@ -16,13 +16,14 @@ export function MapLayer({ index, view, wide, day, onDay, onClose }: {
 }) {
   const [days, setDays] = useState(false);
   const [zoom, setZoom] = useState<Zoom>("year");
-  // Focus goes back to the button that opened it.
-  useEffect(() => {
-    const from = document.activeElement;
-    return () => {
+  // Focus goes back to the button that opened it, read as this is drawn: the map takes focus before any effect here runs.
+  const [from] = useState(() => document.activeElement);
+  useEffect(
+    () => () => {
       if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
-    };
-  }, []);
+    },
+    [from],
+  );
   return (
     <>
       {!wide && <MapTabs days={days} onDays={setDays} zoom={zoom} onZoom={setZoom} />}

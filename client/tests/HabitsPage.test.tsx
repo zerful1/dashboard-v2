@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager, QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { shiftISO, toLocalISO, type HabitMonth, type HabitSummary } from "@dashboard/shared";
+import { mondayOf, shiftISO, toLocalISO, type HabitMonth, type HabitSummary, type TimeOff } from "@dashboard/shared";
 import { createQueryClient } from "../src/lib/queryClient";
 import { HabitsPage } from "../src/features/habits/HabitsPage";
 import * as apiModule from "../src/lib/api";
@@ -19,11 +19,12 @@ const habit = (over: Partial<HabitSummary>): HabitSummary => ({
 });
 
 /** By method and path; every write answers at once. */
-function mockApi(list: () => Promise<HabitSummary[]>, add?: () => Promise<unknown>) {
+function mockApi(list: () => Promise<HabitSummary[]>, add?: () => Promise<unknown>, off: TimeOff[] = []) {
   const calls: { key: string; body?: unknown }[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
     const key = `${init?.method ?? "GET"} ${path}`;
     calls.push({ key, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    if (key === "GET /api/time-off") return off as never;
     if (key.startsWith("GET /api/habits")) return (await list()) as never;
     if (key === "POST /api/habits") return (add ? await add() : habit({ id: "new" })) as never;
     if (key.startsWith("POST /api/habits/reorder")) return undefined as never;
@@ -83,6 +84,17 @@ describe("HabitsPage", () => {
     await userEvent.click(screen.getByRole("button", { name: `Skincare on ${yesterday}` }));
     await waitFor(() => expect(keys(calls)).toContain(`PUT /api/habits/h1/days/${today}`));
     expect(keys(calls)).toContain(`DELETE /api/habits/h1/days/${yesterday}`);
+  });
+
+  // Settings, built beside this page on a phone, shows the habit count.
+  it("refreshes the stored-data figures after adding a habit", async () => {
+    mockApi(async () => []);
+    const qc = client();
+    qc.setQueryData(["dataSummary", "u1"], {});
+    render(<QueryClientProvider client={qc}><HabitsPage /></QueryClientProvider>);
+    await userEvent.type(await screen.findByLabelText(/name/i), "Read");
+    await userEvent.click(screen.getByRole("button", { name: /^Add/ }));
+    await waitFor(() => expect(qc.getQueryState(["dataSummary", "u1"])?.isInvalidated).toBe(true));
   });
 
   // Insights' weekly review counts the same days.
@@ -524,5 +536,28 @@ describe("HabitsPage on a wide desktop", () => {
     await waitFor(() => expect(day("2026-09-30")).toHaveAttribute("aria-pressed", "true"));
     expect(day("2026-09-25")).toBeInTheDocument();
     expect(day("2026-09-24")).toBeNull();
+  });
+});
+
+describe("HabitsPage, a weekly habit and time off", () => {
+  const monday = mondayOf(today);
+  const spell = (start_date: string): TimeOff => ({ id: "off1", user_id: "u1", start_date, end_date: shiftISO(monday, 6), reason: null, created_at: "" });
+
+  it("counts and draws the week's lowered target, on the row and in the month", async () => {
+    mockApi(async () => [habit({ per_week: 3 })], undefined, [spell(shiftISO(monday, 1))]);
+    const list = vi.mocked(apiModule.api).getMockImplementation()!;
+    vi.mocked(apiModule.api).mockImplementation(async (path: string, init?: RequestInit) =>
+      path.startsWith("/api/habits/h1/days?") ? ({ days: [], best: 0, per_week: 3 } as never) : list(path, init));
+    renderPage();
+    expect(await screen.findByRole("img", { name: "0 of 1 this week" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "\ud83e\udee7 Skincare" }));
+    expect(within(await screen.findByRole("dialog")).getByRole("img", { name: "0 of 1 this week" })).toBeInTheDocument();
+  });
+
+  it("draws no bar for a week wholly off", async () => {
+    mockApi(async () => [habit({ per_week: 3 })], undefined, [spell(monday)]);
+    renderPage();
+    expect(await screen.findByText("Off this week")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /this week/ })).toBeNull();
   });
 });

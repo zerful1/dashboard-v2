@@ -22,6 +22,8 @@ export function App() {
         buster: "v8",
         dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
       }}
+      // The copy on disk can miss the last second before the app closed, so it is shown at once but always asked for again.
+      onSuccess={() => queryClient.invalidateQueries()}
     >
       <AuthProvider>
         <RouterProvider router={router} />

@@ -1,8 +1,15 @@
 // Pure reducers for the split editor: each returns a NEW SplitConfig, never mutating its input.
 import type { SplitConfig, DayType } from './splitRotation'
 
+function freeLabel({ days }: SplitConfig): string {
+  const taken = new Set(days.map(d => d.label.trim().toLowerCase()))
+  let label = 'New day'
+  for (let n = 2; taken.has(label.toLowerCase()); n++) label = `New day ${n}`
+  return label
+}
+
 // New day_type is max(existing) + 1; reusing a removed number is fine since history is snapshotted by name.
-export function addDay(config: SplitConfig, label = 'New day'): SplitConfig {
+export function addDay(config: SplitConfig, label = freeLabel(config)): SplitConfig {
   const nextType = config.days.reduce((m, d) => Math.max(m, d.day_type), 0) + 1
   return { ...config, days: [...config.days, { day_type: nextType, label }] }
 }

@@ -10,7 +10,7 @@ export function timeOf(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 export function amountOf(e: Pick<FoodLogEntry, "quantity" | "unit">): string {
   if (e.unit === "g") return `${fmt(e.quantity)} g`;

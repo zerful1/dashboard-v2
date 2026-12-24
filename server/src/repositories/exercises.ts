@@ -122,6 +122,14 @@ export async function renameExercise(
     if ((clash.rowCount ?? 0) > 0) {
       throw new Conflict("You've logged both in the same workout, so one can't take the other's name");
     }
+    // Only a day removed from the split can still hold both (the route refuses the rest): keep one row.
+    await client.query(
+      `DELETE FROM ${T.exercises} a
+        WHERE a.user_id = $1 AND a.exercise_name = $2 AND $2 <> $3
+          AND EXISTS (SELECT 1 FROM ${T.exercises} b
+                       WHERE b.user_id = $1 AND b.day_type = a.day_type AND b.exercise_name = $3)`,
+      [userId, oldName, trimmed],
+    );
     const ex = await client.query(
       `UPDATE ${T.exercises} SET exercise_name = $3
         WHERE user_id = $1 AND exercise_name = $2`,

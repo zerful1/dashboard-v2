@@ -30,3 +30,23 @@ export function forgetSavedUser(): void {
     // Nothing to forget.
   }
 }
+
+const OWED = "dashboard-sign-out-owed";
+
+/** Set when a sign-out never reached the server: its cookie still works, and only the server can end it. */
+export function signOutOwed(): boolean {
+  try {
+    return window.localStorage.getItem(OWED) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function oweSignOut(owed: boolean): void {
+  try {
+    if (owed) window.localStorage.setItem(OWED, "1");
+    else window.localStorage.removeItem(OWED);
+  } catch {
+    // No storage: the sign-out lasts until the app is next opened, as the toast says.
+  }
+}

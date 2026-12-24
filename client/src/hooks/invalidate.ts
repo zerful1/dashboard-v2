@@ -4,7 +4,8 @@ import type { QueryClient } from "@tanstack/react-query";
 export const INSIGHTS_READERS = ["insightsReview", "insightsRecords", "insightsProjections"] as const;
 
 export function invalidateInsightsReaders(qc: QueryClient): void {
-  for (const prefix of INSIGHTS_READERS) {
+  // Settings' stored-data counts too: a weigh-in's write calls only this.
+  for (const prefix of [...INSIGHTS_READERS, "dataSummary"]) {
     void qc.invalidateQueries({ queryKey: [prefix] });
   }
 }
@@ -24,6 +25,7 @@ export const SESSION_READERS = [
   "trainingGrid",
   "historyExerciseNames",
   "yearDays",
+  "dataSummary",
   ...INSIGHTS_READERS,
 ] as const;
 
@@ -34,7 +36,7 @@ export function invalidateSessionReaders(qc: QueryClient): void {
 }
 
 /** Every query that reads food_log_entries: a diary write can change a day, Recent and the TDEE hint. */
-export const NUTRITION_READERS = ["diary", "recents", "tdeeHint", "foodDays", "yearDays", ...INSIGHTS_READERS] as const;
+export const NUTRITION_READERS = ["diary", "recents", "tdeeHint", "foodDays", "yearDays", "dataSummary", ...INSIGHTS_READERS] as const;
 
 export function invalidateNutritionReaders(qc: QueryClient): void {
   for (const prefix of NUTRITION_READERS) {

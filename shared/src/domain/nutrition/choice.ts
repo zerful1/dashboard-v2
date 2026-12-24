@@ -116,6 +116,23 @@ export function entryToChoice(entry: FoodLogEntry): FoodChoice {
     : { name: entry.name, brand: null, servings: [{ label: '1 serving', grams: 0, ...values }], per100g: null, link: { kind: 'none' } }
 }
 
+/**
+ * A food picked from Recent, and the serving its entry was logged with. An entry keeps only "serving", not which,
+ * so it is found by its figures; when none gives them, the logged ones are offered as a serving of their own.
+ */
+export function recentChoice(item: FoodItem | null, entry: FoodLogEntry): { choice: FoodChoice; serving: number } {
+  if (!item) return { choice: entryToChoice(entry), serving: 0 }
+  const choice = itemToChoice(item)
+  if (entry.unit !== 'serving') return { choice, serving: 0 }
+  const logged = [entry.calories, entry.protein_g, entry.carbs_g, entry.fat_g].map(Math.round)
+  const serving = choice.servings.findIndex((s) =>
+    [s.kcal, s.p, s.c, s.f].every((v, i) => Math.round(v * entry.quantity) === logged[i]),
+  )
+  if (serving >= 0) return { choice, serving }
+  const asLogged = { ...entryToChoice(entry).servings[0]!, label: 'As last logged' }
+  return { choice: { ...choice, servings: [asLogged, ...choice.servings] }, serving: 0 }
+}
+
 /** The POST body for logging `quantity` `unit`s of `picked` on `date`. */
 export function buildEntryInput(
   choice: FoodChoice,

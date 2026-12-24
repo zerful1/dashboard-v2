@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { evaluateRename, NOTE_MAX } from "@dashboard/shared";
+import { evaluateRename, getDayName, NOTE_MAX } from "@dashboard/shared";
 import {
   listExercises,
   listAllExerciseNames,
@@ -13,6 +13,8 @@ import {
   renameExercise,
 } from "../repositories/exercises";
 import { listNotes, saveNote } from "../repositories/exerciseNotes";
+import { historyExerciseNames } from "../repositories/stats";
+import { getSplit } from "../repositories/split";
 import { NotFound, Conflict } from "../errors";
 
 export const exercisesRouter = Router();
@@ -139,15 +141,22 @@ exercisesRouter.post("/rename", validate({ body: renameBody }), async (req, res,
   try {
     const { old_name, day_type, new_name } = req.body as z.infer<typeof renameBody>;
 
-    const rows = await listAllExerciseNames(req.userId);
-    const evaluation = evaluateRename(rows, old_name, day_type, new_name);
+    // Sets outlive the template, so a name only history holds merges too.
+    const history = (await historyExerciseNames(req.userId)).map((exercise_name) => ({ exercise_name, day_type: 0 }));
+    const rows = [...(await listAllExerciseNames(req.userId)), ...history];
+    const split = await getSplit(req.userId);
+    const evaluation = evaluateRename(rows, old_name, day_type, new_name, split.days.map((d) => d.day_type));
 
     if (evaluation.sameDayCollision) {
-      next(new Conflict("Another exercise on this day already uses that name"));
+      next(new Conflict(
+        evaluation.collisionDay === day_type
+          ? "Another exercise on this day already uses that name"
+          : `${getDayName(split, evaluation.collisionDay!)} already has an exercise with that name`,
+      ));
       return;
     }
 
-    // Renaming onto another day's name merges them; adopt its exact casing or the merge splits by case.
+    // Renaming onto another exercise's name merges them; adopt its exact casing or the merge splits by case.
     const finalName = evaluation.mergeWith ?? new_name;
 
     const result = await renameExercise(req.userId, old_name, finalName);

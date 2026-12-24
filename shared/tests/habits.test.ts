@@ -124,3 +124,21 @@ describe('months', () => {
     expect(monthGrid('2026-11').blanks).toBe(6)
   })
 })
+
+describe('weekText with time off', () => {
+  // 2026-12-21 is a Monday.
+  const weekly = (recent: string[]) => ({ recent, per_week: 3 })
+  const off = (start_date: string, end_date: string) => [{ start_date, end_date }]
+
+  it('caps the target at the days left after empty days off', () => {
+    expect(weekText(weekly(['2026-12-22']), '2026-12-24', off('2026-12-23', '2026-12-27'))).toBe('1 of 2 this week')
+  })
+
+  it('leaves a day off that was ticked in the week', () => {
+    expect(weekText(weekly(['2026-12-23']), '2026-12-24', off('2026-12-23', '2026-12-27'))).toBe('1 of 3 this week')
+  })
+
+  it('says a week wholly off is off', () => {
+    expect(weekText(weekly([]), '2026-12-24', off('2026-12-19', '2026-12-29'))).toBe('Off this week')
+  })
+})

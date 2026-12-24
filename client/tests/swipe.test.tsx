@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, useState, type ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -40,8 +40,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-async function renderApp(at = "/", loaders: Record<string, () => Promise<null>> = {}) {
-  const router = createMemoryRouter([{ element: <AppLayout pages={PAGES} />, children: Object.keys(PAGES).map((path) => ({ path, element: null, loader: loaders[path] })) }], { initialEntries: [at] });
+async function renderApp(at = "/", loaders: Record<string, () => Promise<null>> = {}, pages: Record<string, ComponentType> = PAGES) {
+  const router = createMemoryRouter([{ element: <AppLayout pages={pages} />, children: Object.keys(PAGES).map((path) => ({ path, element: null, loader: loaders[path] })) }], { initialEntries: [at] });
   const { container } = render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
@@ -146,6 +146,44 @@ describe("the strip of pages", () => {
     await act(async () => arrive());
     await wait(200);
     expect([open(), path()]).toEqual([["/insights"], "/insights"]);
+  });
+
+  it("still opens a page from a link after a swipe that looked at it and came back", async () => {
+    const { drag, over, lift, open, path, wait, router } = await renderApp("/");
+    await drag(0.6);
+    expect(open()).toEqual(["/weight"]);
+    await over(0);
+    await lift();
+    await wait(200);
+    expect(open()).toEqual(["/"]);
+    await act(() => router.navigate("/weight"));
+    await wait(200);
+    expect([open(), path()]).toEqual([["/weight"], "/weight"]);
+  });
+
+  it("still opens a page from a link after it was tapped and called off", async () => {
+    const slow = { "/weight": vi.fn(() => Promise.resolve(null)).mockImplementationOnce(() => new Promise<null>(() => {})) };
+    const { open, path, wait, router } = await renderApp("/", slow);
+    const menu = (name: string) => screen.getAllByRole("link", { name: new RegExp(`^${name}`) })[0]!;
+    await act(async () => void fireEvent.click(menu("Weight")));
+    await act(async () => void fireEvent.click(menu("Home")));
+    await wait(200);
+    expect([open(), path()]).toEqual([["/"], "/"]);
+    await act(() => router.navigate("/weight"));
+    await wait(200);
+    expect([open(), path()]).toEqual([["/weight"], "/weight"]);
+  });
+
+  it("keeps the open page when another one can't be built, and says so on that one", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const Habits = lazy(() => Promise.reject<{ default: () => null }>(new Error("no signal")));
+    const { open, router, wait } = await renderApp("/", {}, { ...PAGES, "/habits": Habits });
+    expect(open()).toEqual(["/"]);
+    expect(screen.getByText("Home 0")).toBeInTheDocument();
+    await act(() => router.navigate("/habits"));
+    await wait(200);
+    expect(open()).toEqual(["/habits"]);
+    expect(screen.getByText("This page failed to load.")).toBeVisible();
   });
 
   it("waits for the strip to finish when the phone is slow to say it is still moving", async () => {

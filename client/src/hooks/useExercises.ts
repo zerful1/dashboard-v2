@@ -26,7 +26,8 @@ export function useExercises(dayType: number) {
 
   const addExercise = useMutation({
     mutationFn: (name: string) => gymApi.addExercise(dayType, name),
-    onSettled: () => void qc.invalidateQueries({ queryKey: key }),
+    // Every day's list: the page may be on another day by the time this settles.
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["exercises"] }),
   });
 
   // Not optimistic: the server finds the place, which a reorder or a new exercise may have taken.
@@ -45,16 +46,16 @@ export function useExercises(dayType: number) {
         key,
         previous.filter((e) => e.id !== id),
       );
-      return { previous };
+      return { key, previous };
     },
     onSuccess: (_d, id, ctx) => {
       const gone = ctx.previous.find((e) => e.id === id);
       if (gone) offerUndo(gone.exercise_name, () => undoDelete.mutate(gone));
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      if (ctx?.previous) qc.setQueryData(ctx.key, ctx.previous);
     },
-    onSettled: () => void qc.invalidateQueries({ queryKey: key }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["exercises"] }),
   });
 
   const reorderKey = ["reorderExercises", userId, dayType];
@@ -100,6 +101,7 @@ export function useExercises(dayType: number) {
   return {
     exercises: query.data ?? [],
     isLoading: query.isLoading,
+    isPending: query.isPending,
     addExercise,
     deleteExercise,
     reorder,

@@ -242,3 +242,118 @@ describe("the remembered user never outlives the cache", () => {
     expect(readSavedUser()).toBeNull();
   });
 });
+
+describe("signing out with no signal", () => {
+  /** A server with one live session, which can be out of reach. */
+  function server() {
+    const at = { up: true, session: true };
+    const spy = mockApi({
+      "/api/auth/me": () => {
+        if (!at.up) throw offline();
+        if (!at.session) throw new ApiError(401, "Not authenticated", "unauthorized");
+        return ME;
+      },
+      "/api/auth/logout": () => {
+        if (!at.up) throw offline();
+        at.session = false;
+      },
+      "/api/auth/login": () => void (at.session = true),
+    });
+    return { at, asked: () => spy.mock.calls.map(([path]) => path) };
+  }
+  async function signOutOffline() {
+    const s = server();
+    const { unmount } = renderApp();
+    await waitFor(() => expect(state()).toHaveTextContent("in:a@b.com"));
+    s.at.up = false;
+    await act(async () => screen.getByText("logout").click());
+    expect(state()).toHaveTextContent("out");
+    return { ...s, unmount };
+  }
+  const renderApp = () =>
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+  it("stays signed out the next time the app opens with a connection", async () => {
+    const { at, unmount } = await signOutOffline();
+    unmount();
+    at.up = true;
+    renderApp();
+    await waitFor(() => expect(state()).toHaveTextContent("out"));
+    expect(at.session).toBe(false);
+  });
+
+  it("stays signed out when the app opens still with no connection, and tells the server once there is one", async () => {
+    const { at, unmount } = await signOutOffline();
+    unmount();
+    renderApp();
+    await waitFor(() => expect(state()).toHaveTextContent("out"));
+    expect(screen.getByTestId("session-error")).toHaveTextContent("none");
+    at.up = true;
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await waitFor(() => expect(at.session).toBe(false));
+    expect(state()).toHaveTextContent("out");
+  });
+
+  it("does not sign out whoever signs in next", async () => {
+    const { at, asked, unmount } = await signOutOffline();
+    at.up = true;
+    await act(async () => screen.getByText("login").click());
+    await waitFor(() => expect(state()).toHaveTextContent("in:a@b.com"));
+    const before = asked().filter((p) => p === "/api/auth/logout").length;
+    unmount();
+    renderApp();
+    await waitFor(() => expect(state()).toHaveTextContent("in:a@b.com"));
+    expect(asked().filter((p) => p === "/api/auth/logout")).toHaveLength(before);
+  });
+});
+
+describe("another tab", () => {
+  const OTHER = { id: "2", email: "c@d.com", demo: false };
+  const heard = () => act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: "dashboard-last-user" })));
+
+  it("signing in as someone else moves this one to them, with nothing of the last person's left", async () => {
+    let who = ME;
+    mockApi({ "/api/auth/me": () => who });
+    const qc = renderAuth();
+    await waitFor(() => expect(state()).toHaveTextContent("in:a@b.com"));
+    qc.setQueryData(["weights", ME.id], [80, 81]);
+
+    who = OTHER;
+    saveUser(OTHER);
+    await heard();
+
+    await waitFor(() => expect(state()).toHaveTextContent("in:c@d.com"));
+    expect(qc.getQueryData(["weights", ME.id])).toBeUndefined();
+  });
+
+  it("signing out signs this one out", async () => {
+    let session = true;
+    mockApi({
+      "/api/auth/me": () => {
+        if (!session) throw new ApiError(401, "Not authenticated", "unauthorized");
+        return ME;
+      },
+    });
+    renderAuth();
+    await waitFor(() => expect(state()).toHaveTextContent("in:a@b.com"));
+    session = false;
+    window.localStorage.removeItem("dashboard-last-user");
+    // Missed while asleep: it finds out when it is looked at again.
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(state()).toHaveTextContent("out"));
+  });
+
+  it("asks nothing when the change was about something else", async () => {
+    const spy = mockApi({ "/api/auth/me": () => ME });
+    renderAuth();
+    await waitFor(() => expect(state()).toHaveTextContent("in:a@b.com"));
+    await heard();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+});

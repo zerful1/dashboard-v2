@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { markDay, markMonthDay, type HabitMonth, type HabitSummary } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { useToday } from "@/hooks/useToday";
@@ -11,6 +11,11 @@ export const isUnsaved = (h: HabitSummary) => h.id.startsWith("optimistic-");
 
 /** Shared by Home and the Habits page, so ticks made on either count as one run. */
 const tickKey = ["tickHabit"];
+
+/** A habit's day with ticks in flight: what the server last confirmed for it. */
+type Run = { confirmed: boolean; pending: number; failed: boolean };
+/** By client, so Home and the Habits page share one run. */
+const tickRuns = new WeakMap<QueryClient, Map<string, Run>>();
 
 /** Its own prefix: the list's cache entry holds another shape. */
 const monthKey = (userId: string | undefined, id: string, month: string, today: string) =>
@@ -45,15 +50,13 @@ export function useHabits() {
 
   // The weekly review and the map diary count each day's habits, so they are stale too.
   const refresh = () => {
-    for (const prefix of ["habits", "habitMonth", "insightsReview", "yearDays"]) void qc.invalidateQueries({ queryKey: [prefix] });
+    for (const prefix of ["habits", "habitMonth", "insightsReview", "yearDays", "dataSummary"]) void qc.invalidateQueries({ queryKey: [prefix] });
   };
 
   /** CLAUDE.md's optimistic shape: onMutate snapshots, onError rolls back only, onSettled refetches. */
   function optimistic<V>(
     run: (v: V) => Promise<unknown>,
     apply: (list: HabitSummary[], v: V) => HabitSummary[],
-    /** Undo just this write on the current list: a whole-snapshot rollback would revive an earlier tick. */
-    undo?: (list: HabitSummary[], v: V) => HabitSummary[],
   ) {
     return {
       mutationFn: run,
@@ -63,40 +66,49 @@ export function useHabits() {
         if (previous) qc.setQueryData<HabitSummary[]>(key, apply(previous, v));
         return { previous };
       },
-      onError: (_e: unknown, v: V, ctx: Snapshot | undefined) => {
-        const current = qc.getQueryData<HabitSummary[]>(key);
-        if (undo && current) qc.setQueryData<HabitSummary[]>(key, undo(current, v));
-        else if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      onError: (_e: unknown, _v: V, ctx: Snapshot | undefined) => {
+        if (ctx?.previous) qc.setQueryData(key, ctx.previous);
       },
       onSettled: refresh,
     };
   }
 
   type Tick = { id: string; date: string; done: boolean };
-  /** The same tick in the month view, when that month is loaded. */
-  const markMonth = (v: Tick, done: boolean) =>
+  /** Writes one tick into the list, and into the month view when that month is loaded. */
+  const mark = (v: Tick, done: boolean) => {
+    qc.setQueryData<HabitSummary[]>(key, (list) => list?.map((h) => (h.id === v.id ? markDay(h, v.date, done, today) : h)));
     qc.setQueryData<HabitMonth>(monthKey(user?.id, v.id, v.date.slice(0, 7), today), (m) => m && markMonthDay(m, v.date, done));
-  const tick = optimistic(
-    (v: Tick) => habitsApi.setDone(v.id, v.date, v.done),
-    (list, v) => list.map((h) => (h.id === v.id ? markDay(h, v.date, v.done, today) : h)),
-    // Ticks come in quick runs, so each one undoes only itself.
-    (list, v) => list.map((h) => (h.id === v.id ? markDay(h, v.date, !v.done, today) : h)),
-  );
+  };
+  const runs = tickRuns.get(qc) ?? new Map<string, Run>();
+  tickRuns.set(qc, runs);
+  const runKey = (v: Tick) => `${user?.id}|${v.id}|${v.date}`;
   const setDone = useMutation({
-    ...tick,
     mutationKey: tickKey,
+    mutationFn: (v: Tick) => habitsApi.setDone(v.id, v.date, v.done),
     onMutate: async (v: Tick) => {
-      await qc.cancelQueries({ queryKey: ["habitMonth"] });
-      const ctx = await tick.onMutate(v);
-      markMonth(v, v.done);
-      return ctx;
+      // Before the first tick of a run, what is shown is what the server has.
+      const run = runs.get(runKey(v)) ?? { confirmed: !v.done, pending: 0, failed: false };
+      runs.set(runKey(v), run);
+      run.pending++;
+      await Promise.all([qc.cancelQueries({ queryKey: ["habitMonth"] }), qc.cancelQueries({ queryKey: key })]);
+      mark(v, v.done);
     },
-    onError: (e: unknown, v: Tick, ctx: Snapshot | undefined) => {
-      tick.onError(e, v, ctx);
-      markMonth(v, !v.done);
+    onSuccess: (_d, v) => {
+      const run = runs.get(runKey(v));
+      if (run) run.confirmed = v.done;
     },
-    // Only the last tick of a run refetches: an earlier refetch reads the server before later ticks land.
-    onSettled: () => {
+    onError: (_e, v) => {
+      const run = runs.get(runKey(v));
+      if (run) run.failed = true;
+    },
+    onSettled: (_d, _e, v) => {
+      // Rolled back once no later tick of this day is in flight, to what the server last took.
+      const run = runs.get(runKey(v));
+      if (run && --run.pending === 0) {
+        if (run.failed) mark(v, run.confirmed);
+        runs.delete(runKey(v));
+      }
+      // Only the last tick of a run refetches: an earlier refetch reads the server before later ticks land.
       if (qc.isMutating({ mutationKey: tickKey }) === 1) refresh();
     },
   });

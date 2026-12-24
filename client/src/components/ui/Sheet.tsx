@@ -93,7 +93,8 @@ export function Sheet({ open, onClose, title, children }: Props) {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!open || !vv) return;
-    const fit = () => panel.current?.style.setProperty("--seen", `${vv.height}px`);
+    // Times the scale: a pinch zoom shrinks the height in sight too, and the sheet must not follow that.
+    const fit = () => panel.current?.style.setProperty("--seen", `${Math.round(vv.height * vv.scale)}px`);
     fit();
     vv.addEventListener("resize", fit);
     return () => vv.removeEventListener("resize", fit);

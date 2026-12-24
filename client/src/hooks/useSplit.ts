@@ -30,7 +30,11 @@ export function useSplit() {
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous);
     },
-    onSettled: () => void qc.invalidateQueries({ queryKey: key }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: key });
+      // The weekly review's training target is counted from the split.
+      void qc.invalidateQueries({ queryKey: ["insightsReview"] });
+    },
   });
 
   // `split` is never undefined, so callers need isPending (not isLoading) and `failed` to tell it from a default.

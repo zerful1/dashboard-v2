@@ -141,7 +141,7 @@ describe("Gym's header", () => {
     await userEvent.type(sheet.getByLabelText(/reps/i), "6");
     await userEvent.click(sheet.getByRole("button", { name: /add set 1/i }));
     await waitFor(() => expect(sheet.getByLabelText(/reps/i)).toHaveValue(6));
-    expect(sheet.getByLabelText(/weight/i)).toHaveValue(90);
+    expect(sheet.getByLabelText(/weight/i)).toHaveValue("90");
   });
 
   // A failed load left the sheet sure there were no sets, so Add set 1 returned and sent.
@@ -352,5 +352,51 @@ describe("Gym's count and the next stop", () => {
     expect(screen.getByRole("button", { name: "Drag Curl" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Done editing" }));
     expect(screen.queryByRole("button", { name: "Drag Curl" })).toBeNull();
+  });
+});
+
+// History's "Edit in Log" on a day the split has since reused, or whose exercises have gone.
+describe("a date that already has a session", () => {
+  const SESSION = { id: "s9", user_id: "u1", date: TUE, day_type: 2, day_name: "Upper A", notes: null, created_at: "" };
+  const set = (id: string, name: string, n: number) => ({
+    id, user_id: "u1", session_id: "s9", exercise_name: name, set_number: n, weight_kg: 60, reps: 8,
+    reps_left: null, reps_right: null, is_bodyweight: false,
+  });
+
+  function mock(initial: unknown[]) {
+    let sets = initial;
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") return void (sets = []) as never;
+      if (path.startsWith("/api/workouts/session?")) return SESSION as never;
+      if (path.startsWith("/api/workouts/sets?")) return sets as never;
+      const hit = ROUTES.find(([p]) => path.startsWith(p));
+      if (!hit) throw new Error(`unmocked path: ${path}`);
+      return hit[1] as never;
+    });
+  }
+
+  it("is headed with the session's own name and lists what was logged beyond today's list", async () => {
+    freeze();
+    mock([set("x1", "Bench Press", 1)]);
+    renderPage();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Upper A"));
+    const rows = await screen.findAllByRole("button", { name: /Row & Press|Bench Press/ });
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("Row & Press"), expect.stringContaining("Bench Press")]);
+    expect(screen.getByText("1 of 2 exercises done")).toBeInTheDocument();
+
+    await userEvent.click(rows[1]!);
+    const sheet = within(await screen.findByRole("dialog", { name: "Bench Press" }));
+    // The only set goes, and the sheet stays so it can be logged again.
+    await userEvent.click(sheet.getByRole("button", { name: "Delete set 1" }));
+    expect(screen.getByRole("dialog", { name: "Bench Press" })).toBeInTheDocument();
+    expect(sheet.getByRole("button", { name: /add set 1/i })).toBeInTheDocument();
+  });
+
+  it("adds no rows when everything logged is on the list", async () => {
+    freeze();
+    mock([set("x1", "Row & Press", 1)]);
+    renderPage();
+    await screen.findByText("1 of 1 exercises done");
+    expect(screen.getAllByRole("button", { name: /Row & Press/ })).toHaveLength(1);
   });
 });

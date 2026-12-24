@@ -201,3 +201,49 @@ describe("rename ownership scoping", () => {
     expect((await listExercises(aliceId, 1))[0]!.exercise_name).toBe("Bench");
   });
 });
+
+describe("rename across days and history", () => {
+  const add = (agent: Agent, day_type: number, exercise_name: string) =>
+    agent.post("/api/exercises").send({ day_type, exercise_name }).expect(201);
+  const rename = (agent: Agent, old_name: string, new_name: string) =>
+    agent.post("/api/exercises/rename").send({ old_name, day_type: 1, new_name });
+
+  it("refuses, naming the day, when another training day would list the name twice", async () => {
+    const agent = await signedIn(alice);
+    await add(agent, 1, "Curl");
+    await add(agent, 2, "Curl");
+    await add(agent, 2, "Hammer");
+
+    const res = await rename(agent, "Curl", "Hammer").expect(409);
+
+    expect(res.body.message).toMatch(/^Pull already has/);
+    const userId = (await findUserByEmail(alice.email))!.id;
+    expect((await listExercises(userId, 2)).map((e) => e.exercise_name)).toEqual(["Curl", "Hammer"]);
+  });
+
+  it("drops the second row on a day taken out of the split instead of refusing", async () => {
+    const agent = await signedIn(alice);
+    // The default split has days 1 to 5, so day 9 is one that was removed.
+    await add(agent, 1, "Curl");
+    await add(agent, 9, "Curl");
+    await add(agent, 9, "Hammer");
+
+    await rename(agent, "Curl", "Hammer").expect(200);
+
+    const userId = (await findUserByEmail(alice.email))!.id;
+    expect((await listExercises(userId, 9)).map((e) => e.exercise_name)).toEqual(["Hammer"]);
+    expect((await listExercises(userId, 1)).map((e) => e.exercise_name)).toEqual(["Hammer"]);
+  });
+
+  it("takes the spelling of a name only logged sets hold, and reports the merge", async () => {
+    const agent = await signedIn(alice);
+    await logOneSet(agent, "Bench Press", 2);
+    await add(agent, 1, "Flat Press");
+
+    const res = await rename(agent, "Flat Press", "bench press").expect(200);
+
+    expect(res.body).toMatchObject({ merged: true, finalName: "Bench Press" });
+    const userId = (await findUserByEmail(alice.email))!.id;
+    expect((await listExercises(userId, 1))[0]!.exercise_name).toBe("Bench Press");
+  });
+});

@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import type { ChangeEvent } from "react";
 import type { FoodInput } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -6,17 +6,29 @@ import { Input } from "@/components/ui/Input";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { parseDecimal } from "@/lib/number";
 
-type Basis = "100g" | "serving";
-const EMPTY = {
+export const EMPTY_DRAFT = {
+  basis: "100g" as "100g" | "serving",
   name: "", brand: "", servingDescription: "", servingGrams: "",
   kcal: "", protein: "", fat: "", carbs: "", fibre: "", sugar: "", satFat: "", salt: "",
 };
+type Draft = typeof EMPTY_DRAFT;
+type TextKey = Exclude<keyof Draft, "basis">;
 
 /** A label typed in by hand: per 100 g, or per serving for things with no known weight. */
-export function CustomFoodForm({ onNext, barcode = null }: { onNext: (food: FoodInput) => void; barcode?: string | null }) {
-  const [basis, setBasis] = useState<Basis>("100g");
-  const [f, setF] = useState(EMPTY);
-  const set = (k: keyof typeof EMPTY) => (e: ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+export function CustomFoodForm({
+  draft: f,
+  setDraft,
+  onNext,
+  barcode = null,
+}: {
+  draft: Draft;
+  setDraft: (draft: Draft) => void;
+  onNext: (food: FoodInput) => void;
+  barcode?: string | null;
+}) {
+  const basis = f.basis;
+  const setBasis = (next: Draft["basis"]) => setDraft({ ...f, basis: next });
+  const set = (k: TextKey) => (e: ChangeEvent<HTMLInputElement>) => setDraft({ ...f, [k]: e.target.value });
 
   // Blank macros are 0; blank label nutrients are unknown.
   const macro = (s: string) => Math.max(0, parseDecimal(s) ?? 0);
@@ -25,7 +37,13 @@ export function CustomFoodForm({ onNext, barcode = null }: { onNext: (food: Food
     return n === null || n < 0 ? null : n;
   };
   const kcal = parseDecimal(f.kcal);
-  const valid = f.name.trim() !== "" && kcal !== null && kcal >= 0;
+  // The server's limits, said here: a refusal there would come after the step had moved on.
+  const weight = parseDecimal(f.servingGrams);
+  const weightError =
+    basis === "serving" && f.servingGrams.trim() !== "" && (weight === null || weight <= 0 || weight > 5000)
+      ? "Above 0 and up to 5000, or leave it blank"
+      : undefined;
+  const valid = f.name.trim() !== "" && kcal !== null && kcal >= 0 && !weightError;
 
   const next = () => {
     if (!valid) return;
@@ -62,13 +80,16 @@ export function CustomFoodForm({ onNext, barcode = null }: { onNext: (food: Food
   };
 
   // The unit sits on the line; the field's spoken name still carries it.
-  const num = (id: keyof typeof EMPTY, text: string, unit: string, big = false) => (
-    <Field label={text} htmlFor={`custom-${id}`}>
+  const num = (id: TextKey, text: string, unit: string, big = false, error?: string) => (
+    <Field label={text} htmlFor={`custom-${id}`} error={error}>
       <div className="relative">
         <Input
           id={`custom-${id}`}
           aria-label={text.endsWith("(optional)") ? `${text.replace("(optional)", "")}(${unit}, optional)` : `${text} (${unit})`}
           inputMode="decimal"
+          // Field marks its own child, which here is the wrapper.
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `custom-${id}-error` : undefined}
           value={f[id]}
           onChange={set(id)}
           className={big ? "figure h-[72px] pr-12 text-[56px]" : "pr-6"}
@@ -102,7 +123,7 @@ export function CustomFoodForm({ onNext, barcode = null }: { onNext: (food: Food
           <Field label="Serving" htmlFor="custom-servingDescription">
             <Input id="custom-servingDescription" placeholder="1 wrap" value={f.servingDescription} onChange={set("servingDescription")} />
           </Field>
-          {num("servingGrams", "Weight (optional)", "g")}
+          {num("servingGrams", "Weight (optional)", "g", false, weightError)}
         </div>
       )}
       {num("kcal", "Calories", "kcal", true)}

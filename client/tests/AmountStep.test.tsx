@@ -91,4 +91,14 @@ describe("AmountStep", () => {
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ unit: "serving", quantity: 1.5, calories: 570 }));
   });
 
+  it("says which unit is chosen", async () => {
+    render(<AmountStep choice={hitToChoice(oats)} date="2026-09-20" onAdd={() => {}} onBack={() => {}} />);
+    const grams = screen.getByRole("button", { name: "g" });
+    const serving = screen.getByRole("button", { name: "Serving" });
+    expect(grams).toHaveAttribute("aria-pressed", "true");
+    expect(serving).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(serving);
+    expect(grams).toHaveAttribute("aria-pressed", "false");
+    expect(serving).toHaveAttribute("aria-pressed", "true");
+  });
 });

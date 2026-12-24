@@ -1,4 +1,4 @@
-import { doneThisWeek, shiftISO, streakText, weekdayInitial, weekText, type HabitMonth, type HabitSummary } from "@dashboard/shared";
+import { doneThisWeek, shiftISO, streakText, weekdayInitial, weekTarget, weekText, type HabitMonth, type HabitSummary, type TimeOff } from "@dashboard/shared";
 import { ScaleBar } from "@/components/ui/ScaleBar";
 import { Tick } from "@/components/ui/Tick";
 import { useHabitMonth } from "@/hooks/useHabits";
@@ -16,7 +16,7 @@ export function MonthHabitRow(props: Omit<Parameters<typeof HabitRow>[0], "wide"
 }
 
 /** A habit as its streak and a road of days; each day toggles, and the name opens its month. */
-export function HabitRow({ habit, days, today, locked, wide = false, month, onToggle, onOpen }: {
+export function HabitRow({ habit, days, today, locked, wide = false, month, off = [], onToggle, onOpen }: {
   habit: HabitSummary;
   /** Up to today, or past it: days still to come are small dots. */
   days: string[];
@@ -26,10 +26,13 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, onTo
   wide?: boolean;
   /** This month's days, once loaded. Only the last seven come with the habit. */
   month?: HabitMonth;
+  /** Lowers a weekly habit's target. */
+  off?: readonly TimeOff[];
   onToggle: (date: string, done: boolean) => void;
   onOpen: () => void;
 }) {
-  const week = weekText(habit, today);
+  const week = weekText(habit, today, off);
+  const target = habit.per_week === null ? 0 : weekTarget(habit.per_week, habit.recent, today, off);
   const streak = habit.streak > 0 ? streakText(habit.streak, habit.per_week) : null;
   const best = habitBest(habit, month);
   const isDone = (d: string) => habit.recent.includes(d) || !!month?.days.includes(d);
@@ -78,13 +81,13 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, onTo
   );
 
   // More than asked is no warning here.
-  const bar = habit.per_week !== null && (
-    <ScaleBar value={doneThisWeek(habit, today)} target={habit.per_week} over={false} unit={1} label={week!} />
+  const bar = target > 0 && (
+    <ScaleBar value={doneThisWeek(habit, today)} target={target} over={false} unit={1} label={week!} />
   );
 
   const road = (
     <div
-      className={cn("grid", !wide && "-mx-[5px] mt-2 grid-cols-[repeat(6,minmax(44px,1fr))_minmax(56px,1.3fr)]")}
+      className={cn("grid", !wide && "-mx-[5px] mt-2 grid-cols-[repeat(6,minmax(36px,1fr))_minmax(44px,1.3fr)]")}
       style={wide ? { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` } : undefined}
     >
       {days.map((d, i) => {
