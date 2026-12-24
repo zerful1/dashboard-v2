@@ -45,7 +45,7 @@ function freeze() {
   vi.setSystemTime(new Date(2026, 9, 6, 12)); // Tue 2026-10-06
 }
 
-/** Inside a <main>, the app's scroll container (AppLayout), whose scrollTop is recorded. */
+/** Inside a <main> standing in for the page's scroll container (PagePanel), whose scrollTop is recorded. */
 function renderTab(seed?: (qc: QueryClient) => void) {
   const qc = createQueryClient();
   const def = qc.getDefaultOptions();

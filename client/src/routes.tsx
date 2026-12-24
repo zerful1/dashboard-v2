@@ -2,6 +2,7 @@ import { lazy, type ComponentType } from "react";
 import type { RouteObject } from "react-router-dom";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AppLayout } from "@/layout/AppLayout";
+import type { NAV_ITEMS } from "@/layout/navItems";
 import { TitledOutlet } from "@/layout/TitledOutlet";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
@@ -32,6 +33,17 @@ const InsightsPage = page(() => import("@/features/insights/InsightsPage").then(
 const HabitsPage = page(() => import("@/features/habits/HabitsPage").then((m) => ({ default: m.HabitsPage })));
 const NotFoundPage = page(() => import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })));
 
+/** The seven pages by address, for AppLayout's strip. */
+const PAGES = {
+  "/": HomePage,
+  "/weight": WeightPage,
+  "/gym": GymPage,
+  "/nutrition": NutritionPage,
+  "/insights": InsightsPage,
+  "/habits": HabitsPage,
+  "/settings": SettingsPage,
+} satisfies Record<(typeof NAV_ITEMS)[number]["to"], ComponentType>;
+
 /** The route table (each `handle.title` names the browser tab; Home has none), apart from the router, so tests can build a memory router without the browser one. */
 export const routes: RouteObject[] = [
   {
@@ -48,17 +60,18 @@ export const routes: RouteObject[] = [
       {
         element: (
           <ProtectedRoute>
-            <AppLayout />
+            <AppLayout pages={PAGES} />
           </ProtectedRoute>
         ),
         children: [
-          { path: "/", element: <HomePage /> },
-          { path: "/weight", element: <WeightPage />, handle: { title: "Weight" } },
-          { path: "/gym", element: <GymPage />, handle: { title: "Gym" } },
-          { path: "/nutrition", element: <NutritionPage />, handle: { title: "Food" } },
-          { path: "/insights", element: <InsightsPage />, handle: { title: "Insights" } },
-          { path: "/habits", element: <HabitsPage />, handle: { title: "Habits" } },
-          { path: "/settings", element: <SettingsPage />, handle: { title: "Settings" } },
+          // No elements: AppLayout shows these seven itself, from PAGES.
+          { path: "/", element: null },
+          { path: "/weight", element: null, handle: { title: "Weight" } },
+          { path: "/gym", element: null, handle: { title: "Gym" } },
+          { path: "/nutrition", element: null, handle: { title: "Food" } },
+          { path: "/insights", element: null, handle: { title: "Insights" } },
+          { path: "/habits", element: null, handle: { title: "Habits" } },
+          { path: "/settings", element: null, handle: { title: "Settings" } },
           // Inside the protected children so an unmatched address keeps the nav; static paths outrank a splat.
           { path: "*", element: <NotFoundPage />, handle: { title: "Page not found" } },
         ],

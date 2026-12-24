@@ -9,7 +9,7 @@ const DESK_BOXES: readonly Box[] = DESK.map(([x, y]) => ({ x, y, world: DESK_WOR
 /** Where the pages outside the app stand. */
 export const GATE_BOX: Box = { x: 1200, y: 480, world: DESK_WORLD };
 
-/** Open country between two pages, so the land slides past between them. */
+/** Open country between two pages, seen on the whole map. */
 export const GAP_X = 250;
 export const GAP_Y = 210;
 
@@ -33,11 +33,4 @@ export function boxOf(index: number, view: { w: number; h: number; wide: boolean
   const py = view.h + GAP_Y;
   const [c, r] = SPOTS[index]!;
   return { x: c * px + GAP_X / 2, y: r * py + GAP_Y / 2, world: { w: 3 * px, h: 3 * py } };
-}
-
-/** The way from one page to another, never more than one step, so the two pieces of land always meet. */
-export function stepBetween(from: number, to: number): [number, number] {
-  const a = SPOTS[from]!;
-  const b = SPOTS[to]!;
-  return [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])];
 }

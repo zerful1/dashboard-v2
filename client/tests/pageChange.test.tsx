@@ -26,15 +26,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const page = (name: string) => () => <h1>{name} page</h1>;
+const PAGES = {
+  "/": page("Home"),
+  "/weight": page("Weight"),
+  "/gym": page("Gym"),
+  "/nutrition": page("Food"),
+  "/insights": page("Insights"),
+  "/habits": page("Habits"),
+  "/settings": page("Settings"),
+};
+
 describe("a page change", () => {
   /** Weight never finishes loading until `arrive` is called, as on a slow connection. */
   function renderApp() {
     let arrive = () => {};
     const Weight = lazy(() => new Promise<{ default: () => ReactElement }>((done) => (arrive = () => done({ default: () => <h1>Weight page</h1> }))));
-    const router = createMemoryRouter(
-      [{ element: <AppLayout />, children: [{ path: "/", element: <h1>Home page</h1> }, { path: "/weight", element: <Weight /> }, { path: "/gym", element: <h1>Gym page</h1> }] }],
-      { initialEntries: ["/"] },
-    );
+    const pages = { ...PAGES, "/weight": Weight };
+    const router = createMemoryRouter([{ element: <AppLayout pages={pages} />, children: Object.keys(pages).map((path) => ({ path, element: null })) }], { initialEntries: ["/"] });
     const { container } = render(
       <QueryClientProvider client={createQueryClient()}>
         <RouterProvider router={router} />
@@ -46,10 +55,10 @@ describe("a page change", () => {
   }
   const shown = (text: string) => {
     const el = screen.queryByText(text);
-    return !!el && !el.closest(".hidden");
+    return !!el && !el.closest("[inert]");
   };
 
-  it("moves the menu and clears the old page at the tap, and brings the new one in when it is built", async () => {
+  it("changes the menu and the page at the tap, and fills the page in when it is built", async () => {
     const { tap, arrive, going, router } = renderApp();
     expect(shown("Home page")).toBe(true);
     await tap("Weight");

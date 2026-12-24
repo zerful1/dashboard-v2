@@ -49,7 +49,7 @@ export function Lens({ at, top, bottom, pad }: {
         CORNERS.map((c, i) => (
           <span
             key={c}
-            className={`absolute top-0 left-0 h-2 w-2 border-accent transition-transform duration-[200ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${c}`}
+            className={`absolute top-0 left-0 h-2 w-2 border-accent transition-transform duration-[280ms] ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none ${c}`}
             style={{ transform: `translate(${i % 2 ? span[1] - 8 : span[0]}px,${i > 1 ? bottom - 8 : top}px)` }}
           />
         ))}

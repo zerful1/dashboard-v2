@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { shiftISO } from "@dashboard/shared";
 import { LAND_WEEKS, heightAt, landFrom } from "../src/land/field";
 import { cell, sample } from "../src/land/contour";
-import { boxOf, placeIndex, stepBetween } from "../src/land/places";
+import { boxOf, placeIndex } from "../src/land/places";
 import { setName, sizeToFit } from "../src/land/letters";
 
 const TODAY = "2026-12-23"; // a Wednesday
@@ -83,12 +83,6 @@ describe("the map", () => {
       expect(b.y + phone.h).toBeLessThan(b.world.h);
     }
     expect(new Set(boxes.map((b) => `${b.x},${b.y}`)).size).toBe(7);
-  });
-
-  it("goes one step at a time, however far apart two pages are", () => {
-    expect(stepBetween(0, 1)).toEqual([1, 0]);
-    expect(stepBetween(0, 2)).toEqual([1, 0]);
-    expect(stepBetween(2, 3)).toEqual([-1, 1]);
   });
 
   it("stands an address with no page of its own at Home", () => {

@@ -4,7 +4,6 @@ import { mondayOf, shiftISO } from "@dashboard/shared";
 import { useLand } from "@/land/LandProvider";
 import { boxOf } from "@/land/places";
 import { drawWholeMap, planWholeMap } from "@/land/draw";
-import { SLIDE } from "@/land/PhoneLand";
 import { LAND_WEEKS } from "@/land/field";
 import { sizeToFit } from "@/land/letters";
 import { useMotionSafe } from "@/lib/motion";
@@ -55,7 +54,7 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
     if (!el || opened.current) return;
     opened.current = true;
     el.querySelector<HTMLElement>("[aria-current=page]")?.focus({ preventScroll: true });
-    if (safe) el.animate?.([{ transform: inside(index), opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: "none", opacity: 1 }], { ...SLIDE, duration: 320 });
+    if (safe) el.animate?.([{ transform: inside(index), opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: "none", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
   }, [inside, index, root, safe]);
 
   const go = (i: number) => {

@@ -359,11 +359,14 @@ data URL, and the browser re-read the whole picture for every letter on every
 change: two thirds of the style work on a slow phone. Judge speed on a
 production build; the dev server is about 60% slower.
 
-**The layout changes page at the tap, before the address does.** The router keeps
-the old page up until the new one is built, which read as a dead tap. So the
-layout goes by `useTapped`: the menu moves at once, and on a phone the land and
-name too, with the old content hidden until the new follows. A desktop keeps the
-old page up, since nothing slides past there to fill the gap. `DataAhead` asks for every
+**On a phone the pages stand side by side on a strip** (`PagePanel`, `usePanels`), because a page built after the finger lifts leaves the old one frozen until it is ready. 1.5 s after opening, all seven are built: the open page and one each side are laid out, and the rest sit in a hidden `<Activity>`, which runs no effects and asks the server for nothing. So:
+- **A page can be built long before it is opened.** Once left it is built afresh, and so are all but the open one when the day changes, or Food would open on yesterday. A link carrying state or a query also gets a fresh page.
+- **A page beside the open one sees its own plain address**, never the router's, or it could take what a link sent to another page.
+- **The strip has no transform at rest.** A sheet is `fixed` inside its page, and a transform would pin it to the page instead of the screen.
+- **The next neighbour comes out after the glide, not during it**: laying one out mid-glide can make it stutter.
+- The routes for the seven have no element. `AppLayout` shows them from `PAGES` in `routes.tsx`.
+
+**The menu moves at the tap, before the address does** (`useTapped`), and a page from further along follows a moment later. A desktop builds one page at a time and keeps the old one up until the next is ready. `DataAhead` asks for every
 page's figures once, 1.5 s after the app opens, through the pages' own hooks. A
 page that gains a query needs it added there, or its first visit fills in late.
 

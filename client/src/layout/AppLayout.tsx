@@ -1,15 +1,12 @@
-import { Suspense, useCallback, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type MouseEvent } from "react";
+import { Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useOpenSheet } from "@/lib/openSheets";
 import { useMotionSafe } from "@/lib/motion";
 import { useViewport } from "@/hooks/useViewport";
 import { useWide } from "@/hooks/useWide";
+import { useToday } from "@/hooks/useToday";
 import { LandProvider } from "@/land/LandProvider";
-import { PhoneLand, SLIDE } from "@/land/PhoneLand";
-import { DeskLand } from "@/land/DeskLand";
-import { PlaceName } from "@/land/PlaceName";
-import { boxOf, hasPlace, placeIndex, stepBetween } from "@/land/places";
-import { Spinner } from "@/components/ui/Spinner";
+import { hasPlace, placeIndex } from "@/land/places";
 import { OfflineBanner } from "@/components/ui/OfflineBanner";
 import { DemoBanner } from "@/components/ui/DemoBanner";
 import { NAV_ITEMS } from "./navItems";
@@ -18,12 +15,19 @@ import { Trail } from "./Trail";
 import { TrailHeader } from "./TrailHeader";
 import { MapLayer } from "./MapLayer";
 import { useBackClosesSheet } from "./useBackClosesSheet";
-import { useSwipe } from "./useSwipe";
+import { PagePanel } from "./PagePanel";
+import { glide, hold } from "./glide";
+import { usePanels } from "./usePanels";
+import { useSwipe, type LetGo } from "./useSwipe";
 import { useTapped } from "./useTapped";
 import { DataAhead } from "./DataAhead";
 
-export function AppLayout() {
-  const { pathname } = useLocation();
+/** The seven pages come in by address, since the strip keeps the open one's neighbours built too; any other address is an Outlet. */
+export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) {
+  const location = useLocation();
+  const { pathname } = location;
+  const navigationType = useNavigationType();
+  const address = useMemo(() => ({ location, navigationType }), [location, navigationType]);
   const navigate = useNavigate();
   const view = useViewport();
   const wide = useWide();
@@ -35,15 +39,18 @@ export function AppLayout() {
   useBackClosesSheet();
   useOpenSheet(mapOpen, closeMap);
 
-  const main = useRef<HTMLElement>(null);
-  const page = useRef<HTMLDivElement>(null);
-  const land = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const letGo = useRef<LetGo>({ dx: 0, speed: 0 });
   const here = hasPlace(pathname) ? pathname : null;
-  // The menu goes at the tap. On a phone the land and the name go with it, and the page's own content follows when it is
-  // built; a desktop has no land sliding past to fill the gap, so the old page stays up until then.
+  // The menu goes at the tap, and on a phone the page with it. A desktop builds one page at a time, so there the old one
+  // stays up until the new one is ready.
   const [at, tap] = useTapped(here);
-  const shown = wide ? here : at;
-  const waiting = shown !== here;
+  const soon = useDeferredValue(at);
+  // A neighbour is laid out already. A page from further along takes a moment to bring out, so the menu goes ahead of it.
+  const beside = at !== null && soon !== null && Math.abs(placeIndex(at) - placeIndex(soon)) === 1;
+  const shown = wide ? here : beside ? at : soon;
+  const placed = pages !== undefined && shown !== null;
   const index = placeIndex(shown ?? pathname);
   const go = useCallback(
     (i: number) => {
@@ -57,21 +64,31 @@ export function AppLayout() {
     if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) tap(to);
     closeMap();
   };
-  useSwipe({ main, page, land, index, go, enabled: !wide && !mapOpen });
+  // A desktop has nothing sliding past to fill a wait, so once a page is up the next one has to be ready to replace it.
+  const [up, setUp] = useState(false);
+  useEffect(() => setUp(true), []);
+  const held = wide && up;
+  const { panels, arrived, reach } = usePanels({ index, placed, wide, today: useToday(), location });
+  const settle = useCallback((dx: number, speed: number) => glide(strip.current, dx, speed, arrived), [arrived]);
+  useSwipe({ area, strip, letGo, index, go, settle, reach, enabled: !wide && !mapOpen });
 
-  // A new page starts at its top and comes in from its own side of the map, as the land slides.
+  // The strip has already changed places; it starts from where the last page stood, or where the finger let go, and glides in.
   const was = useRef(index);
   useLayoutEffect(() => {
     if (was.current === index) return;
-    const [sx, sy] = stepBetween(was.current, index);
     const ahead = Math.sign(index - was.current);
     was.current = index;
-    if (main.current) main.current.scrollTop = 0;
-    if (!safe) return;
-    const start = wide ? `translateX(${ahead * 40}px)` : `translate(${sx * view.w * 0.5}px,${sy * 120}px)`;
-    // Never from nothing: the old page has already gone, so that would be an empty frame. Readable well before it stops.
-    page.current?.animate?.([{ transform: start, opacity: 0.4 }, { opacity: 1, offset: 0.3 }, { transform: "none", opacity: 1 }], wide ? { ...SLIDE, duration: 200 } : SLIDE);
-  }, [index, safe, view.w, wide]);
+    const { dx, speed } = letGo.current;
+    letGo.current = { dx: 0, speed: 0 };
+    if (safe && !wide) return settle(ahead * view.w + (dx || hold(strip.current)), speed);
+    if (safe) {
+      strip.current?.querySelector("[data-page]")?.animate?.(
+        [{ transform: `translateX(${ahead * 40}px)`, opacity: 0.4 }, { opacity: 1, offset: 0.3 }, { transform: "none", opacity: 1 }],
+        { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" },
+      );
+    }
+    arrived();
+  }, [index, safe, view.w, wide, arrived, settle]);
 
   return (
     <LandProvider>
@@ -80,32 +97,18 @@ export function AppLayout() {
         {/* The header's `lg:block` must exactly complement the trail's and the map's `lg:hidden` (navBreakpoints.test). */}
         <div className="flex h-dvh flex-col bg-bg">
           <TrailHeader at={at} mapOpen={mapOpen} onMap={onMap} onGo={onGo} />
-          <main ref={main} inert={mapOpen} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-            {!wide && <PhoneLand index={index} view={view} host={land} />}
-            {/* Sticky because <main> is the scroll container: "these numbers may be stale" has to hold all the way down. */}
-            <div className="sticky top-0 z-10">
-              <DemoBanner />
-              <OfflineBanner />
-            </div>
-            <div className="relative lg:min-h-full">
-              {wide && <DeskLand key={index} box={boxOf(index, { ...view, wide })} />}
-              {/* No z-index here: a sheet opened inside a page has to rise above the trail. */}
-              <div
-                ref={page}
-                className="land-words relative mx-auto w-full max-w-[1680px] touch-pan-y touch-pinch-zoom px-5 pt-28 pb-10 lg:px-(--m) lg:pt-[calc(var(--ts)*0.73+80px)] lg:pb-[72px]"
-              >
-                {shown !== null && (
-                  <div className="absolute inset-x-0 top-0 lg:inset-x-(--m)">
-                    <PlaceName name={NAV_ITEMS[index]!.label} index={index} view={view} wide={wide} />
-                  </div>
-                )}
-                {/* Every page is a lazy chunk; this one boundary sits inside the layout, so the trail stays while one loads. */}
-                <div className={waiting ? "hidden" : "contents"}>
-                  <Suspense fallback={<Spinner label="Loading" />}>
-                    <Outlet />
-                  </Suspense>
-                </div>
-                {waiting && <Spinner label="Loading" />}
+          <main inert={mapOpen} className="relative flex min-h-0 flex-1 flex-col">
+            {/* Above the pages, not in them: "these numbers may be stale" holds all the way down, and while a page slides. */}
+            <DemoBanner />
+            <OfflineBanner />
+            <div ref={area} className="relative min-h-0 flex-1 overflow-clip">
+              <div ref={strip} className="absolute inset-0">
+                <Suspense>
+                  {panels.map((p) => (
+                    <PagePanel key={p.index} {...p} address={p.open && placed && here === shown ? address : null} held={held} view={view} wide={wide} Page={pages![NAV_ITEMS[p.index]!.to]!} />
+                  ))}
+                  {!placed && <PagePanel index={index} slot={0} near open address={address} visit={0} held={held} view={view} wide={wide} named={shown !== null} Page={Outlet} />}
+                </Suspense>
               </div>
             </div>
           </main>
