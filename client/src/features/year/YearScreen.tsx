@@ -19,7 +19,7 @@ import { monthShort } from "@/lib/dates";
 import { useMotionSafe } from "@/lib/motion";
 import { useOpenSheet } from "@/lib/openSheets";
 import { DayPanel } from "./DayPanel";
-import { drawYear } from "./drawYear";
+import { dotOf, drawYear } from "./drawYear";
 import type { Flight as FlightType } from "./flight/Flight";
 import { canFly, dayAt, monthStarts, spot, within, type YearMap } from "./yearMap";
 
@@ -204,9 +204,10 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, flying, onFly, d
   /** Where the land lies now, for a flight to lift off from it and settle on it. */
   const lie = () => {
     const from = root.current!.parentElement!.getBoundingClientRect();
-    const [el, w, h] = wide || zoom === "weeks" ? [sheet.current!, size.nearW, nearH] : [far.current!, size.farW, size.farH];
+    const close = wide || zoom === "weeks";
+    const [el, w, h] = close ? [sheet.current!, size.nearW, nearH] : [far.current!, size.farW, size.farH];
     const { left, top } = el.getBoundingClientRect();
-    return { x: left - from.left + GUTTER, y: top - from.top, w, h };
+    return { x: left - from.left + GUTTER, y: top - from.top, w, h, dot: dotOf(close, h / map.weeks) };
   };
 
   const pick = (date: string) => {

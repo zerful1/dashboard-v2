@@ -4,12 +4,14 @@ type Vec = readonly [x: number, y: number, z: number];
 /** Four by four, a column at a time. */
 type Matrix = readonly number[];
 
-/** A rectangle on the screen, in px. */
-export interface Box {
+/** Where a flat map lies on the screen, in px. */
+export interface Lie {
   x: number;
   y: number;
   w: number;
   h: number;
+  /** Its dots: how big, and how far under the middle of their row. */
+  dot: readonly [radius: number, down: number];
 }
 
 /** Where the camera is. */
@@ -32,6 +34,8 @@ export interface View {
   above: number;
   /** How far up the hills are, 0 to 1. */
   tall: number;
+  /** The dots of the flat map it rises from, while that is near. */
+  dot: Lie["dot"];
 }
 
 const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -78,51 +82,61 @@ function calmAt({ calm, weeks }: Ground, week: number): number {
   return mix(calm[i]!, calm[i + 1]!, t * t * (3 - 2 * t));
 }
 
+/** The larger of two, with no corner where one takes over from the other: the view would jerk there. */
+const larger = (a: number, b: number) => (a + b + Math.hypot(a - b, 0.6)) / 2;
+
 /** The way through: from side to side a little, as a valley goes. */
 const winding = (week: number) => 1.5 * Math.sin(week * 0.33) + 0.7 * Math.sin(week * 0.71 + 1);
 
 /** What the camera sees on a screen of `w` by `h`. At lift 0 the land lies exactly in `lie()`, where the flat drawing of it is. */
-export function viewFrom(g: Ground, { week, turn, lift }: Place, w: number, h: number, lie: () => Box, sway: boolean): View {
+export function viewFrom(g: Ground, { week, turn, lift }: Place, w: number, h: number, lie: () => Lie, sway: boolean): View {
   const upright = h > w;
   const above = 1 - eased(lift, 0.16, 1);
   const way = sway ? winding : () => 0;
-  const z = zOf(week);
   const [s, c] = [Math.sin(turn), Math.cos(turn)];
+  const [from, last] = [weekOf(g.first), weekOf(g.last)];
+  // Up to two weeks ahead of the day it tells of to begin with, or it would look down over the edge of the land. That day catches up with it.
+  const long = Math.min(8, last - from);
+  const at = week + (long / 4) * clamp(1 - (week - from) / long, 0, 1) ** 2;
 
-  // The day it tells of lies ahead, low on the screen. At the end it draws back and up, or there would be nothing left to see.
-  const end = eased(week, weekOf(g.last) - 6, weekOf(g.last) + 1);
+  // The day it is over lies ahead, low on the screen. At the end it draws back and up, or there would be nothing left to see.
+  const end = eased(week, last - 6, last + 1);
   const back = (upright ? 6 : 5.6) + 5 * end;
   const up = (upright ? 4.7 : 3.7) + 1.6 * end;
   const ahead = (upright ? 6.5 : 8) - 7.5 * end;
-  const [x0, z0] = [way(week) + s * back, z + c * back];
+  const [x0, z0] = [way(at) + s * back, zOf(at) + c * back];
   // Never lower than a little over the hills under it and just before it.
-  const floor = Math.max(...[0, 1.6, 3.2].map((d) => landAt(g, x0 - s * d, z0 - c * d))) + 1.6;
-  const flyEye: Vec = [x0, Math.max(calmAt(g, week) + up, floor), z0];
-  const next = week + ahead / ALONG;
+  const floor = [0, 1.6, 3.2].map((d) => landAt(g, x0 - s * d, z0 - c * d)).reduce(larger) + 1.6;
+  const flyEye: Vec = [x0, larger(calmAt(g, at) + up, floor), z0];
+  const next = at + ahead / ALONG;
   const flyFov = upright ? 1.06 : 0.82;
-  // Looks up where the year climbs ahead, or the hills would leave the figure no sky.
+  // Looks up where the year climbs ahead, as far as today, or the hills would leave the figure no sky.
+  const most = c > 0 ? ((g.last / 7) * ALONG + z0) / c : 48;
   let climb = -9;
-  for (let far = 8; far <= 48; far += 4) {
-    const over = (c * far - z0) / ALONG;
-    if (over <= g.last / 7) climb = Math.max(climb, (calmAt(g, over) + 2.6 - flyEye[1]) / far);
+  for (let i = 4; i <= 24; i++) {
+    const far = Math.min(i * 2, most);
+    climb = Math.max(climb, (calmAt(g, (c * far - z0) / ALONG) + 2.6 - flyEye[1]) / far);
   }
   const sky = flyEye[1] + (climb - 0.42 * Math.tan(flyFov / 2)) * (back + ahead);
-  const flyTo: Vec = [way(next) - s * ahead, Math.max(calmAt(g, next) + 0.9, sky), z - c * ahead];
+  const flyTo: Vec = [way(next) - s * ahead, larger(calmAt(g, next) + 0.9, sky), zOf(at) - c * ahead];
 
   // From above, the land fills the screen at both ends of the year.
   const high = upright ? 25 : 17;
   const half = high * Math.tan(0.41);
+  const z = zOf(week);
   const mid = clamp(z - 4.6 * ALONG, zOf(g.last / 7) + half * 0.8, -half * 0.98);
   const eye = between(flyEye, [0, high, mid], above);
   const to = between(flyTo, [0, 0, mid], above);
   const fov = mix(flyFov, 0.82, above);
-  const tilt = (way(week + 0.6) - way(week - 0.6)) * 0.035 * (1 - above);
+  const tilt = (way(at + 0.6) - way(at - 0.6)) * 0.035 * (1 - above);
   const matrix = [...times(lens(fov, w / h), lookAt(eye, to, unit([tilt * c, mix(1, 0.02, above), tilt * s - above])))];
 
   // Squeezed into the flat map to begin with, and let out about the week it is over.
   const squeeze = 1 - eased(lift, 0, 0.55);
+  let spot: Lie["dot"] = [2, 0];
   if (squeeze > 0) {
     const map = lie();
+    spot = [mix(2, map.dot[0], squeeze), map.dot[1] * squeeze];
     const px = h / 2 / half;
     const [wide, long] = [(map.w / 7 / (px * ACROSS)) ** squeeze, (map.h / g.weeks / (px * ALONG)) ** squeeze];
     const [cx, cy] = [w / 2, h / 2 + px * (z - mid)];
@@ -134,7 +148,7 @@ export function viewFrom(g: Ground, { week, turn, lift }: Place, w: number, h: n
       matrix[i + 1] = long * matrix[i + 1]! + shiftY * matrix[i + 3]!;
     }
   }
-  return { matrix, eye, heading: Math.atan2(eye[0] - to[0], eye[2] - to[2]), fov, above, tall: eased(lift, 0.28, 0.94) };
+  return { matrix, eye, heading: Math.atan2(eye[0] - to[0], eye[2] - to[2]), fov, above, tall: eased(lift, 0.28, 0.94), dot: spot };
 }
 
 /** The way to look for what is this many px right of the middle. */

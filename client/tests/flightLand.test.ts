@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { shiftISO } from "@dashboard/shared";
 import { canFly, yearMap } from "../src/features/year/yearMap";
 import { averages, groundAt, groundFrom, weekOf } from "../src/features/year/flight/ground";
-import { landAt, project, skyline, towards, viewFrom, xOf, zOf, type Box } from "../src/features/year/flight/camera";
+import { landAt, project, skyline, towards, viewFrom, xOf, zOf, type Lie } from "../src/features/year/flight/camera";
 import { mesh, sharpness } from "../src/features/year/flight/scene";
 
 const TODAY = "2026-12-24";
@@ -11,10 +11,14 @@ const year = Array.from({ length: 368 }, (_, i) => ({ date: shiftISO(TODAY, -i),
 const mapOf = (weights = year) => yearMap({ weights, sessions: [], peaks: [], timeOff: [], today: TODAY })!;
 const ground = groundFrom(mapOf());
 const [first, last] = [weekOf(ground.first), weekOf(ground.last)];
+/** Years that went differently: up and down, a steady gain, a steady loss, and one held for months until seven kilos in the last three. */
+const YEARS = [(ago: number) => 84 + 2 * Math.sin(ago / 23), (ago: number) => 90 - ago / 40, (ago: number) => 80 + ago / 40, (ago: number) => 78 + Math.max(0, 90 - ago) / 13].map((kilos) =>
+  groundFrom(mapOf(year.map((e, ago) => ({ ...e, weight_kg: kilos(ago) + 0.5 * Math.sin(ago * 1.7) + 0.4 * Math.sin(ago * 0.61) })))),
+);
 /** A screen, and where the flat map lies on it: a phone's whole year, and a desktop's weeks, longer than the screen. */
-const SCREENS: [w: number, h: number, lie: Box][] = [
-  [393, 685, { x: 38, y: 116, w: 343, h: 390 }],
-  [1440, 825, { x: 446, y: -1400, w: 504, h: 3286 }],
+const SCREENS: [w: number, h: number, lie: Lie][] = [
+  [393, 685, { x: 38, y: 116, w: 343, h: 390, dot: [1.6, 0] }],
+  [1440, 825, { x: 446, y: -1400, w: 504, h: 3286, dot: [4.5, 5] }],
 ];
 afterEach(() => vi.unstubAllGlobals());
 
@@ -25,6 +29,7 @@ describe("the camera", () => {
         for (const sway of [true, false]) {
           const view = viewFrom(ground, { week, turn: 0, lift: 0 }, w, h, () => lie, sway);
           expect(view.tall).toBe(0);
+          expect(view.dot).toEqual(lie.dot);
           // The oldest Monday is at the bottom left, and this week's Sunday at the top right.
           const [left, bottom] = project(view, [xOf(-0.5), 0, zOf(-0.5)], w, h);
           const [right, top] = project(view, [xOf(6.5), 0, zOf(ground.weeks - 0.5)], w, h);
@@ -49,6 +54,37 @@ describe("the camera", () => {
     }
   });
 
+  it("begins over land, not looking down past the edge of it", () => {
+    for (const [w, h, lie] of SCREENS) {
+      const view = viewFrom(ground, { week: first, turn: 0, lift: 1 }, w, h, () => lie, true);
+      // The first day, down the middle of the screen.
+      const z = zOf((ground.first + 3) / 7);
+      expect(project(view, [view.eye[0], landAt(ground, view.eye[0], z), z], w, h)[1]).toBeGreaterThan(h);
+    }
+  });
+
+  it("moves evenly, however the year went: far-off land never lurches from one frame to the next", () => {
+    const frame = 0.0175;
+    for (const g of YEARS) {
+      for (const [w, h, lie] of SCREENS) {
+        for (const turn of [0, 0.8]) {
+          const far = (week: number) => {
+            const view = viewFrom(g, { week, turn, lift: 1 }, w, h, () => lie, true);
+            return project(view, [view.eye[0] - Math.sin(view.heading) * 40, 0, view.eye[2] - Math.cos(view.heading) * 40], w, h)[1];
+          };
+          let [a, b] = [far(first), far(first + frame)];
+          let lurch = 0;
+          for (let week = first + 2 * frame; week <= last; week += frame) {
+            const c = far(week);
+            lurch = Math.max(lurch, Math.abs(c - 2 * b + a));
+            [a, b] = [b, c];
+          }
+          expect(lurch).toBeLessThan(1);
+        }
+      }
+    }
+  });
+
   it("knows which way to look for something so many px from the middle", () => {
     for (const [w, h, lie] of SCREENS) {
       const view = viewFrom(ground, { week: 20, turn: 0.4, lift: 1 }, w, h, () => lie, true);
@@ -64,15 +100,7 @@ describe("the camera", () => {
 
 describe("the skyline", () => {
   it("leaves the figure a quarter of the screen, however the year went", () => {
-    const years: ((ago: number) => number)[] = [
-      (ago) => 84 + 2 * Math.sin(ago / 23),
-      (ago) => 90 - ago / 40,
-      (ago) => 80 + ago / 40,
-      // Held for months, then seven kilos in the last three.
-      (ago) => 78 + Math.max(0, 90 - ago) / 13,
-    ];
-    for (const kilos of years) {
-      const g = groundFrom(mapOf(year.map((e, ago) => ({ ...e, weight_kg: kilos(ago) + 0.5 * Math.sin(ago * 1.7) + 0.4 * Math.sin(ago * 0.61) }))));
+    for (const g of YEARS) {
       for (const [w, h, lie] of SCREENS) {
         for (let week = first; week <= last; week += 0.7) {
           const view = viewFrom(g, { week, turn: 0, lift: 1 }, w, h, () => lie, true);
@@ -105,11 +133,11 @@ describe("the ground", () => {
     expect(step(slip)).toBeLessThan(7);
   });
 
-  it("tells each day's 7-day average, held from the last weigh-in, and none before the first", () => {
+  it("tells each day's average over the 7 days ending on it, as Weight does, and none where nothing was weighed", () => {
     const map = mapOf([{ date: "2026-12-10", weight_kg: 80 }, { date: "2026-12-12", weight_kg: 82 }, { date: "2026-10-01", weight_kg: 90 }]);
     const line = averages(map, [{ date: "2026-10-01", weight_kg: 90 }, { date: "2026-12-10", weight_kg: 80 }, { date: "2026-12-12", weight_kg: 82 }]);
     const on = (date: string) => line[Math.round((Date.parse(date) - Date.parse(map.start)) / 864e5)];
-    expect([on("2026-09-30"), on("2026-10-01"), on("2026-11-20"), on("2026-12-10"), on("2026-12-11"), on("2026-12-12"), on(TODAY)]).toEqual([null, 90, 90, 80, 80, 81, 81]);
+    expect(["2026-09-30", "2026-10-01", "2026-10-07", "2026-10-08", "2026-12-10", "2026-12-12", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"].map(on)).toEqual([null, 90, 90, null, 80, 81, 81, 82, 82, null]);
   });
 
   it("lights some hills and leaves others in their shadow, with every corner a point there is", () => {
@@ -133,12 +161,21 @@ describe("how sharp it is drawn", () => {
     expect(after(sharp, 18)).toBe(0.5625);
   });
 
-  it("goes back up for good when it was no help, and takes a pause for no slow frame", () => {
+  it("is less on one that takes a fifth of a second a frame as well", () => {
+    const sharp = sharpness();
+    expect(after(sharp, 200)).toBe(0.75);
+    expect(after(sharp, 120)).toBe(0.5625);
+  });
+
+  it("goes back up for good when it was no help, and takes a hidden tab for no slow frame", () => {
     const sharp = sharpness();
     after(sharp, 33);
     expect(after(sharp, 33)).toBe(1);
     expect(after(sharp, 90, 240)).toBe(1);
-    expect(after(sharpness(), 400, 240)).toBe(1);
+    const hidden = sharpness();
+    after(hidden, 16, 10);
+    hidden(60_000);
+    expect(after(hidden, 16, 48)).toBe(1);
   });
 });
 

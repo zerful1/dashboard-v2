@@ -34,15 +34,17 @@ void main(){
   const fragment = `#version 300 es
 ${land}
 in vec2 vAt; in vec3 vPos; in float vSun; out vec4 oInk;
-uniform vec3 uEye; uniform float uDpr, uFar, uTall;
+uniform vec3 uEye; uniform vec2 uDot; uniform float uDpr, uFar, uTall;
 // How much of this pixel a line w CSS px wide covers.
 float cover(float v, float d, float w){ return 1.-smoothstep(w*uDpr*.5-.5,w*uDpr*.5+.5,abs(fract(v-.5)-.5)/d); }
-// A line at every \`every\`, gone where they would stand closer than \`least\` CSS px: so there are as many near as far.
-float lines(float v, float every, float w, float least){ v/=every; float d=max(fwidth(v),1e-5); return cover(v,d,w)*smoothstep(least,least*2.1,1./(d*uDpr)); }
+// A line at every \`every\`, gone where they would stand closer than \`least\` CSS px: so there are as many near as far. None on level land, where nobody has weighed in for a while: it would be all line, or specks.
+float lines(float v, float every, float w, float least){ v/=every; float f=fwidth(v), d=max(f,1e-5); return cover(v,d,w)*smoothstep(least,least*2.1,1./(d*uDpr))*smoothstep(1e-5,4e-5,f*every); }
 float trainedOn(int i){ return day(i).a; }
 void main(){
-  float day=vAt.y*7.+vAt.x, left=${n(last)}+.5-day;
-  if(left<0.||day<${n(first)}-.5) discard;
+  vec2 cell=floor(vAt+.5); float day=vAt.y*7.+vAt.x, left=${n(last)}+.5-day;
+  // It ends with whole days while it is flat, as the map does, and along one line once there are hills.
+  float past=mix(cell.y*7.+cell.x,day,uTall);
+  if(past>${n(last)}+.5||past<${n(first)}-.5) discard;
   vec2 slope; vec3 here=land(vAt,slope); float kg=here.g;
   vec3 N=normalize(vec3(-slope.x*uTall/${n(ACROSS)},1.,slope.y*uTall/${n(ALONG)})), V=normalize(uEye-vPos);
   float dist=distance(vPos,uEye), fog=exp(-pow(dist/uFar,2.4));
@@ -57,22 +59,23 @@ void main(){
     map=mix(flat_,map,uTall);
   }
   // A low sun from the left, and the outline of a hill where it turns away.
-  float facing=abs(dot(N,V)), sun=vSun*uTall, rim=pow(1.-facing,5.)*uTall;
-  float ink=map*mix(1.,mix(.8,.32,sun),uTall)+pow(sun,1.7)*mix(.3,.62,smoothstep(.55,1.,1.-facing))+rim*.14;
-  // Days off are still water.
+  float aside=max(0.,1.-abs(dot(N,V))), sun=vSun*uTall, rim=pow(aside,5.)*uTall;
+  float ink=map*mix(1.,mix(.8,.32,sun),uTall)+pow(sun,1.7)*mix(.3,.62,smoothstep(.55,1.,aside))+rim*.14;
+  // Days off are still water, and a day on its own is a pond: it never reaches a half.
   float water=lines(vPos.z+sin(vPos.x*1.3+vPos.z*2.)*.05,.22,1.,3.)*.3;
-  ink=mix(ink,max(water,sun*.1),smoothstep(.42,.58,here.b)*uTall);
-  ink=max(ink,(1.-smoothstep(.6,1.6,abs(here.b-.5)/max(fwidth(here.b),1e-5)/uDpr))*.8*uTall);
+  ink=mix(ink,max(water,sun*.1),smoothstep(.24,.36,here.b)*uTall);
+  ink=max(ink,(1.-smoothstep(.6,1.6,abs(here.b-.3)/max(fwidth(here.b),1e-5)/uDpr))*.8*uTall);
 
   // A dot for a day trained, as on the flat map, with a little dark round it.
-  vec2 cell=floor(vAt+.5); mat2 J=inverse(mat2(dFdx(vAt),dFdy(vAt)));
-  float apart=length(J*(vAt-cell))/uDpr, r=mix(2.,clamp(24./dist,.8,3.6),uTall);
-  float trained=trainedOn(int(cell.y)*7+int(cell.x))*smoothstep(3.,7.,min(length(J[0]),length(J[1]))/uDpr);
+  mat2 J=inverse(mat2(dFdx(vAt),dFdy(vAt)));
+  float apart=length(J*(vAt-cell)+vec2(0.,uDot.y*uDpr))/uDpr, r=mix(uDot.x,clamp(24./dist,.8,3.6),uTall);
+  float trained=trainedOn(int(cell.y)*7+int(cell.x))*mix(1.,smoothstep(3.,7.,min(length(J[0]),length(J[1]))/uDpr),uTall);
   ink*=1.-trained*(1.-smoothstep(r+1.2,r+3.,apart));
   ink=max(ink,trained*(1.-smoothstep(r-.6,r+.6,apart)));
 
-  // The edge of the land is today.
-  float edge=(1.-smoothstep(.5,1.5,left/max(fwidth(left),1e-5)/uDpr))*uTall;
+  // The edge of the land is today. At the other end it comes out of the dark.
+  float edge=(1.-smoothstep(.5,1.5,abs(left)/max(fwidth(left),1e-5)/uDpr))*uTall;
+  side*=mix(1.,smoothstep(0.,9.,day-${n(first)}+.5),uTall);
   float solid=smoothstep(.03,.22,fog)*side;
   oInk=vec4(vec3(min(max(ink*fog,edge*.95)*side,solid)),solid);
 }`;

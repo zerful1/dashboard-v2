@@ -5,9 +5,9 @@ import { cn } from "@/lib/cn";
 import { dayMonth } from "@/lib/dates";
 import { useMotionSafe } from "@/lib/motion";
 import type { YearMap } from "../yearMap";
-import type { Box } from "./camera";
+import type { Lie } from "./camera";
 import { averages, clamp, groundFrom, weekOf } from "./ground";
-import { startScene, type Figure, type Frame, type Scene } from "./scene";
+import { startScene, type Frame, type Scene, type Words } from "./scene";
 
 /** How far a week is to scroll, in px. */
 const PER_WEEK = 84;
@@ -35,7 +35,7 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
   /** The day the map is on. */
   day: string;
   /** Where the flat map lies now, over the same ground as this. */
-  lie: () => Box;
+  lie: () => Lie;
   /** On its way back to the flat map. */
   landing: boolean;
   /** The day it was over as it left for the map. */
@@ -69,6 +69,8 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
   const host = useRef<HTMLDivElement>(null);
   const names = useRef<HTMLUListElement>(null);
   const figure = useRef<HTMLParagraphElement>(null);
+  const said = useRef<HTMLParagraphElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const date = useRef<HTMLHeadingElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const scene = useRef<Scene | null>(null);
@@ -82,6 +84,8 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
   const [there, setThere] = useState(false);
   /** Where the last frame was, and where it is being taken to by hand. */
   const at = useRef({ week: start, day: -1, aim: start, turned: start });
+  /** Where the bar begins on a screen of this size. Read once for each: reading it in every frame would lay the page out again. */
+  const floor = useRef({ w: 0, h: 0, y: 0 });
   /** The scroll position set from here, so that it isn't taken for a finger's. */
   const placed = useRef(-9);
 
@@ -89,25 +93,30 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
     scroller.current!.scrollTop = placed.current = (week - first) * PER_WEEK;
   };
 
-  const onFrame = ({ week, day: over, gliding, above, sky, point, w, h }: Frame): Figure => {
+  const onFrame = ({ week, day: over, gliding, still, above, sky, point, w, h }: Frame): Words => {
     const [p, el] = [figure.current, scroller.current];
-    if (!p || !el || !date.current) return { foot: 0, point: 0 };
+    const number = p?.firstElementChild as HTMLElement | undefined;
+    if (!p || !number || !el || !date.current || !said.current || !bar.current) return { foot: 0, point: 0, floor: 0 };
     at.current.week = week;
     if (gliding) {
       at.current.aim = week;
       follow(week);
     }
+    const kg = kilos[over] ?? null;
     if (over !== at.current.day) {
       at.current.day = over;
-      const kg = kilos[over];
       date.current.textContent = over === ground.last ? "Today" : dayMonth(shiftISO(map.start, over), map.today);
-      p.textContent = kg == null ? "" : kg.toFixed(1);
+      // It fades out where nothing was weighed, so it goes on saying what it said.
+      if (kg !== null) number.textContent = kg.toFixed(1);
+      number.style.opacity = String(Number(kg !== null));
+      said.current.textContent = kg === null ? "No weigh-in in 7 days" : "Weight, 7-day average";
       setThere(over === ground.last);
     }
-    // Read out once it is still, not seven times a second.
-    if (!gliding) {
+    if (floor.current.w !== w || floor.current.h !== h) floor.current = { w, h, y: (bar.current.offsetTop || h) - 8 };
+    // Read out once it is still, not for every day it goes by.
+    if (still) {
       el.setAttribute("aria-valuenow", String(over));
-      el.setAttribute("aria-valuetext", `${date.current.textContent}${p.textContent && `, ${p.textContent} kg`}`);
+      el.setAttribute("aria-valuetext", `${date.current.textContent}, ${kg === null ? "no weigh-in in 7 days" : `${kg.toFixed(1)} kg`}`);
     }
     // It stands on the skyline with its feet behind the hills, but never its decimal point: that is clear of them by a hair.
     const full = Math.min(w * (hundreds ? 0.47 : 0.62), h * 0.46);
@@ -117,7 +126,16 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
     p.style.transform = `translateY(${top.toFixed(1)}px) scale(${(size / full).toFixed(3)})`;
     p.style.opacity = String(clamp(1 - above * 4, 0, 1));
     // Each figure is 0.44 of its height wide, and the point comes before the last of them.
-    return { foot: p.textContent && above < 0.25 ? top + size * 0.74 : 0, point: size * 0.22 * (p.textContent.length - 3) };
+    return { foot: kg !== null && above < 0.25 ? top + size * 0.76 : 0, point: size * 0.22 * (number.textContent.length - 3), floor: floor.current.y };
+  };
+
+  /** Down into the hills and off, whether for the first time or called back on its way up. */
+  const leave = (s: Scene) => {
+    scroller.current!.focus({ preventScroll: true });
+    setShown(true);
+    setAuto(safe);
+    s.dive(true);
+    s.cruise(safe);
   };
 
   // Asked for afresh: the map may be closer by the time it lands.
@@ -137,10 +155,7 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
       if (!made) return onFail();
       scene.current = made;
       follow(start);
-      scroller.current!.focus({ preventScroll: true });
-      setShown(true);
-      made.dive(true);
-      if (safe) made.cruise(true);
+      leave(made);
     };
     // After the next paint: making the hills takes a moment, and the word that was pressed should light first.
     let later: ReturnType<typeof setTimeout>;
@@ -159,14 +174,11 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
     if (was.current === landing) return;
     was.current = landing;
     if (!scene.current) return onGone();
+    if (!landing) return leave(scene.current);
     setAuto(false);
-    if (!landing) {
-      setShown(true);
-      return scene.current.dive(true);
-    }
     scene.current.cruise(false);
-    // The map comes out from under it on the day it was over.
-    if (Math.abs(at.current.week - start) > 0.5) onDay(shiftISO(map.start, at.current.day));
+    // The map comes out from under it on the day it was over, or stays as it was if that is where it began.
+    if (at.current.day !== Math.round(start * 7 + 3)) onDay(shiftISO(map.start, at.current.day));
     scene.current.dive(false, () => setShown(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each change of mind
   }, [landing]);
@@ -210,6 +222,7 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
     fly(first + top / PER_WEEK);
   };
   const onKeys = (e: KeyboardEvent) => {
+    if (landing) return;
     if (e.key in KEYS) {
       fly(at.current.aim + KEYS[e.key]!);
       follow(at.current.aim);
@@ -244,8 +257,10 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
   };
 
   return (
-    <div className={cn("absolute inset-0 z-10 overflow-hidden bg-bg transition-opacity duration-200", !shown && "opacity-0")}>
-      <p ref={figure} aria-hidden="true" className="figure pointer-events-none absolute inset-x-0 top-0 origin-top text-center leading-[.74] font-[200] tracking-[-.045em] will-change-transform" />
+    <div inert={landing} className={cn("absolute inset-0 z-10 overflow-hidden bg-bg transition-opacity duration-200", !shown && "opacity-0")}>
+      <p ref={figure} aria-hidden="true" className="figure pointer-events-none absolute inset-x-0 top-0 origin-top text-center leading-[.74] font-[200] tracking-[-.045em] will-change-transform">
+        <span className="transition-opacity duration-300" />
+      </p>
       <div ref={host} aria-hidden="true" className="absolute inset-0" />
       <ul ref={names} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         {marks.map((m) => (
@@ -275,12 +290,13 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
       >
         <div style={{ height: `calc(100% + ${Math.round(weeks * PER_WEEK)}px)` }} />
       </div>
-      <div inert={landing} className={cn("pointer-events-none absolute inset-x-5 bottom-3 flex items-end justify-between gap-4 transition-opacity duration-200 lg:inset-x-(--m) lg:bottom-7", HALO, landing && "opacity-0")}>
-        <div>
+      <div ref={bar} className={cn("pointer-events-none absolute inset-x-5 bottom-3 flex flex-wrap items-end gap-x-4 transition-opacity duration-200 lg:inset-x-(--m) lg:bottom-7", HALO, landing && "opacity-0")}>
+        {/* Large text sends the buttons to a line of their own. */}
+        <div className="min-w-0 flex-1 basis-40">
           <h2 ref={date} className="place text-2xl leading-tight lg:text-[40px]" />
-          <p className="text-sm text-muted lg:text-base">Weight, 7-day average</p>
+          <p ref={said} className="text-sm text-muted lg:text-base" />
         </div>
-        <div className="pointer-events-auto flex shrink-0 gap-8">
+        <div className="pointer-events-auto ml-auto flex shrink-0 gap-8">
           {onLand && (
             <Button variant="ghost" onClick={onLand}>
               Back to the map

@@ -1,4 +1,4 @@
-import { landAt, project, skyline, towards, unit, viewFrom, xOf, zOf, type Box, type Place, type View } from "./camera";
+import { landAt, project, skyline, towards, unit, viewFrom, xOf, zOf, type Lie, type Place, type View } from "./camera";
 import { ACROSS, ALONG, clamp, groundAt, mix, weekOf, type Ground } from "./ground";
 import { shaders } from "./shaders";
 
@@ -27,6 +27,8 @@ export interface Frame {
   day: number;
   /** It is flying by itself, so whatever else says where it is has to follow. */
   gliding: boolean;
+  /** It isn't on its way anywhere. */
+  still: boolean;
   above: number;
   /** How far down the screen the land meets the sky, in the middle and where the figure's decimal point stands. */
   sky: number;
@@ -35,12 +37,14 @@ export interface Frame {
   h: number;
 }
 
-/** What the figure takes up of the sky, in px. */
-export interface Figure {
-  /** How far down it reaches: no name stands above that. */
+/** What is written over the land and behind it, in px. */
+export interface Words {
+  /** How far down the figure reaches: names stand under it. */
   foot: number;
   /** How far right of the middle its decimal point is. */
   point: number;
+  /** Where the date and the buttons begin: names stop short of them. */
+  floor: number;
 }
 
 /** How sharp to draw so that a slow phone keeps up: give it each frame's time in ms. */
@@ -48,8 +52,8 @@ export function sharpness(): (ms: number) => number {
   let [scale, sum, frames, before] = [1, 0, 0, 0];
   let settled = false;
   return (ms) => {
-    // Over 100 is a pause between flights, not a slow frame.
-    if (settled || ms > 100) return scale;
+    // Over a second is a tab that was hidden, not a slow frame.
+    if (settled || ms > 1000) return scale;
     sum += ms;
     if (++frames < 24) return scale;
     const mean = sum / frames;
@@ -135,7 +139,9 @@ function painter(gl: WebGL2RenderingContext, g: Ground, { points, corners }: Ret
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 12, 0);
   gl.enableVertexAttribArray(1);
   gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 12, 8);
-  const days = new Float32Array(g.heights.flatMap((y, i) => [y, g.kilos[i]!, Number(g.off[i]), Number(g.trained[i])]));
+  // Counted from a heavy line near them: the chip's numbers are too coarse for a tenth of 85 kilos.
+  const base = Math.round(g.kilos[0]! / (g.step * 20)) * g.step * 20;
+  const days = new Float32Array(g.heights.flatMap((y, i) => [y, g.kilos[i]! - base, Number(g.off[i]), Number(g.trained[i])]));
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, g.heights.length, 1, 0, gl.RGBA, gl.FLOAT, days);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -143,12 +149,13 @@ function painter(gl: WebGL2RenderingContext, g: Ground, { points, corners }: Ret
   gl.enable(gl.DEPTH_TEST);
   // Nothing is drawn where there is sky, so the figure behind the canvas shows there and the hills stand in front of it.
   gl.clearColor(0, 0, 0, 0);
-  const [uView, uEye, uDpr, uFar, uTall] = ["uView", "uEye", "uDpr", "uFar", "uTall"].map((name) => gl.getUniformLocation(program, name));
+  const [uView, uEye, uDot, uDpr, uFar, uTall] = ["uView", "uEye", "uDot", "uDpr", "uFar", "uTall"].map((name) => gl.getUniformLocation(program, name));
   return (view: View, w: number, h: number, dpr: number) => {
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(uView!, false, view.matrix);
     gl.uniform3fv(uEye!, view.eye);
+    gl.uniform2fv(uDot!, view.dot);
     gl.uniform1f(uDpr!, dpr);
     gl.uniform1f(uFar!, mix(38, 90, view.above));
     gl.uniform1f(uTall!, view.tall);
@@ -174,13 +181,13 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
   ground: Ground;
   marks: readonly Mark[];
   /** Where the flat map lies over the canvas now, for the land to rise from and settle on. */
-  lie: () => Box;
+  lie: () => Lie;
   /** Swings along the way, and takes time over the dive. Off for someone who asked for less motion. */
   sway: boolean;
   /** The week to begin over. */
   start: number;
   /** Called with each frame, to put the figure in its sky. */
-  onFrame: (frame: Frame) => Figure;
+  onFrame: (frame: Frame) => Words;
   /** It has flown to today by itself. */
   onArrive: () => void;
 }): Scene | null {
@@ -200,7 +207,9 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
   const sharp = sharpness();
   let [w, h, dpr, scale] = [0, 0, 1, 1];
   let [frame, last, pace] = [0, 0, 0];
-  let figure: Figure = { foot: 0, point: 0 };
+  let words: Words = { foot: 0, point: 0, floor: 0 };
+  /** The figure's foot, followed without a jump when it comes and goes. */
+  let foot = 0;
   let cruising = false;
   let landed: (() => void) | undefined;
   let sky: { line: number; point: number } | null = null;
@@ -217,6 +226,14 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
     for (const m of stands) [m.half, m.high] = [m.name.offsetWidth / 2, m.name.offsetHeight + 8];
   };
 
+  /** At the end of a dive, or of the climb back up. */
+  const arrive = () => {
+    now.lift = want.lift;
+    const then = landed;
+    landed = undefined;
+    then?.();
+  };
+
   /** Moves everything on by `dt` seconds. True while there is further to go. */
   const step = (dt: number): boolean => {
     const follow = (key: "week" | "turn", rate: number) => {
@@ -226,12 +243,8 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
     };
     if (now.lift !== want.lift) {
       const by = dt / (want.lift ? DIVE : CLIMB);
-      now.lift = Math.abs(want.lift - now.lift) <= by ? want.lift : now.lift + Math.sign(want.lift - now.lift) * by;
-      if (now.lift === want.lift) {
-        const then = landed;
-        landed = undefined;
-        then?.();
-      }
+      if (Math.abs(want.lift - now.lift) <= by) arrive();
+      else now.lift += Math.sign(want.lift - now.lift) * by;
     }
     // Off as the dive levels out, slower as today comes near, and never with a jerk.
     const aim = cruising && now.lift > 0.8 ? Math.min(PACE, (end - now.week) * 1.1 + 0.05) : 0;
@@ -248,29 +261,33 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
     return [follow("week", 7), follow("turn", 9), now.lift !== want.lift, cruising, pace].some(Boolean);
   };
 
-  /** A name stands over its place while it can be seen, and fades out as it goes by or behind a hill. */
+  /** A name stands over its place while it can be seen: lower on its pole where the figure is in the way, and gone before it gets to the words at the foot. */
   const place = (view: View, dt: number): boolean => {
-    const reach = mix(21, 60, view.above);
+    const reach = mix(18, 60, view.above);
+    foot = Math.abs(words.foot - foot) < 0.5 ? words.foot : mix(foot, words.foot, 1 - Math.exp(-6 * dt));
+    let moving = foot !== words.foot;
     const standing = stands.map((m) => {
-      const top = m.foot * view.tall + m.tall * mix(1, 0.2, view.above);
-      const [x, y, depth] = project(view, [m.x, top, m.z], w, h);
+      const base = m.foot * view.tall;
+      const top = base + m.tall * mix(1, 0.2, view.above);
+      const [x, high, depth] = project(view, [m.x, top, m.z], w, h);
       const far = Math.hypot(m.x - view.eye[0], top - view.eye[1], m.z - view.eye[2]);
       const k = mix(clamp(10 / far, 0.78, 1.25), 0.85, view.above);
-      const room = m.half * k + 12;
+      const [half, tall] = [m.half * k, m.high * k];
       // Kept on the screen, while its pole stays where it is.
-      return { m, top, x, y, depth, far, k, mid: w > 2 * room ? clamp(x, room, w - room) : w / 2 };
+      const mid = w > 2 * half + 24 ? clamp(x, half + 12, w - half - 12) : w / 2;
+      return { m, top, x, y: Math.max(high, foot + tall + 8), ground: project(view, [m.x, base, m.z], w, h)[1], depth, far, k, half, tall, mid };
     });
-    const read: { mid: number; half: number; y: number; high: number }[] = [];
-    let moving = false;
+    const read: typeof standing = [];
     // The nearest first: a name that would lie over a nearer one waits for it to go by.
-    for (const { m, top, x, y, depth, far, k, mid } of standing.sort((a, b) => a.far - b.far)) {
-      const [half, high] = [m.half * k, m.high * k];
-      const clear = depth > 0.9 && x > 6 && x < w - 6 && y - high > figure.foot && y < h && far < reach && view.tall > 0.5
-        && !read.some((r) => Math.abs(r.mid - mid) < r.half + half && y > r.y - r.high && y - high < r.y)
-        && !hidden(view, m.x, top, m.z);
-      const aim = clear ? clamp((reach - far) / 5, 0, 1) * clamp((far - 1.6) / 1.6, 0, 1) : 0;
-      if (aim) read.push({ mid, half, y, high });
-      m.seen = Math.abs(aim - m.seen) < 0.004 ? aim : m.seen + (aim - m.seen) * (1 - Math.exp(-8 * dt));
+    for (const it of standing.sort((a, b) => a.far - b.far)) {
+      const { m, x, y, k, far, half, tall, mid } = it;
+      const clear = it.depth > 0.9 && x > 6 && x < w - 6 && y < words.floor && it.ground - y > (m.pole ? 8 : -3) && far > 2 && far < reach && view.tall > 0.5
+        && !read.some((r) => Math.abs(r.mid - mid) < r.half + half && y > r.y - r.tall && y - tall < r.y)
+        && !hidden(view, m.x, it.top, m.z);
+      if (clear) read.push(it);
+      // There or not: one that stayed faint would only look like a smudge. It takes its time to come, and less to go.
+      const aim = Number(clear);
+      m.seen = Math.abs(aim - m.seen) < 0.004 ? aim : mix(m.seen, aim, 1 - Math.exp(-(clear ? 4 : 8) * dt));
       moving ||= m.seen !== aim;
       m.el.style.visibility = m.seen > 0.01 ? "visible" : "hidden";
       if (m.seen <= 0.01) continue;
@@ -278,7 +295,7 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
       m.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${k.toFixed(3)})`;
       m.el.style.zIndex = String(1000 - Math.round(far * 10));
       m.el.style.setProperty("--aside", `${((mid - x) / k).toFixed(1)}px`);
-      if (m.pole) m.pole.style.height = `${Math.max(0, (project(view, [m.x, m.foot * view.tall, m.z], w, h)[1] - y) / k).toFixed(1)}px`;
+      if (m.pole) m.pole.style.height = `${Math.max(0, (it.ground - y) / k).toFixed(1)}px`;
     }
     return moving;
   };
@@ -295,7 +312,7 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
     const line = mix(tops.reduce((a, b) => a + b) / tops.length, Math.min(...tops), 0.85);
     // Where the decimal point is, now and in a moment: behind a hill, 84.2 would read as 842.
     const views = pace ? [view, viewFrom(g, { ...now, week: Math.min(end, now.week + pace * 0.9) }, w, h, lie, sway)] : [view];
-    const point = Math.min(...views.flatMap((v) => [-14, 0, 14].map((px) => skyline(g, v, towards(v, figure.point + px, h), h, 0.7))));
+    const point = Math.min(...views.flatMap((v) => [-14, 0, 14].map((px) => skyline(g, v, towards(v, words.point + px, h), h, 0.7))));
     // Sinks slowly, and is quick to get out of a hill's way.
     const follow = (now: number, to: number) => mix(now, to, 1 - Math.exp(-(to < now ? 5 : 1.6) * dt));
     sky = sky ? { line: follow(sky.line, line), point: follow(sky.point, point) } : { line, point };
@@ -311,15 +328,15 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
       scale = sharper;
       size();
     }
-    const dt = clamp(ms / 1000, 0.001, 0.05);
+    const dt = clamp(ms / 1000, 0.001, 0.1);
     if (!w || !h) return;
     const moving = step(dt);
     const view = viewFrom(g, now, w, h, lie, sway);
     paint(view, canvas.width, canvas.height, dpr);
-    const settling = [place(view, dt), horizon(view, dt)].some(Boolean);
+    const rising = horizon(view, dt);
     const day = clamp(Math.round(now.week * 7 + 3), g.first, g.last);
-    figure = onFrame({ week: now.week, day, gliding: pace > 0, above: view.above, sky: sky!.line, point: sky!.point, w, h });
-    if (moving || settling) wake();
+    words = onFrame({ week: now.week, day, gliding: pace > 0, still: !moving, above: view.above, sky: sky!.line, point: sky!.point, w, h });
+    if (place(view, dt) || moving || rising) wake();
   };
   /** Draws until everything is still. */
   const wake = () => {
@@ -333,6 +350,8 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
     e.preventDefault();
     cancelAnimationFrame(frame);
     frame = 0;
+    // Nothing moves until then, and the way back to the map can't wait for it.
+    arrive();
   };
   const found = () => {
     paint = painter(gl, g, land);
@@ -374,9 +393,8 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
     },
     dive: (down, then) => {
       want.lift = Number(down);
-      if (!sway) now.lift = want.lift;
-      if (now.lift === want.lift) then?.();
-      else landed = then;
+      landed = then;
+      if (!sway || now.lift === want.lift || gl.isContextLost()) arrive();
       wake();
     },
     stop: () => {

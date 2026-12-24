@@ -21,9 +21,9 @@ const [W, H] = [393, 600];
 
 /** A graphics chip that draws nothing and counts how often it was asked to. */
 function chip() {
-  const seen = { draws: 0, lost: 0, view: [] as number[] };
+  const seen = { draws: 0, lost: 0, gone: false, view: [] as number[] };
   const does: Record<string, unknown> = {
-    isContextLost: () => false,
+    isContextLost: () => seen.gone,
     getExtension: () => ({ loseContext: () => seen.lost++ }),
     uniformMatrix4fv: (_: unknown, __: boolean, m: number[]) => (seen.view = m),
     drawElements: () => seen.draws++,
@@ -61,24 +61,28 @@ function Screen({ wide }: { wide: boolean }) {
   const [day, setDay] = useState<string | null>(null);
   return <MapLayer index={0} view={{ w: wide ? 1440 : W, h: 844 }} wide={wide} day={day} onDay={setDay} onClose={() => {}} />;
 }
-async function show({ days = 140, wide = false, records = ["2026-06-05"] } = {}) {
+/** Opens the map on the days. Gives back what makes the screen wide or narrow. */
+async function show({ days = 140, wide = false, records = ["2026-06-05"], unweighed = [] as string[] } = {}) {
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
     if (path.startsWith("/api/time-off")) return [{ id: "o1", user_id: "u1", start_date: "2026-07-04", end_date: "2026-07-12", reason: null, created_at: "" }] as never;
     if (path.startsWith("/api/insights/records")) return records.map((date) => ({ date, exercise_name: `Lift ${date}`, heaviest: { weightKg: 72.5, reps: 10, previousKg: 70 } })) as never;
     if (path.startsWith("/api/year")) return { sessions: [], food: [], habits: [] } as never;
     if (path.startsWith("/api/habits")) return [] as never;
-    if (path.startsWith("/api/weight")) return weighIns(days) as never;
+    if (path.startsWith("/api/weight")) return weighIns(days).filter((w) => !(w.date >= unweighed[0]! && w.date <= unweighed[1]!)) as never;
     throw new Error(`unmocked path: ${path}`);
   });
-  render(
-    <QueryClientProvider client={createQueryClient()}>
+  const client = createQueryClient();
+  const page = (wide: boolean) => (
+    <QueryClientProvider client={client}>
       <MemoryRouter>
         <Screen wide={wide} />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(page(wide));
   if (!wide) fireEvent.click(screen.getByRole("tab", { name: "Days" }));
   await screen.findByRole("application", { name: /weeks/i, hidden: true });
+  return (wide: boolean) => rerender(page(wide));
 }
 const pass = (ms: number) => {
   act(() => {
@@ -194,6 +198,69 @@ describe("the flight over the year", () => {
     expect(drawn.seen.lost).toBe(1);
   });
 
+  it("comes back to the very day it was over, however short the way", async () => {
+    await show();
+    const map = screen.getByRole("application", { name: /whole year/i });
+    for (let i = 0; i < 2; i++) fireEvent.keyDown(map, { key: "PageDown" });
+    const it = await fly();
+    fireEvent.wheel(it);
+    // Two days on from Monday 29 June.
+    it.scrollTop += 24;
+    fireEvent.scroll(it);
+    pass(4000);
+    fireEvent.keyDown(document, { key: "Escape" });
+    pass(1600);
+    pass(300);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Wednesday 1 July");
+  });
+
+  it("takes no keys on its way back, so Space can't send it round again", async () => {
+    await show();
+    const it = await fly();
+    fireEvent.keyDown(it, { key: "End" });
+    pass(4000);
+    expect(screen.getByRole("button", { name: "Fly again" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    pass(500);
+    expect(it.closest("[inert]")).not.toBeNull();
+    fireEvent.keyDown(it, { key: " " });
+    pass(1100);
+    pass(300);
+    expect(screen.queryByRole("slider")).toBeNull();
+  });
+
+  it("flies on, with the keys, when it is called back on its way up", async () => {
+    await show();
+    await fly();
+    pass(6000);
+    fireEvent.click(screen.getByRole("tab", { name: "Weeks" }));
+    pass(500);
+    fireEvent.click(screen.getByRole("tab", { name: "Fly" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+    expect(screen.getByRole("slider")).toHaveFocus();
+    const before = date();
+    pass(5000);
+    expect(date()).not.toBe(before);
+  });
+
+  it.each(["before", "on"])("gets back to the map though the graphics were taken away %s the way", async (when) => {
+    await show();
+    const it = await fly();
+    pass(4000);
+    const lose = () => {
+      drawn.seen.gone = true;
+      fireEvent(it.parentElement!.querySelector("canvas")!, new Event("webglcontextlost", { cancelable: true }));
+    };
+    if (when === "before") lose();
+    fireEvent.keyDown(document, { key: "Escape" });
+    if (when === "on") {
+      pass(300);
+      act(lose);
+    }
+    pass(300);
+    expect(screen.queryByRole("slider")).toBeNull();
+  });
+
   it("settles on the weeks when it is the weeks that were asked for", async () => {
     await show();
     await fly();
@@ -229,25 +296,91 @@ describe("the flight over the year", () => {
     expect(screen.getByRole("application", { name: /whole year/i })).toBeInTheDocument();
   });
 
-  it("never writes one record's name over another's", async () => {
-    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(150);
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(50);
-    // Each month's biggest, a day apart.
-    await show({ records: ["2026-06-30", "2026-07-01"] });
-    await fly();
-    const signs = ["Lift 2026-06-30", "Lift 2026-07-01"].map((name) => screen.getByText(name).closest("li")!);
-    let [read, over] = [0, 0];
-    for (let i = 0; i < 300; i++) {
-      pass(100);
-      const [a, b] = signs.map((el) => {
-        const [x, y, k] = el.style.transform.match(/-?[\d.]+/g)?.map(Number) ?? [0, 0, 1];
-        return { on: Number(el.style.opacity) > 0.6, mid: x! + Number.parseFloat(el.style.getPropertyValue("--aside")) * k!, y: y!, k: k! };
+  describe("the names", () => {
+    /** Where the date and the buttons begin, down the screen. */
+    const WORDS = 540;
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(150);
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(50);
+      vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockReturnValue(WORDS);
+    });
+    /** Each name's place on the screen, and how plainly it can be read. */
+    const names = () =>
+      [...screen.getByRole("slider").parentElement!.querySelectorAll<HTMLElement>("ul > li")].map((el) => {
+        const [x = 0, y = 0, k = 1] = el.style.transform.match(/-?[\d.]+/g)?.map(Number) ?? [];
+        const mid = x + Number.parseFloat(el.style.getPropertyValue("--aside") || "0") * k;
+        return { name: el.textContent, plain: el.style.visibility === "visible" ? Number(el.style.opacity) : 0, left: mid - 75 * k, right: mid + 75 * k, top: y - 56 * k, foot: y };
       });
-      if (a!.on || b!.on) read++;
-      if (a!.on && b!.on && Math.abs(a!.mid - b!.mid) < 75 * (a!.k + b!.k) - 1 && Math.abs(a!.y - b!.y) < 40) over++;
-    }
-    expect(read).toBeGreaterThan(20);
-    expect(over).toBe(0);
+    /** How far down the screen the figure stands. */
+    const figure = () => {
+      const p = screen.getByRole("slider").parentElement!.querySelector<HTMLElement>("p.figure")!;
+      const [top, k] = p.style.transform.match(/-?[\d.]+/g)!.map(Number);
+      return Number(p.style.opacity) > 0.5 ? top! + 0.75 * Number.parseFloat(p.style.fontSize) * k! : 0;
+    };
+
+    it("tell every record for a while, under the figure and over the date", async () => {
+      // On a screen this small, one from the last fortnight can have no room under the figure.
+      const records = ["2026-05-21", "2026-06-11", "2026-07-23"];
+      await show({ records });
+      await fly();
+      const read = new Map<string, number>();
+      for (let i = 0; i < 300; i++) {
+        pass(100);
+        for (const n of names().filter((n) => n.plain > 0.9)) {
+          read.set(n.name!, (read.get(n.name!) ?? 0) + 1);
+          expect(n.top).toBeGreaterThan(figure());
+          expect(n.foot).toBeLessThan(WORDS);
+        }
+      }
+      expect(records.filter((date) => (read.get(`72.5 kgLift ${date}`) ?? 0) < 10)).toEqual([]);
+    });
+
+    it("are never written over each other", async () => {
+      // Each month's biggest, a day apart.
+      await show({ records: ["2026-06-30", "2026-07-01"] });
+      await fly();
+      let [read, over] = [0, 0];
+      for (let i = 0; i < 300; i++) {
+        pass(100);
+        const [a, b] = names().filter((n) => n.plain > 0.6 && n.name !== "Time off");
+        if (a) read++;
+        if (a && b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.foot, b.foot) - Math.max(a.top, b.top) > 1) over++;
+      }
+      expect(read).toBeGreaterThan(20);
+      expect(over).toBe(0);
+    });
+
+    it("are there or not there once it is still, never a smudge far off", async () => {
+      await show({ records: ["2026-05-21", "2026-06-11", "2026-07-23", "2026-08-13"] });
+      const it = await fly();
+      fireEvent.wheel(it);
+      pass(3000);
+      const seen = new Set<number>();
+      for (let week = 0; week < 19; week++) {
+        it.scrollTop = 84 * week;
+        fireEvent.scroll(it);
+        pass(3000);
+        for (const n of names()) seen.add(n.plain);
+      }
+      expect([...seen].sort()).toEqual([0, 1]);
+    });
+  });
+
+  it("has no figure where nothing was weighed for a week, and says why", async () => {
+    await show({ unweighed: ["2026-06-20", "2026-07-20"] });
+    const it = await fly();
+    // Eleven weeks on from 8 April.
+    fireEvent.wheel(it);
+    it.scrollTop = 84 * 11;
+    fireEvent.scroll(it);
+    pass(4000);
+    expect(at()).toMatch(/^24 June, 8\d\.\d kg$/);
+    expect(screen.getByText("Weight, 7-day average")).toBeInTheDocument();
+    fireEvent.keyDown(it, { key: "ArrowUp" });
+    pass(2000);
+    expect(at()).toBe("1 July, no weigh-in in 7 days");
+    expect(screen.getByText("No weigh-in in 7 days")).toBeInTheDocument();
+    expect(it.parentElement!.querySelector("p span")).toHaveStyle({ opacity: "0" });
   });
 
   it("isn't offered to a new account", async () => {
@@ -267,5 +400,19 @@ describe("the flight over the year", () => {
     pass(300);
     expect(screen.queryByRole("slider")).toBeNull();
     expect(screen.getByRole("application", { name: /weeks/i })).toHaveFocus();
+  });
+
+  it("ends when a tablet is turned, which keeps the days and doesn't set off by itself when turned back", async () => {
+    const turn = await show({ wide: true });
+    fireEvent.click(screen.getByRole("button", { name: "Fly over it" }));
+    await flight();
+    turn(false);
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Days" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Year" })).toHaveAttribute("aria-selected", "true");
+    turn(true);
+    pass(1000);
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.getByRole("button", { name: "Fly over it" })).toBeInTheDocument();
   });
 });

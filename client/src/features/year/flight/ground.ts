@@ -1,4 +1,4 @@
-import { daysBetweenISO, rollingAverage, shiftISO, type BodyWeightEntry } from "@dashboard/shared";
+import { daysBetweenISO, shiftISO, windowMean, type BodyWeightEntry } from "@dashboard/shared";
 import { spline } from "@/land/field";
 import type { YearMap } from "../yearMap";
 
@@ -83,13 +83,8 @@ export function groundAt(days: readonly number[], u: number, v: number): number 
 /** The week a flight ends over: today in the middle of the view. */
 export const weekOf = (day: number) => (day - 3) / 7;
 
-/** The 7-day average on each day of the map, held from the last weigh-in; null before the first. */
+/** The mean of the 7 days ending on each day of the map, as Weight gives it: null where none of them was weighed. */
 export function averages(map: YearMap, weights: readonly Pick<BodyWeightEntry, "date" | "weight_kg">[]): (number | null)[] {
-  const line = rollingAverage(weights.map((w) => ({ date: w.date, kg: w.weight_kg })));
-  let next = 0;
-  return Array.from({ length: map.weeks * 7 }, (_, i) => {
-    const date = shiftISO(map.start, i);
-    while (next < line.length && line[next]!.date <= date) next++;
-    return next ? line[next - 1]!.kg : null;
-  });
+  const points = weights.map((w) => ({ date: w.date, kg: w.weight_kg }));
+  return Array.from({ length: map.weeks * 7 }, (_, i) => windowMean(points, shiftISO(map.start, i - 6), shiftISO(map.start, i)));
 }

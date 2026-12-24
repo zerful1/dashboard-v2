@@ -21,6 +21,12 @@ export function MapLayer({ index, view, wide, day, onDay, onClose }: {
     setDays(on);
     setFlying(false);
   };
+  // A tablet turned, or a window made narrower, is another screen: the days stay, and a flight over them ends.
+  const [was, setWas] = useState(wide);
+  if (was !== wide) {
+    setWas(wide);
+    show(true);
+  }
   // Focus goes back to the button that opened it, read as this is drawn: the map takes focus before any effect here runs.
   const [from] = useState(() => document.activeElement);
   useEffect(
