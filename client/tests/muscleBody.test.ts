@@ -115,6 +115,7 @@ describe("pointing at the muscles", () => {
     { name: "a small tablet on its side", view: { w: 1024, h: 768 }, w: 594 },
     { name: "a tablet on its side", view: { w: 1180, h: 820 }, w: 736 },
     { name: "a laptop", view: { w: 1280, h: 720 }, w: 723 },
+    { name: "a short window on a laptop", view: { w: 1366, h: 650 }, w: 774 },
     { name: "a desktop", view: { w: 1440, h: 900 }, w: 818 },
   ];
   const layout = (sex: "male" | "female", { view, w }: (typeof SCREENS)[number]) => mapLayout(sex, w, mapMost(view.w >= 1024, view), 16);
@@ -190,6 +191,12 @@ describe("pointing at the muscles", () => {
   });
 
   // On a phone on its side the last numbers once stood under the feet, over the figure there.
+  // Hard against the edge of the glass they are cramped, but the smallest phone has no px to spare.
+  it("leaves a phone's numbers a little more room than they need", () => {
+    const side = (w: number) => mapLayout("male", w, 328, 16).side;
+    expect([side(280), side(335), side(353)]).toEqual([21, 25, 25]);
+  });
+
   it.each(SCREENS)("keeps the numbers apart, big enough to press and beside the body on $name", (screen) => {
     for (const sex of SEXES) {
       const { h, room, type } = layout(sex, screen);

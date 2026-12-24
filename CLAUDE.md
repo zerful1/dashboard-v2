@@ -260,7 +260,7 @@ commands), and decides where each pointer lands. Change the script, not the JSON
 **The numbers and their dots were placed together, by a search** (`FROM` in
 `pointers.ts`, `POINT_AT` in the script), so that no two lines cross and none
 passes within 8 px of another muscle's dot. Moving one by hand can break another
-at another size; `tests/muscleBody.test.ts` tries both rules on eleven screens with
+at another size; `tests/muscleBody.test.ts` tries both rules on twelve screens with
 every combination of muscles.
 
 **The lines inside a muscle are drawn after the next paint**, so on a slow phone

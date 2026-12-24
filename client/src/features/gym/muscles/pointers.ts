@@ -24,7 +24,7 @@ const SMALLEST = 13.5;
 
 /** The most height for the bodies. On a phone the chosen muscle's figures must still show under them; on a desktop, below the page's name, the feet must. */
 export const mapMost = (wide: boolean, view: Viewport): number =>
-  wide ? Math.max(360, Math.min(700, view.h - deskNameSize(view) * 0.764 - 290)) : Math.max(280, Math.min(460, view.h * 0.385));
+  wide ? Math.max(320, Math.min(700, view.h - deskNameSize(view) * 0.764 - 290)) : Math.max(280, Math.min(460, view.h * 0.385));
 
 /** How the map fills `w` px by `most`: the bodies' height and the middle of each, and the room for the numbers on either side. */
 export function mapLayout(sex: Sex, w: number, most: number, rem: number) {

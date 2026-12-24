@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
-import { counted, halves, halvesOf, lastDay, lastWorked, MUSCLES, MUSCLE_NAMES, muscleFigures, setWord, weeklySets, wholeWeeks, type ExerciseMuscles, type Muscle, type MuscleFigures, type SetCount } from "@dashboard/shared";
+import { counted, halves, halvesOf, lastDay, lastWorked, MUSCLES, MUSCLE_NAMES, muscleFigures, musclesOf, setWord, weeklySets, wholeWeeks, type ExerciseMuscles, type Muscle, type MuscleFigures, type SetCount } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
 import { Sheet } from "@/components/ui/Sheet";
@@ -18,21 +18,39 @@ import { WeekStacks } from "./WeekStacks";
 
 const ROW = "group flex min-h-[46px] w-full items-center gap-3 border-t border-raised py-1.5 text-left";
 const LIFT = "min-w-0 flex-1 font-semibold underline-offset-4 [overflow-wrap:anywhere] group-hover:lg:underline";
-const WORD = "min-h-8 max-w-full text-left font-medium text-text underline decoration-dim decoration-1 underline-offset-4 [overflow-wrap:anywhere] [text-decoration-skip-ink:none]";
-/** The most muscles named in a row, and how many of a longer list: after a first workout, 16 have had nothing. */
-const NAMED = 8;
-const FIRST = 6;
+const WORD = "min-h-8 max-w-full text-left font-medium [overflow-wrap:anywhere]";
+/** The most named in a line. Of more, two fewer are named and the rest wait for a press: after a first workout, 16 muscles have had nothing. */
+const MUSCLES_NAMED = 8;
+const LIFTS_NAMED = 5;
 
-/** Words to press in a sentence: "traps, abs or obliques". */
-function Words({ words, last }: { words: { text: string; go: () => void }[]; last: string }) {
-  return words.map(({ text, go }, i) => (
-    <Fragment key={text}>
-      {i > 0 && (i === words.length - 1 ? ` ${last} ` : ", ")}
-      <button type="button" onClick={go} className={WORD}>
-        {text}
-      </button>
-    </Fragment>
-  ));
+/** A line that ends in words to press: "Nothing for traps, abs or obliques". */
+function Line({ words, most, last, children }: { words: { text: string; go: () => void }[]; most: number; last: "and" | "or"; children: ReactNode }) {
+  const [all, setAll] = useState(false);
+  const line = useRef<HTMLParagraphElement>(null);
+  const first = most - 2;
+  // The word that unfolds the rest goes with its focus, so that passes to the first of them.
+  useEffect(() => {
+    if (all) line.current?.querySelectorAll("button")[first]?.focus({ preventScroll: true });
+  }, [all, first]);
+  const shown = all || words.length <= most ? words : [...words.slice(0, first), { text: `${words.length - first} more`, go: () => setAll(true) }];
+  return (
+    // On black, not in a halo: the halo of each word would cover the comma or the underline beside it.
+    <p ref={line} className="no-halo border-t border-raised py-3 leading-8 text-muted">
+      <span className="box-decoration-clone bg-bg">
+        {children}
+        {shown.map(({ text, go }, i) => (
+          <Fragment key={text}>
+            {i > 0 && (i === shown.length - 1 ? ` ${last} ` : " ")}
+            <button type="button" onClick={go} className={WORD}>
+              <span className="text-text underline decoration-dim decoration-1 underline-offset-4 [text-decoration-skip-ink:none]">{text}</span>
+              {/* In here with it, or it could start the next line, or stand far off at the end of a name two lines long. */}
+              {i < shown.length - 2 && <span aria-hidden="true">,</span>}
+            </button>
+          </Fragment>
+        ))}
+      </span>
+    </p>
+  );
 }
 
 /** "1½ sets", or "1½ sets a week" for an average over more than one. */
@@ -60,10 +78,10 @@ function Behind({ top, muscle, weeks, map, days, own, today, onLift }: {
   const parts = halvesOf(n, lifts.map(counted));
   return (
     <section aria-label={MUSCLE_NAMES[muscle]}>
-      {/* The margins are the map's own height on a phone, and the first three lifts: only one on a short screen, or the number pressed would be gone. */}
+      {/* On a phone the margins are the map's own height (`mapMost`), and the first three lifts (`ROW`): only one on a short screen, or the number pressed would be gone. On a desktop the page stays put if it can, or the mouse would end up on another number. */}
       <div
         ref={top}
-        className="flex scroll-mt-[min(520px,48vh)] scroll-mb-[58px] items-end gap-4 pb-[18px] lg:scroll-mt-14 lg:scroll-mb-[150px] lg:pt-5 [@media(min-height:740px)]:scroll-mb-[150px]"
+        className="flex scroll-mt-[min(520px,48vh)] scroll-mb-[58px] items-end gap-4 pb-[18px] lg:scroll-mt-14 lg:scroll-mb-4 lg:pt-5 max-lg:[@media(min-height:740px)]:scroll-mb-[150px]"
       >
         {/* Its box is taller than its line, and would take the clicks meant for the words above it, or hide them in high contrast. */}
         <p className="figure pointer-events-none -ml-[3px] text-[84px] forced-color-adjust-none xl:text-[128px]">{halves(n)}</p>
@@ -74,7 +92,7 @@ function Behind({ top, muscle, weeks, map, days, own, today, onLift }: {
       </div>
       {lifts.map((l, i) => {
         // Not of an average, which is rounded: half of 2½ would show as 1.
-        const half = l.main ? null : weeks > 1 ? "halved" : `half of ${halves(l.sets)}`;
+        const half = l.main ? null : weeks > 1 ? "counts half" : `half of ${halves(l.sets)}`;
         return (
           <button
             key={`${l.name} ${l.main}`}
@@ -119,18 +137,12 @@ export function MusclesTab() {
   const [picked, setPicked] = useState<{ muscle: Muscle; pressed: boolean } | null>(null);
   const pick = (muscle: Muscle) => setPicked({ muscle, pressed: true });
   const [lift, setLift] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
   const safe = useMotionSafe();
   const top = useRef<HTMLDivElement>(null);
-  const foot = useRef<HTMLParagraphElement>(null);
   // A muscle can be pressed with its figures out of sight: below a short screen's map, or up above the names at the foot.
   useEffect(() => {
     if (picked?.pressed) top.current?.scrollIntoView?.({ block: "nearest", behavior: safe ? "smooth" : "auto" });
   }, [picked, safe]);
-  // The word that unfolds the names goes with its focus, so that passes to the first of them.
-  useEffect(() => {
-    if (all) foot.current?.querySelectorAll("button")[FIRST]?.focus({ preventScroll: true });
-  }, [all]);
   // As many weeks as there are to average, up to 4, so a new account is not told what it does in 4.
   const whole = wholeWeeks(counts?.first ?? null, today);
   const weeks = longer && whole > 1 ? whole : 1;
@@ -160,9 +172,10 @@ export function MusclesTab() {
   const empty = none.length === MUSCLES.length;
   const before = empty ? lastDay(counts.days, own, today) : null;
   const named = empty ? (before?.muscles ?? []) : none;
-  const folded = !all && named.length > NAMED;
-  const words = (folded ? named.slice(0, FIRST) : named).map((m) => ({ text: MUSCLE_NAMES[m].toLowerCase(), go: () => pick(m) }));
-  if (folded) words.push({ text: `${named.length - FIRST} more`, go: () => setAll(true) });
+  // One the app can't read waits for an answer, and until then "nothing for abs" may not be so.
+  const asked = map.unplaced.filter((name) => !musclesOf(name, own));
+  const off = map.unplaced.filter((name) => musclesOf(name, own));
+  const lifts = (names: string[]) => names.map((name) => ({ text: name, go: () => open(name) }));
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10 xl:grid-cols-[minmax(0,7.6fr)_minmax(0,4fr)] xl:gap-x-16">
@@ -175,7 +188,7 @@ export function MusclesTab() {
           ))}
         </div>
       ) : (
-        <p className="mb-2 flex min-h-11 items-center text-muted lg:col-start-2 lg:mb-6">Last 7 days</p>
+        <p className="mb-2 flex min-h-11 items-center font-extrabold font-stretch-expanded lg:col-start-2 lg:mb-6">Last 7 days</p>
       )}
       {/* As tall as the figures beside it and all of it clear of the land, as the map moves down it while they scroll. */}
       <div data-solid className="lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-stretch">
@@ -185,25 +198,29 @@ export function MusclesTab() {
       </div>
       <div className="mt-6 lg:col-start-2 lg:mt-0">
         {(empty || named.length > 0) && (
-          <Foot ref={foot}>
+          <Line words={named.map((m) => ({ text: MUSCLE_NAMES[m].toLowerCase(), go: () => pick(m) }))} most={MUSCLES_NAMED} last={empty ? "and" : "or"}>
             {empty ? blank : "Nothing for "}
             {before && (
               <>
-                {" "}Last worked <span className="whitespace-nowrap">{shortDate(before.date, today)}</span>:{" "}
+                {" "}<span className="whitespace-nowrap">Last worked {shortDate(before.date, today)}:</span>{" "}
               </>
             )}
-            <Words words={words} last={empty ? "and" : "or"} />
-          </Foot>
+          </Line>
+        )}
+        {asked.length > 0 && (
+          <Line words={lifts(asked)} most={LIFTS_NAMED} last="and">
+            Not counted yet:{" "}
+          </Line>
         )}
         {/* What a screen reader hears of the muscle pressed: its figures change somewhere else on the page. */}
         <p role="status" className="sr-only">
           {picked?.pressed && `${MUSCLE_NAMES[picked.muscle]}, ${setsOver(map.perWeek[picked.muscle], weeks)}`}
         </p>
         {shown && <Behind top={top} muscle={shown} weeks={weeks} map={map} days={counts.days} own={own} today={today} onLift={open} />}
-        {map.unplaced.length > 0 && (
-          <Foot>
-            Not on the map: <Words words={map.unplaced.map((name) => ({ text: name, go: () => open(name) }))} last="and" />
-          </Foot>
+        {off.length > 0 && (
+          <Line words={lifts(off)} most={LIFTS_NAMED} last="and">
+            Not on the map:{" "}
+          </Line>
         )}
       </div>
       <Sheet open={lift !== null} onClose={() => setLift(null)} title={lift ?? ""}>
@@ -214,10 +231,3 @@ export function MusclesTab() {
 }
 
 const Failed = ({ onRetry }: { onRetry: () => void }) => <Problem onRetry={onRetry}>Couldn&apos;t load your sets.</Problem>;
-
-/** On black, not in a halo: the halo of each word would cover the comma or the underline beside it. */
-const Foot = ({ ref, children }: { ref?: Ref<HTMLParagraphElement>; children: ReactNode }) => (
-  <p ref={ref} className="no-halo border-t border-raised py-3 text-muted">
-    <span className="box-decoration-clone bg-bg">{children}</span>
-  </p>
-);

@@ -137,17 +137,18 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
   const turn = (m: Muscle) => setDraft((d) => turned(d, m));
   const { under, over } = useUnder();
   const nothing = draft.main.length + draft.also.length === 0;
+  // Not in one, it is in Stats' panel on a desktop: wide, but on a laptop too short for the words to go under the drawing.
   const inSheet = useContext(SheetBar) !== undefined;
   // Drawn as the fullest week on what it works, and a light one on what helps, to be told apart.
   const sets = useMemo(() => Object.fromEntries(MUSCLES.map((m) => [m, draft.main.includes(m) ? FULL : draft.also.includes(m) ? 3 : 0])) as Record<Muscle, number>, [draft]);
 
   return (
     <section ref={top} aria-label="What it works" className="scroll-mt-28 pb-4 lg:scroll-mt-20">
-      <p className="lbl pb-3">Tap to switch a muscle: works, helps, off.</p>
+      <p className="lbl pb-3">Press a muscle to switch it: works, helps, off.</p>
       {/* Not while it saves: what was tapped then would be gone with the editor. */}
-      <div inert={saving} className={cn("transition-opacity duration-200", saving && "opacity-50")} {...over}>
+      <div inert={saving} className={cn("transition-opacity duration-200", !inSheet && "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-6", saving && "opacity-50")} {...over}>
         <div ref={host}>{sex && <MuscleBodies sex={sex} sets={sets} w={w} h={h} middle={standing(sex, w, h, 20)} under={under} onTap={turn} />}</div>
-        <div ref={words} className="-mx-2.5 mt-3 flex flex-wrap *:scroll-mb-20">
+        <div ref={words} className={cn("flex flex-wrap *:scroll-mb-20", inSheet && "-mx-2.5 mt-3")}>
           {MUSCLES.map((m) => {
             const [main, also] = [draft.main.includes(m), draft.also.includes(m)];
             return (
@@ -173,8 +174,8 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
           })}
         </div>
       </div>
-      {/* The panel in Stats has no bar to put them in, and on a laptop is too short for all of this. */}
-      <div className={cn("mt-2 flex flex-wrap items-center gap-x-6 gap-y-2", !inSheet && "sticky bottom-0 bg-bg pb-1")}>
+      {/* The panel in Stats has no bar to put them in, and on a short window can hold less than all of this. */}
+      <div className={cn("mt-2 flex flex-wrap items-center gap-x-6 gap-y-2", !inSheet && "sticky bottom-0 border-t border-raised bg-bg pt-3 pb-1")}>
         {mine && (
           <Button type="button" variant="ghost" disabled={saving} onClick={() => onSave(null)}>
             {guess ? "Use the app's guess" : "Remove my answer"}

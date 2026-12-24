@@ -171,12 +171,22 @@ describe("Muscles, the last 7 days", () => {
     expect(screen.getByText(/^Nothing for/)).toHaveTextContent("Nothing for abs, obliques, glutes, quads, hamstrings, inner thigh, outer hip or calves");
   });
 
+  // On its own, a comma went to the start of the next line.
+  it("keeps each word in one piece with its comma", async () => {
+    mockApi();
+    show();
+    await panel("Chest");
+    // By its name, which leaves the comma out.
+    const piece = (name: string) => screen.getByRole("button", { name }).textContent;
+    expect(["side shoulder", "forearms", "abs", "7 more"].map(piece)).toEqual(["side shoulder,", "forearms,", "abs", "7 more"]);
+  });
+
   // Below a short screen's map, or up above the names at the foot, the change would go unseen.
   it("brings a pressed muscle's figures into view, and moves nothing on opening", async () => {
     const seen: string[] = [];
     Element.prototype.scrollIntoView = function (this: Element, how) {
       // With what stands right under the figures, or the menu covers all that says why: three lifts, or one where the map leaves no more.
-      expect(this).toHaveClass("scroll-mb-[58px]", "[@media(min-height:740px)]:scroll-mb-[150px]");
+      expect(this).toHaveClass("scroll-mb-[58px]", "max-lg:[@media(min-height:740px)]:scroll-mb-[150px]", "lg:scroll-mb-4");
       seen.push(`${this.textContent} ${(how as ScrollIntoViewOptions).block}`);
     };
     try {
@@ -287,8 +297,8 @@ describe("Muscles, 4 weeks", () => {
     expect(rows(await panel("Quads"))).toEqual(["Hack Squat3", "Leg Extension3", "Bulgarian Split Squats2½", "Leg Press2"]);
     await userEvent.click(screen.getByRole("button", { name: /^Inner thigh, / }));
     const thigh = await panel("Inner thigh");
-    expect(rows(thigh)).toEqual(["Hack Squathalved1½", "Leg Presshalved1"]);
-    expect(thigh.getByRole("button", { name: "Leg Press, 1 set a week, halved" })).toBeInTheDocument();
+    expect(rows(thigh)).toEqual(["Hack Squatcounts half1½", "Leg Presscounts half1"]);
+    expect(thigh.getByRole("button", { name: "Leg Press, 1 set a week, counts half" })).toBeInTheDocument();
   });
 
   it("says set or sets by each lift's own figure, which is rounded with the others", async () => {
@@ -369,6 +379,28 @@ describe("Muscles, what it can't place", () => {
     expect(await sheet.findByRole("button", { name: "Say what this works" })).toBeInTheDocument();
   });
 
+  // Until it is, "nothing for abs" may not be so. One left off the map is nothing to put right.
+  it("asks about those above the figures, and lists the ones left off below them", async () => {
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: ["Burpees", "Neck Curl", "Bench Press"].map((name) => day("2026-12-23", name, 3)) } });
+    show();
+    const figures = await screen.findByRole("region", { name: "Chest" });
+    const [asked, off] = [screen.getByText(/^Not counted yet/), screen.getByText(/^Not on the map/)];
+    expect(asked).toHaveTextContent("Not counted yet: Burpees");
+    expect(off).toHaveTextContent("Not on the map: Neck Curl");
+    expect(asked.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(off.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  it("names three of many, and the rest on a press", async () => {
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [1, 2, 3, 4, 5, 6].map((n) => day("2026-12-23", `Machine ${n}`, 3)) } });
+    show();
+    const asked = await screen.findByText(/^Not counted yet/);
+    expect(asked).toHaveTextContent("Not counted yet: Machine 1, Machine 2, Machine 3 and 3 more");
+    await userEvent.click(within(asked).getByRole("button", { name: "3 more" }));
+    expect(asked).toHaveTextContent(/Machine 4, Machine 5 and Machine 6$/);
+    expect(within(asked).getByRole("button", { name: "Machine 4" })).toHaveFocus();
+  });
+
   // Off the map, it was in no list here, and the way back to it was in another tab.
   it("lists the lifts left off the map as well", async () => {
     mockApi({ "/api/exercises/muscles": [{ exercise_name: "Pec Deck", main: [], also: [] }] });
@@ -422,6 +454,16 @@ describe("Muscles, what it can't place", () => {
     await panel("Chest");
     await userEvent.click(screen.getByRole("button", { name: "forearms" }));
     expect(rows(await panel("Forearms"))).toEqual([`Barbell ShrugsLast ${on("2026-10-20")}`]);
+  });
+});
+
+describe("Muscles in high contrast", () => {
+  // The lines are on black whatever the theme, where a light theme's own text colour is black too.
+  it("draws the bodies in white and grey of their own", async () => {
+    mockApi();
+    const { container } = show();
+    await panel("Chest");
+    expect(container.querySelector("path[data-muscle]")!.parentElement).toHaveClass("forced-colors:[--color-text:white]", "forced-colors:[--color-accent:white]", "forced-colors:[--color-dim:gray]", "forced-colors:[--color-edge:dimgray]");
   });
 });
 
@@ -603,6 +645,15 @@ describe("a muscle's weeks", () => {
     };
     expect(said([3, 3, 10.5, 10.5, 10.5])).toEqual(["3", "", "10½", "", "10½"]);
     expect(said([4, 0, 4, 9, 6])).toEqual(["4", "", "4", "9", "6"]);
+  });
+
+  // There `muted` is as white as the weeks the figure above is of.
+  it("keeps the other weeks greyer in high contrast", () => {
+    const { container } = render(<WeekStacks weeks={[4, 4]} lit={1} today="2026-12-24" />);
+    const [before, now] = [...container.querySelectorAll("g")].map((g) => g.querySelectorAll("path")[1]!);
+    expect(before).toHaveClass("stroke-muted", "forced-colors:stroke-dim");
+    expect(now).toHaveClass("stroke-text");
+    expect(now).not.toHaveClass("forced-colors:stroke-dim");
   });
 
   it("keeps every week in sight beside one huge one", () => {

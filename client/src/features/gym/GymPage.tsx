@@ -168,23 +168,26 @@ export function GymPage() {
         className="mb-4 max-[359px]:gap-0 max-[359px]:*:px-[7px] lg:mb-8 lg:text-[17px]"
       />
 
-      {tab === "stats" && <StatsTab initialLift={sentLift} />}
+      {/* In a box of their own, where the focus stays when a second try takes Retry away. With the tabs in it, the next stop would be Log. */}
+      <div>
+        {tab === "stats" && <StatsTab initialLift={sentLift} />}
 
-      {tab === "plates" && <PlatesTab />}
+        {tab === "plates" && <PlatesTab />}
 
-      {tab === "muscles" && <MusclesTab />}
+        {tab === "muscles" && <MusclesTab />}
 
-      {tab === "history" && (
-        <HistoryTab
-          key={sentSession?.id}
-          open={sentSession}
-          onEditInLog={(s) => {
-            // jumpTo sets day, date and latch; selectDay + selectDate would let lastLoggedDay pull it back.
-            jumpTo(s.day_type, s.date);
-            setTab("log");
-          }}
-        />
-      )}
+        {tab === "history" && (
+          <HistoryTab
+            key={sentSession?.id}
+            open={sentSession}
+            onEditInLog={(s) => {
+              // jumpTo sets day, date and latch; selectDay + selectDate would let lastLoggedDay pull it back.
+              jumpTo(s.day_type, s.date);
+              setTab("log");
+            }}
+          />
+        )}
+      </div>
 
       <div className={cn(showLog && "lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-[clamp(36px,4vw,72px)]")}>
         {tab === "log" && (

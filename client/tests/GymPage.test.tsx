@@ -221,6 +221,26 @@ describe("Gym, when the split fails to load", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Pull");
   });
 
+  // The focus stays in the box Retry was in. With the tabs in that box as well, the next stop was Log, five tabs back.
+  it("goes on from below the tabs when a tab's Retry fails again", async () => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/workouts/set-counts")) {
+        await new Promise((r) => setTimeout(r, 20));
+        throw new ApiError(500, "boom");
+      }
+      return ROUTES.find(([p]) => path.startsWith(p))![1] as never;
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("tab", { name: "Muscles" }));
+    const first = await screen.findByRole("button", { name: "Retry" });
+    first.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    const second = await screen.findByRole("button", { name: "Retry" });
+    await userEvent.tab();
+    expect(second).toHaveFocus();
+  });
+
   // Thursday is DEFAULT_SPLIT's rest day, where falling back to the last logged day latches.
   it("decides the day from the real split when it arrives after a failure", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

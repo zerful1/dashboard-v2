@@ -116,7 +116,7 @@ export function SettingsPage() {
                 Use this device&apos;s: {device.replaceAll("_", " ")}
               </Button>
             )}
-            <div role="group" aria-label="Muscle map" className="-mr-2.5 flex items-center">
+            <div role="group" aria-label="Muscle map" className="mt-3 -mr-2.5 flex items-center">
               <span className="mr-1.5">Muscle map</span>
               {(["male", "female"] as const).map((s) => (
                 <Button key={s} variant={bodyOf({ map_body }) === s ? "selected" : "subtle"} aria-pressed={bodyOf({ map_body }) === s} onClick={() => saveProfile.mutate({ map_body: s })}>
