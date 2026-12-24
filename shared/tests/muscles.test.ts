@@ -83,8 +83,104 @@ describe('what an exercise works, from its name', () => {
     ['Lateral Raise (Dumbbell)', 'side-delts'],
     ['OHP', 'front-delts'],
     ['DB flyes', 'chest'],
+    // Names whose last word alone would say something else.
+    ['Copenhagen Plank', 'adductors'],
+    ['Suitcase Carry', 'obliques'],
+    ['Overhead Carry', 'front-delts'],
+    ['Jefferson Curl', 'lower-back hamstrings'],
+    ['Reverse Nordic', 'quads'],
+    ['GHD Raise', 'hamstrings'],
+    ['Bird Dog', 'lower-back'],
+    ['Turkish Get-Up', 'abs front-delts'],
+    ['Bear Crawl', 'abs'],
+    ['Hanging Knee Hip Raise', 'abs'],
+    ['Ab Fallout', 'abs'],
+    ['Jackknife', 'abs'],
+    ['Ball Slams', 'abs'],
+    ['Landmine 180', 'obliques'],
+    ['Rotary Torso Machine', 'obliques'],
+    ['L-Sit Pull-Ups', 'lats'],
+    ['L-Sit', 'abs'],
+    ['Box Jump', 'quads glutes'],
+    ['Jump Squat', 'quads glutes'],
+    ['Lateral Hops', undefined],
+    ['Tyre Flip', 'glutes hamstrings'],
+    ['Sled Pull', 'quads'],
+    ['Wall Ball', 'quads glutes'],
+    ['Clean and Press', 'front-delts'],
+    ['Power Clean', 'glutes hamstrings'],
+    ['Kettlebell Halo', 'front-delts'],
+    ['Handstand Hold', 'front-delts'],
+    ['Tuck Planche', 'front-delts'],
+    ['Front Lever', 'lats'],
+    ['Scapular Pull-Up', 'upper-back'],
+    ['Y Raise', 'side-delts rear-delts'],
+    ['W Raises', 'rear-delts'],
+    ['Pec Deck (Reverse)', 'rear-delts'],
+    ['Cable Fly Reverse Grip', 'chest'],
+    ['Narrow Grip Bench Press', 'triceps chest'],
+    ['Log Press', 'front-delts'],
+    ['DB Skulls', 'triceps'],
+    ['Wrist Pronation', 'forearms'],
+    ['Reverse Hyper', 'glutes hamstrings'],
+    ['Kettlebell Swings', 'glutes hamstrings'],
+    ['External Rotation', 'rear-delts'],
+    ['Internal Cable Rotation', 'rear-delts'],
+    ['Cable Rotation', 'obliques'],
+    ['Bridging', 'glutes'],
+    ['Push Jerk', 'front-delts'],
+    ['Dumbbell Pullover', 'lats'],
+    // Only the last word to go by.
+    ['Upper Back Row', 'upper-back'],
+    ['Smith Machine Press', 'chest'],
+    ['Plate Raises', 'side-delts'],
+    ['Twists', 'obliques'],
+    ['Trap Machine', 'traps'],
+    ['Hamstring Machine', 'hamstrings'],
+    ['Lower Back Machine', 'lower-back'],
+    // Shorthand and joined words.
+    ['OH Press', 'front-delts'],
+    ['OH Tricep Ext', 'triceps'],
+    ['Rev Fly', 'rear-delts'],
+    ['Rev Curl', 'biceps forearms'],
+    ['Leg Ext', 'quads'],
+    ['Tri Pushdown', 'triceps'],
+    ['Sumo DL', 'glutes hamstrings'],
+    ['CGBP', 'triceps chest'],
+    ['Mil Press', 'front-delts'],
+    ['BTN Press', 'front-delts'],
+    ['T2B', 'abs'],
+    ['Hammy Curl', 'hamstrings'],
+    ['Benchpress', 'chest'],
+    ['Legpress', 'quads'],
+    ['Hammercurls', 'biceps forearms'],
+    ['Calfraises', 'calves'],
   ])('%s: %s', (name, expected) => {
     expect(main(name)).toBe(expected)
+  })
+
+  it.each([
+    // A letter wrong, one missing, one too many, two swapped, one held down.
+    ['Leg Extansion', 'Leg Extension'],
+    ['Lying Hamstrng Curl', 'Lying Hamstring Curl'],
+    ['Overrhead Press', 'Overhead Press'],
+    ['Lying Hamstirng Curl', 'Lying Hamstring Curl'],
+    ['Pulll Ups', 'Pull Ups'],
+    ['Sholder Press', 'Shoulder Press'],
+    ['Revese Fly', 'Reverse Fly'],
+    ['Cruches', 'Crunches'],
+    ['Hip Thrsuts', 'Hip Thrusts'],
+  ])('reads %s as %s', (typed, meant) => {
+    expect(guessMuscles(typed)).toEqual(guessMuscles(meant))
+    expect(guessMuscles(meant)).not.toBeNull()
+  })
+
+  it('leaves a word alone that is only near another', () => {
+    // "chins", "hammer" and "abductor", each a letter away.
+    expect(main('Bench Press With Chains')).toBe('chest')
+    expect(main('Jammer Press')).toBe('front-delts')
+    expect(main('Hip Adductor')).toBe('adductors')
+    expect(main('Hip Abductor')).toBe('abductors')
   })
 
   it('says nothing for a name it does not know, rather than guess', () => {
@@ -93,8 +189,13 @@ describe('what an exercise works, from its name', () => {
     expect(guessMuscles('')).toBeNull()
   })
 
-  it('knows a neck lift works nothing on the map', () => {
-    expect(guessMuscles('Neck Curl')).toEqual({ main: [], also: [] })
+  it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads'])('knows %s works nothing on the map', (name) => {
+    expect(guessMuscles(name)).toEqual({ main: [], also: [] })
+  })
+
+  it('knows behind the neck is not a neck lift', () => {
+    expect(main('Behind the Neck Press')).toBe('front-delts')
+    expect(main('Behind the Neck Machine Pulldown')).toBe('lats')
   })
 
   it('never has one muscle as both the point and the help', () => {

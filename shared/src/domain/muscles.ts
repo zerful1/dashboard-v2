@@ -67,56 +67,74 @@ const works = (main: string, also = ''): Worked => ({
  * "leg curl" above "curl", "lat raise" above "lat".
  */
 const RULES: [RegExp, Worked][] = [
-  // Nothing on the map.
-  [/^neck$|\bneck (curls?|extensions?|flexions?|harness|bridges?|raises?|rotations?|resistance|exercises?)\b|\bhip flex(ors?|ions?)\b/, works('')],
+  // Nothing on the map. A stretch isn't a set for what it stretches.
+  [/\b(stretch(es|ing)?|foam roll\w*|mobility)\b/, works('')],
+  [/^neck$|^(?!.*\bbehind\b).*\bneck (\w+ )?(curls?|extensions?|flexions?|harness|bridges?|raises?|rotations?|resistance|exercises?|bends?|tilts?|holds?|machines?)\b|\bhip flex(ors?|ions?)\b|\btib(ialis)?( anterior)? raises?\b|\btibialis\b/, works('')],
 
   [/\bshrugs?\b/, works('traps')],
-  [/\b(russians?|wood ?chop\w*|side bends?|obliques?|side (planks?|bridges?|crunch(es)?)|(torso|trunk|cable|landmine|seated|plate) (twists?|rotations?)|pallof|windmills?)\b/, works('obliques', 'abs')],
-  [/\b(crunch(es)?|sit ?ups?|planks?|abs?|abdominals?|roll ?outs?|hollow|dead ?bugs?|cores?|heel (taps?|touch(es)?))\b/, works('abs', 'obliques')],
+  [/\b((internal|external) (\w+ )?rotations?|cuban)\b/, works('rear-delts')],
+  [/\bcopenhagens?\b/, works('adductors', 'obliques')],
+  [/\b(russians?|wood ?chop\w*|side bends?|obliques?|side (planks?|bridges?|crunch(es)?)|(torso|trunk|cable|landmine|seated|plate) (twists?|rotations?)|rotary torso|landmine 180s?|pallof|windmills?|windshield wipers?)\b/, works('obliques', 'abs')],
+  [/\bsuitcase (carr(y|ies)|walks?|holds?)\b/, works('obliques', 'forearms traps')],
+  [/\b(crunch(es)?|sit ?ups?|planks?|abs?|abdominals?|roll ?outs?|hollow|dead ?bugs?|cores?|heel (taps?|touch(es|ers?)?)|jack ?kni(fe|ves)|fall ?outs?)\b/, works('abs', 'obliques')],
+  [/\b(ball )?slams?\b|\bsledge ?hammers?\b/, works('abs', 'lats obliques')],
+  [/\b(turkish|get ?ups?)\b/, works('abs front-delts', 'glutes')],
+  [/\bbear (crawls?|holds?|walks?)\b/, works('abs', 'front-delts')],
+  [/\bbird ?dogs?\b/, works('lower-back', 'glutes abs')],
 
   // Legs and hips
-  [/\b(ad+uct(ion|or)s?|inner thighs?|copenhagens?)\b/, works('adductors')],
+  [/\bjumps?\b(?! ropes?\b)/, works('quads glutes', 'calves')],
+  [/\b(ad+uct(ion|or)s?|inner thighs?)\b/, works('adductors')],
   [/\b(ab+d?uct(ion|or)s?|outer thighs?|clam ?shells?|fire hydrants?|(monster|crab|lateral|banded|band) walks?|side (lying )?leg (lifts?|raises?))\b/, works('abductors', 'glutes')],
-  [/\b(cal(f|ves?|fs)|soleus|toe (press(es)?|raises?)|heel raises?|tib(ialis)? (anterior )?raises?|tibialis)\b/, works('calves')],
-  [/\b(nordics?|(leg|hams?|hamstrings?) curls?|glute ham|ghr)\b/, works('hamstrings')],
+  [/\b(cal(f|ves?|fs)|soleus|toe (press(es)?|raises?)|heel raises?)\b/, works('calves')],
+  [/\breverse nordics?\b/, works('quads')],
+  [/\b(nordics?|(leg|hams?|hamstrings?|hamm(y|ies)) curls?|glute ham|ghr|ghd raises?)\b/, works('hamstrings')],
   [/\b((leg|knee) extensions?|quads?|sissy|wall sits?)\b/, works('quads')],
-  [/\btriceps?\b.*\b(dips?|push ?ups?)\b|\b(bench|diamond|close grip) (dips?|push ?ups?)\b/, works('triceps', 'chest front-delts')],
-  [/\btriceps?\b/, works('triceps')],
-  [/\b(wrists?|forearms?|farmers?|finger curls?|grip(pers?| (trainer|strength|crush\w*))|(dead|bar) hangs?|plate pinch(es)?|(suitcase|loaded) carr(y|ies))\b/, works('forearms')],
+  [/\btri(s|ceps?)?\b.*\b(dips?|push ?ups?)\b|\b(bench|diamond|(close|narrow) grip) (dips?|push ?ups?)\b/, works('triceps', 'chest front-delts')],
+  [/\btri(s|ceps?)?\b/, works('triceps')],
+  [/\b(wrists?|forearms?|farmers?|finger curls?|pronations?|supinations?|grip(pers?| (trainer|strength|crush\w*))|(dead|bar) hangs?|plate pinch(es)?|loaded carr(y|ies))\b/, works('forearms')],
+  [/\b(waiters?|over ?head) (carr(y|ies)|walks?|holds?)\b/, works('front-delts', 'traps forearms')],
   [/\b(step ?ups?|split squats?|lunges?|bulgarians?|bss)\b/, works('quads glutes', 'hamstrings')],
-  [/\b((legs?|knees?) (raises?|ups?|tucks?|lifts?|pull ins?)|(knees?|toes?|elbows?) to (bar|elbows?|chest|knees?)|toe touch(es)?|captains? chair|(flutter|scissor) kicks?|v ?ups?|v ?sits?|l ?sits?|mountain climbers?|dragon flags?)\b/, works('abs')],
+  [/\b((legs?|knees?) (hip )?(raises?|ups?|tucks?|lifts?|pull ins?)|(knees?|toes?|elbows?) to (bar|elbows?|chest|knees?)|toe touch(es)?|captains? chair|(flutter|scissor) kicks?|v ?ups?|v ?sits?|l ?sits?(?! (pull|chin))|mountain climbers?|dragon flags?|hanging (\w+ )?(raises?|pikes?))\b/, works('abs')],
   [/\b(rdls?|sldls?|romanians?|stiff ?leg(ged)?|straight ?leg(ged)? dead|good ?mornings?)\b/, works('hamstrings', 'glutes lower-back')],
+  [/\bjefferson curls?\b/, works('lower-back hamstrings', 'glutes')],
   [/\breverse hyper/, works('glutes hamstrings', 'lower-back')],
   // "45 Extension" is the 45 degree back extension bench.
   [/\b((back|lumbar|spinal|trunk|torso) (extensions?|raises?)|hyper ?extensions?|hypers?|supermans?)\b|\b45\b.*\bextensions?\b/, works('lower-back', 'glutes hamstrings')],
   [/\b(glute|leg|legged|cable|donkey|hip) (\w+ )?kick ?backs?\b|\bdonkey kicks?\b/, works('glutes', 'hamstrings')],
-  [/\b(hip (thrusts?|extensions?|lifts?|raises?)|glutes?|bridges?|pull ?throughs?|frog pumps?)\b/, works('glutes', 'hamstrings')],
+  [/\b(hip (thrusts?|extensions?|lifts?|raises?)|glutes?|bridg(es?|ing)|pull ?throughs?|frog pumps?)\b/, works('glutes', 'hamstrings')],
   [/\bsumo dead/, works('glutes hamstrings', 'quads adductors lower-back')],
   [/\b(trap|hex) bar dead/, works('quads glutes', 'hamstrings lower-back traps')],
   [/\b(dead ?lifts?|rack pulls?|block pulls?)\b/, works('hamstrings glutes lower-back', 'traps forearms')],
   [/\bswings?\b/, works('glutes hamstrings', 'lower-back')],
+  [/\bt[iy]re flips?\b/, works('glutes hamstrings', 'quads lower-back')],
+  [/\bsled (pulls?|drags?)\b/, works('quads', 'glutes hamstrings')],
   [/\bleg press(es)?\b/, works('quads', 'glutes')],
   [/\b(squats?|pendulums?|pistols?|hacks?|sled push(es)?|prowler)\b/, works('quads', 'glutes adductors')],
-  [/\b(box|broad) jumps?\b/, works('quads glutes', 'calves')],
 
   // Shoulders
-  [/\b((internal|external) rotations?|cuban)\b/, works('rear-delts')],
-  [/\b(hand ?stand|pike) push/, works('front-delts', 'side-delts triceps')],
-  [/\brear (delts?|deltoids?|laterals?|(\w+ )?(fl[yi]e?s?|raises?))\b|\b(back|reverse) (\w+ )?(fl[yi]e?s?|pecs?|butterfl(y|ies)|cross ?overs?)\b|\bface ?pulls?\b|\bbent ?over (\w+ )?(laterals?|raises?|fl[yi]e?s?)\b|\bpull ?aparts?\b/, works('rear-delts', 'upper-back')],
+  [/\bhand ?stands?\b|\bpike push/, works('front-delts', 'side-delts triceps')],
+  [/\bplanches?\b/, works('front-delts', 'chest triceps abs')],
+  [/\brear (delts?|deltoids?|laterals?|(\w+ )?(fl[yi]e?s?|raises?))\b|\b(back|reverse) (\w+ )?(fl[yi]e?s?|pecs?|butterfl(y|ies)|cross ?overs?)\b|\b(fl[yi]e?s?|pec decks?|butterfl(y|ies)) reverse\b(?! grip)|\bface ?pulls?\b|\bbent ?over (\w+ )?(laterals?|raises?|fl[yi]e?s?)\b|\bpull ?aparts?\b|\b[tw] raises?\b/, works('rear-delts', 'upper-back')],
   [/\b(upright (\w+ )?rows?|high pulls?)\b/, works('side-delts traps')],
   [/\bfront\b.*\braises?\b|\bfront (delts?|deltoids?)\b/, works('front-delts')],
   // Some people write "lateral pulldown", and mean the lats.
-  [/\blaterals?\b(?! (pull|row))|\bside (delts?|deltoids?)\b|\b(lats?|side|shoulder|delts?) (\w+ )?raises?\b|\b(y|lu) raises?\b|\bscaptions?\b/, works('side-delts')],
-  [/\bthrusters?\b/, works('quads glutes', 'front-delts triceps')],
+  [/\blaterals?\b(?! (pull|row|bounds?\b|(cone )?hops?\b|shuffles?\b))|\bside (delts?|deltoids?)\b|\b(lats?|side|shoulder|delts?) (\w+ )?raises?\b|\blu raises?\b|\bscaptions?\b/, works('side-delts')],
+  [/\by raises?\b/, works('side-delts rear-delts', 'upper-back')],
+  [/\bhalos?\b/, works('front-delts', 'side-delts')],
+  [/\bthrusters?\b|\bwall ?balls?\b/, works('quads glutes', 'front-delts triceps')],
+  [/\bcleans? (and )?(push )?press\b/, works('front-delts', 'glutes hamstrings quads traps triceps')],
   [/\b(cleans?|snatch(es)?)\b/, works('glutes hamstrings', 'quads traps front-delts')],
   [/\bjerks?\b/, works('front-delts', 'side-delts triceps quads')],
 
   // Arms and back
   [/\b(straight|stiff) ?arms?\b|\blats? (\w+ )?(push|press) ?downs?\b/, works('lats')],
-  [/\b(push ?downs?|press ?downs?|skull ?crushers?|kick ?backs?|(jm|french|tate) press|extensions?)\b/, works('triceps')],
-  [/\bclose ?grip\b.*\b(bench|press|push)\b|\b(bench|press|push ?ups?)\b.*\bclose ?grip\b|\b(pin|board) press(es)?\b/, works('triceps chest', 'front-delts')],
+  [/\b(push ?downs?|press ?downs?|skulls?|(skull ?)?crushers?|kick ?backs?|(jm|french|tate) press|extensions?)\b/, works('triceps')],
+  [/\b(close|narrow) ?grip\b.*\b(bench|press|push)\b|\b(bench|press|push ?ups?)\b.*\b(close|narrow) ?grip\b|\b(pin|board) press(es)?\b/, works('triceps chest', 'front-delts')],
   [/\bpull ?overs?\b/, works('lats', 'chest')],
+  [/\bscap(ular?)? (pull ?ups?|pulls?|retractions?|depressions?|rows?)\b/, works('upper-back', 'lats')],
   [/\bmuscle ?ups?\b/, works('lats', 'chest triceps')],
+  [/\bfront levers?\b/, works('lats', 'abs upper-back')],
   [/\b(pull ?downs?|pull ?ups?|chin ?ups?|chins?|lats?|rope climbs?)\b/, works('lats', 'biceps upper-back')],
   [/\bupper back\b/, works('upper-back', 'lats rear-delts biceps')],
   [/\b(rows?|rowing|bench pulls?|t ?bars?)\b/, works('lats upper-back', 'biceps rear-delts')],
@@ -126,7 +144,7 @@ const RULES: [RegExp, Worked][] = [
   // Chest, then whatever is left that says "press"
   [/\b(fl[yi]e?s?|pecs?|cross ?overs?|butterfl(y|ies)|svend)\b/, works('chest', 'front-delts')],
   [/\bdips?\b/, works('chest triceps', 'front-delts')],
-  [/\b(ohp|military|arnolds?|(push|z|bradford|viking|landmine) press|behind (the )?neck|(shoulders?|over ?head) (\w+ )*press(es)?)\b/, works('front-delts', 'side-delts triceps')],
+  [/\b(ohp|military|arnolds?|(push|z|bradford|viking|landmine|log|axle|jammer) press|behind (the )?neck|(shoulders?|over ?head) (\w+ )*press(es)?)\b/, works('front-delts', 'side-delts triceps')],
   [/\b(bench|chest|incline|decline|flat|floor press|push ?ups?|press ?ups?)\b/, works('chest', 'front-delts triceps')],
   [/\b(standing|seated|alternating|kettlebell|kb) (\w+ )*press(es)?\b/, works('front-delts', 'side-delts triceps')],
   [/\bpress(es)?\b/, works('chest', 'front-delts triceps')],
@@ -137,17 +155,53 @@ const RULES: [RegExp, Worked][] = [
   [/\blower back\b/, works('lower-back')],
 ]
 
+/** Shorthand for a word that changes the answer: "OH press" is not a chest press, nor a "rev fly" a chest fly. */
+const SHORT: Record<string, string> = {
+  bp: 'bench press', btn: 'behind the neck', cgbp: 'close grip bench press', dl: 'deadlift', dls: 'deadlift', ext: 'extension', exts: 'extension',
+  hlr: 'hanging leg raise', lpd: 'lat pulldown', mil: 'military', oh: 'overhead', rev: 'reverse', shldr: 'shoulder', t2b: 'toes to bar', ttb: 'toes to bar',
+}
+
+/**
+ * Words that are read even with one slip in them, or "hamstirng curl" would count as biceps. Only long ones that are
+ * near no other: "chains" is one letter from "chins", "jammer" from "hammer", and "adductor" from "abductor".
+ */
+const SPELT = [
+  'shoulder', 'hamstring', 'extension', 'overhead', 'reverse', 'upright', 'pulldown', 'pushdown', 'pullover', 'kickback', 'deadlift', 'romanian',
+  'bulgarian', 'military', 'preacher', 'lateral', 'crusher', 'crunch', 'thrust', 'tricep', 'bicep', 'squat', 'lunge', 'shrug', 'glute', 'front',
+].flatMap((word) => [word, word.endsWith('ch') ? `${word}es` : `${word}s`])
+
+/** Whether two words are one slip apart: a letter wrong, missing or added, or two swapped. */
+function slipped(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  const [x, y] = [a.slice(i + 1), b.slice(i + 1)]
+  return x === y || x === b.slice(i) || a.slice(i) === y || (a[i] === b[i + 1] && a[i + 1] === b[i] && x.slice(1) === y.slice(1))
+}
+
+/** Kept, because a chart reads the same few names over and over. */
+const guesses = new Map<string, Worked | null>()
+
 /** What an exercise's name says it works; null when it says nothing the app knows. */
 export function guessMuscles(name: string): Worked | null {
+  let guess = guesses.get(name)
+  if (guess === undefined) guesses.set(name, (guess = guessFrom(name)))
+  return guess
+}
+
+function guessFrom(name: string): Worked | null {
   const said = name
     .toLowerCase()
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     // The machine maker, and its split-arm range: neither says which muscle.
     .replace(/\bhammer strength\b|\biso ?lateral\b/g, ' ')
-    .replace(/extention/g, 'extension')
-    .replace(/\s+/g, ' ')
+    .replace(/(.)\1\1+/g, '$1$1')
+    .replace(/\b(bench|calf|chest|hammer|hip|lat|leg|shoulder)(curl|extension|press|pulldown|raise|thrust)/g, '$1 $2')
     .trim()
+    .split(/\s+/)
+    .map((word) => SHORT[word] ?? (word.length < 5 || SPELT.includes(word) ? word : (SPELT.find((right) => slipped(word, right)) ?? word)))
+    .join(' ')
   return RULES.find(([rule]) => rule.test(said))?.[1] ?? null
 }
 
