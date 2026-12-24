@@ -376,9 +376,9 @@ describe('what an exercise works, from its name', () => {
   it('answers at once, however a name repeats itself', () => {
     // A word that two parts of a rule can both claim doubles the work with every repeat.
     for (const words of ['row erg ', 'bike erg ', 'erg rows ', 'warm up ', 'walk 10 min ', 'stretch curl ']) {
-      const start = performance.now()
+      const start = Date.now()
       guessMuscles(`${words.repeat(25)}zz`)
-      expect(performance.now() - start).toBeLessThan(500)
+      expect(Date.now() - start).toBeLessThan(500)
     }
   })
 
