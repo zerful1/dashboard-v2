@@ -28,8 +28,15 @@ const NAMES = {
 const POINT_NEAR = {
   "male-front": { abs: [-41, 756] },
   "male-back": { "upper-back": [74, 519], triceps: [311, 584], calves: [197, 1599] },
-  "female-front": { abs: [-38, 741], forearms: [-308, 773] },
+  "female-front": { abs: [-38, 741] },
   "female-back": { calves: [190, 1570] },
+};
+
+/** Where the roomiest spot won't do: at a phone's size it would touch the next muscle's dot, or that muscle's line would run through it. */
+const POINT_AT = {
+  "male-front": { chest: [-76, 440], "front-delts": [-199, 384], "side-delts": [-300, 474], forearms: [-360, 730], obliques: [-134, 785] },
+  "female-front": { chest: [-66, 440], "front-delts": [-176, 396], "side-delts": [-251, 470], forearms: [-298, 728], obliques: [-116, 782] },
+  "female-back": { "upper-back": [40, 505] },
 };
 
 /** An M, L, C, Z path as rings of points. */
@@ -91,6 +98,16 @@ function thinned(ring) {
   return ring.filter((_, i) => keep.has(i));
 }
 
+/** The part of a ring where `side` is above 0: the ring cut along a straight line. */
+const part = (ring, side) =>
+  ring.flatMap((b, i) => {
+    const a = ring[(i || ring.length) - 1];
+    const [from, to] = [side(a), side(b)];
+    const t = from / (from - to);
+    const cut = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t].map(Math.round);
+    return [...(from > 0 !== to > 0 ? [cut] : []), ...(to > 0 ? [b] : [])];
+  });
+
 const areaOf = (ring) => Math.abs(ring.reduce((sum, p, i) => sum + p[0] * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * p[1], 0) / 2);
 
 /** How far in from the nearest edge, below 0 outside. */
@@ -148,22 +165,35 @@ for (const sex of ["male", "female"]) {
         .map((ring) => ring.filter((p, i) => i === 0 || p[0] !== ring[i - 1][0] || p[1] !== ring[i - 1][1]))
         .filter((ring) => ring.length > 2 && areaOf(ring) > 30);
 
-    const shapes = drawing.muscles.map((m) => {
+    // Drawn, but no muscle of the map's.
+    const plain = [];
+    const shapes = drawing.muscles.flatMap((m) => {
       const list = fitted(rings(m.d));
       const mean = (i) => list.flat().reduce((sum, p) => sum + p[i], 0) / list.flat().length;
       let name = NAMES[m.group];
+      // From the front the largest piece of a lower leg is the shin, which the source counts as calf.
+      if (name === "calves" && side === "front") plain.push(...list.sort((a, b) => areaOf(b) - areaOf(a)).splice(0, 1));
+      // One piece from the neck to the middle of the back on this view, cut where the male's top part ends.
+      if (view === "female-back" && name === "traps" && mean(1) > 420) {
+        const below = ([x, y]) => y - (476 - 0.76 * Math.abs(x));
+        return [["traps", list.map((r) => part(r, (p) => -4 - below(p)))], ["upper-back", list.map((r) => part(r, (p) => below(p) - 4))]];
+      }
       // A shrug works the top of the trapezius. The rest, down the middle of the back, is what a row works.
       if (name === "traps" && mean(1) > 420) name = "upper-back";
       // The source has these two the wrong way round on this one view.
       if (view === "female-front" && (name === "adductors" || name === "abductors")) name = Math.abs(mean(0)) > 90 ? "abductors" : "adductors";
-      return [name, list];
+      return [[name, list]];
     });
 
     // Pointers come in from the outside: the left of the front view and the right of the back.
     const outer = side === "front" ? -1 : 1;
     const at = {};
     for (const name of new Set(shapes.map(([n]) => n))) {
-      const near = POINT_NEAR[view]?.[name];
+      const [exact, near] = [POINT_AT[view]?.[name], POINT_NEAR[view]?.[name]];
+      if (exact) {
+        at[name] = exact;
+        continue;
+      }
       const spots = shapes
         .filter(([n]) => n === name)
         .flatMap(([, list]) => list)
@@ -174,7 +204,7 @@ for (const sex of ["male", "female"]) {
         return better ? b : a;
       }).at;
     }
-    bodies[sex][side] = { width: Math.round((right - left) * k), outline: written(fitted(outline)), shapes: shapes.map(([n, list]) => [n, written(list)]), at };
+    bodies[sex][side] = { width: Math.round((right - left) * k), outline: written(fitted(outline)), plain: written(plain), shapes: shapes.map(([n, list]) => [n, written(list)]), at };
     console.log(view, "width", bodies[sex][side].width, "shapes", shapes.length, JSON.stringify(at));
   }
 }

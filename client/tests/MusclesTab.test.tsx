@@ -79,7 +79,7 @@ describe("Muscles, the last 7 days", () => {
     mockApi();
     show();
     const chest = await panel("Chest");
-    expect(chest.getByText("8")).toBeInTheDocument();
+    expect(chest.getByText("8", { selector: "p" })).toBeInTheDocument();
     expect(chest.getByText("sets, usually 4 a week")).toBeInTheDocument();
     expect(rows(chest)).toEqual(["Bench Press5", "Pec Deck3"]);
     expect(screen.getByRole("button", { name: "Chest, 8 sets" })).toHaveAttribute("aria-pressed", "true");
@@ -125,10 +125,70 @@ describe("Muscles, the last 7 days", () => {
     expect(traps.getByText("0")).toBeInTheDocument();
     expect(traps.getByText("sets, usually none")).toBeInTheDocument();
     expect(rows(traps)).toEqual(["Barbell ShrugsLast 20 Oct"]);
+    await userEvent.click(screen.getByRole("button", { name: "7 more" }));
     await userEvent.click(screen.getByRole("button", { name: "calves" }));
     const calves = await panel("Calves");
     expect(calves.getByText("No lift from the last 12 weeks works this.")).toBeInTheDocument();
     expect(rows(calves)).toEqual([]);
+  });
+
+  it("folds a long list of names, and unfolds it where it was", async () => {
+    mockApi();
+    show();
+    await panel("Chest");
+    const said = screen.getByText(/^Nothing for/);
+    expect(said).toHaveTextContent("Nothing for side shoulder, rear shoulder, forearms, traps, lower back, abs or 7 more");
+    await userEvent.click(within(said).getByRole("button", { name: "7 more" }));
+    expect(said).toHaveTextContent(/abs, obliques, .* or calves$/);
+    // The word pressed is gone, and with it the focus.
+    expect(within(said).getByRole("button", { name: "obliques" })).toHaveFocus();
+  });
+
+  it("names them all when they are few", async () => {
+    // Every muscle but eight.
+    mockApi({ "/api/exercises/muscles": [{ exercise_name: "Bench Press", main: ["chest", "front-delts", "side-delts", "rear-delts", "biceps", "triceps", "forearms", "traps"], also: ["upper-back", "lats", "lower-back"] }] });
+    show();
+    await panel("Chest");
+    expect(screen.getByText(/^Nothing for/)).toHaveTextContent("Nothing for abs, obliques, glutes, quads, hamstrings, inner thigh, outer hip or calves");
+  });
+
+  // Below a short screen's map, or up above the names at the foot, the change would go unseen.
+  it("brings a pressed muscle's figures into view, and moves nothing on opening", async () => {
+    const seen: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element, how) {
+      seen.push(`${this.textContent} ${(how as ScrollIntoViewOptions).block}`);
+    };
+    try {
+      mockApi();
+      show();
+      await panel("Chest");
+      expect(seen).toEqual([]);
+      await userEvent.click(screen.getByRole("button", { name: "Triceps, 2½ sets" }));
+      expect(seen).toEqual(["2½Tricepssets, usually 2 a week nearest"]);
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  // Three muscles share 15 px of a shoulder: the wrong one is chosen now and then, and the next tap puts it right.
+  it("goes to the next muscle along when the chosen one is tapped again", async () => {
+    mockApi();
+    const { container } = show();
+    await panel("Chest");
+    const svg = container.querySelector("svg")!;
+    const [w, h] = [Number(svg.getAttribute("width")), Number(svg.getAttribute("height"))];
+    const tap = (x: number, y: number) => fireEvent.click(svg, { clientX: standing("male", w, h, 4).front + (x * h) / TALL, clientY: (y * h) / TALL });
+    const [x, y] = BODIES.male.front.at["side-delts"]!;
+    tap(x, y);
+    await panel("Side shoulder");
+    tap(x, y);
+    await panel("Front shoulder");
+    // Nothing else is within a thumb's miss of the middle of the chest.
+    const [cx, cy] = [-110, 480];
+    tap(cx, cy);
+    await panel("Chest");
+    tap(cx, cy);
+    await panel("Chest");
   });
 
   it("draws the 12 weeks behind the figure, this one lit", async () => {
@@ -155,6 +215,18 @@ describe("Muscles, 4 weeks", () => {
     expect(chest.getByText("sets a week, 20 in all")).toBeInTheDocument();
     expect(rows(chest)).toEqual(["Bench Press17", "Pec Deck3"]);
     expect(screen.getByRole("button", { name: "Chest, 5 sets a week" })).toBeInTheDocument();
+  });
+});
+
+describe("Muscles, 4 weeks, before there have been four", () => {
+  it("is the sets so far, and doesn't call them a week's", async () => {
+    mockApi({ "/api/workouts/set-counts": { first: "2026-12-10", days: [day("2026-12-10", "Bench Press", 4), day("2026-12-22", "Bench Press", 5)] } });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "4 weeks" }));
+    const chest = await panel("Chest");
+    expect(chest.getByText("9", { selector: "p" })).toBeInTheDocument();
+    expect(chest.getByText("sets")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chest, 9 sets" })).toBeInTheDocument();
   });
 });
 
@@ -317,8 +389,8 @@ describe("Muscles with room for names", () => {
     await panel("Chest");
     const number = screen.getByRole("button", { name: "Front shoulder, 4 sets" });
     expect(number).toHaveTextContent(new RegExp(`^${said}$`));
-    // All the room beside the body but the gap before its line.
-    expect(number).toHaveStyle({ right: `${wide - side + 6}px` });
+    // All the room beside the body, and a little way along its line.
+    expect(number).toHaveStyle({ right: `${wide - side - 3}px` });
   });
 });
 
@@ -330,6 +402,23 @@ describe("a muscle's weeks", () => {
     expect(lengths(none!)).toEqual([]);
     expect(lengths(two!)).toEqual([26, 26]);
     expect(lengths(more!)).toEqual([26, 26, 13]);
+  });
+
+  it("says a week's figure where it changes, and always the latest", () => {
+    const said = (weeks: number[]) => {
+      const { container, unmount } = render(<WeekStacks weeks={weeks} lit={1} today="2026-12-24" />);
+      const out = [...container.querySelectorAll("g")].map((g) => g.querySelector("text.figure")?.textContent ?? "");
+      unmount();
+      return out;
+    };
+    expect(said([3, 3, 10.5, 10.5, 10.5])).toEqual(["3", "", "10½", "", "10½"]);
+    expect(said([4, 0, 4, 9, 6])).toEqual(["4", "", "4", "9", "6"]);
+  });
+
+  it("keeps every week in sight beside one huge one", () => {
+    const { container } = render(<WeekStacks weeks={[4, 200]} lit={1} today="2026-12-24" />);
+    const [small] = [...container.querySelectorAll("g")].map((g) => g.querySelectorAll("path")[1]!);
+    expect(Number(small!.getAttribute("stroke-width"))).toBeGreaterThanOrEqual(1);
   });
 
   it("names a month at the first week that starts in it", () => {

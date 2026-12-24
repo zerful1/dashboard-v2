@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { guessMuscles, MUSCLES, MUSCLE_NAMES, musclesOf, worksText, type Muscle, type Worked } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { SheetAction } from "@/components/ui/SheetAction";
-import { useExerciseMuscles } from "@/hooks/useExerciseMuscles";
+import { useExerciseMuscles, useSavingMuscles } from "@/hooks/useExerciseMuscles";
 import { useMapBody } from "@/hooks/useMapBody";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useSize } from "@/hooks/useSize";
@@ -16,6 +16,7 @@ const LINE = "flex min-h-11 max-w-full items-center py-1.5 text-left underline d
 /** What a lift works, under its name: the app's guess, or the user's own answer. Pressed to put it right. */
 export function WorksLine({ exercise }: { exercise: string }) {
   const { own, isLoading, save } = useExerciseMuscles();
+  const saving = useSavingMuscles(exercise);
   const retry = useRetryFailed();
   const [editing, setEditing] = useState(false);
   const line = useRef<HTMLButtonElement>(null);
@@ -23,7 +24,10 @@ export function WorksLine({ exercise }: { exercise: string }) {
 
   // Closing the editor takes away what had focus, so it goes back to the line that opened it.
   useEffect(() => {
-    if (!editing && edited.current) line.current?.focus({ preventScroll: true });
+    if (!editing && edited.current) {
+      line.current?.focus({ preventScroll: true });
+      line.current?.scrollIntoView?.({ block: "nearest" });
+    }
     edited.current = editing;
   }, [editing]);
 
@@ -37,6 +41,9 @@ export function WorksLine({ exercise }: { exercise: string }) {
       </button>
     );
   }
+
+  // Closed and opened again before it saved: a new answer would start from the old one, and undo the one on its way.
+  if (saving && !editing) return <p className="flex min-h-11 items-center text-muted">Saving…</p>;
 
   const works = musclesOf(exercise, own);
   if (!editing) {
@@ -56,7 +63,7 @@ export function WorksLine({ exercise }: { exercise: string }) {
       start={works ?? NOTHING}
       guess={guessMuscles(exercise)}
       mine={own.some((o) => o.exercise_name === exercise)}
-      saving={save.isPending}
+      saving={saving}
       onSave={(answer) => save.mutate({ exercise_name: exercise, works: answer }, { onSuccess: () => setEditing(false) })}
       onCancel={() => setEditing(false)}
     />
@@ -91,34 +98,44 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
   const words = useRef<HTMLDivElement>(null);
   // The line pressed to get here is gone, and a screen reader would be left at the top of the page.
   useEffect(() => words.current?.querySelector("button")?.focus({ preventScroll: true }), []);
+  // Save can't be pressed while it saves, so it loses the focus. Still here after that, it didn't save, and gets it back.
+  const action = useRef<HTMLButtonElement>(null);
+  const saved = useRef(false);
+  useEffect(() => {
+    if (saved.current && !saving && document.activeElement === document.body) action.current?.focus({ preventScroll: true });
+    saved.current = saving;
+  }, [saving]);
   const [host, { w }] = useSize<HTMLDivElement>({ w: 353, h: 0 });
   const h = Math.min(300, Math.floor(w * 0.8));
   const turn = (m: Muscle) => setDraft((d) => turned(d, m));
   // Drawn as a week with plenty of sets on what it works, and a few on what helps.
-  const sets = Object.fromEntries(MUSCLES.map((m) => [m, draft.main.includes(m) ? 12 : draft.also.includes(m) ? 2 : 0])) as Record<Muscle, number>;
+  const sets = useMemo(() => Object.fromEntries(MUSCLES.map((m) => [m, draft.main.includes(m) ? 12 : draft.also.includes(m) ? 2 : 0])) as Record<Muscle, number>, [draft]);
 
   return (
     <section aria-label="What it works" className="pb-4">
-      <p className="lbl pb-3">Tap once for what it works, twice for what helps.</p>
-      <div ref={host}>{sex && <MuscleBodies sex={sex} sets={sets} w={w} h={h} middle={standing(sex, w, h, 20)} onTap={turn} />}</div>
-      <div ref={words} className="-mx-2.5 mt-3 flex flex-wrap">
-        {MUSCLES.map((m) => {
-          const [main, also] = [draft.main.includes(m), draft.also.includes(m)];
-          return (
-            <Button
-              key={m}
-              type="button"
-              variant={main ? "selected" : "subtle"}
-              aria-pressed={main || (also && "mixed")}
-              aria-label={`${MUSCLE_NAMES[m]}${main ? ", works" : also ? ", helps" : ""}`}
-              onClick={() => turn(m)}
-              className={cn(also && "text-text")}
-            >
-              {MUSCLE_NAMES[m]}
-              {also && " ½"}
-            </Button>
-          );
-        })}
+      <p className="lbl pb-3">Tap to switch a muscle: works, helps, off.</p>
+      {/* Not while it saves: what was tapped then would be gone with the editor. */}
+      <div inert={saving} className={cn("transition-opacity duration-200", saving && "opacity-50")}>
+        <div ref={host}>{sex && <MuscleBodies sex={sex} sets={sets} w={w} h={h} middle={standing(sex, w, h, 20)} onTap={turn} />}</div>
+        <div ref={words} className="-mx-2.5 mt-3 flex flex-wrap">
+          {MUSCLES.map((m) => {
+            const [main, also] = [draft.main.includes(m), draft.also.includes(m)];
+            return (
+              <Button
+                key={m}
+                type="button"
+                variant={main ? "selected" : "subtle"}
+                aria-pressed={main || (also && "mixed")}
+                aria-label={`${MUSCLE_NAMES[m]}${main ? ", works" : also ? ", helps" : ""}`}
+                onClick={() => turn(m)}
+                className={cn(also && "text-text")}
+              >
+                {MUSCLE_NAMES[m]}
+                {also && " ½"}
+              </Button>
+            );
+          })}
+        </div>
       </div>
       <div className="mt-2 flex flex-wrap gap-x-6">
         {/* Not while it saves: it couldn't stop that, and the save would close the editor if opened again. */}
@@ -133,7 +150,7 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
       </div>
       <SheetAction>
         {/* An answer that is only the guess again isn't kept, so a better guess later on still reaches it. */}
-        <Button type="button" loading={saving} onClick={() => onSave(guess && same(draft, guess) ? null : draft)}>
+        <Button ref={action} type="button" loading={saving} onClick={() => onSave(guess && same(draft, guess) ? null : draft)}>
           Save
         </Button>
       </SheetAction>

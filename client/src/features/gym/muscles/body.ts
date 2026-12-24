@@ -8,6 +8,8 @@ export type Side = "front" | "back";
 export interface BodyView {
   width: number;
   outline: string;
+  /** What is drawn on it that is none of the muscles, such as the shins; empty where there is nothing. */
+  plain: string;
   /** Every shape and the muscle it belongs to; most muscles have several. */
   shapes: [Muscle, string][];
   /** Where a pointer to each muscle ends. */
@@ -56,11 +58,12 @@ export function standing(sex: Sex, w: number, h: number, between: number): Recor
   return { front: left + front / 2, back: left + front + between + back / 2 };
 }
 
-/** The muscle under a point, or the nearest within `reach` of it: some are thinner than a fingertip. */
-export function muscleAt(view: BodyView, x: number, y: number, reach: number): Muscle | null {
+/** The muscle under a point, or the nearest within `reach` of it: some are thinner than a fingertip. Any but `not`. */
+export function muscleAt(view: BodyView, x: number, y: number, reach: number, not?: Muscle): Muscle | null {
   let best: Muscle | null = null;
   let most = -reach;
   for (const [muscle, path] of view.shapes) {
+    if (muscle === not) continue;
     for (const ring of ringsOf(path)) {
       const depth = depthIn(ring, x, y);
       if (depth >= 0) return muscle;

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { MUSCLES, type Muscle } from "@dashboard/shared";
 import { BODIES, muscleAt, ringsOf, standing, TALL, type BodyView } from "../src/features/gym/muscles/body";
-import { pointersTo, spread, type Pointer } from "../src/features/gym/muscles/pointers";
+import { mapLayout, pointersTo, spread, type Pointer } from "../src/features/gym/muscles/pointers";
 
 const SEXES = ["male", "female"] as const;
 const SIDES = ["front", "back"] as const;
@@ -28,6 +28,24 @@ describe.each(SEXES)("the %s body", (sex) => {
     expect(Math.max(...points.map(([, y]) => y))).toBeLessThanOrEqual(TALL);
   });
 
+  // The source counts the shins as calf, and most of the female's upper trapezius as the middle of the back.
+  it("leaves the shins to no muscle, and ends the traps where the other body does", () => {
+    const { front, back } = BODIES[sex];
+    const shin = ringsOf(front.plain)[0]!;
+    const [xs, ys] = [shin.map(([x]) => x), shin.map(([, y]) => y)];
+    const middle = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] as const;
+    expect(middle[1]).toBeGreaterThan(1400);
+    expect(muscleAt(front, ...middle, 0)).toBeNull();
+    const lowest = Math.max(...back.shapes.filter(([m]) => m === "traps").flatMap(([, d]) => ringsOf(d)).flat().map(([, y]) => y));
+    expect(lowest).toBeGreaterThan(420);
+    expect(lowest).toBeLessThan(490);
+  });
+
+  it("keeps the two shoulder dots apart at a phone's size", () => {
+    const { "front-delts": a, "side-delts": b } = BODIES[sex].front.at;
+    expect(Math.hypot(a![0] - b![0], a![1] - b![1]) * (305 / TALL)).toBeGreaterThan(14);
+  });
+
   it("puts the two sides in the middle of the room it is given", () => {
     const { front, back } = standing(sex, 353, 400, 20);
     const half = (side: "front" | "back") => (BODIES[sex][side].width * 400) / TALL / 2;
@@ -38,7 +56,7 @@ describe.each(SEXES)("the %s body", (sex) => {
 
 describe("a tap on the body", () => {
   // Two squares, 10 wide and 20 apart.
-  const view: BodyView = { width: 100, outline: "", at: {}, shapes: [["chest", "M0 0l10 0 0 10-10 0z"], ["abs", "M30 0l10 0 0 10-10 0z"]] };
+  const view: BodyView = { width: 100, outline: "", plain: "", at: {}, shapes: [["chest", "M0 0l10 0 0 10-10 0z"], ["abs", "M30 0l10 0 0 10-10 0z"]] };
 
   it("is on the muscle under it", () => {
     expect(muscleAt(view, 5, 5, 0)).toBe("chest");
@@ -49,6 +67,11 @@ describe("a tap on the body", () => {
     expect(muscleAt(view, 17, 5, 14)).toBe("chest");
     expect(muscleAt(view, 23, 5, 14)).toBe("abs");
     expect(muscleAt(view, 5, 30, 14)).toBeNull();
+  });
+
+  it("goes to the next one along when the nearest is not wanted", () => {
+    expect(muscleAt(view, 8, 5, 25, "chest")).toBe("abs");
+    expect(muscleAt(view, 8, 5, 14, "chest")).toBeNull();
   });
 });
 
@@ -69,16 +92,22 @@ describe("room between the numbers", () => {
 });
 
 describe("pointing at the muscles", () => {
-  // As MuscleMap sizes them, from the narrowest iPhone still sold to a desktop.
+  // The map's own width, and the most height MuscleMap gives it there.
   const SCREENS = [
-    { name: "a small phone", w: 335, h: 280, side: 21, between: 4, room: 25 },
-    { name: "a phone", w: 353, h: 328, side: 21, between: 4, room: 25 },
-    { name: "a large phone", w: 390, h: 359, side: 21, between: 4, room: 25 },
-    { name: "a tablet", w: 740, h: 455, side: 150, between: 26, room: 38 },
-    { name: "a desktop", w: 800, h: 500, side: 150, between: 26, room: 38 },
+    { name: "the smallest phone", w: 280, most: 280 },
+    { name: "a phone", w: 353, most: 305 },
+    { name: "a large phone", w: 390, most: 359 },
+    { name: "a phone on its side", w: 812, most: 280 },
+    { name: "a narrow window", w: 560, most: 280 },
+    { name: "a tablet", w: 740, most: 423 },
+    { name: "a laptop", w: 560, most: 396 },
+    { name: "a desktop", w: 819, most: 495 },
   ];
-  const point = (muscles: readonly Muscle[], sex: "male" | "female", { w, h, side, between, room }: (typeof SCREENS)[number]) =>
-    pointersTo(new Set(muscles), sex, { h, ...standing(sex, w, h, between), left: side, right: w - side, room });
+  const layout = (sex: "male" | "female", { w, most }: (typeof SCREENS)[number]) => mapLayout(sex, w, most, 150);
+  const point = (muscles: readonly Muscle[], sex: "male" | "female", screen: (typeof SCREENS)[number]) => {
+    const { h, middle, side, room } = layout(sex, screen);
+    return pointersTo(new Set(muscles), sex, { h, ...middle, left: side, right: screen.w - side, room });
+  };
 
   it.each(SEXES)("reaches every muscle of the %s body once, from the side it is on", (sex) => {
     const all = point(MUSCLES, sex, SCREENS[1]!);
@@ -113,12 +142,18 @@ describe("pointing at the muscles", () => {
     expect(crossed).toEqual([]);
   });
 
-  it.each(SCREENS)("keeps the numbers apart and on the drawing on $name", ({ name: _n, ...screen }) => {
-    for (const side of SIDES) {
-      const ys = point(MUSCLES, "male", { name: "", ...screen }).filter((p) => p.side === side).map((p) => p.y);
-      for (let i = 1; i < ys.length; i++) expect(ys[i]! - ys[i - 1]!).toBeGreaterThanOrEqual(screen.room - 0.001);
-      expect(ys[0]).toBeGreaterThanOrEqual(screen.room / 2);
-      expect(ys.at(-1)).toBeLessThanOrEqual(screen.h - screen.room / 2);
+  // On a phone on its side the last numbers once stood under the feet, over the figure there.
+  it.each(SCREENS)("keeps the numbers apart, big enough to press and beside the body on $name", (screen) => {
+    for (const sex of SEXES) {
+      const { h, room, type } = layout(sex, screen);
+      expect(room).toBeGreaterThanOrEqual(26);
+      expect(type).toBeLessThan(room);
+      for (const side of SIDES) {
+        const ys = point(MUSCLES, sex, screen).filter((p) => p.side === side).map((p) => p.y);
+        for (let i = 1; i < ys.length; i++) expect(ys[i]! - ys[i - 1]!).toBeGreaterThanOrEqual(room - 0.001);
+        expect(ys[0]).toBeGreaterThanOrEqual(room / 2 - 0.001);
+        expect(ys.at(-1)).toBeLessThanOrEqual(h - room / 2 + 0.001);
+      }
     }
   });
 });

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { ExerciseMuscles, Worked } from "@dashboard/shared";
 import { toast } from "sonner";
 import { WorksLine } from "../src/features/gym/muscles/WorksLine";
@@ -14,8 +14,8 @@ vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", emai
 
 type Sent = { exercise_name: string; works: Worked | null };
 
-/** By path. What is saved is kept, so it shows in the refetch. A slow one is never answered. */
-function mockApi({ start = [], down = () => false, refuse = false, slow = false }: { start?: ExerciseMuscles[]; down?: () => boolean; refuse?: boolean; slow?: boolean } = {}) {
+/** By path. What is saved is kept, so it shows in the refetch. A save waits for `slow`, if there is one. */
+function mockApi({ start = [], down = () => false, refuse = false, slow }: { start?: ExerciseMuscles[]; down?: () => boolean; refuse?: boolean; slow?: Promise<unknown> } = {}) {
   let kept = start;
   const sent: Sent[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
@@ -23,8 +23,8 @@ function mockApi({ start = [], down = () => false, refuse = false, slow = false 
     if (path !== "/api/exercises/muscles") throw new Error(`unmocked path: ${path}`);
     if (down()) throw new ApiError(400, "down");
     if (init?.method !== "PUT") return kept as never;
+    await slow;
     if (refuse) throw new ApiError(400, "No");
-    if (slow) return new Promise(() => {}) as never;
     const one = JSON.parse(String(init.body)) as Sent;
     sent.push(one);
     kept = [...kept.filter((k) => k.exercise_name !== one.exercise_name), ...(one.works ? [{ exercise_name: one.exercise_name, ...one.works }] : [])];
@@ -33,7 +33,12 @@ function mockApi({ start = [], down = () => false, refuse = false, slow = false 
   return sent;
 }
 
-const show = (exercise = "Pull Ups") => render(<QueryClientProvider client={createQueryClient()}><WorksLine exercise={exercise} /></QueryClientProvider>);
+const show = (exercise = "Pull Ups", qc: QueryClient = createQueryClient()) => render(<QueryClientProvider client={qc}><WorksLine exercise={exercise} /></QueryClientProvider>);
+/** A save that waits until it is told to go on. */
+const held = () => {
+  let go!: () => void;
+  return { slow: new Promise<void>((r) => (go = r)), go: () => go() };
+};
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
 /** The words in the editor that are on, as they are read out. */
 const on = () => within(screen.getByRole("region", { name: "What it works" })).getAllByRole("button")
@@ -41,6 +46,7 @@ const on = () => within(screen.getByRole("region", { name: "What it works" })).g
   .map((b) => b.getAttribute("aria-label"));
 
 afterEach(() => {
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
@@ -101,8 +107,12 @@ describe("putting it right", () => {
     expect(await button("Chest")).toHaveFocus();
   });
 
-  it("saves the answer, says it, and hands focus back to the line", async () => {
+  it("saves the answer, says it, and hands focus back to the line, in sight", async () => {
     const sent = mockApi();
+    const seen: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this.textContent);
+    };
     show();
     await userEvent.click(await button(/^Works lats/));
     await userEvent.click(await button("Biceps, helps"));
@@ -111,6 +121,7 @@ describe("putting it right", () => {
     const line = await button("Works lats and forearms. Upper back helps.");
     expect(sent).toEqual([{ exercise_name: "Pull Ups", works: { main: ["lats", "forearms"], also: ["upper-back"] } }]);
     expect(line).toHaveFocus();
+    expect(seen).toEqual(["Works lats and forearms. Upper back helps."]);
   });
 
   it("keeps no answer that is only the guess again, so a better guess can still reach it", async () => {
@@ -159,13 +170,47 @@ describe("putting it right", () => {
   });
 
   it("can't be cancelled once it is saving, as that would stop nothing", async () => {
-    mockApi({ slow: true });
+    mockApi({ slow: held().slow });
     show();
     await userEvent.click(await button(/^Works lats/));
     await userEvent.click(await button("Chest"));
     expect(await button("Cancel")).toBeEnabled();
     await userEvent.click(await button("Save"));
     expect(await button("Cancel")).toBeDisabled();
+  });
+
+  // Tapped then, a muscle would show as chosen and go with the editor, never sent.
+  it("takes no more taps while it saves", async () => {
+    mockApi({ slow: held().slow });
+    show();
+    await userEvent.click(await button(/^Works lats/));
+    const words = () => screen.getByRole("button", { name: "Chest", hidden: true });
+    expect(words().closest("[inert]")).toBeNull();
+    await userEvent.click(await button("Save"));
+    expect(words().closest("[inert]")).not.toBeNull();
+    // Save itself is outside it: it says that it is busy.
+    expect((await button("Save")).closest("[inert]")).toBeNull();
+  });
+
+  // A new answer there would start from the old one, and undo the one on its way.
+  it("waits for a save still on its way when it is opened again, and then says that answer", async () => {
+    const { slow, go } = held();
+    mockApi({ slow });
+    const qc = createQueryClient();
+    const first = show("Pull Ups", qc);
+    await userEvent.click(await button(/^Works lats/));
+    await userEvent.click(await button("Chest"));
+    await userEvent.click(await button("Save"));
+    first.unmount();
+    show("Pull Ups", qc);
+    expect(await screen.findByText("Saving…")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+    // Only that lift's.
+    show("Bench Press", qc);
+    expect(await button(/^Works chest/)).toBeInTheDocument();
+    go();
+    expect(await button("Works lats and chest. Biceps and upper back help.")).toBeInTheDocument();
+    expect(screen.queryByText("Saving…")).toBeNull();
   });
 
   // The server refuses an answer naming a muscle it doesn't have.
@@ -179,13 +224,25 @@ describe("putting it right", () => {
     expect(sent).toEqual([{ exercise_name: "Pull Ups", works: { main: ["lats", "chest"], also: [] } }]);
   });
 
-  it("stays open with the choice when it doesn't save", async () => {
-    mockApi({ refuse: true });
+  it("stays open with the choice when it doesn't save, and has the focus again", async () => {
+    const { slow, go } = held();
+    mockApi({ refuse: true, slow });
     show();
     await userEvent.click(await button(/^Works lats/));
     await userEvent.click(await button("Chest"));
     await userEvent.click(await button("Save"));
+    // A browser takes the focus off a button that is disabled. jsdom doesn't, nor lets it be blurred.
+    await waitFor(async () => expect(await button("Save")).toBeDisabled());
+    act(() => {
+      const other = document.body.appendChild(document.createElement("button"));
+      other.focus();
+      other.remove();
+    });
+    expect(document.body).toHaveFocus();
+    go();
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
     expect(on()).toContain("Chest, works");
+    // Or Tab would start again from the top.
+    await waitFor(async () => expect(await button("Save")).toHaveFocus());
   });
 });

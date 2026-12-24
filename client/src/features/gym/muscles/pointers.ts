@@ -1,5 +1,5 @@
 import type { Muscle, Sex } from "@dashboard/shared";
-import { BODIES, TALL, type Side } from "./body";
+import { BODIES, standing, TALL, type Side } from "./body";
 
 /**
  * Which muscles are pointed at from each side, and how far above (or below) its spot each number would like to stand, in the
@@ -10,6 +10,23 @@ const FROM: Record<Side, Partial<Record<Muscle, number>>> = {
   front: { chest: -190, "front-delts": -60, "side-delts": 40, biceps: 0, forearms: 70, obliques: 60, abs: 130, abductors: 190, quads: 80, adductors: 260 },
   back: { traps: -90, "upper-back": -150, "rear-delts": -30, triceps: 0, lats: 60, "lower-back": 90, glutes: 110, hamstrings: 0, calves: 0 },
 };
+
+/** The most numbers there can be on one side. */
+const MOST = Math.max(...Object.values(FROM).map((side) => Object.keys(side).length));
+/** The bodies' own room, in px: with less left between the names, there are only numbers. */
+const BODY_ROOM = 400;
+
+/** How the map fills `w` px by `most`: the bodies' height and the middle of each, and the room for the numbers on either side. */
+export function mapLayout(sex: Sex, w: number, most: number, name: number) {
+  // `name` is the room a muscle's name and number take, in px.
+  const named = w >= BODY_ROOM + 2 * name;
+  // Room beside the bodies, between them, and from one number to the next.
+  const { side, between, room, type } = named ? { side: name, between: 26, room: 38, type: 30 } : w > 480 ? { side: 44, between: 16, room: 32, type: 27 } : { side: 21, between: 4, room: 32, type: 22 };
+  const h = Math.floor(Math.min(most, ((w - 2 * side - between) / (BODIES[sex].front.width + BODIES[sex].back.width)) * TALL));
+  // A phone on its side has no height for that much room, and the last numbers would stand under the feet.
+  const fits = Math.min(room, h / MOST);
+  return { named, side, h, room: fits, type: Math.min(type, fits * 0.88), middle: standing(sex, w, h, between) };
+}
 
 export interface Pointer {
   muscle: Muscle;

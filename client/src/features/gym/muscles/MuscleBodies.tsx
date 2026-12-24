@@ -7,8 +7,9 @@ import { BODIES, muscleAt, TALL, type Side } from "./body";
 import { muscleDrawing } from "./drawMuscles";
 
 const SIDES = ["front", "back"] as const;
-/** How far a tap may miss a muscle by, in px. */
+/** How far a tap may miss a muscle by, in px, and how far the next one along may be for a second tap. */
 const REACH = 14;
+const AGAIN = 8;
 
 type Sets = Readonly<Record<Muscle, number>>;
 
@@ -40,7 +41,7 @@ function Fill({ sex, side, middle, h, sets }: { sex: Sex; side: Side; middle: nu
   return <div ref={host} className="absolute top-0 *:absolute *:top-0 *:left-0" style={{ left: middle - (BODIES[sex][side].width * h) / TALL / 2 }} />;
 }
 
-/** A body from the front and the back, each muscle's lines closer the more sets it had. For fingers and pointers: what it says must be in words nearby. */
+/** A body from the front and the back, each muscle's lines closer and whiter the more sets it had. For fingers and pointers: what it says must be in words nearby. */
 export function MuscleBodies({ sex, sets, w, h, middle, selected = null, onTap, children }: {
   sex: Sex;
   sets: Sets;
@@ -58,8 +59,10 @@ export function MuscleBodies({ sex, sets, w, h, middle, selected = null, onTap, 
     const box = e.currentTarget.getBoundingClientRect();
     const [x, y] = [e.clientX - box.left, e.clientY - box.top];
     const side = Math.abs(x - middle.front) < Math.abs(x - middle.back) ? "front" : "back";
-    const muscle = muscleAt(BODIES[sex][side], (x - middle[side]) / k, y / k, REACH / k);
-    if (muscle) onTap(muscle);
+    const near = (reach: number, not?: Muscle) => muscleAt(BODIES[sex][side], (x - middle[side]) / k, y / k, reach / k, not);
+    const muscle = near(REACH);
+    // Three muscles share the 15 px of a shoulder on a phone, so the chosen one, tapped again, gives way to the next.
+    if (muscle) onTap((muscle === selected && near(AGAIN, muscle)) || muscle);
   };
   return (
     <div onClick={tap} className="relative" style={{ width: w, height: h }}>
@@ -70,13 +73,14 @@ export function MuscleBodies({ sex, sets, w, h, middle, selected = null, onTap, 
         {SIDES.map((side) => (
           <g key={side} transform={`translate(${middle[side]} 0) scale(${k})`} className="*:[vector-effect:non-scaling-stroke]">
             <path d={BODIES[sex][side].outline} className="stroke-dim" />
+            <path d={BODIES[sex][side].plain} className="stroke-edge" />
             {BODIES[sex][side].shapes.map(([muscle, d], i) => (
               <path
                 key={i}
                 d={d}
                 className={cn(
-                  "cursor-pointer transition-[stroke,stroke-width] duration-200 [pointer-events:all] hover:stroke-text",
-                  muscle === selected ? "stroke-text [stroke-width:1.8]" : sets[muscle] ? "stroke-muted" : "stroke-edge",
+                  "cursor-pointer transition-[fill,stroke,stroke-width] duration-200 [pointer-events:all] hover:stroke-text",
+                  muscle === selected ? "fill-accent/20 stroke-text [stroke-width:1.8]" : ["fill-transparent", sets[muscle] ? "stroke-muted" : "stroke-edge"],
                 )}
               />
             ))}
