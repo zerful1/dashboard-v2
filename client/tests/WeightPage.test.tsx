@@ -9,6 +9,7 @@ import { WeightPage } from "../src/features/weight/WeightPage";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
+import { listDate } from "../src/lib/dates";
 
 // Callable too: a delete offers Undo through toast() itself.
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
@@ -177,7 +178,7 @@ describe("Weight page", () => {
   it("opens the weigh-in the map diary sent", async () => {
     mockApi();
     renderPage({ sent: { id: "w-x", user_id: "u1", date: "2026-10-02", weight_kg: 81.2, notes: null, created_at: "" } });
-    expect(await screen.findByRole("dialog", { name: "Edit Fri 2 Oct" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: `Edit ${listDate("2026-10-02", TODAY)}` })).toBeInTheDocument();
   });
 
   it("closes an open week when the range changes", async () => {
