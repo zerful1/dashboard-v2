@@ -77,11 +77,13 @@ const RULES: [RegExp, Worked][] = [
   // Leaning over, a shrug pulls the shoulder blades together as a row does. Standing up, it only lifts them.
   [/\bkelsos?\b|\b(incline|bent ?over|chest supported|prone|seal) (\w+ )*shrugs?\b/, works('traps upper-back')],
   [/\bshrugs?\b/, works('traps')],
+  // The "trap 3" is the lower part of it, in the middle of the back.
+  [/\b(trap (3|three)|lower traps?|traps?) raises?\b/, works('upper-back', 'traps')],
   [/\b(external (\w+ )?rotations?|cuban)\b/, works('rear-delts')],
   [/\bcopenhagens?\b/, works('adductors', 'obliques')],
   [/\b(russians?|wood ?chop\w*|side bends?|obliques?|side (planks?|bridges?|crunch(es)?)|(torso|trunk|cable|landmine|seated|plate) (twists?|rotations?)|rotary torso|landmine 180s?|pallof|windmills?|windshield wipers?)\b/, works('obliques', 'abs')],
   [/\bsuitcase (carr(y|ies)|walks?|holds?)\b/, works('obliques', 'forearms traps')],
-  [/\b(crunch(es)?|sit ?ups?|planks?|abs?|abdominals?|roll ?outs?|hollow|dead ?bugs?|cores?|curl ?ups?|heel (taps?|touch(es|ers?)?)|jack ?kni(fe|ves)|fall ?outs?)\b/, works('abs', 'obliques')],
+  [/\b(crunch(es)?|sit ?ups?|planks?|abs?|abdominals?|roll ?outs?|hollow|dead ?bugs?|cores?|curl ?ups?|heel (taps?|touch(es|ers?)?)|jack ?kni(fe|ves)|fall ?outs?|candle ?sticks?)\b/, works('abs', 'obliques')],
   [/\b(ball )?slams?\b|\bsledge ?hammers?\b/, works('abs', 'lats obliques')],
   [/\b(turkish|get ?ups?)\b/, works('abs front-delts', 'glutes')],
   [/\bbear (crawls?|holds?|walks?)\b/, works('abs', 'front-delts')],
@@ -107,6 +109,7 @@ const RULES: [RegExp, Worked][] = [
   [/\b(rdls?|sldls?|romanians?|stiff ?leg(ged)?|straight ?leg(ged)? dead|good ?mornings?)\b/, works('hamstrings', 'glutes lower-back adductors')],
   [/\bjefferson curls?\b/, works('lower-back hamstrings', 'glutes')],
   [/\breverse hyper/, works('glutes hamstrings', 'lower-back')],
+  [/^(?=.*\bglutes?\b).*\b(back (extensions?|raises?)|hyper ?extensions?|hypers?)\b/, works('glutes', 'hamstrings lower-back')],
   // "45 Extension" is the 45 degree back extension bench.
   [/\b((back|lumbar|spinal|trunk|torso) (extensions?|raises?)|hyper ?extensions?|hypers?|supermans?)\b|\b45\b.*\bextensions?\b/, works('lower-back', 'glutes hamstrings')],
   [/\b(glute|leg|legged|cable|donkey|hip|smith|banded) (\w+ )?kick ?backs?\b|\bdonkey kicks?\b/, works('glutes', 'hamstrings')],
@@ -118,7 +121,7 @@ const RULES: [RegExp, Worked][] = [
   [/\bswings?\b/, works('glutes hamstrings', 'lower-back')],
   [/\bt[iy]re flips?\b/, works('glutes hamstrings', 'quads lower-back')],
   [/\bsled (pulls?|drags?)\b/, works('quads', 'glutes hamstrings')],
-  [/\b(squats?|leg press(es)?|pendulums?|pistols?|hacks?|sled push(es)?|prowler)\b/, works('quads', 'glutes adductors')],
+  [/\b(squats?|leg press(es)?|pendulums?|pistols?|hacks?|sled push(es)?|hip sleds?|prowler)\b/, works('quads', 'glutes adductors')],
 
   // Shoulders
   [/\bhand ?stands?\b|\bpike push/, works('front-delts', 'side-delts triceps')],
@@ -138,7 +141,7 @@ const RULES: [RegExp, Worked][] = [
 
   // Arms and back
   [/\b(straight|stiff) ?arms?\b|\bshoulder extensions?\b|\blats? ((\w+ )?(push|press) ?downs?|prayers?)\b/, works('lats')],
-  [/\b(pjr|push ?downs?|press ?downs?|skulls?|(skull ?)?crushers?|kick ?backs?|(french|tate) press|extensions?)\b/, works('triceps')],
+  [/\b(pjr|katanas?|push ?downs?|press ?downs?|skulls?|skull ?overs?|(skull ?)?crushers?|kick ?backs?|(french|tate) press|extensions?)\b/, works('triceps')],
   [/\bjm press(es)?\b/, works('triceps', 'chest front-delts')],
   [/\b(close|narrow) ?grip\b.*\b(bench|press|push)\b|\b(bench|press|push ?ups?)\b.*\b(close|narrow) ?grip\b|\b(pin|board) press(es)?\b/, works('triceps chest', 'front-delts')],
   [/\bpull ?overs?\b/, works('lats', 'chest')],

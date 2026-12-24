@@ -208,6 +208,14 @@ describe('what an exercise works, from its name', () => {
     ['Shoulder Fly', 'side-delts'],
     ['Rear Shoulder Fly', 'rear-delts'],
     ['Shoulder Pres', 'front-delts'],
+    ['Trap 3 Raise', 'upper-back'],
+    ['Lower Trap Raise', 'upper-back'],
+    ['Glute Biased Back Extension', 'glutes'],
+    ['Back Extension (Glutes)', 'glutes'],
+    ['Hip Sled', 'quads'],
+    ['Katanas', 'triceps'],
+    ['Skullovers', 'triceps'],
+    ['Candlestick', 'abs'],
   ])('%s: %s', (name, expected) => {
     expect(main(name)).toBe(expected)
   })
