@@ -25,10 +25,12 @@ export function mapLayout(sex: Sex, w: number, most: number, rem: number) {
   const named = text >= Math.min(rem, TEXT);
   // Room beside the bodies, between them, and from one number to the next.
   const { side, between, room, type } = named ? { side: Math.round(text * NAME), between: 26, room: 38, type: 30 } : w > 480 ? { side: 44, between: 16, room: 32, type: 27 } : { side: 21, between: 4, room: 32, type: 22 };
+  // Without names the numbers grow with it instead, as far as the next number.
+  const wish = named ? type : type * Math.max(1, rem / TEXT);
   const h = Math.floor(Math.min(most, ((w - 2 * side - between) / (BODIES[sex].front.width + BODIES[sex].back.width)) * TALL));
   // A phone on its side has no height for that much room, and the last numbers would stand under the feet.
   const fits = Math.min(room, h / MOST);
-  return { named, text, side, h, room: fits, type: Math.min(type, fits * 0.88), middle: standing(sex, w, h, between) };
+  return { named, text, side, h, room: fits, type: Math.min(wish, fits * 0.88), middle: standing(sex, w, h, between) };
 }
 
 export interface Pointer {

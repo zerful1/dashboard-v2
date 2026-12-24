@@ -202,7 +202,7 @@ const Failed = ({ onRetry }: { onRetry: () => void }) => <Problem onRetry={onRet
 
 /** On black, not in a halo: the halo of each word would cover the comma or the underline beside it. */
 const Foot = ({ ref, children }: { ref?: Ref<HTMLParagraphElement>; children: ReactNode }) => (
-  <p ref={ref} className="no-halo border-t border-raised py-3 leading-8 text-muted">
+  <p ref={ref} className="no-halo border-t border-raised py-3 text-muted">
     <span className="box-decoration-clone bg-bg">{children}</span>
   </p>
 );

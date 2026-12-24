@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useOpenSheet } from "@/lib/openSheets";
 import { cn } from "@/lib/cn";
+import { focusBack, wayBack } from "@/lib/focusBack";
 import { lastTap } from "@/lib/lastTap";
 import { useMotionSafe } from "@/lib/motion";
 import { useWide } from "@/hooks/useWide";
@@ -38,17 +39,11 @@ export function Sheet({ open, onClose, title, children }: Props) {
   useEffect(() => {
     wasOpen.current = open;
     if (!open) return;
-    // What it opened from, and all that was in: a row can be gone by the time its sheet closes.
-    const back: HTMLElement[] = [];
-    for (let at = opener.current; at && at !== document.body; at = at.parentElement) back.push(at);
+    // A row can be gone by the time its sheet closes.
+    const back = wayBack(opener.current);
     const el = panel.current;
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
-    return () => {
-      const to = back.find((at) => at.isConnected);
-      // A place to carry on from, not something to press, so no ring is drawn round it.
-      if (to && to !== back[0]) [to.tabIndex, to.style.outline] = [-1, "none"];
-      to?.focus({ preventScroll: true });
-    };
+    return () => focusBack(back);
   }, [open]);
 
   // Escape closes, Tab stays inside, and the page behind must not scroll.

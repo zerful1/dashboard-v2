@@ -158,6 +158,15 @@ describe("pointing at the muscles", () => {
     expect([...new Set(wrong)]).toEqual([]);
   });
 
+  it("draws the numbers larger for a reader with larger text, as far as the next number", () => {
+    const type = (rem: number) => mapLayout("male", 353, 328, rem).type;
+    expect(type(16)).toBe(22);
+    expect(type(20)).toBeCloseTo(27.5);
+    expect(type(32)).toBeLessThan(mapLayout("male", 353, 328, 32).room);
+    // A smaller size is left alone: a number is read from further off than a sentence.
+    expect(type(12)).toBe(22);
+  });
+
   // On a phone on its side the last numbers once stood under the feet, over the figure there.
   it.each(SCREENS)("keeps the numbers apart, big enough to press and beside the body on $name", (screen) => {
     for (const sex of SEXES) {
