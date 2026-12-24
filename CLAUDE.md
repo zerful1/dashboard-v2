@@ -243,9 +243,10 @@ it leaves out empty days off.
 
 **Only whole weeks are averaged** (`wholeWeeks`), up to 4. A lift done once a week
 is done twice in 8 days, so a new account's average would read high. The second
-button says how many weeks there are ("3 weeks"), and isn't there until there are
-two. Each lift's row is its part of that average week, so the rows add up to the
-figure above them.
+button says how many weeks there are ("3-week average"), and isn't there until
+there are two. Each lift's row is its part of that average week, and `halvesOf`
+rounds the rows together so they add up to the figure above them. Rounding one on
+its own breaks that.
 
 **`profiles.map_body` only picks the drawing.** Don't read it from `sex` or write
 it there: `sex` feeds the calorie estimate.
@@ -257,12 +258,14 @@ commands), and decides where each pointer lands. Change the script, not the JSON
 **The numbers and their dots were placed together, by a search** (`FROM` in
 `pointers.ts`, `POINT_AT` in the script), so that no two lines cross and none
 passes within 8 px of another muscle's dot. Moving one by hand can break another
-at another size; `tests/muscleBody.test.ts` tries eight screens with every
-combination of muscles.
+at another size; `tests/muscleBody.test.ts` tries both rules on eight screens with
+every combination of muscles.
 
 **The lines inside a muscle are drawn after the next paint**, so on a slow phone
 the outlines and numbers answer the tap first. Each line is cut at the muscle's
-edge as it is made, because a canvas clip cost more than all the lines.
+edge as it is made, because a canvas clip cost more than all the lines. They are
+the user's land, but mirrored and tipped towards the feet: as it lies, two thighs
+come out different and some lines run down a leg like scratches.
 
 ---
 
