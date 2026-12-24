@@ -35,3 +35,40 @@ export function cell(
     for (let q = 0; q + 3 < p.length; q += 4) emit(l, p[q]!, p[q + 1]!, p[q + 2]!, p[q + 3]!);
   }
 }
+
+/** A piece of a line, end to end: x1, y1, x2, y2. */
+export type Piece = readonly [number, number, number, number];
+export type Point = [x: number, y: number];
+
+/** Pieces that meet end to end, joined into whole lines: a curve can only be drawn through a line in one piece. */
+export function linked(pieces: readonly Piece[]): Point[][] {
+  // Two cells work out a point on the edge between them alike, so ends that meet are equal.
+  const key = (x: number, y: number) => y * 8192 + x;
+  const ends = new Map<number, number[]>();
+  pieces.forEach(([a, b, c, d], i) => {
+    for (const k of [key(a, b), key(c, d)]) {
+      const here = ends.get(k);
+      if (here) here.push(i);
+      else ends.set(k, [i]);
+    }
+  });
+  const used = new Set<number>();
+  /** Every point after this one, to where the line ends or closes. */
+  const follow = (x: number, y: number): Point[] => {
+    const run: Point[] = [];
+    for (;;) {
+      const i = ends.get(key(x, y))!.find((j) => !used.has(j));
+      if (i === undefined) return run;
+      used.add(i);
+      const [a, b, c, d] = pieces[i]!;
+      [x, y] = a === x && b === y ? [c, d] : [a, b];
+      run.push([x, y]);
+    }
+  };
+  return pieces.flatMap(([a, b, c, d], i) => {
+    if (used.has(i)) return [];
+    used.add(i);
+    const on = follow(c, d);
+    return [[...follow(a, b).reverse(), [a, b], [c, d], ...on]];
+  });
+}

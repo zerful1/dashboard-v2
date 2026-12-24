@@ -8,11 +8,12 @@ import { useLiftDetail } from "@/hooks/useLiftStats";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { shortDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
+import { WorksLine } from "../muscles/WorksLine";
 import { liftBadge, TONE } from "./liftBadge";
 
 const RECENT = 5;
 
-/** One lift under its name: its best, its trend, and its recent sessions set by set. */
+/** One lift under its name: what it works, its best, its trend, and its recent sessions set by set. */
 export function LiftDetailView({ name, today }: { name: string; today: string }) {
   const { detail, isPending, isError } = useLiftDetail(name, today);
   const retry = useRetryFailed();
@@ -34,6 +35,9 @@ export function LiftDetailView({ name, today }: { name: string; today: string })
 
   return (
     <div>
+      <div className="pb-4">
+        <WorksLine exercise={name} />
+      </div>
       <section aria-label="Best" className="flex flex-wrap items-end justify-between gap-x-4">
         <div className="min-w-0">
           <p className="lbl">Best</p>

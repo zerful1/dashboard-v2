@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from "react";
+import { guessMuscles, MUSCLES, MUSCLE_NAMES, musclesOf, worksText, type Muscle, type Worked } from "@dashboard/shared";
+import { Button } from "@/components/ui/Button";
+import { SheetAction } from "@/components/ui/SheetAction";
+import { useExerciseMuscles } from "@/hooks/useExerciseMuscles";
+import { useMapBody } from "@/hooks/useMapBody";
+import { useSize } from "@/hooks/useSize";
+import { cn } from "@/lib/cn";
+import { standing } from "./body";
+import { MuscleBodies } from "./MuscleBodies";
+
+const NOTHING: Worked = { main: [], also: [] };
+
+/** What a lift works, under its name: the app's guess, or the user's own answer. Pressed to put it right. */
+export function WorksLine({ exercise }: { exercise: string }) {
+  const { own, isLoading, save } = useExerciseMuscles();
+  const [editing, setEditing] = useState(false);
+  const line = useRef<HTMLButtonElement>(null);
+  const edited = useRef(false);
+
+  // Closing the editor takes away what had focus, so it goes back to the line that opened it.
+  useEffect(() => {
+    if (!editing && edited.current) line.current?.focus({ preventScroll: true });
+    edited.current = editing;
+  }, [editing]);
+
+  // Not known is not "the app's guess": showing that over an answer that didn't load would say it was lost.
+  if (!own) return isLoading ? <div className="min-h-11" /> : null;
+
+  const works = musclesOf(exercise, own);
+  if (!editing) {
+    return (
+      <button
+        ref={line}
+        type="button"
+        onClick={() => setEditing(true)}
+        className={cn("flex min-h-11 max-w-full items-center py-1.5 text-left underline decoration-dim decoration-1 underline-offset-[6px] hover:text-text", works ? "text-muted" : "font-semibold")}
+      >
+        {works ? worksText(works) || "Not on the muscle map" : "Say what this works"}
+      </button>
+    );
+  }
+  return (
+    <WorksEditor
+      start={works ?? NOTHING}
+      guess={guessMuscles(exercise)}
+      mine={own.some((o) => o.exercise_name === exercise)}
+      saving={save.isPending}
+      onSave={(answer) => save.mutate({ exercise_name: exercise, works: answer }, { onSuccess: () => setEditing(false) })}
+      onCancel={() => setEditing(false)}
+    />
+  );
+}
+
+const same = (a: Worked, b: Worked) =>
+  MUSCLES.every((m) => a.main.includes(m) === b.main.includes(m) && a.also.includes(m) === b.also.includes(m));
+
+/** Tapped round: nothing, works, helps, nothing. */
+function turned({ main, also }: Worked, m: Muscle): Worked {
+  if (main.includes(m)) return { main: main.filter((x) => x !== m), also: [...also, m] };
+  if (also.includes(m)) return { main, also: also.filter((x) => x !== m) };
+  return { main: [...main, m], also };
+}
+
+function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
+  start: Worked;
+  guess: Worked | null;
+  /** Whether the user has already given their own answer. */
+  mine: boolean;
+  saving: boolean;
+  /** Null goes back to the app's guess. */
+  onSave: (answer: Worked | null) => void;
+  onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState(start);
+  const sex = useMapBody();
+  const [host, { w }] = useSize<HTMLDivElement>({ w: 353, h: 0 });
+  const h = Math.min(300, Math.floor(w * 0.8));
+  const turn = (m: Muscle) => setDraft((d) => turned(d, m));
+  // Drawn as a week with plenty of sets on what it works, and a few on what helps.
+  const sets = Object.fromEntries(MUSCLES.map((m) => [m, draft.main.includes(m) ? 12 : draft.also.includes(m) ? 2 : 0])) as Record<Muscle, number>;
+
+  return (
+    <section aria-label="What it works" className="pb-4">
+      <p className="lbl pb-3">Tap once for what it works, twice for what helps.</p>
+      <div ref={host}>{sex && <MuscleBodies sex={sex} sets={sets} w={w} h={h} middle={standing(sex, w, h, 20)} onTap={turn} />}</div>
+      <div className="-mx-2.5 mt-3 flex flex-wrap">
+        {MUSCLES.map((m) => {
+          const [main, also] = [draft.main.includes(m), draft.also.includes(m)];
+          return (
+            <Button
+              key={m}
+              type="button"
+              variant={main ? "selected" : "subtle"}
+              aria-pressed={main || (also && "mixed")}
+              aria-label={`${MUSCLE_NAMES[m]}${main ? ", works" : also ? ", helps" : ""}`}
+              onClick={() => turn(m)}
+              className={cn(also && "text-text")}
+            >
+              {MUSCLE_NAMES[m]}
+              {also && " ½"}
+            </Button>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-6">
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        {mine && (
+          <Button type="button" variant="ghost" disabled={saving} onClick={() => onSave(null)}>
+            Use the app&apos;s guess
+          </Button>
+        )}
+      </div>
+      <SheetAction>
+        {/* An answer that is only the guess again isn't kept, so a better guess later on still reaches it. */}
+        <Button type="button" loading={saving} onClick={() => onSave(guess && same(draft, guess) ? null : draft)}>
+          Save
+        </Button>
+      </SheetAction>
+    </section>
+  );
+}

@@ -25,6 +25,7 @@ function freeze() {
 /** By path, longest prefix first (CLAUDE.md). */
 const ROUTES: [string, unknown][] = [
   ["/api/split", DEFAULT_SPLIT],
+  ["/api/exercises/muscles", []],
   ["/api/exercises", [{ id: "e1", user_id: "u1", day_type: 2, exercise_name: "Row & Press", sort_order: 1 }]],
   ["/api/workouts/session-detail", { sets: [], cardio: [] }],
   ["/api/workouts/sessions", []],
@@ -33,7 +34,10 @@ const ROUTES: [string, unknown][] = [
   ["/api/workouts/last-times", {}],
   ["/api/workouts/day-names", []],
   ["/api/workouts/exercise-names", []],
+  ["/api/workouts/set-counts", { first: null, days: [] }],
   ["/api/cardio", []],
+  ["/api/time-off", []],
+  ["/api/profile", { map_body: null }],
 ];
 
 function mockByPath() {
@@ -246,6 +250,15 @@ describe("Gym's sub-tabs", () => {
     expect(await screen.findByText("Machine starts at")).toBeInTheDocument();
     expect(screen.queryByText("Row & Press")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Gym");
+  });
+
+  it("opens the muscle map on Muscles", async () => {
+    freeze();
+    mockByPath();
+    renderPage();
+    await userEvent.click(await screen.findByRole("tab", { name: "Muscles" }));
+    expect(await screen.findByText("Log some sets and the muscles they work will show here.")).toBeInTheDocument();
+    expect(screen.queryByText("Row & Press")).toBeNull();
   });
 });
 

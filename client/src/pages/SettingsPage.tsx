@@ -43,7 +43,7 @@ export function SettingsPage() {
 
   const saveProfile = useMutation({
     // Narrower than Partial<Profile> on purpose: a call passing user_id or updated_at should fail here.
-    mutationFn: (patch: Pick<Profile, "timezone">) =>
+    mutationFn: (patch: Partial<Pick<Profile, "timezone" | "map_body">>) =>
       api<Profile>("/api/profile", { method: "PATCH", body: JSON.stringify(patch) }),
     // One at a time: arrowing through the list sends several, and they must land in order.
     scope: { id: "profile" },
@@ -53,8 +53,8 @@ export function SettingsPage() {
     },
   });
 
-  // What a change is saving shows at once; a failure falls back to the stored zone.
-  const timezone = saveProfile.isPending ? saveProfile.variables.timezone : profile?.timezone;
+  // What a change is saving shows at once; a failure falls back to what is stored.
+  const { timezone, map_body } = { ...profile, ...(saveProfile.isPending && saveProfile.variables) };
 
   // Before the spinner: an errored query has no data, so it would spin forever.
   if (isError) {
@@ -113,6 +113,14 @@ export function SettingsPage() {
             )}
           </div>
         </AppSection>
+        <div role="group" aria-label="Muscle map" className="-mr-2.5 flex items-center">
+          <span className="mr-1.5">Muscle map</span>
+          {(["male", "female"] as const).map((s) => (
+            <Button key={s} variant={(map_body ?? "male") === s ? "selected" : "subtle"} aria-pressed={(map_body ?? "male") === s} onClick={() => saveProfile.mutate({ map_body: s })}>
+              {s === "male" ? "Male" : "Female"}
+            </Button>
+          ))}
+        </div>
         <Button variant="ghost" className="no-underline" onClick={() => void logout()}>
           Sign out
         </Button>

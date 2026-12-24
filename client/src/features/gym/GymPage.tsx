@@ -21,19 +21,21 @@ import { CardioSection } from "./CardioSection";
 import { StatsTab } from "./StatsTab";
 import { HistoryTab } from "./HistoryTab";
 import { PlatesTab } from "./PlatesTab";
+import { MusclesTab } from "./muscles/MusclesTab";
 import { cn } from "@/lib/cn";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/Tabs";
 import { Problem } from "@/components/ui/Problem";
 
-type SubTab = "log" | "stats" | "history" | "plates";
+type SubTab = "log" | "stats" | "history" | "plates" | "muscles";
 
 const SUB_TABS: { id: SubTab; label: string }[] = [
   { id: "log", label: "Log" },
   { id: "stats", label: "Stats" },
   { id: "history", label: "History" },
   { id: "plates", label: "Plates" },
+  { id: "muscles", label: "Muscles" },
 ];
 
 /** A word under the page for something done now and then. */
@@ -162,12 +164,15 @@ export function GymPage() {
           setSentSession(null);
           setTab(t);
         }}
-        className="mb-4 lg:mb-8 lg:text-[17px]"
+        // Five only just fit a 375 px phone.
+        className="mb-4 max-[359px]:gap-0 max-[359px]:*:px-[7px] lg:mb-8 lg:text-[17px]"
       />
 
       {tab === "stats" && <StatsTab initialLift={sentLift} />}
 
       {tab === "plates" && <PlatesTab />}
+
+      {tab === "muscles" && <MusclesTab />}
 
       {tab === "history" && (
         <HistoryTab

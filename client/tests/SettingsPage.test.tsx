@@ -37,13 +37,15 @@ const PROFILE = {
   birth_year: null,
   sex: null,
   activity_level: null,
+  map_body: null as string | null,
 };
 
 const SUMMARY = { since: "2026-06-24", weighIns: 108, sessions: 71, foodDays: 112, habits: 2 };
 
-/** Serves the page, and captures the DELETE and PATCH it sends. Mocked by PATH, longest first. */
-function mockWithDelete(summary: unknown = SUMMARY, profile = PROFILE) {
+/** Serves the page, and captures the DELETE and PATCH it sends. Mocked by PATH, longest first. `slow` never answers a PATCH. */
+function mockWithDelete(summary: unknown = SUMMARY, profile = PROFILE, { slow = false } = {}) {
   const calls: { path: string; init?: RequestInit }[] = [];
+  let kept = profile;
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
     if (path === "/api/auth/me") return { id: "1", email: "a@b.com" } as never;
     if (path.startsWith("/api/export/summary")) return summary as never;
@@ -57,9 +59,11 @@ function mockWithDelete(summary: unknown = SUMMARY, profile = PROFILE) {
     }
     if (path === "/api/profile" && init?.method === "PATCH") {
       calls.push({ path, init });
-      return { ...profile, ...JSON.parse(String(init.body)) } as never;
+      if (slow) return new Promise(() => {}) as never;
+      kept = { ...kept, ...JSON.parse(String(init.body)) };
+      return kept as never;
     }
-    if (path === "/api/profile" && (init?.method ?? "GET") === "GET") return profile as never;
+    if (path === "/api/profile" && (init?.method ?? "GET") === "GET") return kept as never;
     if (path === "/api/profile" && init?.method === "DELETE") {
       calls.push({ path, init });
       // Never resolves: onSuccess would assign window.location, which jsdom cannot do.
@@ -306,6 +310,27 @@ describe("SettingsPage, redesigned", () => {
     renderPage();
     await screen.findByLabelText("Timezone");
     expect(screen.queryByRole("button", { name: /Use this device/ })).toBeNull();
+  });
+
+  it("draws the muscle map as a man until told otherwise, and shows the change before it is saved", async () => {
+    const calls = mockWithDelete(SUMMARY, PROFILE, { slow: true });
+    renderPage();
+    const which = within(await screen.findByRole("group", { name: "Muscle map" }));
+    const on = () => which.getAllByRole("button").filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
+    expect(on()).toEqual(["Male"]);
+    await userEvent.click(which.getByRole("button", { name: "Female" }));
+    expect(on()).toEqual(["Female"]);
+    const patch = calls.find((c) => c.init?.method === "PATCH")!;
+    expect(JSON.parse(String(patch.init!.body))).toEqual({ map_body: "female" });
+  });
+
+  it("keeps the timezone and the body apart: saving one leaves the other as it is on screen", async () => {
+    mockWithDelete(SUMMARY, { ...PROFILE, map_body: "female" });
+    renderPage();
+    await userEvent.selectOptions(await screen.findByRole("combobox"), "Europe/Warsaw");
+    expect(screen.getByRole("button", { name: "Female" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Male" }));
+    expect(screen.getByRole("combobox")).toHaveValue("Europe/Warsaw");
   });
 
   it("no longer offers display name or units", async () => {
