@@ -18,6 +18,7 @@ const DOES = [
   "Tracks body weight with a trend line and a projected goal date",
   "Logs food by search or barcode against calorie and protein targets",
   "Reviews each week, and keeps daily habits",
+  "Shows the last year on a map, one row a week, and lets you mark time off so a holiday doesn't break a streak",
 ];
 
 const STACK = ["TypeScript", "React 19", "TanStack Query", "Tailwind 4", "Node, Express", "PostgreSQL, Supabase", "Vercel"];
@@ -27,6 +28,7 @@ const WORTH_A_LOOK = [
   "Works offline from a per-user cache; a failed save says so instead of vanishing",
   "The demo is kept read-only by the server, not just the buttons",
   "Dates stay as plain strings end to end, so daylight saving can't shift a day",
+  "Inside the app, the hills behind each page are drawn from your last 17 weeks of weigh-ins",
 ];
 
 /** The public project page, outside ProtectedRoute; it reads only the session. */
