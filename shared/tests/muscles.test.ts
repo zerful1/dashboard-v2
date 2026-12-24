@@ -4,6 +4,7 @@ import {
   guessMuscles,
   halves,
   halvesOf,
+  lastDay,
   lastWorked,
   MUSCLES,
   MUSCLE_NAMES,
@@ -216,6 +217,9 @@ describe('what an exercise works, from its name', () => {
     ['Katanas', 'triceps'],
     ['Skullovers', 'triceps'],
     ['Candlestick', 'abs'],
+    ['Frontal Raise', 'front-delts'],
+    ['Cable Frenchies', 'triceps'],
+    ['Hip Hinge', 'hamstrings'],
   ])('%s: %s', (name, expected) => {
     expect(main(name)).toBe(expected)
   })
@@ -274,7 +278,7 @@ describe('what an exercise works, from its name', () => {
     expect(guessMuscles('')).toBeNull()
   })
 
-  it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads', 'Internal Cable Rotation', 'Incline Walk', 'Treadmill Incline Walk', 'Stairmaster', 'Rowing Machine', 'Run', 'Walking', 'Sprints', 'Hike', 'Bike', 'Rower', 'Ski Erg', 'Boxing', 'Yoga', 'Warm-Up', 'Cardio'])('knows %s works nothing on the map', (name) => {
+  it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads', 'Internal Cable Rotation', 'Incline Walk', 'Treadmill Incline Walk', 'Stairmaster', 'Rowing Machine', 'Run', 'Walking', 'Sprints', 'Hike', 'Bike', 'Rower', 'Ski Erg', 'Boxing', 'Yoga', 'Warm-Up', 'Cardio', 'Shin Raises', 'Shins', 'Dorsiflexion Machine', 'Incline Hiking', 'Arc Trainer', 'Recumbent Bike', 'Upright Bike', 'Airdyne', 'Stepmill', 'SkiErg Intervals', "Jacob's Ladder", 'Vertical Climber', 'VersaClimber', 'HIIT Session', 'Dynamic Warm-Up', 'General Warm Up', 'Cat-Cow', "Child's Pose", 'Downward Dog', 'Pigeon Pose'])('knows %s works nothing on the map', (name) => {
     expect(guessMuscles(name)).toEqual({ main: [], also: [] })
   })
 
@@ -285,6 +289,10 @@ describe('what an exercise works, from its name', () => {
     expect(main('Box Jumps')).toBe('quads glutes')
     expect(main('Bike Crunch')).toBe('abs')
     expect(main('Overhead Walk')).toBe('front-delts')
+    expect(main('Upright Row')).toBe('side-delts traps')
+    expect(main('Bird Dog')).toBe('lower-back')
+    // It lifts the hip, and is no walk.
+    expect(guessMuscles('Hip Hiking')).toBeNull()
   })
 
   it('knows behind the neck is not a neck lift', () => {
@@ -353,6 +361,8 @@ describe('the words for it', () => {
 
   it('says set or sets by the figure it shows, not the one behind it', () => {
     expect([0, 0.25, 0.5, 1, 1.125, 1.5, 2].map((n) => `${halves(n)} ${setWord(n)}`)).toEqual(['0 sets', '<½ set', '½ set', '1 set', '1 set', '1½ sets', '2 sets'])
+    // A lift's part is rounded with the others, so it is known only by what it shows.
+    expect(['<½', '½', '1', '1½', '2'].map(setWord)).toEqual(['set', 'set', 'set', 'sets', 'sets'])
   })
 })
 
@@ -388,10 +398,16 @@ describe('adding up the sets', () => {
     expect(muscleTotals(days, [], '2026-12-18', TODAY).sets.chest).toBe(3)
   })
 
-  it('names the lifts it cannot place, and counts them nowhere', () => {
-    const { sets, unplaced } = muscleTotals([day(TODAY, 'Burpees', 3), day(TODAY, 'Neck Curl', 2)], [], TODAY, TODAY)
-    expect(unplaced).toEqual(['Burpees'])
-    expect(Object.values(sets).every((n) => n === 0)).toBe(true)
+  it('names every lift that counts for nothing, whoever said so', () => {
+    const own = [
+      { exercise_name: 'Bench Press', main: [], also: [] },
+      // From a restored file, and not a muscle here.
+      { exercise_name: 'Box Work', main: ['wing' as never], also: [] },
+    ]
+    const days = ['Neck Curl', 'Burpees', 'Bench Press', 'Box Work', 'Lat Pulldown'].map((name) => day(TODAY, name, 2))
+    const { sets, unplaced } = muscleTotals(days, own, TODAY, TODAY)
+    expect(unplaced).toEqual(['Bench Press', 'Box Work', 'Burpees', 'Neck Curl'])
+    expect([sets.lats, sets.chest]).toEqual([2, 0])
   })
 
   it('knows sets were logged, even those that work nothing here', () => {
@@ -444,6 +460,16 @@ describe('one muscle over the weeks', () => {
     const own = [{ exercise_name: 'Barbell Shrugs', main: ['upper-back' as const], also: [] }]
     expect(lastWorked(days, own, 'traps', TODAY).map((l) => l.name)).toEqual(['Deadlift'])
     expect(lastWorked(days, own, 'upper-back', TODAY)).toEqual([{ name: 'Barbell Shrugs', date: '2026-11-20' }])
+  })
+
+  it('finds the last day that worked something, and what', () => {
+    const days = [day('2026-12-08', 'Lat Pulldown', 3), day('2026-12-15', 'Bench Press', 3), day('2026-12-15', 'Leg Press', 3), day('2026-12-16', 'Neck Curl', 3), day('2026-12-25', 'Pull Ups', 3)]
+    expect(lastDay(days, [], TODAY)).toEqual({ date: '2026-12-15', muscles: ['chest', 'front-delts', 'triceps', 'glutes', 'quads', 'adductors'] })
+    // By the user's own answers, too.
+    const own = [{ exercise_name: 'Neck Curl', main: ['traps' as const], also: [] }]
+    expect(lastDay(days, own, TODAY)).toEqual({ date: '2026-12-16', muscles: ['traps'] })
+    expect(lastDay([day('2026-12-16', 'Neck Curl', 3)], [], TODAY)).toBeNull()
+    expect(lastDay([], [], TODAY)).toBeNull()
   })
 
   it('leaves out a day still to come, as every figure does', () => {

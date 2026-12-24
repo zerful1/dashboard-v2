@@ -68,11 +68,11 @@ const works = (main: string, also = ''): Worked => ({
  */
 const RULES: [RegExp, Worked][] = [
   // Nothing on the map. A stretch isn't a set for what it stretches.
-  [/\b(stretch(es|ing)?|foam roll\w*|mobility)\b/, works('')],
-  [/^neck$|^(?!.*\bbehind\b).*\bneck (\w+ )?(curls?|extensions?|flexions?|harness|bridges?|raises?|rotations?|resistance|exercises?|bends?|tilts?|holds?|machines?)\b|\bhip flex(ors?|ions?)\b|\btib(ialis)?( anterior)? raises?\b|\btibialis\b|\binternal (\w+ )?rotations?\b/, works('')],
+  [/\b(stretch(es|ing)?|foam roll\w*|mobility|cat (cows?|camels?)|childs? pose|downward (facing )?dogs?|pigeon pose)\b/, works('')],
+  [/^neck$|^(?!.*\bbehind\b).*\bneck (\w+ )?(curls?|extensions?|flexions?|harness|bridges?|raises?|rotations?|resistance|exercises?|bends?|tilts?|holds?|machines?)\b|\bhip flex(ors?|ions?)\b|\btib(ialis)?( anterior)? raises?\b|\btibialis\b|\bshins?\b|\bdorsi ?flexions?\b|\binternal (\w+ )?rotations?\b/, works('')],
   // Cardio, or an "incline walk" would count as an incline press.
-  [/\b(treadmills?|(incline|hill) (walk|run|jog|sprint)\w*|stair ?(masters?|climbers?)|ellipticals?|cross ?trainers?|(air|assault|exercise|fan|spin|stationary) bikes?|rowing machines?|cycling|jogging|running|swimming|skipping|jump ropes?|rope jumping)\b/, works('')],
-  [/^(cardio|warm ?ups?|walk(s|ing)?|runs?|jogs?|sprints?|hik(es?|ing)|bikes?|rowers?|((row|ski|bike) ?)?ergs?|boxing|yoga|pilates)$/, works('')],
+  [/\b(treadmills?|(incline|hill) (walk|run|jog|sprint)\w*|stair ?(masters?|climbers?)|step ?mills?|jacobs? ladders?|(versa|vertical) ?climbers?|ellipticals?|(arc|cross) ?trainers?|(air|assault|exercise|fan|recumbent|spin|stationary|upright) bikes?|airdynes?|rowing machines?|ski ?ergs?|hiit|cycling|jogging|running|swimming|skipping|jump ropes?|rope jumping)\b/, works('')],
+  [/^(cardio|((dynamic|general) )?warm ?ups?|walk(s|ing)?|runs?|jogs?|sprints?|hikes?|bikes?|rowers?|((row|ski|bike) ?)?ergs?|boxing|yoga|pilates)$|^(?!.*\bhip\b).*\bhiking\b/, works('')],
 
   // Leaning over, a shrug pulls the shoulder blades together as a row does. Standing up, it only lifts them.
   [/\bkelsos?\b|\b(incline|bent ?over|chest supported|prone|seal) (\w+ )*shrugs?\b/, works('traps upper-back')],
@@ -106,7 +106,7 @@ const RULES: [RegExp, Worked][] = [
   [/\b(step ?ups?|split squats?|lunges?|bulgarians?|bss)\b/, works('quads glutes', 'hamstrings')],
   [/\b(rear|reverse|prone) leg (raises?|lifts?)\b/, works('glutes', 'hamstrings')],
   [/\b((legs?|knees?) (hip )?(raises?|ups?|tucks?|lifts?|pull ins?)|(knees?|toes?|elbows?) to (bar|elbows?|chest|knees?)|toe touch(es)?|captains? chair|(flutter|scissor) kicks?|v ?ups?|v ?sits?|l ?sits?(?! (pull|chin))|mountain climbers?|dragon flags?|hanging (\w+ )?(raises?|pikes?))\b/, works('abs')],
-  [/\b(rdls?|sldls?|romanians?|stiff ?leg(ged)?|straight ?leg(ged)? dead|good ?mornings?)\b/, works('hamstrings', 'glutes lower-back adductors')],
+  [/\b(rdls?|sldls?|romanians?|stiff ?leg(ged)?|straight ?leg(ged)? dead|good ?mornings?|hip hinges?)\b/, works('hamstrings', 'glutes lower-back adductors')],
   [/\bjefferson curls?\b/, works('lower-back hamstrings', 'glutes')],
   [/\breverse hyper/, works('glutes hamstrings', 'lower-back')],
   [/^(?=.*\bglutes?\b).*\b(back (extensions?|raises?)|hyper ?extensions?|hypers?)\b/, works('glutes', 'hamstrings lower-back')],
@@ -128,7 +128,7 @@ const RULES: [RegExp, Worked][] = [
   [/\bplanches?\b/, works('front-delts', 'chest triceps abs')],
   [/\brear (delts?|deltoids?|laterals?|(\w+ )?(fl[yi]e?s?|raises?|pecs?|butterfl(y|ies)))\b|\b(back|reverse) (\w+ )?(fl[yi]e?s?|pecs?|butterfl(y|ies)|cross ?overs?)\b|\b(fl[yi]e?s?|pec decks?|butterfl(y|ies)) reverse\b(?! grip)|\bface ?pulls?\b|\bbent ?over (\w+ )?(laterals?|raises?|fl[yi]e?s?)\b|\bpull ?aparts?\b|\b([tw]|powell) raises?\b/, works('rear-delts', 'upper-back')],
   [/\b(upright (\w+ )?rows?|high pulls?)\b/, works('side-delts traps')],
-  [/\bfront\b.*\braises?\b|\bfront (delts?|deltoids?)\b|\bplate raises?\b/, works('front-delts')],
+  [/\bfront(al)?\b.*\braises?\b|\bfront (delts?|deltoids?)\b|\bplate raises?\b/, works('front-delts')],
   // Some people write "lateral pulldown", and mean the lats.
   [/\blaterals?\b(?! (pull|row|bounds?\b|(cone )?hops?\b|shuffles?\b))|\bside (delts?|deltoids?)\b|\b(lats?|side|shoulder|delts?) (\w+ )?raises?\b|\bshoulder fl[yi]e?s?\b|\blu raises?\b|\bscaptions?\b/, works('side-delts')],
   [/\bdelts? fl[yi]e?s?\b/, works('rear-delts', 'upper-back')],
@@ -141,7 +141,7 @@ const RULES: [RegExp, Worked][] = [
 
   // Arms and back
   [/\b(straight|stiff) ?arms?\b|\bshoulder extensions?\b|\blats? ((\w+ )?(push|press) ?downs?|prayers?)\b/, works('lats')],
-  [/\b(pjr|katanas?|push ?downs?|press ?downs?|skulls?|skull ?overs?|(skull ?)?crushers?|kick ?backs?|(french|tate) press|extensions?)\b/, works('triceps')],
+  [/\b(pjr|katanas?|push ?downs?|press ?downs?|skulls?|skull ?overs?|(skull ?)?crushers?|kick ?backs?|(french|tate) press|frenchies|extensions?)\b/, works('triceps')],
   [/\bjm press(es)?\b/, works('triceps', 'chest front-delts')],
   [/\b(close|narrow) ?grip\b.*\b(bench|press|push)\b|\b(bench|press|push ?ups?)\b.*\b(close|narrow) ?grip\b|\b(pin|board) press(es)?\b/, works('triceps chest', 'front-delts')],
   [/\bpull ?overs?\b/, works('lats', 'chest')],
@@ -262,7 +262,7 @@ export function halvesOf(total: number, parts: readonly number[]): string[] {
 }
 
 /** The word after a figure, which goes by what is shown: 1.1 shows as 1, so "1 set". */
-export const setWord = (n: number): string => (['<½', '½', '1'].includes(halves(n)) ? 'set' : 'sets')
+export const setWord = (n: number | string): string => (['<½', '½', '1'].includes(typeof n === 'string' ? n : halves(n)) ? 'set' : 'sets')
 
 /** One lift's part in a muscle's total. */
 export interface MuscleLift {
@@ -278,7 +278,7 @@ export interface MuscleTotals {
   sets: Record<Muscle, number>
   /** What each total is made of, the most first. */
   lifts: Record<Muscle, MuscleLift[]>
-  /** Lifts whose name says nothing, and nobody has said. */
+  /** Lifts that count for no muscle: the name says nothing, or nothing that is on the map, or the user left it off. */
   unplaced: string[]
   /** Whether there was any set at all, on the map or not. */
   logged: boolean
@@ -300,19 +300,18 @@ export function muscleTotals(days: readonly SetCount[], own: readonly ExerciseMu
   const unplaced: string[] = []
   for (const [name, n] of byLift) {
     const worked = musclesOf(name, own)
-    if (!worked) {
-      unplaced.push(name)
-      continue
-    }
+    let placed = false
     for (const main of [true, false]) {
-      for (const m of main ? worked.main : worked.also) {
+      for (const m of (main ? worked?.main : worked?.also) ?? []) {
         // A restored file could name a muscle this version doesn't have.
         if (!(m in sets)) continue
         const lift = { name, sets: n, main }
         sets[m] += counted(lift)
         lifts[m].push(lift)
+        placed = true
       }
     }
+    if (!placed) unplaced.push(name)
   }
   for (const m of MUSCLES) lifts[m].sort((a, b) => counted(b) - counted(a) || a.name.localeCompare(b.name))
   return { sets, lifts, unplaced: unplaced.sort((a, b) => a.localeCompare(b)), logged: byLift.size > 0 }
@@ -330,6 +329,16 @@ export function lastWorked(days: readonly SetCount[], own: readonly ExerciseMusc
     })
     .map(([name, date]) => ({ name, date }))
     .sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name))
+}
+
+/** The last day up to `today` that worked anything on the map, and which muscles. */
+export function lastDay(days: readonly SetCount[], own: readonly ExerciseMuscles[], today: string): { date: string; muscles: Muscle[] } | null {
+  for (const date of [...new Set(days.map((d) => d.date))].filter((d) => d <= today).sort().reverse()) {
+    const { sets } = muscleTotals(days, own, date, date)
+    const muscles = MUSCLES.filter((m) => sets[m] > 0)
+    if (muscles.length) return { date, muscles }
+  }
+  return null
 }
 
 /** A muscle's sets in each of the last weeks: 7 days at a time, the ones ending `today` last. */
