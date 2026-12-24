@@ -129,6 +129,49 @@ describe("useGymDay", () => {
   });
 });
 
+describe("useGymDay when a day has left the split", () => {
+  const without = (dayType: number): SplitConfig => ({
+    days: DEFAULT_SPLIT.days.filter((d) => d.day_type !== dayType),
+    week: DEFAULT_SPLIT.week.map((w) => (w === dayType ? "rest" : w)),
+  });
+
+  it("does not open a rest day on a removed last-logged day", () => {
+    freeze(A_THURSDAY);
+    const split = without(5);
+    const { result } = renderHook(() => useGymDay(split, false, 5));
+    expect(result.current.dayType).toBe(split.days[0]!.day_type);
+  });
+
+  it("moves off a picked day once the split drops it", () => {
+    freeze(A_WEDNESDAY);
+    const { result, rerender } = renderHook(({ split }) => useGymDay(split, false, null), {
+      initialProps: { split: DEFAULT_SPLIT },
+    });
+    act(() => result.current.selectDay(5));
+    rerender({ split: without(5) });
+    expect(result.current.dayType).toBe(1); // today's slot is rest or Legs; days[0] otherwise
+  });
+
+  it("moves off the latched rest-day fallback once the split drops it", () => {
+    freeze(A_THURSDAY);
+    const { result, rerender } = renderHook(({ split }) => useGymDay(split, false, 5), {
+      initialProps: { split: DEFAULT_SPLIT },
+    });
+    rerender({ split: without(5) });
+    expect(result.current.dayType).toBe(without(5).days[0]!.day_type);
+  });
+
+  it("still opens an old session on a removed day, until the date moves on", () => {
+    freeze(A_WEDNESDAY);
+    const split = without(5);
+    const { result } = renderHook(() => useGymDay(split, false, null));
+    act(() => result.current.jumpTo(5, "2026-05-20"));
+    expect(result.current.dayType).toBe(5);
+    act(() => result.current.selectDate("2026-08-05"));
+    expect(result.current.dayType).not.toBe(5);
+  });
+});
+
 // A page left on Gym overnight logged the next session onto yesterday; only a long break moves it on.
 describe("useGymDay across midnight", () => {
   const A_MONDAY_NIGHT = new Date(2026, 7, 10, 22, 0); // Push (3)

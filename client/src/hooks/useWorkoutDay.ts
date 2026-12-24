@@ -62,10 +62,11 @@ export function useWorkoutDay(dayType: number, date: string) {
           (a, b) => a.exercise_name.localeCompare(b.exercise_name) || a.set_number - b.set_number,
         ),
       });
-      return { previous };
+      // The key goes too: a write still in flight runs the newest render's callbacks, maybe another day's.
+      return { key, previous };
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      if (ctx?.previous) qc.setQueryData(ctx.key, ctx.previous);
     },
     // ['workoutDay'] is a prefix of `key`, so this covers this hook's query and every other reader.
     onSettled: () => invalidateSessionReaders(qc),
@@ -86,7 +87,7 @@ export function useWorkoutDay(dayType: number, date: string) {
         session: previous?.session ?? null,
         sets: (previous?.sets ?? []).filter((s) => s.id !== id),
       });
-      return { previous };
+      return { key, previous };
     },
     onSuccess: (_d, id, { previous }) => {
       const set = previous?.sets.find((s) => s.id === id);
@@ -94,7 +95,7 @@ export function useWorkoutDay(dayType: number, date: string) {
       if (set && session) offerUndo(`Set ${set.set_number}`, () => undoDelete.mutate({ session, set }));
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      if (ctx?.previous) qc.setQueryData(ctx.key, ctx.previous);
     },
     onSettled: () => invalidateSessionReaders(qc),
   });

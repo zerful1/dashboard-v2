@@ -60,14 +60,15 @@ export function useCardio(sessionId: string | null, date: string, dayType: numbe
       );
       // Read now: the last entry takes its session with it, and the refetch after forgets its name.
       const session = qc.getQueryData<{ session: WorkoutSession | null }>(workoutDayKey(userId, dayType, date))?.session;
-      return { previous, session };
+      return { key, previous, session };
     },
     onSuccess: (_d, id, { previous, session }) => {
       const entry = previous.find((e) => e.id === id);
       if (entry && session) offerUndo(entry.exercise, () => undoDelete.mutate({ session, entry }));
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      // The key it was deleted under: the page may be on another day by now.
+      if (ctx?.previous) qc.setQueryData(ctx.key, ctx.previous);
     },
     onSettled: invalidate,
   });

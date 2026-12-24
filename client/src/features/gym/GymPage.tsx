@@ -56,9 +56,22 @@ export function GymPage() {
     arrived.current = true;
     jumpTo(sentDay, toLocalISO());
   }, [sentDay, jumpTo]);
-  const { exercises, addExercise, deleteExercise, reorder, renameExercise } = useExercises(dayType);
+  const { exercises, isPending: exercisesPending, addExercise, deleteExercise, reorder, renameExercise } = useExercises(dayType);
   const { session, sets, isPending: setsPending, failed: setsFailed, logSet, deleteSet } = useWorkoutDay(dayType, date);
-  const { byName: lastTimes, isPending: lastPending } = useLastTimes(exercises.map((e) => e.exercise_name), date);
+  // The panel's and the sheet's choice, by id, so a refetch or a resize keeps the same one open.
+  const [picked, setPicked] = useState<string | null>(null);
+  // The desktop's panel is always open: it starts on the next one to do, and stays there as sets are logged.
+  const [first, setFirst] = useState<string | null>(null);
+  // What was logged that day but isn't on the day's list (an old split, a removed exercise) gets a row too.
+  // One that is open keeps its row with no sets left, so a set can be deleted and logged again.
+  const extraId = `logged:${date}:${dayType}:`;
+  const extras: Exercise[] = exercisesPending
+    ? []
+    : [...new Set([...sets.map((s) => s.exercise_name), ...[picked, first].flatMap((id) => (id?.startsWith(extraId) ? [id.slice(extraId.length)] : []))])]
+        .filter((name) => !exercises.some((e) => e.exercise_name === name))
+        .map((name, i) => ({ id: extraId + name, user_id: "", day_type: dayType, exercise_name: name, sort_order: exercises.length + i }));
+  const listed = [...exercises, ...extras];
+  const { byName: lastTimes, isPending: lastPending } = useLastTimes(listed.map((e) => e.exercise_name), date);
   // The list rows want the sets alone; the sheet wants the date as well.
   const lastSets = useMemo(
     () => Object.fromEntries(Object.entries(lastTimes).map(([name, t]) => [name, t.sets])),
@@ -92,10 +105,6 @@ export function GymPage() {
   });
   const [editMode, setEditMode] = useState(false);
   const wide = useWide();
-  // By id, so a refetch or a resize keeps the same one open.
-  const [picked, setPicked] = useState<string | null>(null);
-  // The desktop's panel is always open: it starts on the next one to do, and stays there as sets are logged.
-  const [first, setFirst] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [splitOpen, setSplitOpen] = useState(false);
   useOpenParam("split", () => setSplitOpen(true));
@@ -103,9 +112,9 @@ export function GymPage() {
 
   const logged = new Set(sets.map((s) => s.exercise_name));
   const next = exercises.find((e) => !logged.has(e.exercise_name));
-  const tapped = exercises.find((e) => e.id === picked);
-  const panelled = tapped ?? exercises.find((e) => e.id === first);
-  if (wide && !panelled && !setsPending && exercises.length > 0) setFirst((next ?? exercises[0]!).id);
+  const tapped = listed.find((e) => e.id === picked);
+  const panelled = tapped ?? listed.find((e) => e.id === first);
+  if (wide && !panelled && !setsPending && listed.length > 0) setFirst((next ?? listed[0]!).id);
   const active = (wide ? panelled : tapped) ?? null;
 
   const activeSets = active
@@ -117,14 +126,16 @@ export function GymPage() {
   // Not the default split in its place: that names the wrong day, and logs to it.
   if (splitFailed) return <Problem onRetry={() => void refetchSplit()}>Couldn&apos;t load your split.</Problem>;
 
-  const dayName = getDayName(split, dayType);
+  const splitName = getDayName(split, dayType);
+  // A day already logged keeps the name it was logged under: day_type is reused across splits.
+  const dayName = session?.day_name ?? splitName;
   // To the exercise before or after, without going back to the list.
-  const at = active ? exercises.indexOf(active) : -1;
+  const at = active ? listed.indexOf(active) : -1;
   const step = (e: Exercise | undefined) => (e ? { name: e.exercise_name, go: () => setPicked(e.id) } : null);
   const showLog = tab === "log" && !editMode;
   const count =
-    showLog && !setsPending && !setsFailed && exercises.length > 0
-      ? { done: exercises.filter((e) => logged.has(e.exercise_name)).length, of: exercises.length }
+    showLog && !setsPending && !setsFailed && listed.length > 0
+      ? { done: listed.filter((e) => logged.has(e.exercise_name)).length, of: listed.length }
       : null;
 
   return (
@@ -173,14 +184,15 @@ export function GymPage() {
       <div className={cn(showLog && "lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-[clamp(36px,4vw,72px)]")}>
         {tab === "log" && (
           <ExerciseList
-            exercises={exercises}
+            // Edit mode is the day's list alone.
+            exercises={editMode ? exercises : listed}
             sets={sets}
             lastSets={lastSets}
             lastPending={lastPending}
             todayUnknown={setsPending || setsFailed}
             selectedId={active?.id}
             editMode={editMode}
-            title={wide ? "Edit exercises" : dayName}
+            title={wide ? "Edit exercises" : splitName}
             onDone={() => setEditMode(false)}
             onOpen={(e) => setPicked(e.id)}
             onDelete={(id) => deleteExercise.mutate(id)}
@@ -211,8 +223,8 @@ export function GymPage() {
             lastPending={lastPending}
             failedSet={failedSet}
             onClose={() => setPicked(null)}
-            previous={at > 0 ? step(exercises[at - 1]) : null}
-            next={at >= 0 ? step(exercises[at + 1]) : null}
+            previous={at > 0 ? step(listed[at - 1]) : null}
+            next={at >= 0 ? step(listed[at + 1]) : null}
             onLogSet={(weightKg, reps, isBodyweight, setNumber) => {
               if (!active) return;
               logSet.mutate({

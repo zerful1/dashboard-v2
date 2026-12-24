@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { useCardio } from "@/hooks/useCardio";
+import { parseDecimal } from "@/lib/number";
 
 const FIELDS = [
   { key: "distance_miles", label: "Distance", unit: "mi" },
@@ -42,24 +43,35 @@ export function CardioSection({
   const [exercise, setExercise] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
 
-  const num = (k: string) => {
-    const v = Number.parseFloat(values[k] ?? "");
-    return Number.isFinite(v) ? v : null;
+  const num = (k: string) => parseDecimal(values[k] ?? "");
+  // Minutes and calories are kept whole.
+  const whole = (k: string) => {
+    const v = num(k);
+    return v === null ? null : Math.round(v);
   };
+  // A filled box that isn't a number would otherwise be dropped without a word.
+  const valid = !!exercise.trim() && FIELDS.every(({ key }) => !values[key]?.trim() || num(key) !== null);
 
   const submit = () => {
-    if (!exercise.trim()) return;
-    addCardio.mutate({
-      exercise: exercise.trim(),
-      distance_miles: num("distance_miles"),
-      duration_minutes: num("duration_minutes"),
-      speed: num("speed"),
-      incline: num("incline"),
-      calories_burned: num("calories_burned"),
-    });
-    setExercise("");
-    setValues({});
-    setOpen(false);
+    if (!valid) return;
+    addCardio.mutate(
+      {
+        exercise: exercise.trim(),
+        distance_miles: num("distance_miles"),
+        duration_minutes: whole("duration_minutes"),
+        speed: num("speed"),
+        incline: num("incline"),
+        calories_burned: whole("calories_burned"),
+      },
+      // Only once saved: a failure leaves the sheet as it was, to try again.
+      {
+        onSuccess: () => {
+          setExercise("");
+          setValues({});
+          setOpen(false);
+        },
+      },
+    );
   };
 
   return (
@@ -118,9 +130,8 @@ export function CardioSection({
               <div className="relative">
                 <Input
                   id={`cardio-${key}`}
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="any"
                   aria-label={NAMES[key]}
                   className="pr-12"
                   value={values[key] ?? ""}
@@ -135,7 +146,7 @@ export function CardioSection({
         </div>
         {/* POST /api/cardio creates the session itself, so no "log a set first" guard. */}
         <SheetAction>
-          <Button className="w-full" onClick={submit} disabled={!exercise.trim()} loading={addCardio.isPending}>
+          <Button className="w-full" onClick={submit} disabled={!valid} loading={addCardio.isPending}>
             Log cardio
           </Button>
         </SheetAction>
