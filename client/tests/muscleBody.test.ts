@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { MUSCLES, type Muscle } from "@dashboard/shared";
 import { BODIES, muscleAt, ringsOf, standing, TALL, type BodyView } from "../src/features/gym/muscles/body";
-import { mapLayout, pointersTo, spread, type Pointer } from "../src/features/gym/muscles/pointers";
+import { mapLayout, mapMost, pointersTo, spread, type Pointer } from "../src/features/gym/muscles/pointers";
 
 const SEXES = ["male", "female"] as const;
 const SIDES = ["front", "back"] as const;
@@ -39,6 +39,17 @@ describe.each(SEXES)("the %s body", (sex) => {
     const lowest = Math.max(...back.shapes.filter(([m]) => m === "traps").flatMap(([, d]) => ringsOf(d)).flat().map(([, y]) => y));
     expect(lowest).toBeGreaterThan(420);
     expect(lowest).toBeLessThan(490);
+  });
+
+  // The source takes the outer hip down to the knee, over the outer quad, which then looked untrained after leg presses.
+  it("ends the outer hip a third of the way down the thigh, with the quads below it on both sides", () => {
+    for (const side of SIDES) {
+      const shape = (muscle: Muscle) => BODIES[sex][side].shapes.filter(([m]) => m === muscle).flatMap(([, d]) => ringsOf(d));
+      expect(Math.max(...shape("abductors").flat().map(([, y]) => y))).toBeLessThan(1170);
+      const outer = shape("quads").sort((a, b) => Math.max(...b.map(([x]) => x)) - Math.max(...a.map(([x]) => x)))[0]!;
+      expect(Math.min(...outer.map(([, y]) => y))).toBeLessThan(1130);
+      expect(Math.max(...outer.map(([, y]) => y))).toBeGreaterThan(1220);
+    }
   });
 
   it("keeps the two shoulder dots apart at a phone's size", () => {
@@ -92,18 +103,21 @@ describe("room between the numbers", () => {
 });
 
 describe("pointing at the muscles", () => {
-  // The map's own width, and the most height MuscleMap gives it there.
+  // The window, and the map's own width in it.
   const SCREENS = [
-    { name: "the smallest phone", w: 280, most: 280 },
-    { name: "a phone", w: 353, most: 305 },
-    { name: "a large phone", w: 390, most: 359 },
-    { name: "a phone on its side", w: 812, most: 280 },
-    { name: "a narrow window", w: 560, most: 280 },
-    { name: "a tablet", w: 740, most: 423 },
-    { name: "a laptop", w: 560, most: 396 },
-    { name: "a desktop", w: 819, most: 495 },
+    { name: "the smallest phone", view: { w: 320, h: 568 }, w: 280 },
+    { name: "a phone", view: { w: 393, h: 793 }, w: 353 },
+    { name: "a large phone", view: { w: 430, h: 932 }, w: 390 },
+    { name: "a phone on its side", view: { w: 852, h: 393 }, w: 812 },
+    { name: "a small phone on its side", view: { w: 667, h: 375 }, w: 627 },
+    { name: "a narrow window", view: { w: 600, h: 700 }, w: 560 },
+    { name: "a tablet", view: { w: 820, h: 1180 }, w: 780 },
+    { name: "a small tablet on its side", view: { w: 1024, h: 768 }, w: 594 },
+    { name: "a tablet on its side", view: { w: 1180, h: 820 }, w: 736 },
+    { name: "a laptop", view: { w: 1280, h: 720 }, w: 723 },
+    { name: "a desktop", view: { w: 1440, h: 900 }, w: 818 },
   ];
-  const layout = (sex: "male" | "female", { w, most }: (typeof SCREENS)[number]) => mapLayout(sex, w, most, 16);
+  const layout = (sex: "male" | "female", { view, w }: (typeof SCREENS)[number]) => mapLayout(sex, w, mapMost(view.w >= 1024, view), 16);
   const point = (muscles: readonly Muscle[], sex: "male" | "female", screen: (typeof SCREENS)[number]) => {
     const { h, middle, side, room } = layout(sex, screen);
     return pointersTo(new Set(muscles), sex, { h, ...middle, left: side, right: screen.w - side, room });
@@ -165,6 +179,14 @@ describe("pointing at the muscles", () => {
     expect(type(32)).toBeLessThan(mapLayout("male", 353, 328, 32).room);
     // A smaller size is left alone: a number is read from further off than a sentence.
     expect(type(12)).toBe(22);
+  });
+
+  it("names the muscles wherever a desktop's layout is used, and has only numbers on a phone", () => {
+    for (const screen of SCREENS) {
+      const { named, text } = layout("male", screen);
+      if (screen.view.w >= 1024) expect([screen.name, named, text * 0.875 >= 12]).toEqual([screen.name, true, true]);
+      if (screen.view.w < 500) expect([screen.name, named]).toEqual([screen.name, false]);
+    }
   });
 
   // On a phone on its side the last numbers once stood under the feet, over the figure there.

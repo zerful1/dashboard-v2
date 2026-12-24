@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { MUSCLES, type Muscle } from "@dashboard/shared";
+import { MUSCLES, type Muscle, type Sex } from "@dashboard/shared";
 import { landFrom } from "../src/land/field";
 import { BODIES, depthIn, ringsOf, TALL } from "../src/features/gym/muscles/body";
 import { look, muscleDrawing } from "../src/features/gym/muscles/drawMuscles";
@@ -9,26 +9,33 @@ const TALL_PX = 305;
 const k = TALL_PX / TALL;
 const sets = (some: Partial<Record<Muscle, number>>) => Object.fromEntries(MUSCLES.map((m) => [m, some[m] ?? 0])) as Record<Muscle, number>;
 
-/** One colour's lines: where each began and ended. */
+/** One colour's lines: where each began and ended, and how long it is. */
 interface Stroke {
   colour: string;
-  lines: { from: [number, number]; to: [number, number] }[];
+  lines: { from: [number, number]; to: [number, number]; long: number }[];
 }
 
 /** jsdom has no canvas, so this one only writes down what is drawn on it. */
-function drawn(side: "front" | "back", worked: Partial<Record<Muscle, number>>): Stroke[] {
+function drawn(side: "front" | "back", worked: Partial<Record<Muscle, number>>, sex: Sex = "male"): Stroke[] {
   const strokes: Stroke[] = [];
   let lines: Stroke["lines"] = [];
+  const on = (x: number, y: number) => {
+    const line = lines.at(-1)!;
+    line.long += Math.hypot(x - line.to[0], y - line.to[1]);
+    line.to = [x, y];
+  };
   const ctx = {
     strokeStyle: "",
-    scale() {}, translate() {}, fill() {}, quadraticCurveTo() {},
+    scale() {}, translate() {}, fill() {},
     beginPath: () => (lines = []),
-    moveTo: (x: number, y: number) => lines.push({ from: [x, y], to: [x, y] }),
-    lineTo: (x: number, y: number) => (lines.at(-1)!.to = [x, y]),
+    moveTo: (x: number, y: number) => lines.push({ from: [x, y], to: [x, y], long: 0 }),
+    // Each bends at a point of the line.
+    quadraticCurveTo: on,
+    lineTo: on,
     stroke: () => strokes.push({ colour: ctx.strokeStyle, lines }),
   };
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
-  expect(muscleDrawing("male", side, land, TALL_PX)(sets(worked))).toBeInstanceOf(HTMLCanvasElement);
+  expect(muscleDrawing(sex, side, land, TALL_PX)(sets(worked))).toBeInstanceOf(HTMLCanvasElement);
   return strokes;
 }
 
@@ -75,6 +82,20 @@ describe("drawing the muscles", () => {
     expect(many!.lines.length).toBeGreaterThan(few!.lines.length * 1.6);
   });
 
+  // Half a set is the least there is, and a muscle left empty would say it had none.
+  it.each(["male", "female"] as const)("has lines on every muscle at half a set, and never a speck, on the %s body", (sex) => {
+    const seen = new Map(MUSCLES.map((m) => [m, 0]));
+    for (const side of ["front", "back"] as const) {
+      for (const [muscle] of BODIES[sex][side].shapes) {
+        const lines = drawn(side, { [muscle]: 0.5 }, sex)[0]!.lines;
+        seen.set(muscle, seen.get(muscle)! + lines.length);
+        const all = [...lines, ...drawn(side, { [muscle]: 15 }, sex)[0]!.lines];
+        expect([muscle, all.filter((l) => l.long < 2)]).toEqual([muscle, []]);
+      }
+    }
+    expect([...seen].filter(([, n]) => n < 2)).toEqual([]);
+  });
+
   it("draws the left as the mirror of the right", () => {
     for (const [side, muscle] of [["front", "quads"], ["front", "chest"], ["back", "lats"], ["back", "hamstrings"]] as const) {
       const lines = drawn(side, { [muscle]: 8 })[0]!.lines;
@@ -87,7 +108,7 @@ describe("drawing the muscles", () => {
 
   // They are cut there one by one, in place of a clip.
   it.each(["front", "back"] as const)("ends every line at its muscle's edge, on the %s", (side) => {
-    for (const muscle of new Set(BODIES.male[side].shapes.map(([m]) => m))) {
+    for (const [muscle] of BODIES.male[side].shapes) {
       const [stroke] = drawn(side, { [muscle]: 8 });
       expect([muscle, stroke?.lines.length ?? 0]).not.toEqual([muscle, 0]);
       const out = stroke!.lines.flatMap((l) => [l.from, l.to]).filter((p) => inside(side, muscle, p) < -0.6);

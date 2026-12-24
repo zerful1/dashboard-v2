@@ -1,4 +1,6 @@
 import type { Muscle, Sex } from "@dashboard/shared";
+import type { Viewport } from "@/hooks/useViewport";
+import { deskNameSize } from "@/land/PlaceName";
 import { BODIES, standing, TALL, type Side } from "./body";
 
 /**
@@ -13,18 +15,24 @@ const FROM: Record<Side, Partial<Record<Muscle, number>>> = {
 /** The most numbers there can be on one side. */
 const MOST = Math.max(...Object.values(FROM).map((side) => Object.keys(side).length));
 /** The least room the bodies are left between the names, in px. */
-const BODY_ROOM = 400;
+const BODY_ROOM = 330;
 /** The room a muscle's name and number take beside them, for each px of the reader's text size, and the usual size. */
 const NAME = 9.4;
 const TEXT = 16;
+/** Names are a little smaller where there is no room for the usual size, down to this. With less there are only numbers. */
+const SMALLEST = 13.5;
+
+/** The most height for the bodies. On a phone the chosen muscle's figures must still show under them; on a desktop, below the page's name, the feet must. */
+export const mapMost = (wide: boolean, view: Viewport): number =>
+  wide ? Math.max(360, Math.min(700, view.h - deskNameSize(view) * 0.764 - 290)) : Math.max(280, Math.min(460, view.h * 0.385));
 
 /** How the map fills `w` px by `most`: the bodies' height and the middle of each, and the room for the numbers on either side. */
 export function mapLayout(sex: Sex, w: number, most: number, rem: number) {
-  // Names grow with the reader's text size as far as there is room. With none for the usual size, there are only numbers.
+  // Names grow with the reader's text size as far as there is room.
   const text = Math.min(rem, (w - BODY_ROOM) / 2 / NAME);
-  const named = text >= Math.min(rem, TEXT);
+  const named = text >= Math.min(rem, SMALLEST);
   // Room beside the bodies, between them, and from one number to the next.
-  const { side, between, room, type } = named ? { side: Math.round(text * NAME), between: 26, room: 38, type: 30 } : w > 480 ? { side: 44, between: 16, room: 32, type: 27 } : { side: 21, between: 4, room: 32, type: 22 };
+  const { side, between, room, type } = named ? { side: Math.round(text * NAME), between: 26, room: 38, type: 30 * Math.min(1, text / TEXT) } : w > 480 ? { side: 44, between: 16, room: 32, type: 27 } : { side: 21, between: 4, room: 32, type: 22 };
   // Without names the numbers grow with it instead, as far as the next number.
   const wish = named ? type : type * Math.max(1, rem / TEXT);
   const h = Math.floor(Math.min(most, ((w - 2 * side - between) / (BODIES[sex].front.width + BODIES[sex].back.width)) * TALL));

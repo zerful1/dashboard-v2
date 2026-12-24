@@ -13,14 +13,16 @@ export function useSetCounts(today: string): { counts: SetCounts | undefined; is
   const qc = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id ?? "anon";
+  const newest = () => newestCached<SetCounts>(qc, ["setCounts", userId]);
   const query = useQuery({
     queryKey: ["setCounts", userId, today],
     queryFn: () => gymApi.setCounts(shiftISO(today, 1 - COUNTED_WEEKS * 7)),
     enabled: !!user,
     // Keyed by day: offline on a new day, yesterday's counts stand in.
-    placeholderData: () => newestCached<SetCounts>(qc, ["setCounts", userId]),
+    placeholderData: newest,
     // The map says so itself when it fails.
     meta: { errorToast: false },
   });
-  return { counts: query.data, ...loadState(query) };
+  // Online with no internet, the fetch fails rather than pauses, and a placeholder is only for the wait.
+  return { counts: query.data ?? (query.isError ? newest() : undefined), ...loadState(query) };
 }

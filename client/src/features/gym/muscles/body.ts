@@ -10,7 +10,7 @@ export interface BodyView {
   outline: string;
   /** What is drawn on it that is none of the muscles, such as the shins; empty where there is nothing. */
   plain: string;
-  /** Every shape and the muscle it belongs to; most muscles have several. */
+  /** Each muscle seen from here and all its shapes, left and right, in one path. */
   shapes: [Muscle, string][];
   /** Where a pointer to each muscle ends. */
   at: Partial<Record<Muscle, Point>>;

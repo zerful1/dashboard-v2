@@ -235,7 +235,9 @@ turned "chains" into "chins".
 
 **No row in `exercise_muscles` means the guess; two empty lists mean "not on the
 map".** Saving an answer that equals the guess deletes the row, so a better rule
-still reaches it. Rows go by exercise name, as goals and notes do.
+still reaches it. Rows go by exercise name, as goals and notes do, except that a
+merge never gives the old name's answer to a name the app can guess: with no row,
+that guess is its answer.
 
 **A set counts whole for what a lift is for and half for what helps**, so a
 figure can end in ½. The 4-week average is a weekly average like any other here:
@@ -258,7 +260,7 @@ commands), and decides where each pointer lands. Change the script, not the JSON
 **The numbers and their dots were placed together, by a search** (`FROM` in
 `pointers.ts`, `POINT_AT` in the script), so that no two lines cross and none
 passes within 8 px of another muscle's dot. Moving one by hand can break another
-at another size; `tests/muscleBody.test.ts` tries both rules on eight screens with
+at another size; `tests/muscleBody.test.ts` tries both rules on eleven screens with
 every combination of muscles.
 
 **The lines inside a muscle are drawn after the next paint**, so on a slow phone
@@ -479,7 +481,9 @@ read. **`raised` is borders and gridlines only**, never data.
 **Words over the land need a clear ground, and get it two ways.** On a phone
 they carry a black halo (`land-words`; `no-halo` where the ground is already
 plain or white). On a desktop `DeskLand` measures the page and leaves lines out
-near text, drawings and anything marked `data-solid`.
+near text, drawings and anything marked `data-solid`. High contrast paints a halo
+in the text's own colour, so `styles.css` drops them all there. It leaves drawings
+in the app's own colours, so there each `--color-*` is one of the system's.
 
 ---
 

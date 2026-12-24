@@ -45,7 +45,7 @@ const POINT_AT = {
   },
   "female-back": {
     traps: [48, 381], "upper-back": [41, 505], "rear-delts": [201, 458], triceps: [213, 572], lats: [58, 679], "lower-back": [66, 826],
-    glutes: [125, 986], abductors: [197, 1153], hamstrings: [98, 1302], calves: [122, 1592],
+    glutes: [66, 1060], abductors: [190, 1062], hamstrings: [98, 1302], calves: [122, 1592],
   },
 };
 
@@ -117,6 +117,13 @@ const part = (ring, side) =>
     const cut = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t].map(Math.round);
     return [...(from > 0 !== to > 0 ? [cut] : []), ...(to > 0 ? [b] : [])];
   });
+
+/** Rings cut in two muscles along a line, given as its height so far out from the middle, with room between them for both edges. */
+const cut = (list, upper, lower, line) => {
+  const below = ([x, y]) => y - line(Math.abs(x));
+  const half = (side) => list.map((ring) => part(ring, side)).filter((ring) => ring.length > 2);
+  return [[upper, half((p) => -4 - below(p))], [lower, half((p) => below(p) - 4)]];
+};
 
 const areaOf = (ring) => Math.abs(ring.reduce((sum, p, i) => sum + p[0] * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * p[1], 0) / 2);
 
@@ -226,22 +233,23 @@ for (const sex of ["male", "female"]) {
       // From the front the largest piece of a lower leg is the shin, which the source counts as calf.
       if (name === "calves" && side === "front") plain.push(...list.sort((a, b) => areaOf(b) - areaOf(a)).splice(0, 1));
       // One piece from the neck to the middle of the back on this view, cut where the male's top part ends.
-      if (view === "female-back" && name === "traps" && mean(list, 1) > 420) {
-        const below = ([x, y]) => y - (476 - 0.76 * Math.abs(x));
-        return [["traps", list.map((r) => part(r, (p) => -4 - below(p)))], ["upper-back", list.map((r) => part(r, (p) => below(p) - 4))]];
-      }
+      if (view === "female-back" && name === "traps" && mean(list, 1) > 420) return cut(list, "traps", "upper-back", (x) => 476 - 0.76 * x);
       // A shrug works the top of the trapezius. The rest, down the middle of the back, is what a row works.
       if (name === "traps" && mean(list, 1) > 420) name = "upper-back";
       // The source has these two the wrong way round on this one view.
       if (view === "female-front" && (name === "adductors" || name === "abductors")) name = Math.abs(mean(list, 0)) > 90 ? "abductors" : "adductors";
+      // The hip's muscle ends a third of the way down the thigh. The source takes it on to the knee, over the outer quad.
+      if (name === "abductors") return cut(list, "abductors", "quads", (x) => 1120 + 0.9 * (x - 200));
       // Beside the traps, this view has the thin muscles of the neck.
       if (view === "female-front" && name === "traps") return [[name, list.filter((ring) => Math.abs(mean([ring], 0)) > 80)]];
       return [[name, list]];
     });
-    const shapes = sturdy(all);
+    // One path for each muscle, left and right together, so a pointer over any part of it lights it all.
+    const shapes = new Map();
+    for (const [name, list] of sturdy(all)) shapes.set(name, [...(shapes.get(name) ?? []), ...list]);
 
-    bodies[sex][side] = { width: Math.round((right - left) * k), outline: written(edge), plain: written(plain), shapes: shapes.map(([n, list]) => [n, written(list)]), at: POINT_AT[view] };
-    console.log(view, "width", bodies[sex][side].width, "shapes", shapes.length);
+    bodies[sex][side] = { width: Math.round((right - left) * k), outline: written(edge), plain: written(plain), shapes: [...shapes].map(([n, list]) => [n, written(list)]), at: POINT_AT[view] };
+    console.log(view, "width", bodies[sex][side].width, "muscles", shapes.size);
   }
 }
 writeFileSync(to, `${JSON.stringify(bodies)}\n`);

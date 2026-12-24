@@ -94,6 +94,21 @@
   * {
     -webkit-text-stroke: 0 !important;
   }
+
+  /* It recolours words and boxes but not drawings, so on a white theme every white line would be gone. */
+  :root {
+    --color-bg: Canvas;
+    --color-surface: Canvas;
+    --color-raised: GrayText;
+    --color-edge: GrayText;
+    --color-dim: GrayText;
+    --color-text: CanvasText;
+    --color-muted: CanvasText;
+    --color-accent: CanvasText;
+    --color-good: CanvasText;
+    --color-caution: CanvasText;
+    --color-negative: CanvasText;
+  }
 }
 
 /* From iOS 26 an installed app's top 40px or so is blurred into the status bar, and no setting turns it off. WebKit

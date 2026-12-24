@@ -44,7 +44,7 @@ function Fill({ sex, side, middle, h, sets }: { sex: Sex; side: Side; middle: nu
 }
 
 /** A body from the front and the back, each muscle's lines closer, wider and whiter the more sets it had. For fingers and pointers: what it says must be in words nearby. */
-export function MuscleBodies({ sex, sets, w, h, middle, selected = null, onTap, children }: {
+export function MuscleBodies({ sex, sets, w, h, middle, selected = null, under = null, onTap, children }: {
   sex: Sex;
   sets: Sets;
   w: number;
@@ -52,6 +52,8 @@ export function MuscleBodies({ sex, sets, w, h, middle, selected = null, onTap, 
   /** The middle of each side, from `standing`. */
   middle: Record<Side, number>;
   selected?: Muscle | null;
+  /** The one a mouse is on, here or at its number. */
+  under?: Muscle | null;
   onTap: (muscle: Muscle) => void;
   /** Drawn over the bodies, in px. */
   children?: ReactNode;
@@ -81,16 +83,18 @@ export function MuscleBodies({ sex, sets, w, h, middle, selected = null, onTap, 
           <g key={side} transform={`translate(${middle[side]} 0) scale(${k})`} className="*:[vector-effect:non-scaling-stroke]">
             <path d={BODIES[sex][side].outline} className="stroke-dim" />
             <path d={BODIES[sex][side].plain} className="stroke-edge" />
-            {BODIES[sex][side].shapes.map(([muscle, d], i) => (
+            {BODIES[sex][side].shapes.map(([muscle, d]) => (
               <path
-                key={i}
+                key={muscle}
+                data-muscle={muscle}
                 d={d}
                 className={cn(
                   "cursor-pointer transition-[fill,stroke,stroke-width] duration-200 [pointer-events:all] hover:stroke-text",
-                  muscle === selected ? "fill-accent/12 stroke-text" : ["fill-transparent", sets[muscle] ? "stroke-dim" : "stroke-edge"],
+                  muscle === selected ? "fill-accent/25" : "fill-transparent",
+                  muscle === selected || muscle === under ? "stroke-text" : sets[muscle] ? "stroke-dim" : "stroke-edge",
                 )}
                 // Thinner on a small body, where a shoulder's side is only 4 px across and would be all edge.
-                strokeWidth={muscle === selected ? Math.min(1.8, h / 240) : undefined}
+                strokeWidth={muscle === selected ? Math.min(1.8, h / 200) : undefined}
               />
             ))}
           </g>

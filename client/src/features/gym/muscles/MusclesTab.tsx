@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
-import { counted, halves, halvesOf, lastWorked, MUSCLES, MUSCLE_NAMES, muscleFigures, muscleTotals, setWord, weeklySets, wholeWeeks, type ExerciseMuscles, type Muscle, type MuscleFigures, type SetCount } from "@dashboard/shared";
+import { counted, halves, halvesOf, lastDay, lastWorked, MUSCLES, MUSCLE_NAMES, muscleFigures, setWord, weeklySets, wholeWeeks, type ExerciseMuscles, type Muscle, type MuscleFigures, type SetCount } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
 import { Sheet } from "@/components/ui/Sheet";
@@ -60,10 +60,14 @@ function Behind({ top, muscle, weeks, map, days, own, today, onLift }: {
   const parts = halvesOf(n, lifts.map(counted));
   return (
     <section aria-label={MUSCLE_NAMES[muscle]}>
-      {/* Its margin is the map's own height on a phone, so the two come into view together. */}
-      <div ref={top} className="flex scroll-mt-[min(520px,48vh)] scroll-mb-3 items-end gap-4 pb-[18px] lg:scroll-mt-14 lg:pt-5">
-        {/* Its box is taller than its line, and would take the clicks meant for the words above it. */}
-        <p className="figure pointer-events-none -ml-[3px] text-[84px] lg:text-[128px]">{halves(n)}</p>
+      {/* The margins are the map's own height on a phone and the first three lifts, so all of it comes into view together. */}
+      <div
+        ref={top}
+        className="flex scroll-mt-[min(520px,48vh)] items-end gap-4 pb-[18px] lg:scroll-mt-14 lg:pt-5"
+        style={{ scrollMarginBottom: 12 + 46 * Math.min(3, lifts.length || past.length) }}
+      >
+        {/* Its box is taller than its line, and would take the clicks meant for the words above it, or hide them in high contrast. */}
+        <p className="figure pointer-events-none -ml-[3px] text-[84px] forced-color-adjust-none xl:text-[128px]">{halves(n)}</p>
         <div className="min-w-0">
           <h2 className="place text-2xl">{MUSCLE_NAMES[muscle]}</h2>
           <p className="lbl tnum mt-[3px]">{said}</p>
@@ -71,12 +75,12 @@ function Behind({ top, muscle, weeks, map, days, own, today, onLift }: {
       </div>
       {lifts.map((l, i) => {
         // Not of an average, which is rounded: half of 2½ would show as 1.
-        const half = l.main ? null : weeks > 1 ? "counts half" : `half of ${halves(l.sets)}`;
+        const half = l.main ? null : weeks > 1 ? "halved" : `half of ${halves(l.sets)}`;
         return (
           <button
             key={`${l.name} ${l.main}`}
             type="button"
-            aria-label={`${l.name}, ${parts[i]} ${setWord(counted(l))}${weeks > 1 ? " a week" : ""}${half ? `, ${half}` : ""}`}
+            aria-label={`${l.name}, ${parts[i]} ${setWord(parts[i]!)}${weeks > 1 ? " a week" : ""}${half ? `, ${half}` : ""}`}
             onClick={() => onLift(l.name)}
             className={ROW}
           >
@@ -149,15 +153,16 @@ export function MusclesTab() {
   const said = weeks > 1 ? `the last ${weeks} weeks` : "the last 7 days";
   // Sets can be logged and work nothing here, such as a neck curl's.
   const blank = map.logged ? `Nothing on the map in ${said}.` : counts.first ? `Nothing logged in ${said}.` : "Log some sets and the muscles they work will show here.";
-  // With no number to press, the muscles worked before that, or only a tap on the drawing would look back at one.
-  const before = none.length === MUSCLES.length ? muscleTotals(counts.days, own, "", today).sets : null;
-  const named = before ? MUSCLES.filter((m) => before[m] > 0) : none;
+  // With no number to press, what the last day worked, or only a tap on the drawing would look back at it.
+  const empty = none.length === MUSCLES.length;
+  const before = empty ? lastDay(counts.days, own, today) : null;
+  const named = empty ? (before?.muscles ?? []) : none;
   const folded = !all && named.length > NAMED;
   const words = (folded ? named.slice(0, FIRST) : named).map((m) => ({ text: MUSCLE_NAMES[m].toLowerCase(), go: () => pick(m) }));
   if (folded) words.push({ text: `${named.length - FIRST} more`, go: () => setAll(true) });
 
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,7.6fr)_minmax(0,4fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-16">
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10 xl:grid-cols-[minmax(0,7.6fr)_minmax(0,4fr)] xl:gap-x-16">
       {whole > 1 ? (
         <div role="group" aria-label="Which sets" className="-mx-2.5 mb-2 flex lg:col-start-2 lg:mb-6">
           {[1, whole].map((n) => (
@@ -169,15 +174,22 @@ export function MusclesTab() {
       ) : (
         <p className="mb-2 flex min-h-11 items-center text-muted lg:col-start-2 lg:mb-6">Last 7 days</p>
       )}
-      <div className="lg:sticky lg:top-14 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-        <MuscleMap sex={sex} perWeek={map.perWeek} weeks={weeks} selected={shown} onSelect={pick} />
+      {/* As tall as the figures beside it and all of it clear of the land, as the map moves down it while they scroll. */}
+      <div data-solid className="lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-stretch">
+        <div className="lg:sticky lg:top-14">
+          <MuscleMap sex={sex} perWeek={map.perWeek} weeks={weeks} selected={shown} onSelect={pick} />
+        </div>
       </div>
       <div className="mt-6 lg:col-start-2 lg:mt-0">
-        {(before || named.length > 0) && (
+        {(empty || named.length > 0) && (
           <Foot ref={foot}>
-            {before ? blank : "Nothing for "}
-            {before && named.length > 0 && " Before that: "}
-            <Words words={words} last={before ? "and" : "or"} />
+            {empty ? blank : "Nothing for "}
+            {before && (
+              <>
+                {" "}Last {map.logged ? "on it" : "trained"} <span className="whitespace-nowrap">{shortDate(before.date, today)}</span>:{" "}
+              </>
+            )}
+            <Words words={words} last={empty ? "and" : "or"} />
           </Foot>
         )}
         {/* What a screen reader hears of the muscle pressed: its figures change somewhere else on the page. */}

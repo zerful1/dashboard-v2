@@ -17,6 +17,7 @@ export function WeekStacks({ weeks, lit, today }: { weeks: readonly number[]; li
   const h = Math.ceil(Math.max(...weeks) * room) + 2 + FIGURE;
   // The day each week began, for the month under the first week that starts in it.
   const from = weeks.map((_, i) => shiftISO(today, -7 * (weeks.length - 1 - i) - 6));
+  const starts = (i: number) => from[i]?.slice(0, 7) !== from[i - 1]?.slice(0, 7);
 
   return (
     <div ref={host}>
@@ -36,7 +37,8 @@ export function WeekStacks({ weeks, lit, today }: { weeks: readonly number[]; li
                   {halves(n)}
                 </text>
               )}
-              {i > 0 && from[i]!.slice(0, 7) !== from[i - 1]!.slice(0, 7) && (
+              {/* The first has no room for its name when the next starts a week later. */}
+              {starts(i) && (i > 0 || !starts(1)) && (
                 <text x={x} y={h + 5} dy="1em" className="lbl fill-muted">
                   {monthShort(from[i]!)}
                 </text>

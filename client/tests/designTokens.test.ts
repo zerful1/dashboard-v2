@@ -43,6 +43,14 @@ describe("the palette", () => {
     expect(CSS).toMatch(/@media \(forced-colors: active\) \{\s*\* \{\s*-webkit-text-stroke: 0 !important;/);
   });
 
+  // It leaves drawings in our own colours, and white on a white theme is nothing at all.
+  it("has one of the system's colours for each of ours in high contrast", () => {
+    const names = (css: string, value: string) => [...css.matchAll(new RegExp(`--color-([a-z]+): ${value};`, "g"))].map((m) => m[1]).sort();
+    const [ours, theirs] = [CSS.slice(CSS.indexOf("@theme"), CSS.indexOf("@layer")), CSS.slice(CSS.indexOf("@media (forced-colors"))];
+    expect(names(ours, "#[0-9a-f]{6}")).toContain("accent");
+    expect(names(theirs, "(?:Canvas|CanvasText|GrayText)")).toEqual(names(ours, "#[0-9a-f]{6}"));
+  });
+
   it("names colours by their job, so sage and gold are gone", () => {
     expect(CSS).not.toMatch(/--color-(sage|gold)\b/);
   });

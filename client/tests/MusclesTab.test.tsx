@@ -11,11 +11,14 @@ import { BODIES, standing, TALL } from "../src/features/gym/muscles/body";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
+import { shortDate } from "../src/lib/dates";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }) }));
 
 const day = (date: string, exercise_name: string, sets: number): SetCount => ({ date, exercise_name, sets });
+/** As this machine writes it: "20 Oct", or CI's "Oct 20". */
+const on = (iso: string) => shortDate(iso, "2026-12-24");
 /** Today is Thursday 24 December. Bench and rows this week and the four before; shrugs in October only. */
 const COUNTS: SetCounts = {
   first: "2026-06-01",
@@ -140,7 +143,7 @@ describe("Muscles, the last 7 days", () => {
     const traps = await panel("Traps");
     expect(traps.getByText("0")).toBeInTheDocument();
     expect(traps.getByText("sets, usually none")).toBeInTheDocument();
-    expect(rows(traps)).toEqual(["Barbell ShrugsLast 20 Oct"]);
+    expect(rows(traps)).toEqual([`Barbell ShrugsLast ${on("2026-10-20")}`]);
     await userEvent.click(screen.getByRole("button", { name: "7 more" }));
     await userEvent.click(screen.getByRole("button", { name: "calves" }));
     const calves = await panel("Calves");
@@ -172,15 +175,19 @@ describe("Muscles, the last 7 days", () => {
   it("brings a pressed muscle's figures into view, and moves nothing on opening", async () => {
     const seen: string[] = [];
     Element.prototype.scrollIntoView = function (this: Element, how) {
-      seen.push(`${this.textContent} ${(how as ScrollIntoViewOptions).block}`);
+      seen.push(`${this.textContent} ${(how as ScrollIntoViewOptions).block} ${(this as HTMLElement).style.scrollMarginBottom}`);
     };
     try {
-      mockApi();
+      const more = ["Seated Cable Row", "T Bar Row", "Face Pull"].map((name) => day("2026-12-23", name, 2));
+      mockApi({ "/api/workouts/set-counts": { ...COUNTS, days: [...COUNTS.days, ...more] } });
       show();
       await panel("Chest");
       expect(seen).toEqual([]);
       await userEvent.click(screen.getByRole("button", { name: "Triceps, 2½ sets" }));
-      expect(seen).toEqual(["2½Tricepssets, usually 2 a week nearest"]);
+      expect(seen).toEqual(["2½Tricepssets, usually 2 a week nearest 58px"]);
+      // With the first three of its lifts, or the press would seem to change a figure and nothing more.
+      await userEvent.click(screen.getByRole("button", { name: "Upper back, 6½ sets" }));
+      expect(seen[1]).toMatch(/^6½Upper back.* nearest 150px$/);
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView;
     }
@@ -279,8 +286,18 @@ describe("Muscles, 4 weeks", () => {
     expect(rows(await panel("Quads"))).toEqual(["Hack Squat3", "Leg Extension3", "Bulgarian Split Squats2½", "Leg Press2"]);
     await userEvent.click(screen.getByRole("button", { name: /^Inner thigh, / }));
     const thigh = await panel("Inner thigh");
-    expect(rows(thigh)).toEqual(["Hack Squatcounts half1½", "Leg Presscounts half1"]);
-    expect(thigh.getByRole("button", { name: "Leg Press, 1 set a week, counts half" })).toBeInTheDocument();
+    expect(rows(thigh)).toEqual(["Hack Squathalved1½", "Leg Presshalved1"]);
+    expect(thigh.getByRole("button", { name: "Leg Press, 1 set a week, halved" })).toBeInTheDocument();
+  });
+
+  it("says set or sets by each lift's own figure, which is rounded with the others", async () => {
+    // 1¼ a week each, shown as 1½ and 1 to add up to 2½.
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-12-01", "Leg Extension", 5), day("2026-12-02", "Sissy Squat", 5)] } });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "4-week average" }));
+    const quads = await panel("Quads");
+    expect(quads.getByRole("button", { name: "Leg Extension, 1½ sets a week" })).toBeInTheDocument();
+    expect(quads.getByRole("button", { name: "Sissy Squat, 1 set a week" })).toBeInTheDocument();
   });
 
   it("says how many days it is of when time off was left out", async () => {
@@ -351,6 +368,14 @@ describe("Muscles, what it can't place", () => {
     expect(await sheet.findByRole("button", { name: "Say what this works" })).toBeInTheDocument();
   });
 
+  // Off the map, it was in no list here, and the way back to it was in another tab.
+  it("lists the lifts left off the map as well", async () => {
+    mockApi({ "/api/exercises/muscles": [{ exercise_name: "Pec Deck", main: [], also: [] }] });
+    show();
+    expect(rows(await panel("Chest"))).toEqual(["Bench Press5"]);
+    expect(screen.getByText(/^Not on the map/)).toHaveTextContent("Not on the map: Pec Deck");
+  });
+
   it("doesn't name every muscle when that is all there was", async () => {
     mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-12-23", "Burpees", 3)] } });
     show();
@@ -382,7 +407,20 @@ describe("Muscles, what it can't place", () => {
   it("counts a lift where the user says it goes", async () => {
     mockApi({ "/api/exercises/muscles": [{ exercise_name: "Bench Press", main: ["abs"], also: [] }] });
     show();
-    expect(rows(await panel("Abs"))).toEqual(["Bench Press5"]);
+    const abs = await panel("Abs");
+    expect(rows(abs)).toEqual(["Bench Press5"]);
+    // Its past weeks too, and the day it was last done.
+    expect(abs.getByRole("img", { name: /^Sets in each week/ })).toHaveAccessibleName(/: 0, 0, 0, 0, 0, 0, 0, 4, 4, 4, 4, 5$/);
+    await userEvent.click(screen.getByRole("button", { name: "triceps" }));
+    expect((await panel("Triceps")).getByText("No lift from the last 12 weeks works this.")).toBeInTheDocument();
+  });
+
+  it("says when a lift was last done under the muscle the user gave it", async () => {
+    mockApi({ "/api/exercises/muscles": [{ exercise_name: "Barbell Shrugs", main: ["forearms"], also: [] }] });
+    show();
+    await panel("Chest");
+    await userEvent.click(screen.getByRole("button", { name: "forearms" }));
+    expect(rows(await panel("Forearms"))).toEqual([`Barbell ShrugsLast ${on("2026-10-20")}`]);
   });
 });
 
@@ -396,17 +434,17 @@ describe("Muscles with nothing to draw", () => {
     const [w, h] = [Number(svg.getAttribute("width")), Number(svg.getAttribute("height"))];
     const [x, y] = BODIES.male.front.at.chest!;
     fireEvent.click(svg, { clientX: standing("male", w, h, 4).front + (x * h) / TALL, clientY: (y * h) / TALL });
-    expect(rows(await panel("Chest"))).toEqual(["Bench PressLast 2 Nov"]);
+    expect(rows(await panel("Chest"))).toEqual([`Bench PressLast ${on("2026-11-02")}`]);
   });
 
   // Without a number, only the drawing could be pressed, and a keyboard or a screen reader can't do that.
-  it("names the muscles worked before that, to look back at", async () => {
-    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-11-02", "Bench Press", 3)] } });
+  it("names what the last day worked, to look back at", async () => {
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-10-30", "Leg Press", 3), day("2026-11-02", "Bench Press", 3)] } });
     show();
     const said = await screen.findByText(/^Nothing logged/);
-    expect(said).toHaveTextContent("Nothing logged in the last 7 days. Before that: chest, front shoulder and triceps");
+    expect(said).toHaveTextContent(`Nothing logged in the last 7 days. Last trained ${on("2026-11-02")}: chest, front shoulder and triceps`);
     await userEvent.click(within(said).getByRole("button", { name: "triceps" }));
-    expect(rows(await panel("Triceps"))).toEqual(["Bench PressLast 2 Nov"]);
+    expect(rows(await panel("Triceps"))).toEqual([`Bench PressLast ${on("2026-11-02")}`]);
   });
 
   it("doesn't say nothing was logged when what was works nothing here", async () => {
@@ -414,6 +452,12 @@ describe("Muscles with nothing to draw", () => {
     show();
     expect(await screen.findByText("Nothing on the map in the last 7 days.")).toBeInTheDocument();
     expect(screen.queryByText(/Nothing logged/)).toBeNull();
+  });
+
+  it("doesn't call the last day on the map the last day trained, when there was a later one", async () => {
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-12-15", "Leg Curl", 3), day("2026-12-23", "Neck Curl", 4)] } });
+    show();
+    expect(await screen.findByText(/^Nothing on the map/)).toHaveTextContent(`Nothing on the map in the last 7 days. Last on it ${on("2026-12-15")}: hamstrings`);
   });
 
   it("says what will be here to someone who has logged no set at all", async () => {
@@ -466,6 +510,26 @@ describe("Muscles with nothing to draw", () => {
   });
 });
 
+describe("Muscles under a mouse", () => {
+  it("lights a muscle with its number, and the number with its muscle", async () => {
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(820);
+    mockApi();
+    const { container } = show();
+    await panel("Chest");
+    const [number, shape] = [screen.getByRole("button", { name: "Biceps, 1½ sets" }), container.querySelector('path[data-muscle="biceps"]')!];
+    const lit = () => [shape.classList.contains("stroke-text"), !within(number).getByText("Biceps").classList.contains("text-muted")];
+    for (const over of [within(number).getByText("Biceps"), shape]) {
+      expect(lit()).toEqual([false, false]);
+      fireEvent.pointerOver(over, { pointerType: "mouse" });
+      expect(lit()).toEqual([true, true]);
+      fireEvent.pointerOver(screen.getByRole("button", { name: "Chest, 8 sets" }), { pointerType: "mouse" });
+    }
+    // A finger's press chooses, and would leave this lit behind it.
+    fireEvent.pointerOver(shape, { pointerType: "touch" });
+    expect(lit()).toEqual([false, false]);
+  });
+});
+
 describe("Muscles with room for names", () => {
   afterEach(() => {
     document.documentElement.style.fontSize = "";
@@ -475,8 +539,9 @@ describe("Muscles with room for names", () => {
   it.each([
     ["names each muscle", 820, "16px", "Front shoulder4", 150],
     ["gives larger text more room", 1000, "24px", "Front shoulder4", 226],
-    ["lets the names grow only as far as there is room", 820, "32px", "Front shoulder4", 210],
-    ["drops the names without room for the usual size", 690, "16px", "4", 44],
+    ["lets the names grow only as far as there is room", 820, "32px", "Front shoulder4", 245],
+    ["makes them a little smaller to fit a small tablet on its side", 594, "16px", "Front shoulder4", 132],
+    ["drops the names without room for that", 560, "16px", "4", 44],
   ])("%s: %i px wide, text at %s", async (_what, wide, text, said, side) => {
     vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(wide);
     document.documentElement.style.fontSize = text;
@@ -518,8 +583,15 @@ describe("a muscle's weeks", () => {
   });
 
   it("names a month at the first week that starts in it", () => {
-    render(<WeekStacks weeks={Array(12).fill(3)} lit={1} today="2026-12-24" />);
+    const months = (today: string) => {
+      const { unmount } = render(<WeekStacks weeks={Array(12).fill(3)} lit={1} today={today} />);
+      const out = screen.getAllByText(/^[A-Z][a-z]{2}$/).map((t) => t.textContent);
+      unmount();
+      return out;
+    };
     // The weeks start on Fridays, from 2 October: 6 November and 4 December are the first of theirs.
-    expect(screen.getAllByText(/^[A-Z][a-z]{2}$/).map((t) => t.textContent)).toEqual(["Nov", "Dec"]);
+    expect(months("2026-12-24")).toEqual(["Oct", "Nov", "Dec"]);
+    // From 25 September, and the next in October: two names there would touch.
+    expect(months("2026-12-17")).toEqual(["Oct", "Nov", "Dec"]);
   });
 });

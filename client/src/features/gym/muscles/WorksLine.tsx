@@ -6,7 +6,9 @@ import { useExerciseMuscles, useSavingMuscles } from "@/hooks/useExerciseMuscles
 import { useMapBody } from "@/hooks/useMapBody";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useSize } from "@/hooks/useSize";
+import { useViewport } from "@/hooks/useViewport";
 import { cn } from "@/lib/cn";
+import { useMotionSafe } from "@/lib/motion";
 import { standing } from "./body";
 import { MuscleBodies } from "./MuscleBodies";
 
@@ -31,13 +33,27 @@ export function WorksLine({ exercise }: { exercise: string }) {
     }
     edited.current = editing;
   }, [editing]);
+  // Nor is it left on nothing when a second try answers: the word pressed for it gives way to the line.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (retried.current && !isLoading && document.activeElement === document.body) line.current?.focus({ preventScroll: true });
+    if (!isLoading) retried.current = false;
+  }, [isLoading]);
 
   // Not known is not "the app's guess": showing that over an answer that didn't load would say it was lost.
   if (!own) {
     return isLoading ? (
       <div className="min-h-11" />
     ) : (
-      <button type="button" onClick={retry} className={cn(LINE, "text-muted")}>
+      <button
+        ref={line}
+        type="button"
+        onClick={() => {
+          retried.current = true;
+          retry();
+        }}
+        className={cn(LINE, "text-muted")}
+      >
         Couldn&apos;t load what this works. Retry
       </button>
     );
@@ -96,9 +112,13 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
   // A restored file could name a muscle this version doesn't have, and the server would refuse the answer for it.
   const [draft, setDraft] = useState<Worked>(() => ({ main: start.main.filter(known), also: start.also.filter(known) }));
   const sex = useMapBody();
+  const safe = useMotionSafe();
+  const top = useRef<HTMLElement>(null);
   const words = useRef<HTMLDivElement>(null);
   // The line pressed to get here is gone, and a screen reader would be left at the top of the page.
   useEffect(() => words.current?.querySelector("button")?.focus({ preventScroll: true }), []);
+  // Much taller than that line, it can reach past the end of what is in sight.
+  useEffect(() => top.current?.scrollIntoView?.({ block: "nearest", behavior: safe ? "smooth" : "auto" }), [safe]);
   // Save can't be pressed while it saves, so it loses the focus. Still here after that, it didn't save, and gets it back.
   const action = useRef<HTMLButtonElement>(null);
   const saved = useRef(false);
@@ -107,13 +127,15 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
     saved.current = saving;
   }, [saving]);
   const [host, { w }] = useSize<HTMLDivElement>({ w: 353, h: 0 });
-  const h = Math.min(300, Math.floor(w * 0.8));
+  const view = useViewport();
+  // On a short window Save must still fit under it.
+  const h = Math.floor(Math.min(w * 0.8, Math.max(220, Math.min(300, view.h * 0.33))));
   const turn = (m: Muscle) => setDraft((d) => turned(d, m));
   // Drawn as the fullest week on what it works, and a light one on what helps, to be told apart.
   const sets = useMemo(() => Object.fromEntries(MUSCLES.map((m) => [m, draft.main.includes(m) ? 15 : draft.also.includes(m) ? 3 : 0])) as Record<Muscle, number>, [draft]);
 
   return (
-    <section aria-label="What it works" className="pb-4">
+    <section ref={top} aria-label="What it works" className="pb-4">
       <p className="lbl pb-3">Tap to switch a muscle: works, helps, off.</p>
       {/* Not while it saves: what was tapped then would be gone with the editor. */}
       <div inert={saving} className={cn("transition-opacity duration-200", saving && "opacity-50")}>
@@ -143,7 +165,7 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
           })}
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-6">
+      <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
         {/* Not while it saves: it couldn't stop that, and the save would close the editor if opened again. */}
         <Button type="button" variant="ghost" disabled={saving} onClick={onCancel}>
           Cancel
@@ -153,13 +175,13 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
             {guess ? "Use the app's guess" : "Remove my answer"}
           </Button>
         )}
+        <SheetAction>
+          {/* An answer that is only the guess again isn't kept, so a better guess later on still reaches it. */}
+          <Button ref={action} type="button" loading={saving} onClick={() => onSave(guess && same(draft, guess) ? null : draft)} className="min-w-[150px] flex-1">
+            {draft.main.length + draft.also.length > 0 ? "Save" : "Leave off the map"}
+          </Button>
+        </SheetAction>
       </div>
-      <SheetAction>
-        {/* An answer that is only the guess again isn't kept, so a better guess later on still reaches it. */}
-        <Button ref={action} type="button" loading={saving} onClick={() => onSave(guess && same(draft, guess) ? null : draft)}>
-          {draft.main.length + draft.also.length > 0 ? "Save" : "Leave off the map"}
-        </Button>
-      </SheetAction>
     </section>
   );
 }

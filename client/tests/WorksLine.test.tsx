@@ -15,13 +15,13 @@ vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", emai
 type Sent = { exercise_name: string; works: Worked | null };
 
 /** By path. What is saved is kept, so it shows in the refetch. A save waits for `slow`, if there is one. */
-function mockApi({ start = [], down = () => false, refuse = false, slow }: { start?: ExerciseMuscles[]; down?: () => boolean; refuse?: boolean; slow?: Promise<unknown> } = {}) {
+function mockApi({ start = [], down = () => false, refuse = false, slow }: { start?: ExerciseMuscles[]; down?: () => boolean | Promise<boolean>; refuse?: boolean; slow?: Promise<unknown> } = {}) {
   let kept = start;
   const sent: Sent[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
     if (path === "/api/profile") return { map_body: null } as never;
     if (path !== "/api/exercises/muscles") throw new Error(`unmocked path: ${path}`);
-    if (down()) throw new ApiError(400, "down");
+    if (await down()) throw new ApiError(400, "down");
     if (init?.method !== "PUT") return kept as never;
     await slow;
     if (refuse) throw new ApiError(400, "No");
@@ -75,14 +75,19 @@ describe("what a lift works", () => {
 
   // The guess there would say the user's own answer had been lost.
   it("says so once, in its own place, when it didn't load, and loads on a second try", async () => {
-    let off = true;
+    let off: boolean | Promise<boolean> = true;
     mockApi({ start: [{ exercise_name: "Pull Ups", main: ["biceps"], also: [] }], down: () => off });
     show();
     const failed = await screen.findByRole("button", { name: "Couldn't load what this works. Retry" }, { timeout: 4000 });
     expect(toast.error).not.toHaveBeenCalled();
-    off = false;
+    const { slow, go } = held();
+    off = slow.then(() => false);
     await userEvent.click(failed);
-    expect(await button("Works biceps.")).toBeInTheDocument();
+    // The word pressed is gone while it waits, and the focus with it.
+    await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
+    expect(document.body).toHaveFocus();
+    go();
+    expect(await button("Works biceps.")).toHaveFocus();
   });
 });
 
@@ -107,21 +112,30 @@ describe("putting it right", () => {
     expect(await button("Chest")).toHaveFocus();
   });
 
-  it("saves the answer, says it, and hands focus back to the line, in sight", async () => {
+  it("comes into sight as it opens, saves the answer, says it, and hands focus back to the line", async () => {
     const sent = mockApi();
     const seen: (string | null)[] = [];
     Element.prototype.scrollIntoView = function (this: Element) {
-      seen.push(this.textContent);
+      seen.push(this.getAttribute("aria-label") ?? this.textContent);
     };
     show();
     await userEvent.click(await button(/^Works lats/));
+    // Its Save would be below the end of a short window.
+    expect(seen).toEqual(["What it works"]);
     await userEvent.click(await button("Biceps, helps"));
     await userEvent.click(await button("Forearms"));
     await userEvent.click(await button("Save"));
     const line = await button("Works lats and forearms. Upper back helps.");
     expect(sent).toEqual([{ exercise_name: "Pull Ups", works: { main: ["lats", "forearms"], also: ["upper-back"] } }]);
     expect(line).toHaveFocus();
-    expect(seen).toEqual(["Works lats and forearms. Upper back helps."]);
+    expect(seen).toEqual(["What it works", "Works lats and forearms. Upper back helps."]);
+  });
+
+  it("has Save beside Cancel, where it has no sheet to stand at the foot of", async () => {
+    mockApi();
+    show();
+    await userEvent.click(await button(/^Works lats/));
+    expect((await button("Save")).parentElement).toBe((await button("Cancel")).parentElement);
   });
 
   it("keeps no answer that is only the guess again, so a better guess can still reach it", async () => {

@@ -77,6 +77,8 @@ describe("useSetCounts", () => {
     rerender({ day: "2026-12-24" });
     expect(result.current.counts).toEqual(counts("2026-12-23"));
     await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 4000 });
+    // A placeholder is gone once the fetch has failed.
+    expect(result.current.counts).toEqual(counts("2026-12-23"));
     expect(toast.error).not.toHaveBeenCalled();
   });
 
