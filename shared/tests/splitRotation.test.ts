@@ -71,6 +71,10 @@ describe('historyFilterNames', () => {
     expect(new Set(result).size).toBe(result.length)
   })
 
+  it('lists a name two current days share only once', () => {
+    expect(historyFilterNames(['New day', 'New day'], ['New day'])).toEqual(['New day'])
+  })
+
   it('returns just the current labels when there is no history', () => {
     expect(historyFilterNames(['A', 'B'], [])).toEqual(['A', 'B'])
   })

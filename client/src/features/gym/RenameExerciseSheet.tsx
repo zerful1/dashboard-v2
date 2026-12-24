@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { evaluateRename } from "@dashboard/shared";
+import { evaluateRename, getDayName } from "@dashboard/shared";
 import type { ExerciseNameRow } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Field } from "@/components/ui/Field";
 import { useAuth } from "@/auth/AuthProvider";
+import { useHistoryExerciseNames } from "@/hooks/useExerciseStats";
+import { useSplit } from "@/hooks/useSplit";
 import { gymApi } from "@/api/gym";
 
 interface Props {
@@ -27,6 +29,9 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
     if (oldName) setValue(oldName);
   }, [oldName]);
 
+  const { split, isPending: splitPending } = useSplit();
+  // Logged sets hold names the template has dropped; renaming onto one merges too.
+  const history = useHistoryExerciseNames();
   const { data: names = [] } = useQuery<ExerciseNameRow[]>({
     queryKey: ["exerciseNames", user?.id ?? "anon"],
     queryFn: gymApi.listExerciseNames,
@@ -36,8 +41,15 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
   const trimmed = value.trim();
   const evaluation =
     oldName && trimmed
-      ? evaluateRename(names, oldName, dayType, trimmed)
-      : { sameDayCollision: false, mergeWith: null };
+      ? evaluateRename(
+          [...names, ...(history.data ?? []).map((exercise_name) => ({ exercise_name, day_type: 0 }))],
+          oldName,
+          dayType,
+          trimmed,
+          // The default split's days would hide a real clash, so check every day until it is in.
+          splitPending ? undefined : split.days.map((d) => d.day_type),
+        )
+      : { sameDayCollision: false, collisionDay: null, mergeWith: null };
 
   const unchanged = trimmed === oldName;
   const canSave = trimmed.length > 0 && !unchanged && !evaluation.sameDayCollision;
@@ -49,9 +61,11 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
           label="Name"
           htmlFor="rename-input"
           error={
-            evaluation.sameDayCollision
-              ? "Another exercise on this day already uses that name"
-              : undefined
+            !evaluation.sameDayCollision
+              ? undefined
+              : evaluation.collisionDay === dayType
+                ? "Another exercise on this day already uses that name"
+                : `${getDayName(split, evaluation.collisionDay!)} already has an exercise with that name`
           }
         >
           <Input
@@ -67,10 +81,10 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
         </Field>
 
         {evaluation.mergeWith && (
-          // Renaming onto another day's name merges history irreversibly, so say so before it happens.
+          // Renaming onto another exercise's name merges history irreversibly, so say so before it happens.
           <p className="text-sm text-caution">
-            This will merge with <strong>{evaluation.mergeWith}</strong> on another day. Their
-            history and stats combine.
+            This will merge with <strong>{evaluation.mergeWith}</strong>. Their history and stats
+            combine.
           </p>
         )}
 

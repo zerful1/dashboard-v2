@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
-import { addDay, removeDay, renameDay, setWeekSlot } from "@dashboard/shared";
+import { addDay, removeDay, renameDay, setWeekSlot, SPLIT_LABEL_MAX } from "@dashboard/shared";
 import type { DayType, SplitConfig } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
@@ -22,7 +22,13 @@ export function SplitEditorSheet({ open, onClose }: { open: boolean; onClose: ()
     wasOpen.current = open;
   }, [open, split]);
 
-  const canSave = draft.days.length > 0 && draft.days.every((d) => d.label.trim().length > 0);
+  const labels = draft.days.map((d) => d.label.trim().toLowerCase());
+  const problem = labels.includes("")
+    ? "Every day needs a name"
+    : new Set(labels).size < labels.length
+      ? "Two days have the same name"
+      : null;
+  const canSave = draft.days.length > 0 && !problem;
 
   return (
     <Sheet open={open} onClose={onClose} title="Edit split">
@@ -34,6 +40,7 @@ export function SplitEditorSheet({ open, onClose }: { open: boolean; onClose: ()
             value={d.label}
             onChange={(e) => setDraft((c) => renameDay(c, d.day_type, e.target.value))}
             placeholder="Day name"
+            maxLength={SPLIT_LABEL_MAX}
           />
           <button
             type="button"
@@ -91,19 +98,19 @@ export function SplitEditorSheet({ open, onClose }: { open: boolean; onClose: ()
         );
       })}
 
-      {!canSave && <p role="alert" className="mt-3 text-sm text-negative">Every day needs a name</p>}
+      {problem && <p role="alert" className="mt-3 text-sm text-negative">{problem}</p>}
 
       <SheetAction>
         <Button
           disabled={!canSave}
           loading={saveSplit.isPending}
-          onClick={() => {
-            saveSplit.mutate({
-              days: draft.days.map((d) => ({ ...d, label: d.label.trim() })),
-              week: draft.week,
-            });
-            onClose();
-          }}
+          // Closes only once saved: a failed save keeps the edits.
+          onClick={() =>
+            saveSplit.mutate(
+              { days: draft.days.map((d) => ({ ...d, label: d.label.trim() })), week: draft.week },
+              { onSuccess: onClose },
+            )
+          }
         >
           Save
         </Button>

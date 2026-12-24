@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { SPLIT_LABEL_MAX } from "@dashboard/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
 import { getSplit, saveSplit } from "../repositories/split";
@@ -15,7 +16,7 @@ const configSchema = z
       .array(
         z.object({
           day_type: z.number().int().positive(),
-          label: z.string().trim().min(1).max(30),
+          label: z.string().trim().min(1).max(SPLIT_LABEL_MAX),
         }),
       )
       .min(1)

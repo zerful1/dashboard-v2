@@ -71,7 +71,7 @@ describe("SplitEditorSheet", () => {
       const put = spy.mock.calls.find((c) => c[1]?.method === "PUT");
       expect(JSON.parse(String(put![1]!.body)).days[0].label).toBe("Leg Day");
     });
-    expect(onClose).toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it("draws a rest day as a hollow stop, and a training day as a filled one", async () => {
@@ -127,5 +127,47 @@ describe("SplitEditorSheet", () => {
 
     // Let any in-flight query settle, then assert on the input itself.
     await waitFor(() => expect(screen.getByLabelText("Name for day 1")).toHaveValue("Mid-edit"));
+  });
+});
+
+describe("SplitEditorSheet day names", () => {
+  const loaded = async () => {
+    const input = await screen.findByLabelText("Name for day 1");
+    await waitFor(() => expect(input).toHaveValue("Legs"));
+    return input;
+  };
+
+  it("stops a day name at 30 characters", async () => {
+    renderSheet();
+    const input = await loaded();
+    await userEvent.clear(input);
+    await userEvent.type(input, "Chest, shoulders and triceps day");
+    expect(input).toHaveValue("Chest, shoulders and triceps d");
+  });
+
+  it("keeps the sheet and its edits when the save fails", async () => {
+    const { onClose, spy } = renderSheet();
+    const input = await loaded();
+    spy.mockImplementation(async (_path: string, options?: RequestInit) => {
+      if (options?.method === "PUT") throw new Error("no");
+      return DEFAULT_SPLIT;
+    });
+    await userEvent.clear(input);
+    await userEvent.type(input, "Leg Day");
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => expect(spy.mock.calls.some((c) => c[1]?.method === "PUT")).toBe(true));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^save$/i })).toBeEnabled());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(input).toHaveValue("Leg Day");
+  });
+
+  it("refuses two days with the same name", async () => {
+    renderSheet();
+    const input = await loaded();
+    await userEvent.clear(input);
+    await userEvent.type(input, "pull ");
+    expect(screen.getByRole("button", { name: /^save$/i })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Two days have the same name");
   });
 });

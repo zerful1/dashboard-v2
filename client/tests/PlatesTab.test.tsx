@@ -391,3 +391,17 @@ describe("Plates tab, remembered on the device", () => {
   });
 });
 
+
+describe("Plates tab, a gap too small for the plates", () => {
+  it("does not call two different weights the same", async () => {
+    render(<PlatesTab />);
+    await userEvent.click(plateChip("1.25"));
+    await userEvent.click(plateChip("2.5"));
+    await userEvent.click(screen.getByRole("button", { name: "With a buddy" }));
+    await type("Machine starts at", "20");
+    await type("You", "62.5");
+    await type("Buddy", "60");
+    expect(screen.getByText("Same plates for both, nothing to swap")).toBeInTheDocument();
+    expect(screen.queryByText("Same weight, nothing to swap")).not.toBeInTheDocument();
+  });
+});
