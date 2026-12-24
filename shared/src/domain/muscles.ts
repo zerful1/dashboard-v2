@@ -63,7 +63,7 @@ const works = (main: string, also = ''): Worked => ({
 })
 
 /** What makes a name a lift, whatever cardio or swing stands beside it: "long walking lunges", "kipping swing pull up". */
-const LIFT = String.raw`\b(curls?|extensions?|pull ?(downs?|overs?|aparts?|ups?)|chin ?ups?|fl[yi]e?s?|press(es)?|rows?|raises?|shrugs?|squats?|lunges?|rdls?|dead ?lifts?|good ?mornings?|thrusts?|bridges?|kick ?backs?|(push|step) ?ups?|dips?|(skull ?)?crushers?|crunch(es)?|hanging)\b`
+const LIFT = String.raw`\b(curls?|extensions?|pull ?(downs?|overs?|aparts?|ups?|throughs?)|chin ?ups?|(push|press) ?downs?|face ?pulls?|pec ?decks?|cable cross ?overs?|preachers?|fl[yi]e?s?|press(es)?|rows?|raises?|shrugs?|squats?|lunges?|rdls?|dead ?lifts?|good ?mornings?|thrusts?|bridges?|kick ?backs?|(push|step) ?ups?|dips?|(skull ?)?crushers?|crunch(es)?|sit ?ups?|hyper ?extensions?|hanging)\b`
 const unlessLift = (rule: RegExp) => new RegExp(`^(?!.*${LIFT}).*(${rule.source})`)
 
 /** A stretch, unless the next word makes it a way of lifting: "stretch position curl", "fly stretch partials". */
@@ -72,8 +72,8 @@ const STRETCH = String.raw`\bstretch(es|ing)?\b(?! (position|partials?|focus(ed)
 /** Cardio's own words, and words that only go with them. A name of nothing else is cardio, but "rowing" alone may be a row. */
 const CARDIO = String.raw`cardio|hiit|liss|warm ?ups?|walk(s|ing)?|runs?|jogs?|sprints?|intervals?|hik(es?|ing)|bikes?|rides?|stairs|steps|rowers?|(row|ski|bike)?erg(s|ometers?)?( rows)?|(shadow|kick)?boxing|yoga|pilates|spin(ning)?`
 const WITH_CARDIO = String.raw`\d\w*|k|kms?|m|miles?|min(ute)?s?|sec(ond)?s?|zone|concept|c2|incline|hill|stair|trail|brisk|outdoor|indoor|power|easy|long|short|fast|slow|light|steady|state|recovery|dynamic|general|shadow|kick|ski|row(ing)?|machine|flow|sessions?|workouts?|class(es)?|circuits?|training`
-/** A distance or a time. A comma or a point is a space by now, so "2,000 m" is "2 000 m". */
-const AMOUNT = String.raw`(\d+ )?\d+ ?(k|k?m|met(er|re)s?|miles?|min(ute)?s?)`
+/** A distance or a time, "5x500m" too. A comma or a point is a space by now, so "2,000 m" is "2 000 m". Under 10 seconds is how slow a lift is. */
+const AMOUNT = String.raw`(\d+ (x )?)?(\d+x)?(\d+ ?(k|k?m|met(er|re)s?|miles?|min(ute)?s?)|\d\d+ ?s(ec(ond)?s?)?)`
 
 /**
  * What a name says it works. The first match wins, so a particular name stands above the general word inside it:
@@ -90,7 +90,7 @@ const RULES: [RegExp, Worked | null][] = [
   // The machine, or a first light set of the lift.
   [/^(warm ?ups? row|row warm ?ups?)$/, null],
   // Cardio, or an "incline walk" would count as an incline press.
-  [unlessLift(/\b(treadmills?|(incline|hill|brisk|outdoor|indoor|power|easy|long) (walk|run|jog|sprint)\w*|stairs? ?(masters?|climb(s|ers?|ing)?)|step ?mills?|jacobs? ladders?|(versa|vertical) ?climbers?|ellipticals?|(arc|cross) ?trainers?|(air|assault|exercise|fan|recumbent|spin|stationary|upright) bikes?|airdynes?|rowing machines?|ski ?ergs?|cycling|jogging|running|swimming|skipping|jump ropes?|rope jumping)\b/), works('')],
+  [unlessLift(/\b(treadmills?|(incline|hill|brisk|outdoor|indoor|power|easy|long) (walk|run|jog|sprint)\w*|stairs? ?(masters?|machines?|steppers?|climb(s|ers?|ing)?)|steppers?|step ?(mills?|machines?)|jacobs? ladders?|(versa|vertical) ?climbers?|ellipticals?|(arc|cross) ?trainers?|(air|assault|exercise|fan|recumbent|spin|stationary|upright) bikes?|airdynes?|rowing machines?|ski ?ergs?|cycling|jogging|running|swimming|skipping|jump ropes?|rope jumping)\b/), works('')],
   [new RegExp(`^(?=.*\\b(${CARDIO})\\b)((${CARDIO}|${WITH_CARDIO})( |$))+$`), works('')],
   // A row with a distance or a time is the rowing machine's: "2k row", "rowing 20 min".
   [new RegExp(`^(${AMOUNT} row(s|ing)?|row(s|ing)? ${AMOUNT})$`), works('')],
@@ -128,7 +128,7 @@ const RULES: [RegExp, Worked | null][] = [
   [/\b(wrists?|forearms?|finger curls?|pronations?|supinations?|grip(pers?| (trainer|strength|crush\w*))|(dead|bar) hangs?|plate pinch(es)?|cat ?boys?|meows?)\b/, works('forearms')],
   [/\b(waiters?|over ?head) ((\w+ )?carr(y|ies)|((plate|(kettle|dumb|bar) ?bell) )?(walks?|holds?))\b/, works('front-delts', 'traps forearms')],
   // Held in the hands. What is hugged to the chest or lies on the shoulders is hardly the grip's work, and is asked about.
-  [/\bfarmers?\b|\b(loaded|(trap|hex) ?bar) (walks?|holds?)\b|^(?!.*\bfront\b).*\bplates? holds?\b|^(?!.*\b(racks?|racked|zercher|hug|yokes?|sand ?bags?|stones?|kegs?|logs?)\b).*\bcarr(y|ies)\b/, works('forearms', 'traps')],
+  [/\bfarmers?\b|\b(loaded|(trap|hex) ?bar) (walks?|holds?)\b|^((static|weighted|\d\w*) )?plates? holds?( \d\w*)?$|^(?!.*\b(racks?|racked|zercher|hug|yokes?|sand ?bags?|stones?|kegs?|logs?)\b).*\bcarr(y|ies)\b/, works('forearms', 'traps')],
   [/\b(step ?(ups?|downs?)|split squats?|lunges?|bulgarians?|bss)\b/, works('quads glutes', 'hamstrings')],
   [/\b(rear|reverse|prone) leg (raises?|lifts?)\b/, works('glutes', 'hamstrings')],
   [/\b((legs?|knees?) (hip )?(raises?|ups?|tucks?|lifts?|pull ins?)|(knees?|toes?|elbows?) to (bar|elbows?|chest|knees?)|toe touch(es)?|captains? chair|(flutter|scissor) kicks?|v ?ups?|v ?sits?|l ?sits?(?! (pull|chin))|mountain climbers?|dragon flags?|hanging (\w+ )?(raises?|pikes?|knees))\b/, works('abs')],
