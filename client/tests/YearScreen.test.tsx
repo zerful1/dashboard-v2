@@ -11,6 +11,7 @@ import type { Zoom } from "../src/layout/MapTabs";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
+import { rangeLabel } from "../src/lib/dates";
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }) }));
 vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }) }));
@@ -21,8 +22,8 @@ const holiday: TimeOff = { id: "off1", user_id: "u1", start_date: "2026-08-08", 
 type Call = [path: string, method: string, body: unknown];
 
 /** By path, longest prefix first. Time off is kept, so a save shows in the refetch. */
-function mockApi({ empty = false, down = "", refuse = false } = {}) {
-  let off = [holiday];
+function mockApi({ empty = false, down = "", refuse = false, spells = [holiday] } = {}) {
+  let off = spells;
   const calls: Call[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
@@ -33,8 +34,9 @@ function mockApi({ empty = false, down = "", refuse = false } = {}) {
       if (method === "GET") return (empty ? [] : off) as never;
       if (refuse) throw new ApiError(409, "Some of those days are already time off");
       if (method === "DELETE") return void (off = off.filter((o) => !path.endsWith(o.id))) as never;
-      const saved = { id: "off2", user_id: "u1", created_at: "", ...body };
-      off = [...off, saved];
+      const id = method === "PUT" ? path.split("/").pop()! : "off2";
+      const saved = { id, user_id: "u1", created_at: "", ...body };
+      off = [...off.filter((o) => o.id !== id), saved];
       return saved as never;
     }
     if (path.startsWith("/api/insights/records")) return (empty ? [] : [{ date: "2026-08-21", exercise_name: "Lat Pulldown", heaviest: { weightKg: 72.5, reps: 10, previousKg: 70 } }]) as never;
@@ -174,6 +176,43 @@ describe("time off", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Some of those days are already time off"));
     expect(screen.getByLabelText("What for, if you like")).toHaveValue("Flu");
+  });
+
+  const ahead: TimeOff = { id: "off9", user_id: "u1", start_date: "2026-09-07", end_date: "2026-09-11", reason: "Spain", created_at: "" };
+
+  it("lists a spell the map can't reach, to edit it", async () => {
+    const calls = mockApi({ spells: [holiday, ahead] });
+    show();
+    await heading();
+    await userEvent.click(screen.getByRole("button", { name: "Add time off" }));
+    await userEvent.click(await screen.findByRole("button", { name: `Spain ${rangeLabel("2026-09-07", "2026-09-11", "2026-08-25")}` }));
+    expect(screen.getByLabelText("From")).toHaveValue("2026-09-07");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-09-11");
+    expect(screen.getByLabelText("What for, if you like")).toHaveValue("Spain");
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-09-12" } });
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls).toContainEqual(["/api/time-off/off9", "PUT", { start_date: "2026-09-07", end_date: "2026-09-12", reason: "Spain" }]));
+  });
+
+  it("removes a listed spell", async () => {
+    const calls = mockApi({ spells: [ahead] });
+    show();
+    await heading();
+    await userEvent.click(screen.getByRole("button", { name: "Add time off" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Spain/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(calls).toContainEqual(["/api/time-off/off9", "DELETE", undefined]));
+  });
+
+  it("names the spell in the way of a refused save", async () => {
+    mockApi({ refuse: true, spells: [ahead] });
+    show();
+    await heading();
+    await userEvent.click(screen.getByRole("button", { name: "Add time off" }));
+    await screen.findByRole("button", { name: /^Spain/ });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-09-08" } });
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(`Already off then: Spain, ${rangeLabel("2026-09-07", "2026-09-11", "2026-08-25")}`)).toBeInTheDocument();
   });
 
   it("is removed at once, with Undo", async () => {

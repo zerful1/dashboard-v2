@@ -42,8 +42,9 @@ export function useTimeOff() {
   });
   return {
     timeOff: query.data ?? NONE,
-    // Not while it waits for a signal: a figure without it beats no figure.
-    isPending: query.isPending && query.fetchStatus !== "paused",
+    // Not while it waits for a signal: a figure without it beats no figure. Nor once it has failed: a
+    // later reader refetches, and pending again would take that reader off the screen, over and over.
+    isPending: query.isPending && query.fetchStatus !== "paused" && query.errorUpdateCount === 0,
     save,
     remove,
   };

@@ -1,18 +1,23 @@
-import { doneThisWeek, streakText, weekText, type HabitSummary } from "@dashboard/shared";
+import { doneThisWeek, streakText, weekTarget, weekText, type HabitSummary, type TimeOff } from "@dashboard/shared";
 import { isUnsaved, useHabits } from "@/hooks/useHabits";
+import { useTimeOff } from "@/hooks/useTimeOff";
 import { Problem } from "@/components/ui/Problem";
 import { Tick } from "@/components/ui/Tick";
 import { Node } from "@/features/home/Node";
 
 /** A weekly habit shows its count until the week is met, then its streak: there isn't room for both. */
-function note(h: HabitSummary, today: string): string {
-  if (h.per_week !== null && doneThisWeek(h, today) < h.per_week) return weekText(h, today) ?? "";
+function note(h: HabitSummary, today: string, off: readonly TimeOff[]): string {
+  if (h.per_week !== null) {
+    const target = weekTarget(h.per_week, h.recent, today, off);
+    if (target === 0 || doneThisWeek(h, today) < target) return weekText(h, today, off) ?? "";
+  }
   return streakText(h.streak, h.per_week) ?? "";
 }
 
 /** Today's habits on Home: one tap each, anywhere on the row. */
 export function TodayHabitsCard({ wide = false }: { wide?: boolean }) {
   const { habits, today, isPending, isError, hasData, refetch, setDone } = useHabits();
+  const { timeOff, isPending: offPending } = useTimeOff();
 
   // Nothing until the answer is in (CLAUDE.md: isPending, not isLoading).
   if (isPending) return null;
@@ -36,7 +41,8 @@ export function TodayHabitsCard({ wide = false }: { wide?: boolean }) {
       <ul className={wide ? "grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-[clamp(24px,3vw,52px)]" : undefined}>
         {habits.map((h) => {
           const done = h.recent.includes(today);
-          const words = note(h, today);
+          // A weekly target waits for time off; the tick itself doesn't.
+          const words = offPending && h.per_week !== null ? "" : note(h, today, timeOff);
           return (
             <li key={h.id}>
               <button

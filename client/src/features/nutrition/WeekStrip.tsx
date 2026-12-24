@@ -120,8 +120,8 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "absolute inset-x-0 bottom-1 text-[13px] whitespace-nowrap lg:max-xl:font-stretch-[75%]",
-                    selected ? "font-extrabold text-text font-stretch-[115%] lg:max-xl:font-stretch-[85%]" : "text-muted",
+                    "absolute inset-x-0 bottom-1 text-[13px] whitespace-nowrap max-[360px]:text-[12px] lg:max-xl:font-stretch-[75%]",
+                    selected ? "font-extrabold text-text font-stretch-[115%] max-[360px]:font-stretch-[85%] lg:max-xl:font-stretch-[85%]" : "text-muted max-[360px]:font-stretch-[85%]",
                   )}
                 >
                   {date === today ? "Today" : prettyDate(date).replace(",", "").split(" ").slice(0, 2).join(" ")}

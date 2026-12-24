@@ -5,10 +5,16 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { useTimeOff } from "@/hooks/useTimeOff";
+import { useToday } from "@/hooks/useToday";
+import { rangeLabel, shortDate } from "@/lib/dates";
+import { FOCUS } from "@/lib/focus";
+import { cn } from "@/lib/cn";
 
 /** Days away or ill. It takes the day's place in the panel, so the map stays in sight. */
-export function TimeOffForm({ date, off, wide, onClose }: { date: string; off: TimeOff | null; wide: boolean; onClose: () => void }) {
-  const { save, remove } = useTimeOff();
+export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string; off: TimeOff | null; wide: boolean; onClose: () => void }) {
+  const { timeOff, save, remove } = useTimeOff();
+  const today = useToday();
+  const [off, setOff] = useState(opened);
   const [from, setFrom] = useState(off?.start_date ?? date);
   const [to, setTo] = useState(off?.end_date ?? date);
   const [reason, setReason] = useState(off?.reason ?? "");
@@ -17,12 +23,25 @@ export function TimeOffForm({ date, off, wide, onClose }: { date: string; off: T
   // A phone would open its date picker over the form, so there the heading takes the focus.
   useEffect(() => (wide ? first : heading).current?.focus({ preventScroll: true }), [wide]);
 
+  // The map draws only up to today, so this list is the one way to a spell booked ahead.
+  const others = timeOff.filter((o) => o.id !== off?.id).reverse();
+  const span = (o: TimeOff) => (o.start_date === o.end_date ? shortDate(o.start_date, today) : rangeLabel(o.start_date, o.end_date, today));
+  const [start, end] = from <= to ? [from, to] : [to, from];
+  const clash = save.isError ? others.find((o) => o.start_date <= end && o.end_date >= start) : undefined;
+  const open = (o: TimeOff) => {
+    save.reset();
+    setOff(o);
+    setFrom(o.start_date);
+    setTo(o.end_date);
+    setReason(o.reason ?? "");
+    heading.current?.focus();
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     // Typed the wrong way round, they still say which days.
-    const [start_date, end_date] = from <= to ? [from, to] : [to, from];
     save.mutate(
-      { ...(off && { id: off.id }), start_date, end_date, reason: reason.trim() || null },
+      { ...(off && { id: off.id }), start_date: start, end_date: end, reason: reason.trim() || null },
       {
         onSuccess: () => {
           toast.success("Time off saved");
@@ -48,6 +67,9 @@ export function TimeOffForm({ date, off, wide, onClose }: { date: string; off: T
       <Field label="What for, if you like" htmlFor="off-reason">
         <Input id="off-reason" maxLength={24} autoComplete="off" placeholder="Holiday" value={reason} onChange={(e) => setReason(e.target.value)} className="text-[17px] font-semibold" />
       </Field>
+      {clash && (
+        <p role="alert" className="text-negative">{`Already off then: ${clash.reason ?? "Time off"}, ${span(clash)}`}</p>
+      )}
       <div className="flex items-center gap-[22px] pt-1">
         <Button variant="ghost" type="button" onClick={onClose} className="text-muted decoration-dim">
           Cancel
@@ -61,6 +83,21 @@ export function TimeOffForm({ date, off, wide, onClose }: { date: string; off: T
           Save
         </Button>
       </div>
+      {others.length > 0 && (
+        <div className="pt-2">
+          <h3 className="lbl mb-1">{off ? "Other time off" : "All time off"}</h3>
+          <ul className="max-h-[22vh] overflow-y-auto lg:max-h-none">
+            {others.map((o) => (
+              <li key={o.id} className="border-t border-raised">
+                <button type="button" disabled={busy} onClick={() => open(o)} className={cn("flex min-h-11 w-full items-center justify-between gap-4 py-2 text-left", FOCUS)}>
+                  <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{o.reason ?? "Time off"}</span>{" "}
+                  <span className="tnum shrink-0 text-muted">{span(o)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </form>
   );
 }

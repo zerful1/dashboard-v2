@@ -108,14 +108,21 @@ export async function restoreUserData(
           counts[table] = 0;
           continue;
         }
-        const res = await client.query(
-          `INSERT INTO ${REF[table]}
-           SELECT * FROM jsonb_populate_recordset(NULL::${REF[table]}, $1::jsonb)
-           ON CONFLICT DO NOTHING
-           RETURNING 1`,
-          [JSON.stringify(rows)],
-        );
-        counts[table] = res.rowCount ?? 0;
+        // Two spells can't overlap and no constraint says so: one row at a time, so each sees those before it.
+        const off = table === "time_off";
+        counts[table] = 0;
+        for (const batch of off ? rows.map((r) => [r]) : [rows]) {
+          const res = await client.query(
+            `INSERT INTO ${REF[table]}
+             SELECT * FROM jsonb_populate_recordset(NULL::${REF[table]}, $1::jsonb) f
+             ${off ? `WHERE NOT EXISTS (SELECT 1 FROM ${T.timeOff} t
+                        WHERE t.user_id = f.user_id AND t.start_date <= f.end_date AND t.end_date >= f.start_date)` : ""}
+             ON CONFLICT DO NOTHING
+             RETURNING 1`,
+            [JSON.stringify(batch)],
+          );
+          counts[table] += res.rowCount ?? 0;
+        }
       }
       if (opts.dryRun) throw new DryRun(counts);
       return counts;

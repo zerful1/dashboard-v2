@@ -239,6 +239,25 @@ describe("restoreUserData", () => {
     expect(await count(T.bodyWeight, b)).toBe(0);
   });
 
+  it("skips a spell of time off that would overlap one, in preview and restore alike", async () => {
+    const id = await signedIn(alice);
+    const add = (start: string, end: string) =>
+      q(`INSERT INTO ${T.timeOff} (user_id, start_date, end_date) VALUES ($1, $2, $3)`, [id, start, end]);
+    await add("2026-08-01", "2026-08-10");
+    await add("2026-09-01", "2026-09-03");
+    const file = await exportUserData(id);
+    await q(`DELETE FROM ${T.timeOff} WHERE user_id = $1`, [id]);
+    await add("2026-08-02", "2026-08-12");
+    // Two spells in one file that overlap each other: only the first goes in.
+    file.tables.time_off!.push({ ...file.tables.time_off![1]!, id: randomUUID(), start_date: "2026-09-02" });
+
+    const preview = await restoreUserData(id, file.tables, { dryRun: true });
+    expect(preview.time_off).toBe(1);
+    expect(await restoreUserData(id, file.tables, { dryRun: false })).toEqual(preview);
+    const { rows } = await q(`SELECT start_date::text AS s FROM ${T.timeOff} WHERE user_id = $1 ORDER BY start_date`, [id]);
+    expect(rows.map((r) => r.s)).toEqual(["2026-08-02", "2026-09-01"]);
+  });
+
   it("writes nothing on a dry run, and returns the same counts", async () => {
     const a = await aliceWithData();
     const file = await exportUserData(a.id);
