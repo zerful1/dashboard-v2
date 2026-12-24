@@ -221,6 +221,39 @@ would read "Going back" for months while it climbed.
 
 ---
 
+## The muscle map: guessed from the name, corrected by the user
+
+Gym's Muscles tab counts sets per muscle. What a lift works is read from its
+**name** (`guessMuscles` in shared, where the first rule that matches wins),
+unless the user has said otherwise. Nothing is stored per set, so a new rule or
+a correction changes past figures too.
+
+**No row in `exercise_muscles` means the guess; two empty lists mean "not on the
+map".** Saving an answer that equals the guess deletes the row, so a better rule
+still reaches it. Rows go by exercise name, as goals and notes do.
+
+**A set counts whole for what a lift is for and half for what helps**, so a
+figure can end in ½. The 4-week average is a weekly average like any other here:
+it leaves out empty days off, and it starts at the first set ever logged.
+
+**`profiles.map_body` only picks the drawing.** Don't read it from `sex` or write
+it there: `sex` feeds the calorie estimate.
+
+**The bodies are generated.** `client/scripts/muscle-bodies.mjs` writes
+`bodies.json` from an npm package that is not a dependency (its header has the
+commands), and decides where each pointer lands. Change the script, not the JSON.
+
+**The numbers' places are tuned so that no two lines cross** (`FROM` in
+`pointers.ts`). Moving one can cross others at another size;
+`tests/muscleBody.test.ts` tries five sizes, leaving out every pair of muscles in
+turn.
+
+**The lines inside a muscle are drawn after the next paint**, so on a slow phone
+the outlines and numbers answer the tap first. Each line is cut at the muscle's
+edge as it is made, because a canvas clip cost more than all the lines.
+
+---
+
 ## Time off: only the empty days off are left out
 
 Days in `time_off` don't break a streak and don't count towards a weekly

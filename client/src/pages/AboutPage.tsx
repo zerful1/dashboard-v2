@@ -15,6 +15,7 @@ import { cn } from "@/lib/cn";
 
 const DOES = [
   "Logs gym sessions set by set, and suggests the next set from your history",
+  "Counts the sets each muscle has had, draws them on a body, and names the muscles left out",
   "Tracks body weight with a trend line and a projected goal date",
   "Logs food by search or barcode against calorie and protein targets",
   "Reviews each week, and keeps daily habits",
