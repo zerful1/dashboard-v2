@@ -9,6 +9,7 @@ import {
   muscleMap,
   musclesOf,
   muscleTotals,
+  setWord,
   weeklySets,
   worksText,
   type SetCounts,
@@ -233,6 +234,10 @@ describe('the words for it', () => {
     // A little is not none.
     expect(halves(0.1)).toBe('½')
   })
+
+  it('says set or sets by the figure it shows, not the one behind it', () => {
+    expect([0, 0.5, 1, 1.125, 1.5, 2].map((n) => `${halves(n)} ${setWord(n)}`)).toEqual(['0 sets', '½ set', '1 set', '1 set', '1½ sets', '2 sets'])
+  })
 })
 
 describe('adding up the sets', () => {
@@ -273,6 +278,12 @@ describe('adding up the sets', () => {
     expect(Object.values(sets).every((n) => n === 0)).toBe(true)
   })
 
+  it('knows sets were logged, even those that work nothing here', () => {
+    const neck = [day(TODAY, 'Neck Curl', 2)]
+    expect(muscleTotals(neck, [], TODAY, TODAY).logged).toBe(true)
+    expect(muscleTotals(neck, [], '2026-12-01', '2026-12-23').logged).toBe(false)
+  })
+
   it('ignores a muscle it does not have, as a restored file could name one', () => {
     const own = [{ exercise_name: 'Bench Press', main: ['wing' as never, 'chest' as const], also: [] }]
     const { sets } = muscleTotals([day(TODAY, 'Bench Press', 3)], own, TODAY, TODAY)
@@ -309,14 +320,19 @@ describe('one muscle over the weeks', () => {
       day('2026-12-01', 'Deadlift', 3),
       day('2026-12-10', 'Bench Press', 3),
     ]
-    expect(lastWorked(days, [], 'traps')).toEqual([
+    expect(lastWorked(days, [], 'traps', TODAY)).toEqual([
       { name: 'Deadlift', date: '2026-12-01' },
       { name: 'Barbell Shrugs', date: '2026-11-20' },
     ])
     // The user's own answer comes before the guess here too.
     const own = [{ exercise_name: 'Barbell Shrugs', main: ['upper-back' as const], also: [] }]
-    expect(lastWorked(days, own, 'traps').map((l) => l.name)).toEqual(['Deadlift'])
-    expect(lastWorked(days, own, 'upper-back')).toEqual([{ name: 'Barbell Shrugs', date: '2026-11-20' }])
+    expect(lastWorked(days, own, 'traps', TODAY).map((l) => l.name)).toEqual(['Deadlift'])
+    expect(lastWorked(days, own, 'upper-back', TODAY)).toEqual([{ name: 'Barbell Shrugs', date: '2026-11-20' }])
+  })
+
+  it('leaves out a day still to come, as every figure does', () => {
+    const days = [day('2026-12-20', 'Dumbbell Curl', 3), day('2026-12-25', 'Dumbbell Curl', 3), day('2026-12-25', 'Preacher Curl', 3)]
+    expect(lastWorked(days, [], 'biceps', TODAY)).toEqual([{ name: 'Dumbbell Curl', date: '2026-12-20' }])
   })
 })
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { setCell } from "@dashboard/shared";
+import { setCell, type LiftDetail } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
@@ -17,27 +17,35 @@ const RECENT = 5;
 export function LiftDetailView({ name, today }: { name: string; today: string }) {
   const { detail, isPending, isError } = useLiftDetail(name, today);
   const retry = useRetryFailed();
+
+  return (
+    <div>
+      {/* It needs only the name and the user's own choices, so it doesn't wait for the sets. */}
+      <div className="pb-4">
+        <WorksLine exercise={name} />
+      </div>
+      {isPending ? (
+        <Spinner label="Loading the lift" />
+      ) : detail ? (
+        <Trained detail={detail} today={today} />
+      ) : isError ? (
+        <Problem onRetry={retry}>Couldn&apos;t load this lift.</Problem>
+      ) : (
+        <p className="text-muted">No sets for this lift yet.</p>
+      )}
+    </div>
+  );
+}
+
+function Trained({ detail, today }: { detail: LiftDetail; today: string }) {
   const [all, setAll] = useState(false);
-
-  if (isPending) return <Spinner label="Loading the lift" />;
-  if (!detail) {
-    return isError ? (
-      <Problem onRetry={retry}>Couldn&apos;t load this lift.</Problem>
-    ) : (
-      <p className="text-muted">No sets for this lift yet.</p>
-    );
-  }
-
   const { best, lastDate } = detail.progress;
   const badge = liftBadge(detail.progress);
   // "BW+12.5 × 5" and a set with both sides are too long for the full size.
   const long = best !== null && setCell(best).length > 9;
 
   return (
-    <div>
-      <div className="pb-4">
-        <WorksLine exercise={name} />
-      </div>
+    <>
       <section aria-label="Best" className="flex flex-wrap items-end justify-between gap-x-4">
         <div className="min-w-0">
           <p className="lbl">Best</p>
@@ -92,6 +100,6 @@ export function LiftDetailView({ name, today }: { name: string; today: string })
           </Button>
         )}
       </section>
-    </div>
+    </>
   );
 }

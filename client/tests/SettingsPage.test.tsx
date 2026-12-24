@@ -333,6 +333,15 @@ describe("SettingsPage, redesigned", () => {
     expect(screen.getByRole("combobox")).toHaveValue("Europe/Warsaw");
   });
 
+  it("shows both when one is changed while the other is still saving", async () => {
+    mockWithDelete(SUMMARY, PROFILE, { slow: true });
+    renderPage();
+    await userEvent.selectOptions(await screen.findByRole("combobox"), "Europe/Warsaw");
+    await userEvent.click(screen.getByRole("button", { name: "Female" }));
+    expect(screen.getByRole("button", { name: "Female" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("combobox")).toHaveValue("Europe/Warsaw");
+  });
+
   it("no longer offers display name or units", async () => {
     mockWithDelete();
     renderPage();

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { shiftISO, type SetCounts } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
+import { loadState } from "@/lib/loadState";
 import { newestCached } from "@/lib/newestCached";
 
 /** Each day's sets per exercise over the 12 weeks ending `today`, for the muscle map. */
@@ -18,5 +19,5 @@ export function useSetCounts(today: string): { counts: SetCounts | undefined; is
     // The map says so itself when it fails.
     meta: { errorToast: false },
   });
-  return { counts: query.data, isPending: query.isPending, isError: query.isError };
+  return { counts: query.data, ...loadState(query) };
 }

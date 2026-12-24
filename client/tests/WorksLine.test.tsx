@@ -14,16 +14,17 @@ vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", emai
 
 type Sent = { exercise_name: string; works: Worked | null };
 
-/** By path. What is saved is kept, so it shows in the refetch. */
-function mockApi({ start = [], down = false, refuse = false }: { start?: ExerciseMuscles[]; down?: boolean; refuse?: boolean } = {}) {
+/** By path. What is saved is kept, so it shows in the refetch. A slow one is never answered. */
+function mockApi({ start = [], down = () => false, refuse = false, slow = false }: { start?: ExerciseMuscles[]; down?: () => boolean; refuse?: boolean; slow?: boolean } = {}) {
   let kept = start;
   const sent: Sent[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
     if (path === "/api/profile") return { map_body: null } as never;
     if (path !== "/api/exercises/muscles") throw new Error(`unmocked path: ${path}`);
-    if (down) throw new ApiError(400, "down");
+    if (down()) throw new ApiError(400, "down");
     if (init?.method !== "PUT") return kept as never;
     if (refuse) throw new ApiError(400, "No");
+    if (slow) return new Promise(() => {}) as never;
     const one = JSON.parse(String(init.body)) as Sent;
     sent.push(one);
     kept = [...kept.filter((k) => k.exercise_name !== one.exercise_name), ...(one.works ? [{ exercise_name: one.exercise_name, ...one.works }] : [])];
@@ -67,11 +68,15 @@ describe("what a lift works", () => {
   });
 
   // The guess there would say the user's own answer had been lost.
-  it("isn't shown when it didn't load", async () => {
-    mockApi({ down: true });
+  it("says so once, in its own place, when it didn't load, and loads on a second try", async () => {
+    let off = true;
+    mockApi({ start: [{ exercise_name: "Pull Ups", main: ["biceps"], also: [] }], down: () => off });
     show();
-    await waitFor(() => expect(toast.error).toHaveBeenCalled(), { timeout: 4000 });
-    expect(screen.queryByRole("button")).toBeNull();
+    const failed = await screen.findByRole("button", { name: "Couldn't load what this works. Retry" }, { timeout: 4000 });
+    expect(toast.error).not.toHaveBeenCalled();
+    off = false;
+    await userEvent.click(failed);
+    expect(await button("Works biceps.")).toBeInTheDocument();
   });
 });
 
@@ -87,6 +92,13 @@ describe("putting it right", () => {
     expect(on()).toContain("Chest, helps");
     await userEvent.click(await button("Chest, helps"));
     expect(on()).toEqual(["Biceps, helps", "Upper back, helps", "Lats, works"]);
+  });
+
+  it("takes the focus, as the line that had it is gone", async () => {
+    mockApi();
+    show();
+    await userEvent.click(await button(/^Works lats/));
+    expect(await button("Chest")).toHaveFocus();
   });
 
   it("saves the answer, says it, and hands focus back to the line", async () => {
@@ -144,6 +156,27 @@ describe("putting it right", () => {
     await userEvent.click(await button("Cancel"));
     expect(await button("Works lats. Biceps and upper back help.")).toHaveFocus();
     expect(sent).toEqual([]);
+  });
+
+  it("can't be cancelled once it is saving, as that would stop nothing", async () => {
+    mockApi({ slow: true });
+    show();
+    await userEvent.click(await button(/^Works lats/));
+    await userEvent.click(await button("Chest"));
+    expect(await button("Cancel")).toBeEnabled();
+    await userEvent.click(await button("Save"));
+    expect(await button("Cancel")).toBeDisabled();
+  });
+
+  // The server refuses an answer naming a muscle it doesn't have.
+  it("leaves out a muscle this version doesn't have, as a restored file could name one", async () => {
+    const sent = mockApi({ start: [{ exercise_name: "Pull Ups", main: ["lats", "serratus" as never], also: ["wing" as never] }] });
+    show();
+    await userEvent.click(await button("Works lats."));
+    await userEvent.click(await button("Chest"));
+    await userEvent.click(await button("Save"));
+    await button("Works lats and chest.");
+    expect(sent).toEqual([{ exercise_name: "Pull Ups", works: { main: ["lats", "chest"], also: [] } }]);
   });
 
   it("stays open with the choice when it doesn't save", async () => {

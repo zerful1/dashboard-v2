@@ -1,5 +1,5 @@
-import { useRef } from "react";
-import { halves, MUSCLES, MUSCLE_NAMES, type Muscle, type Sex } from "@dashboard/shared";
+import { useRef, useState } from "react";
+import { halves, MUSCLES, MUSCLE_NAMES, setWord, type Muscle, type Sex } from "@dashboard/shared";
 import { useGlide } from "@/hooks/useGlide";
 import { useSize } from "@/hooks/useSize";
 import { useViewport } from "@/hooks/useViewport";
@@ -10,8 +10,10 @@ import { BODIES, standing, TALL } from "./body";
 import { MuscleBodies } from "./MuscleBodies";
 import { pointersTo } from "./pointers";
 
-/** From this width there is room for each muscle's name beside its number. */
-const NAMED = 700;
+/** The room a muscle's name and number take, in rem, as the name grows with the reader's text size. */
+const NAME = 9.4;
+/** The bodies' own room, in px: with less left between the names, there are only numbers. */
+const BODY_ROOM = 400;
 /** From a number to its line. */
 const GAP = 6;
 
@@ -30,9 +32,11 @@ export function MuscleMap({ sex, perWeek, selected, onSelect, span }: {
   const numbers = useRef<HTMLDivElement>(null);
   useGlide(numbers, `${sex} ${span}`);
 
-  const named = w >= NAMED;
+  const [rem] = useState(() => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+  const name = Math.round(NAME * rem);
+  const named = w >= BODY_ROOM + 2 * name;
   // Room for the numbers on either side, between the two bodies, and from one number to the next.
-  const { side, between, room, type } = named ? { side: 150, between: 26, room: 38, type: 30 } : w > 480 ? { side: 44, between: 16, room: 32, type: 27 } : { side: 21, between: 4, room: 25, type: 22 };
+  const { side, between, room, type } = named ? { side: name, between: 26, room: 38, type: 30 } : w > 480 ? { side: 44, between: 16, room: 32, type: 27 } : { side: 21, between: 4, room: 25, type: 22 };
   // On a phone the chosen muscle's figures must still show under it; on a desktop, below the page's name, the feet must.
   const most = wide ? Math.max(360, Math.min(700, view.h - deskNameSize(view) * 0.764 - 290)) : Math.max(280, Math.min(460, view.h * 0.385));
   const h = Math.floor(Math.min(most, ((w - 2 * side - between) / (BODIES[sex].front.width + BODIES[sex].back.width)) * TALL));
@@ -65,7 +69,7 @@ export function MuscleMap({ sex, perWeek, selected, onSelect, span }: {
               type="button"
               data-glide={muscle}
               aria-pressed={on}
-              aria-label={`${MUSCLE_NAMES[muscle]}, ${halves(perWeek[muscle])} ${perWeek[muscle] > 1 ? "sets" : "set"}${span === "month" ? " a week" : ""}`}
+              aria-label={`${MUSCLE_NAMES[muscle]}, ${halves(perWeek[muscle])} ${setWord(perWeek[muscle])}${span === "month" ? " a week" : ""}`}
               onClick={() => onSelect(muscle)}
               className={cn("group absolute flex min-w-[35px] items-center gap-2 whitespace-nowrap", from === "front" ? "justify-end" : "flex-row-reverse justify-end")}
               style={{ top: y - room / 2, height: room, [from === "front" ? "right" : "left"]: w - side + GAP }}

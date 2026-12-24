@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { ExerciseMuscles, SetCount, SetCounts } from "@dashboard/shared";
+import { toast } from "sonner";
 import { MusclesTab } from "../src/features/gym/muscles/MusclesTab";
 import { WeekStacks } from "../src/features/gym/muscles/WeekStacks";
 import { BODIES, standing, TALL } from "../src/features/gym/muscles/body";
@@ -46,10 +47,11 @@ function mockApi(over: Record<string, Answer> = {}) {
   });
 }
 
-function show() {
+function show(seed?: (qc: QueryClient) => void) {
   const qc = createQueryClient();
   const def = qc.getDefaultOptions();
   qc.setDefaultOptions({ ...def, queries: { ...def.queries, retry: false } });
+  seed?.(qc);
   return render(
     <MemoryRouter>
       <QueryClientProvider client={qc}>
@@ -69,6 +71,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.clearAllMocks();
 });
 
 describe("Muscles, the last 7 days", () => {
@@ -155,6 +158,17 @@ describe("Muscles, 4 weeks", () => {
   });
 });
 
+describe("Muscles, 4 weeks, rounded", () => {
+  it("says set or sets by the figure shown", async () => {
+    // 9 sets that only help the biceps: 4½ in all, 1.125 a week, shown as 1.
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-12-01", "Seated Cable Row", 9)] } });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "4 weeks" }));
+    await userEvent.click(screen.getByRole("button", { name: "Biceps, 1 set a week" }));
+    expect((await panel("Biceps")).getByText("set a week, 4½ in all")).toBeInTheDocument();
+  });
+});
+
 describe("Muscles, what it can't place", () => {
   it("lists the lifts it can't read, and opens one to be put right", async () => {
     mockApi({
@@ -170,6 +184,34 @@ describe("Muscles, what it can't place", () => {
     expect(await sheet.findByRole("button", { name: "Say what this works" })).toBeInTheDocument();
   });
 
+  it("doesn't name every muscle when that is all there was", async () => {
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-12-23", "Burpees", 3)] } });
+    show();
+    expect(await screen.findByRole("button", { name: "Burpees" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing on the map in the last 7 days.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "chest" })).toBeNull();
+  });
+
+  // The editor asks for the profile again as it opens; waiting on that once took the sheet away, every time.
+  it("still opens the editor when Settings didn't load", async () => {
+    let asked = 0;
+    mockApi({
+      // Fails, then takes its time: an answer at once would leave no moment to be caught waiting.
+      "/api/profile": () => { if (asked++ > 0) return new Promise(() => {}); throw new ApiError(500, "boom"); },
+      "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-12-23", "Burpees", 3)] },
+      "/api/workouts/stats?exercise_name=Burpees": [
+        { session_id: "s1", date: "2026-12-23", day_name: "Push", exercise_name: "Burpees", set_number: 1, weight_kg: 0, reps: 12, reps_left: null, reps_right: null, is_bodyweight: true },
+      ],
+    });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Burpees" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Say what this works" }));
+    await vi.waitFor(() => expect(asked).toBe(2));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(screen.queryByRole("status", { name: "Loading your sets" })).toBeNull();
+    expect(within(screen.getByRole("dialog", { name: "Burpees" })).getByRole("region", { name: "What it works" })).toBeInTheDocument();
+  });
+
   it("counts a lift where the user says it goes", async () => {
     mockApi({ "/api/exercises/muscles": [{ exercise_name: "Bench Press", main: ["abs"], also: [] }] });
     show();
@@ -181,13 +223,30 @@ describe("Muscles with nothing to draw", () => {
   it("says nothing was logged lately, and still answers a tap", async () => {
     mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-11-02", "Bench Press", 3)] } });
     const { container } = show();
-    expect(await screen.findByText("Nothing logged in the last 7 days.")).toBeInTheDocument();
+    expect(await screen.findByText(/^Nothing logged in the last 7 days\./)).toBeInTheDocument();
     expect(screen.queryByRole("region")).toBeNull();
     const svg = container.querySelector("svg")!;
     const [w, h] = [Number(svg.getAttribute("width")), Number(svg.getAttribute("height"))];
     const [x, y] = BODIES.male.front.at.chest!;
     fireEvent.click(svg, { clientX: standing("male", w, h, 4).front + (x * h) / TALL, clientY: (y * h) / TALL });
     expect(rows(await panel("Chest"))).toEqual(["Bench PressLast 2 Nov"]);
+  });
+
+  // Without a number, only the drawing could be pressed, and a keyboard or a screen reader can't do that.
+  it("names the muscles worked before that, to look back at", async () => {
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-11-02", "Bench Press", 3)] } });
+    show();
+    const said = await screen.findByText(/^Nothing logged/);
+    expect(said).toHaveTextContent("Nothing logged in the last 7 days. Before that: chest, front shoulder and triceps");
+    await userEvent.click(within(said).getByRole("button", { name: "triceps" }));
+    expect(rows(await panel("Triceps"))).toEqual(["Bench PressLast 2 Nov"]);
+  });
+
+  it("doesn't say nothing was logged when what was works nothing here", async () => {
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-12-23", "Neck Curl", 4)] } });
+    show();
+    expect(await screen.findByText("Nothing on the map in the last 7 days.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing logged/)).toBeNull();
   });
 
   it("says what will be here to someone who has logged no set at all", async () => {
@@ -206,11 +265,26 @@ describe("Muscles with nothing to draw", () => {
     expect(await panel("Chest")).toBeTruthy();
   });
 
+  it("says so with no signal and no sets saved, and loads them once there is one", async () => {
+    mockApi();
+    onlineManager.setOnline(false);
+    try {
+      // The user's own answers are saved: missing too, they would show the same card for the sets.
+      show((qc) => qc.setQueryData(["exerciseMuscles", "u1"], []));
+      expect(await screen.findByText("Couldn't load your sets.")).toBeInTheDocument();
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    expect(await panel("Chest")).toBeTruthy();
+  });
+
   // The guess in place of an answer that didn't load would count sets where the user said they don't go.
   it("says so when the user's own answers don't load, rather than fall back to the guess", async () => {
     mockApi({ "/api/exercises/muscles": () => { throw new ApiError(500, "boom"); } });
     show();
     expect(await screen.findByText("Couldn't load your sets.")).toBeInTheDocument();
+    // Said once: the card, and no toast over it.
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("waits to know which body to draw", async () => {
@@ -222,6 +296,29 @@ describe("Muscles with nothing to draw", () => {
     tell({ map_body: "female" });
     await panel("Chest");
     expect(container.querySelector("svg path")).toHaveAttribute("d", BODIES.female.front.outline);
+  });
+});
+
+describe("Muscles with room for names", () => {
+  afterEach(() => {
+    document.documentElement.style.fontSize = "";
+  });
+
+  // jsdom lays nothing out, so the width is made up.
+  it.each([
+    ["names each muscle", 820, "16px", "Front shoulder4", 150],
+    ["gives larger text more room", 1000, "24px", "Front shoulder4", 226],
+    ["drops the names when they no longer fit", 820, "24px", "4", 44],
+  ])("%s: %i px wide, text at %s", async (_what, wide, text, said, side) => {
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(wide);
+    document.documentElement.style.fontSize = text;
+    mockApi();
+    show();
+    await panel("Chest");
+    const number = screen.getByRole("button", { name: "Front shoulder, 4 sets" });
+    expect(number).toHaveTextContent(new RegExp(`^${said}$`));
+    // All the room beside the body but the gap before its line.
+    expect(number).toHaveStyle({ right: `${wide - side + 6}px` });
   });
 });
 

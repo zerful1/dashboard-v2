@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
-import { counted, halves, lastWorked, muscleMap, MUSCLES, MUSCLE_NAMES, weeklySets, type Muscle, type MuscleMap as Figures, type SetCount, type ExerciseMuscles } from "@dashboard/shared";
+import { counted, halves, lastWorked, muscleMap, MUSCLES, MUSCLE_NAMES, muscleTotals, setWord, weeklySets, type Muscle, type MuscleMap as Figures, type SetCount, type ExerciseMuscles } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
 import { Sheet } from "@/components/ui/Sheet";
@@ -25,8 +25,6 @@ const ROW = "group flex min-h-[46px] w-full items-center gap-3 border-t border-r
 const LIFT = "min-w-0 flex-1 font-semibold underline-offset-4 [overflow-wrap:anywhere] group-hover:lg:underline";
 const WORD = "min-h-8 font-medium text-text underline decoration-dim decoration-1 underline-offset-4";
 
-const sets = (n: number) => (n > 1 || n === 0 ? "sets" : "set");
-
 /** Words to press in a sentence: "traps, abs or obliques". */
 function Words({ words, last }: { words: { text: string; go: () => void }[]; last: string }) {
   return words.map(({ text, go }, i) => (
@@ -50,7 +48,7 @@ function Behind({ muscle, span, map, days, own, today, onLift }: {
   onLift: (name: string) => void;
 }) {
   const [n, total, lifts] = [map.perWeek[muscle], map.sets[muscle], map.lifts[muscle]];
-  const past = total > 0 ? [] : lastWorked(days, own, muscle);
+  const past = total > 0 ? [] : lastWorked(days, own, muscle, today);
   const weeks = weeklySets(days, own, muscle, today, 12);
   const usual = map.usual && (map.usual[muscle] > 0 ? `, usually ${halves(map.usual[muscle])} a week` : ", usually none");
   return (
@@ -59,7 +57,7 @@ function Behind({ muscle, span, map, days, own, today, onLift }: {
         <p className="figure -ml-[3px] text-[84px] lg:text-[128px]">{halves(n)}</p>
         <div className="min-w-0">
           <h2 className="place text-2xl">{MUSCLE_NAMES[muscle]}</h2>
-          <p className="lbl tnum mt-[3px]">{map.usual || n === total ? `${sets(n)}${usual ?? ""}` : `${sets(n)} a week, ${halves(total)} in all`}</p>
+          <p className="lbl tnum mt-[3px]">{map.usual || n === total ? `${setWord(n)}${usual ?? ""}` : `${setWord(n)} a week, ${halves(total)} in all`}</p>
         </div>
       </div>
       {lifts.map((l) => (
@@ -108,8 +106,12 @@ export function MusclesTab() {
   const none = MUSCLES.filter((m) => map.sets[m] === 0);
   const most = MUSCLES.reduce((a, b) => (map.perWeek[b] > map.perWeek[a] ? b : a));
   const shown = picked ?? (map.perWeek[most] > 0 ? most : null);
-  const idle = none.length === MUSCLES.length && map.unplaced.length === 0;
   const said = SPANS.find((s) => s.id === span)!.said;
+  // Sets can be logged and work nothing here, such as a neck curl's.
+  const blank = map.logged ? `Nothing on the map in ${said}.` : counts.first ? `Nothing logged in ${said}.` : "Log some sets and the muscles they work will show here.";
+  // With no number to press, the muscles worked before that, or only a tap on the drawing would look back at one.
+  const before = none.length === MUSCLES.length ? muscleTotals(counts.days, own, "", today).sets : null;
+  const named = before ? MUSCLES.filter((m) => before[m] > 0) : none;
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,7.6fr)_minmax(0,4fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-16">
@@ -125,14 +127,12 @@ export function MusclesTab() {
       </div>
       <div className="mt-6 lg:col-start-2 lg:mt-0">
         {shown && <Behind muscle={shown} span={span} map={map} days={counts.days} own={own} today={today} onLift={setLift} />}
-        {idle ? (
-          <Foot>{counts.first ? `Nothing logged in ${said}.` : "Log some sets and the muscles they work will show here."}</Foot>
-        ) : (
-          none.length > 0 && (
-            <Foot>
-              Nothing for <Words words={none.map((m) => ({ text: MUSCLE_NAMES[m].toLowerCase(), go: () => setPicked(m) }))} last="or" />
-            </Foot>
-          )
+        {(before || named.length > 0) && (
+          <Foot>
+            {before ? blank : "Nothing for "}
+            {before && named.length > 0 && " Before that: "}
+            <Words words={named.map((m) => ({ text: MUSCLE_NAMES[m].toLowerCase(), go: () => setPicked(m) }))} last={before ? "and" : "or"} />
+          </Foot>
         )}
         {map.unplaced.length > 0 && (
           <Foot>

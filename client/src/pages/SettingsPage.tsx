@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronDown } from "lucide-react";
 import type { Profile } from "@dashboard/shared";
@@ -30,6 +30,10 @@ function timeZones(...also: string[]): string[] {
   return [...new Set([...known, ...also])].sort();
 }
 
+// Narrower than Partial<Profile> on purpose: a call passing user_id or updated_at should fail here.
+type Patch = Partial<Pick<Profile, "timezone" | "map_body">>;
+const SAVE = ["saveProfile"];
+
 const deviceTimeZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** Nothing here is a submission, so failures toast via the MutationCache; the profile query renders its own error. */
@@ -42,9 +46,8 @@ export function SettingsPage() {
   const { data: profile, isError, isFetching, refetch } = useQuery(profileQuery);
 
   const saveProfile = useMutation({
-    // Narrower than Partial<Profile> on purpose: a call passing user_id or updated_at should fail here.
-    mutationFn: (patch: Partial<Pick<Profile, "timezone" | "map_body">>) =>
-      api<Profile>("/api/profile", { method: "PATCH", body: JSON.stringify(patch) }),
+    mutationKey: SAVE,
+    mutationFn: (patch: Patch) => api<Profile>("/api/profile", { method: "PATCH", body: JSON.stringify(patch) }),
     // One at a time: arrowing through the list sends several, and they must land in order.
     scope: { id: "profile" },
     onSuccess: (updated) => {
@@ -53,8 +56,9 @@ export function SettingsPage() {
     },
   });
 
-  // What a change is saving shows at once; a failure falls back to what is stored.
-  const { timezone, map_body } = { ...profile, ...(saveProfile.isPending && saveProfile.variables) };
+  // Every change being saved shows at once, the last on top; a failure falls back to what is stored.
+  const saving = useMutationState({ filters: { mutationKey: SAVE, status: "pending" }, select: (m) => m.state.variables as Patch });
+  const { timezone, map_body }: Patch = Object.assign({}, profile, ...saving);
 
   // Before the spinner: an errored query has no data, so it would spin forever.
   if (isError) {

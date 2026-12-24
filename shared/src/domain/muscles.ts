@@ -233,6 +233,9 @@ export function halves(n: number): string {
   return twice % 2 === 0 ? String(whole) : `${whole || ''}½`
 }
 
+/** The word after a figure, which goes by what is shown: 1.1 shows as 1, so "1 set". */
+export const setWord = (n: number): string => (['½', '1'].includes(halves(n)) ? 'set' : 'sets')
+
 /** One lift's part in a muscle's total. */
 export interface MuscleLift {
   name: string
@@ -249,6 +252,8 @@ export interface MuscleTotals {
   lifts: Record<Muscle, MuscleLift[]>
   /** Lifts whose name says nothing, and nobody has said. */
   unplaced: string[]
+  /** Whether there was any set at all, on the map or not. */
+  logged: boolean
 }
 
 const each = <V>(value: () => V) => Object.fromEntries(MUSCLES.map((m) => [m, value()])) as Record<Muscle, V>
@@ -282,13 +287,14 @@ export function muscleTotals(days: readonly SetCount[], own: readonly ExerciseMu
     }
   }
   for (const m of MUSCLES) lifts[m].sort((a, b) => counted(b) - counted(a) || a.name.localeCompare(b.name))
-  return { sets, lifts, unplaced: unplaced.sort((a, b) => a.localeCompare(b)) }
+  return { sets, lifts, unplaced: unplaced.sort((a, b) => a.localeCompare(b)), logged: byLift.size > 0 }
 }
 
-/** The lifts that work a muscle and the last day each was logged, the latest first. */
-export function lastWorked(days: readonly SetCount[], own: readonly ExerciseMuscles[], muscle: Muscle): { name: string; date: string }[] {
+/** The lifts that work a muscle and the last day up to `today` each was logged, the latest first. */
+export function lastWorked(days: readonly SetCount[], own: readonly ExerciseMuscles[], muscle: Muscle, today: string): { name: string; date: string }[] {
   const last = new Map<string, string>()
-  for (const { exercise_name, date } of days) if (date > (last.get(exercise_name) ?? '')) last.set(exercise_name, date)
+  // A set logged before flying west can be dated tomorrow, and no other figure counts it yet.
+  for (const { exercise_name, date } of days) if (date <= today && date > (last.get(exercise_name) ?? '')) last.set(exercise_name, date)
   return [...last]
     .filter(([name]) => {
       const worked = musclesOf(name, own)

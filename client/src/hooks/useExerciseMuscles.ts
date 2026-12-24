@@ -4,7 +4,13 @@ import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
 
 const musclesQueryOptions = (userId: string | undefined) =>
-  queryOptions({ queryKey: ["exerciseMuscles", userId ?? "anon"], queryFn: gymApi.listMuscles, enabled: !!userId });
+  queryOptions({
+    queryKey: ["exerciseMuscles", userId ?? "anon"],
+    queryFn: gymApi.listMuscles,
+    enabled: !!userId,
+    // The map and the line on a lift each say so themselves when it fails.
+    meta: { errorToast: false },
+  });
 
 /** The user's own muscle choices, in one query, so each is there offline once any has been read. */
 export function useExerciseMuscles() {
