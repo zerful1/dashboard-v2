@@ -154,9 +154,21 @@ describe("putting it right", () => {
     await userEvent.click(await button("Works upper back."));
     await userEvent.click(await button("Upper back, works"));
     await userEvent.click(await button("Upper back, helps"));
-    await userEvent.click(await button("Save"));
+    // It says so before it is pressed: "Save" there took a lift out of every list without a word.
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await userEvent.click(await button("Leave off the map"));
     expect(await button("Not on the muscle map")).toBeInTheDocument();
     expect(sent).toEqual([{ exercise_name: "Shrugs", works: { main: [], also: [] } }]);
+  });
+
+  it("doesn't offer a guess where there is none to go back to", async () => {
+    const sent = mockApi({ start: [{ exercise_name: "Burpees", main: ["quads"], also: [] }] });
+    show("Burpees");
+    await userEvent.click(await button("Works quads."));
+    expect(screen.queryByRole("button", { name: "Use the app's guess" })).toBeNull();
+    await userEvent.click(await button("Remove my answer"));
+    expect(await button("Say what this works")).toBeInTheDocument();
+    expect(sent).toEqual([{ exercise_name: "Burpees", works: null }]);
   });
 
   it("leaves it as it was on Cancel", async () => {

@@ -103,7 +103,7 @@ describe("pointing at the muscles", () => {
     { name: "a laptop", w: 560, most: 396 },
     { name: "a desktop", w: 819, most: 495 },
   ];
-  const layout = (sex: "male" | "female", { w, most }: (typeof SCREENS)[number]) => mapLayout(sex, w, most, 150);
+  const layout = (sex: "male" | "female", { w, most }: (typeof SCREENS)[number]) => mapLayout(sex, w, most, 16);
   const point = (muscles: readonly Muscle[], sex: "male" | "female", screen: (typeof SCREENS)[number]) => {
     const { h, middle, side, room } = layout(sex, screen);
     return pointersTo(new Set(muscles), sex, { h, ...middle, left: side, right: screen.w - side, room });
@@ -140,6 +140,32 @@ describe("pointing at the muscles", () => {
       }
     }
     expect(crossed).toEqual([]);
+  });
+
+  /** How far a point lies from a pointer's line. */
+  const clear = ({ x, y }: { x: number; y: number }, p: Pointer) => {
+    const c = corners(p);
+    return Math.min(...c.slice(1).map(([bx, by], i) => {
+      const [ax, ay] = c[i]!;
+      const [dx, dy] = [bx - ax, by - ay];
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+    }));
+  };
+
+  // Nearer than this, a line looks as if it ended at the dot it only passes.
+  it.each(SCREENS)("keeps every line clear of the other muscles' dots on $name, whichever were worked", (screen) => {
+    const close: string[] = [];
+    for (const sex of SEXES) {
+      for (const side of SIDES) {
+        const those = point(MUSCLES, sex, screen).filter((p) => p.side === side).map((p) => p.muscle);
+        for (let set = 1; set < 2 ** those.length; set++) {
+          const lines = point(those.filter((_, i) => (set >> i) & 1), sex, screen);
+          for (const a of lines) for (const b of lines) if (a !== b && clear(a.spot, b) < 8) close.push(`${sex} ${b.muscle} past ${a.muscle}`);
+        }
+      }
+    }
+    expect([...new Set(close)]).toEqual([]);
   });
 
   // On a phone on its side the last numbers once stood under the feet, over the figure there.

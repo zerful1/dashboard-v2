@@ -5,14 +5,17 @@ import { gymApi } from "@/api/gym";
 import { loadState } from "@/lib/loadState";
 import { newestCached } from "@/lib/newestCached";
 
-/** Each day's sets per exercise over the 12 weeks ending `today`, for the muscle map. */
+/** How far back the muscle map looks. */
+export const COUNTED_WEEKS = 12;
+
+/** Each day's sets per exercise over those weeks, the last of them ending `today`. */
 export function useSetCounts(today: string): { counts: SetCounts | undefined; isPending: boolean; isError: boolean } {
   const qc = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id ?? "anon";
   const query = useQuery({
     queryKey: ["setCounts", userId, today],
-    queryFn: () => gymApi.setCounts(shiftISO(today, -83)),
+    queryFn: () => gymApi.setCounts(shiftISO(today, 1 - COUNTED_WEEKS * 7)),
     enabled: !!user,
     // Keyed by day: offline on a new day, yesterday's counts stand in.
     placeholderData: () => newestCached<SetCounts>(qc, ["setCounts", userId]),

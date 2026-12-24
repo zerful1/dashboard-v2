@@ -90,7 +90,7 @@ describe("Muscles, the last 7 days", () => {
     show();
     await panel("Chest");
     // Bench 5 and Pec Deck 3; pulldown 3: whole for what each is for, half for what helps.
-    const numbers = screen.getAllByRole("button", { name: /, [\d½]+ sets?$/ }).map((b) => b.getAttribute("aria-label"));
+    const numbers = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-glide")).map((b) => b.getAttribute("aria-label"));
     expect(numbers.sort()).toEqual(["Biceps, 1½ sets", "Chest, 8 sets", "Front shoulder, 4 sets", "Lats, 3 sets", "Triceps, 2½ sets", "Upper back, 1½ sets"]);
   });
 
@@ -103,6 +103,22 @@ describe("Muscles, the last 7 days", () => {
     expect(rows(triceps)).toEqual(["Bench Presshalf of 52½"]);
     expect(screen.queryByRole("region", { name: "Chest" })).toBeNull();
     expect(screen.getByRole("button", { name: "Chest, 8 sets" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  // Only the number pressed says that it is pressed; what changed is further down the page.
+  it("says a pressed muscle's figure to a screen reader, and each lift's in words", async () => {
+    mockApi();
+    show();
+    const chest = await panel("Chest");
+    expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+    expect(chest.getByRole("button", { name: "Bench Press, 5 sets" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "traps" }));
+    expect(screen.getByRole("status")).toHaveTextContent(/^Traps, 0 sets$/);
+    await userEvent.click(screen.getByRole("button", { name: "Triceps, 2½ sets" }));
+    expect(screen.getByRole("status")).toHaveTextContent(/^Triceps, 2½ sets$/);
+    expect((await panel("Triceps")).getByRole("button", { name: "Bench Press, 2½ sets, half of 5" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "4 weeks" }));
+    expect(screen.getByRole("status")).toHaveTextContent(/^Triceps, 2 sets a week$/);
   });
 
   it("shows the muscle tapped on the body", async () => {
@@ -213,20 +229,43 @@ describe("Muscles, 4 weeks", () => {
     // 27 November to 24 December: 4 + 4 + 4 + 5 + 3.
     expect(chest.getByText("5")).toBeInTheDocument();
     expect(chest.getByText("sets a week, 20 in all")).toBeInTheDocument();
-    expect(rows(chest)).toEqual(["Bench Press17", "Pec Deck3"]);
+    // Each lift's own average week, as they are what the 5 is made of: 17 and 3 sets over the four.
+    expect(rows(chest)).toEqual(["Bench Press4½", "Pec Deck1"]);
+    expect(chest.getByRole("button", { name: "Bench Press, 4½ sets a week" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Chest, 5 sets a week" })).toBeInTheDocument();
+  });
+
+  it("says a muscle had nothing in all that time", async () => {
+    mockApi();
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "4 weeks" }));
+    await userEvent.click(screen.getByRole("button", { name: "traps" }));
+    expect((await panel("Traps")).getByText("sets in 4 weeks")).toBeInTheDocument();
   });
 });
 
-describe("Muscles, 4 weeks, before there have been four", () => {
-  it("is the sets so far, and doesn't call them a week's", async () => {
-    mockApi({ "/api/workouts/set-counts": { first: "2026-12-10", days: [day("2026-12-10", "Bench Press", 4), day("2026-12-22", "Bench Press", 5)] } });
+describe("Muscles, before there have been 4 weeks", () => {
+  const since = (first: string) => ({ "/api/workouts/set-counts": { first, days: [day(first, "Bench Press", 4), day("2026-12-14", "Bench Press", 4), day("2026-12-22", "Bench Press", 5)] } });
+
+  it("averages the whole weeks there have been, and says how many", async () => {
+    mockApi(since("2026-12-03"));
     show();
-    await userEvent.click(await screen.findByRole("button", { name: "4 weeks" }));
     const chest = await panel("Chest");
-    expect(chest.getByText("9", { selector: "p" })).toBeInTheDocument();
-    expect(chest.getByText("sets")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Chest, 9 sets" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "4 weeks" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "3 weeks" }));
+    // From the 4th: the first day of all lies outside the last 21.
+    expect(chest.getByText("3", { selector: "p" })).toBeInTheDocument();
+    expect(chest.getByText("sets a week, 9 in all")).toBeInTheDocument();
+    const lit = (await panel("Chest")).getByRole("img", { name: /^Sets in each week/ }).querySelectorAll("path.stroke-text");
+    expect(lit).toHaveLength(3);
+  });
+
+  it("has only the last 7 days until there are two", async () => {
+    mockApi(since("2026-12-12"));
+    show();
+    await panel("Chest");
+    expect(screen.queryByRole("group", { name: "Which sets" })).toBeNull();
+    expect(screen.getByText("Last 7 days")).toBeInTheDocument();
   });
 });
 
@@ -380,7 +419,8 @@ describe("Muscles with room for names", () => {
   it.each([
     ["names each muscle", 820, "16px", "Front shoulder4", 150],
     ["gives larger text more room", 1000, "24px", "Front shoulder4", 226],
-    ["drops the names when they no longer fit", 820, "24px", "4", 44],
+    ["lets the names grow only as far as there is room", 820, "32px", "Front shoulder4", 210],
+    ["drops the names without room for the usual size", 690, "16px", "4", 44],
   ])("%s: %i px wide, text at %s", async (_what, wide, text, said, side) => {
     vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(wide);
     document.documentElement.style.fontSize = text;

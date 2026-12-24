@@ -20,7 +20,7 @@ export function WeekStacks({ weeks, lit, today }: { weeks: readonly number[]; li
 
   return (
     <div ref={host}>
-      <svg role="img" aria-label={`Sets in each week, the latest last: ${weeks.map(halves).join(", ")}`} width={w} height={h + 24} className="block overflow-visible">
+      <svg role="img" aria-label={`Sets in each week, the latest last: ${weeks.map(halves).join(", ")}`} width={w} style={{ height: `calc(${h + 5}px + 1.2rem)` }} className="block overflow-visible">
         {weeks.map((n, i) => {
           const x = i * col;
           const now = i >= weeks.length - lit;
@@ -37,7 +37,7 @@ export function WeekStacks({ weeks, lit, today }: { weeks: readonly number[]; li
                 </text>
               )}
               {i > 0 && from[i]!.slice(0, 7) !== from[i - 1]!.slice(0, 7) && (
-                <text x={x} y={h + 18} className="lbl fill-muted">
+                <text x={x} y={h + 5} dy="1em" className="lbl fill-muted">
                   {monthShort(from[i]!)}
                 </text>
               )}

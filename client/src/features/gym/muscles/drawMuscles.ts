@@ -6,22 +6,20 @@ import { BODIES, depthIn, ringsOf, TALL, type Side } from "./body";
 
 /** The grid a muscle's lines are found on, in px. */
 const CELL = 2;
-/** How far a muscle stands up from the land: 0 lies flat, 1 is half a ball. */
-const BEND = 0.9;
+/** How far a muscle stands up from the land: 0 lies flat, 1 is as tall as half its width. Much more, and a thin one's lines look like scales. */
+const BEND = 0.38;
 
 /** The room between two lines, and how white they are, for so many sets a week. By spacing alone 9 sets looked like 15. */
-function look(sets: number) {
-  // From 15 up the lines are as close as they can be and still be lines.
+export function look(sets: number): { gap: number; white: number } {
+  // From 15 up the lines are as close as they can be and still be lines. The greyest must be brighter than the muscle's own edge.
   const full = Math.min(1, sets / 15);
-  return { gap: 11 - 8.2 * full ** 0.7, white: Math.round(255 * (0.45 + 0.55 * full)) };
+  return { gap: 10.4 - 6.4 * full ** 0.7, white: Math.round(255 * (0.76 + 0.24 * full)) };
 }
 
 /** One shape, raised from the land that lies under it. */
 interface Hill {
   /** In px, as far up as along, so its lines stand as far apart on any land. Its top is at 0. */
   ground: Grid;
-  /** From its top to its lowest edge, in px. */
-  tall: number;
   /** How far in from the shape's edge each point is, in px; below 0 outside it. */
   depth: Grid;
   left: number;
@@ -55,16 +53,15 @@ function hillsOf(muscle: Muscle, sex: Sex, side: Side, land: Land, h: number): H
       const usual = Math.max(1e-6, slopes.sort((a, b) => a - b)[Math.floor(slopes.length * 0.65)]!);
       const most = depth.g.reduce((a, b) => Math.max(a, b), 0);
       depth.g.forEach((d, i) => {
-        // Round at the top and steep at the edge, and on down outside it, so no line turns back before it is cut off.
-        const t = Math.max(-0.35, d / most);
-        g[i] = g[i]! / usual + BEND * most * (t < 0 ? 2 * t : Math.sqrt(1 - (1 - t) ** 2));
+        // Round at the top, and on down outside the edge, so no line turns back before it is cut off.
+        g[i] = g[i]! / usual + BEND * most * Math.sin((Math.max(-0.35, d / most) * Math.PI) / 2);
       });
       const inside = g.filter((_, i) => depth.g[i]! >= 0);
       // A sliver can lie between the grid's points.
       if (!inside.length) return [];
       const peak = Math.max(...inside);
       ground.g = g.map((v) => v - peak);
-      return { ground, tall: peak - Math.min(...inside), depth, left, top };
+      return { ground, depth, left, top };
     }),
   );
 }
@@ -78,11 +75,10 @@ function valueAt({ g, nx }: Grid, x: number, y: number): number {
 }
 
 /** A hill's lines, `gap` px of height apart, each ending at the shape's edge: a clip would cost more than all of them. */
-function linesOn({ ground: { g, nx, ny }, tall, depth, left, top }: Hill, gap: number): number[][][] {
+function linesOn({ ground: { g, nx, ny }, depth, left, top }: Hill, gap: number): number[][][] {
   const pieces: Piece[] = [];
-  // The first is half a gap down, or half-way down a hill too low for that, so the thinnest muscle has one.
-  const first = Math.min(gap, tall) / 2;
-  const ground = { g: g.map((v) => v + first), nx, ny };
+  // The first is half a gap down: at the very top it would be a dot.
+  const ground = { g: g.map((v) => v + gap / 2), nx, ny };
   for (let y = 0; y < ground.ny; y++) {
     for (let x = 0; x < ground.nx; x++) {
       cell(ground, x, y, gap, (_line, a, b, c, d) => {
@@ -121,7 +117,7 @@ export function muscleDrawing(sex: Sex, side: Side, land: Land, h: number): (set
     const size = Math.max(0.8, Math.min(1.2, h / 420));
     ctx.lineCap = "butt";
     ctx.lineJoin = "round";
-    ctx.lineWidth = 1.2 * size;
+    ctx.lineWidth = 1.35 * size;
     for (const muscle of muscles) {
       if (!sets[muscle]) continue;
       if (!hills.has(muscle)) hills.set(muscle, hillsOf(muscle, sex, side, land, h));

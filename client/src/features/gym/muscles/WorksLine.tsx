@@ -11,7 +11,8 @@ import { standing } from "./body";
 import { MuscleBodies } from "./MuscleBodies";
 
 const NOTHING: Worked = { main: [], also: [] };
-const LINE = "flex min-h-11 max-w-full items-center py-1.5 text-left underline decoration-dim decoration-1 underline-offset-[6px] hover:text-text";
+/** Room above it for the sheet's own title, when closing the editor brings it back into view. */
+const LINE = "scroll-mt-28 flex min-h-11 max-w-full items-center py-1.5 text-left underline decoration-dim decoration-1 underline-offset-[6px] hover:text-text";
 
 /** What a lift works, under its name: the app's guess, or the user's own answer. Pressed to put it right. */
 export function WorksLine({ exercise }: { exercise: string }) {
@@ -108,8 +109,8 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
   const [host, { w }] = useSize<HTMLDivElement>({ w: 353, h: 0 });
   const h = Math.min(300, Math.floor(w * 0.8));
   const turn = (m: Muscle) => setDraft((d) => turned(d, m));
-  // Drawn as a week with plenty of sets on what it works, and a few on what helps.
-  const sets = useMemo(() => Object.fromEntries(MUSCLES.map((m) => [m, draft.main.includes(m) ? 12 : draft.also.includes(m) ? 2 : 0])) as Record<Muscle, number>, [draft]);
+  // Drawn as the fullest week on what it works, and next to nothing on what helps, to be told apart.
+  const sets = useMemo(() => Object.fromEntries(MUSCLES.map((m) => [m, draft.main.includes(m) ? 15 : draft.also.includes(m) ? 1 : 0])) as Record<Muscle, number>, [draft]);
 
   return (
     <section aria-label="What it works" className="pb-4">
@@ -144,14 +145,14 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
         </Button>
         {mine && (
           <Button type="button" variant="ghost" disabled={saving} onClick={() => onSave(null)}>
-            Use the app&apos;s guess
+            {guess ? "Use the app's guess" : "Remove my answer"}
           </Button>
         )}
       </div>
       <SheetAction>
         {/* An answer that is only the guess again isn't kept, so a better guess later on still reaches it. */}
         <Button ref={action} type="button" loading={saving} onClick={() => onSave(guess && same(draft, guess) ? null : draft)}>
-          Save
+          {draft.main.length + draft.also.length > 0 ? "Save" : "Leave off the map"}
         </Button>
       </SheetAction>
     </section>

@@ -80,7 +80,7 @@ export function MuscleBodies({ sex, sets, w, h, middle, selected = null, onTap, 
                 d={d}
                 className={cn(
                   "cursor-pointer transition-[fill,stroke,stroke-width] duration-200 [pointer-events:all] hover:stroke-text",
-                  muscle === selected ? "fill-accent/20 stroke-text [stroke-width:1.8]" : ["fill-transparent", sets[muscle] ? "stroke-muted" : "stroke-edge"],
+                  muscle === selected ? "fill-accent/20 stroke-text [stroke-width:1.8]" : ["fill-transparent", sets[muscle] ? "stroke-dim" : "stroke-edge"],
                 )}
               />
             ))}

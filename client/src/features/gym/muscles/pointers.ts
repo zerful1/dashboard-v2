@@ -2,30 +2,33 @@ import type { Muscle, Sex } from "@dashboard/shared";
 import { BODIES, standing, TALL, type Side } from "./body";
 
 /**
- * Which muscles are pointed at from each side, and how far above (or below) its spot each number would like to stand, in the
- * body's units. The middle of the body is reached from above on the front's chest and from below at the hips, so the lines
- * come in round the arm instead of through each other.
+ * Which muscles are pointed at from each side, and how far below (or above) its dot each number would like to stand, in the
+ * body's units. Found together with the dots (POINT_AT in client/scripts/muscle-bodies.mjs), so one can't be moved alone.
  */
 const FROM: Record<Side, Partial<Record<Muscle, number>>> = {
-  front: { chest: -190, "front-delts": -60, "side-delts": 40, biceps: 0, forearms: 70, obliques: 60, abs: 130, abductors: 190, quads: 80, adductors: 260 },
-  back: { traps: -90, "upper-back": -150, "rear-delts": -30, triceps: 0, lats: 60, "lower-back": 90, glutes: 110, hamstrings: 0, calves: 0 },
+  front: { chest: -64, "front-delts": -13, "side-delts": -11, biceps: 23, forearms: 72, obliques: 72, abs: 112, quads: 72, adductors: 100 },
+  back: { traps: -17, "upper-back": -126, "rear-delts": -44, triceps: 69, lats: 33, "lower-back": 54, glutes: 101, abductors: 63, hamstrings: -10, calves: 59 },
 };
 
 /** The most numbers there can be on one side. */
 const MOST = Math.max(...Object.values(FROM).map((side) => Object.keys(side).length));
-/** The bodies' own room, in px: with less left between the names, there are only numbers. */
+/** The least room the bodies are left between the names, in px. */
 const BODY_ROOM = 400;
+/** The room a muscle's name and number take beside them, for each px of the reader's text size, and the usual size. */
+const NAME = 9.4;
+const TEXT = 16;
 
 /** How the map fills `w` px by `most`: the bodies' height and the middle of each, and the room for the numbers on either side. */
-export function mapLayout(sex: Sex, w: number, most: number, name: number) {
-  // `name` is the room a muscle's name and number take, in px.
-  const named = w >= BODY_ROOM + 2 * name;
+export function mapLayout(sex: Sex, w: number, most: number, rem: number) {
+  // Names grow with the reader's text size as far as there is room. With none for the usual size, there are only numbers.
+  const text = Math.min(rem, (w - BODY_ROOM) / 2 / NAME);
+  const named = text >= Math.min(rem, TEXT);
   // Room beside the bodies, between them, and from one number to the next.
-  const { side, between, room, type } = named ? { side: name, between: 26, room: 38, type: 30 } : w > 480 ? { side: 44, between: 16, room: 32, type: 27 } : { side: 21, between: 4, room: 32, type: 22 };
+  const { side, between, room, type } = named ? { side: Math.round(text * NAME), between: 26, room: 38, type: 30 } : w > 480 ? { side: 44, between: 16, room: 32, type: 27 } : { side: 21, between: 4, room: 32, type: 22 };
   const h = Math.floor(Math.min(most, ((w - 2 * side - between) / (BODIES[sex].front.width + BODIES[sex].back.width)) * TALL));
   // A phone on its side has no height for that much room, and the last numbers would stand under the feet.
   const fits = Math.min(room, h / MOST);
-  return { named, side, h, room: fits, type: Math.min(type, fits * 0.88), middle: standing(sex, w, h, between) };
+  return { named, text, side, h, room: fits, type: Math.min(type, fits * 0.88), middle: standing(sex, w, h, between) };
 }
 
 export interface Pointer {

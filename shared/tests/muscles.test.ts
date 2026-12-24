@@ -6,12 +6,13 @@ import {
   lastWorked,
   MUSCLES,
   MUSCLE_NAMES,
-  muscleMap,
+  muscleFigures,
   musclesOf,
   muscleTotals,
   setWord,
   shiftISO,
   weeklySets,
+  wholeWeeks,
   worksText,
   type SetCounts,
 } from '../src'
@@ -157,7 +158,7 @@ describe('what an exercise works, from its name', () => {
     ['OH Press', 'front-delts'],
     ['OH Tricep Ext', 'triceps'],
     ['Rev Fly', 'rear-delts'],
-    ['Rev Curl', 'biceps forearms'],
+    ['Rev Curl', 'forearms'],
     ['Leg Ext', 'quads'],
     ['Tri Pushdown', 'triceps'],
     ['Sumo DL', 'glutes hamstrings'],
@@ -170,8 +171,64 @@ describe('what an exercise works, from its name', () => {
     ['Legpress', 'quads'],
     ['Hammercurls', 'biceps forearms'],
     ['Calfraises', 'calves'],
+    ['RFESS', 'quads glutes'],
+    // A kickback for each of three muscles.
+    ['Machine Kickback', 'hamstrings'],
+    ['Leg Kickback Machine', 'hamstrings'],
+    ['Glute Kickback (Machine)', 'glutes'],
+    ['Smith Machine Kickback', 'glutes'],
+    ['Machine Tricep Kickback', 'triceps'],
+    ['Dumbbell Kickback', 'triceps'],
+    // A shrug done leaning over, and one done standing.
+    ['Kelso Shrug', 'traps upper-back'],
+    ['Incline Dumbbell Shrugs', 'traps upper-back'],
+    ['Barbell Shrugs', 'traps'],
+    // The trap bar in any order, and what else is done with it.
+    ['Trapbar Deadlift', 'quads glutes'],
+    ['Deadlift (Trap Bar)', 'quads glutes'],
+    ['Deadlift Hexbar', 'quads glutes'],
+    ['Hex Bar', 'quads glutes'],
+    ['Hex Deads', 'quads glutes'],
+    ['Trap Bar Row', 'lats upper-back'],
+    ['Trap Bar Shoulder Press', 'front-delts'],
+    ['Trap Bar Carry', 'forearms'],
+    ['Deficit Deads', 'hamstrings glutes lower-back'],
+    ['Curl-Up', 'abs'],
+    ['Donkey Raise', 'calves'],
+    ['Rear Leg Raise', 'glutes'],
+    ['Slider Curls', 'hamstrings'],
+    ['Swiss Ball Curl', 'hamstrings'],
+    ['Powell Raise', 'rear-delts'],
+    ['Shoulder Machine', 'front-delts'],
+    ['PJR Pullover', 'triceps'],
+    ['Pronated Cable Curl', 'forearms'],
+    ['Barbell Curl (Reverse)', 'forearms'],
   ])('%s: %s', (name, expected) => {
     expect(main(name)).toBe(expected)
+  })
+
+  // The whole answer, as a half set for what helps moves a figure too.
+  it.each([
+    ['Leg Press', 'Works quads. Glutes and inner thigh help.'],
+    ['Smith SLDL', 'Works hamstrings. Glutes, lower back and inner thigh help.'],
+    ['Deadlift', 'Works hamstrings, glutes and lower back. Quads, inner thigh, traps and forearms help.'],
+    ['Rack Pull', 'Works hamstrings, glutes and lower back. Traps and forearms help.'],
+    ['Calf Press', 'Works calves.'],
+    ['Pec Deck Fly', 'Works chest. Front shoulder helps.'],
+    ['Incline Press (Smith)', 'Works chest. Front shoulder and triceps help.'],
+    ['Unilateral Reverse Fly', 'Works rear shoulder. Upper back helps.'],
+    ['Kelso Shrug', 'Works traps and upper back.'],
+    ['Upper Back Row', 'Works upper back. Traps, rear shoulder, lats and biceps help.'],
+    ['Close Grip Lat Pulldown', 'Works lats. Biceps and upper back help.'],
+    ['Cable Lat Prayers', 'Works lats.'],
+    ['Unilateral Toosa Curl', 'Works biceps. Forearms help.'],
+    ['New Machine Preacher Curl', 'Works biceps. Forearms help.'],
+    ['TNF Reverse Curl', 'Works forearms. Biceps help.'],
+    ['Catboy Curls', 'Works forearms.'],
+    ['Cuffed Tricep Extension', 'Works triceps.'],
+    ['JM Press', 'Works triceps. Chest and front shoulder help.'],
+  ])('%s: %s', (name, said) => {
+    expect(worksText(guessMuscles(name)!)).toBe(said)
   })
 
   it.each([
@@ -204,7 +261,7 @@ describe('what an exercise works, from its name', () => {
     expect(guessMuscles('')).toBeNull()
   })
 
-  it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads', 'Incline Walk', 'Treadmill Incline Walk', 'Stairmaster', 'Rowing Machine'])('knows %s works nothing on the map', (name) => {
+  it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads', 'Incline Walk', 'Treadmill Incline Walk', 'Stairmaster', 'Rowing Machine', 'Run', 'Walking', 'Sprints', 'Hike', 'Bike', 'Rower', 'Ski Erg', 'Boxing', 'Yoga', 'Warm-Up', 'Cardio'])('knows %s works nothing on the map', (name) => {
     expect(guessMuscles(name)).toEqual({ main: [], also: [] })
   })
 
@@ -213,6 +270,8 @@ describe('what an exercise works, from its name', () => {
     expect(main('Walking Lunges')).toBe('quads glutes')
     expect(main("Farmer's Walk")).toBe('forearms')
     expect(main('Box Jumps')).toBe('quads glutes')
+    expect(main('Bike Crunch')).toBe('abs')
+    expect(main('Overhead Walk')).toBe('front-delts')
   })
 
   it('knows behind the neck is not a neck lift', () => {
@@ -331,7 +390,7 @@ describe('one muscle over the weeks', () => {
 
   it('agrees with the figure for the last 7 days', () => {
     const days = [day('2026-12-18', 'Bench Press', 4), day('2026-12-17', 'Bench Press', 9)]
-    expect(weeklySets(days, [], 'chest', TODAY, 12).at(-1)).toBe(muscleMap({ first: '2026-01-01', days }, [], [], TODAY, 'week').perWeek.chest)
+    expect(weeklySets(days, [], 'chest', TODAY, 12).at(-1)).toBe(muscleFigures({ first: '2026-01-01', days }, [], [], TODAY, 1).perWeek.chest)
   })
 
   it('knows when each lift that works a muscle was last done, the latest first', () => {
@@ -357,8 +416,29 @@ describe('one muscle over the weeks', () => {
   })
 })
 
-describe('the map over a week and over four', () => {
-  const bench = (date: string, sets: number) => ({ date, exercise_name: 'Bench Press', sets })
+describe('how many weeks there are to average', () => {
+  it.each([
+    [null, 0],
+    ['2026-12-24', 0],
+    ['2026-12-19', 0],
+    // 18 to 24 December is a whole week.
+    ['2026-12-18', 1],
+    ['2026-12-12', 1],
+    ['2026-12-11', 2],
+    ['2026-12-04', 3],
+    ['2026-11-28', 3],
+    ['2026-11-27', 4],
+    ['2024-01-01', 4],
+    // Logged before flying west.
+    ['2026-12-27', 0],
+  ])('since %s: %i', (first, weeks) => {
+    expect(wholeWeeks(first, TODAY)).toBe(weeks)
+  })
+})
+
+describe('the map over a week and over more', () => {
+  const lift = (date: string, exercise_name: string, sets: number) => ({ date, exercise_name, sets })
+  const bench = (date: string, sets: number) => lift(date, 'Bench Press', sets)
   // Four a week in each of the four weeks before, ten in the last 7 days.
   const counts: SetCounts = {
     first: '2026-01-05',
@@ -366,58 +446,70 @@ describe('the map over a week and over four', () => {
   }
 
   it('is the last 7 days as they are, beside the four weeks before them', () => {
-    const map = muscleMap(counts, [], [], TODAY, 'week')
+    const map = muscleFigures(counts, [], [], TODAY, 1)
     expect(map.perWeek.chest).toBe(10)
     expect(map.usual?.chest).toBe(4)
     expect(map.lifts.chest).toEqual([{ name: 'Bench Press', sets: 10, main: true }])
   })
 
-  it('is a week’s average over four weeks', () => {
-    const map = muscleMap(counts, [], [], TODAY, 'month')
+  it('is an average week of the last four, or of as many as asked for', () => {
+    const map = muscleFigures(counts, [], [], TODAY, 4)
     // 27 November to 24 December holds 4 + 4 + 4 + 10.
     expect(map.sets.chest).toBe(22)
     expect(map.perWeek.chest).toBe(5.5)
     expect(map.usual).toBeNull()
+    // 11 to 24 December: 4 + 10.
+    expect(muscleFigures(counts, [], [], TODAY, 2)).toMatchObject({ sets: { chest: 14 }, perWeek: { chest: 7 } })
+  })
+
+  it('gives each lift its part of that average week, so they add up to it', () => {
+    const days = [...counts.days, lift('2026-12-22', 'V Bar Tricep Extension', 6), lift('2026-12-01', 'Dips', 3)]
+    const { lifts, perWeek, sets } = muscleFigures({ ...counts, days }, [], [], TODAY, 4)
+    expect(lifts.triceps).toEqual([
+      { name: 'Bench Press', sets: 5.5, main: false },
+      { name: 'V Bar Tricep Extension', sets: 1.5, main: true },
+      { name: 'Dips', sets: 0.75, main: true },
+    ])
+    expect(lifts.triceps.reduce((n, l) => n + counted(l), 0)).toBe(perWeek.triceps)
+    expect(sets.triceps).toBe(20)
   })
 
   it('leaves days off with nothing logged out of the average, and keeps one that was trained on', () => {
     // 1 to 14 December off, but bench was logged on the 4th and the 11th: 12 empty days of 28.
     const off = [{ start_date: '2026-12-01', end_date: '2026-12-14' }]
-    expect(muscleMap(counts, [], off, TODAY, 'month').perWeek.chest).toBeCloseTo(22 / (16 / 7))
+    expect(muscleFigures(counts, [], off, TODAY, 4).perWeek.chest).toBeCloseTo(22 / (16 / 7))
     // Before them: 20 November to 17 December, the same 12 days empty.
-    expect(muscleMap(counts, [], off, TODAY, 'week').usual?.chest).toBeCloseTo(16 / (16 / 7))
+    expect(muscleFigures(counts, [], off, TODAY, 1).usual?.chest).toBeCloseTo(16 / (16 / 7))
   })
 
-  it('averages four weeks only once there are four, and shows the sets so far until then', () => {
-    const days = [bench('2026-12-11', 4), bench('2026-12-23', 4)]
-    expect(muscleMap({ first: '2026-12-11', days }, [], [], TODAY, 'month')).toMatchObject({ averaged: false, perWeek: { chest: 8 } })
-    expect(muscleMap({ first: '2026-11-27', days }, [], [], TODAY, 'month')).toMatchObject({ averaged: true, perWeek: { chest: 2 } })
+  it('calls a day or two between long spells off a week, not a third of one', () => {
+    const off = [{ start_date: '2026-11-20', end_date: '2026-12-21' }]
+    const map = muscleFigures({ first: '2026-01-05', days: [bench('2026-12-23', 6)] }, [], off, TODAY, 4)
+    expect(map.perWeek.chest).toBe(6)
+    expect(map.lifts.chest).toEqual([{ name: 'Bench Press', sets: 6, main: true }])
   })
 
   // 8 days hold two of a lift done weekly, which is not two a week.
-  it('calls a steady week usual, however few weeks came before it', () => {
+  it('says the same of a steady week however long it has been going', () => {
     for (let age = 1; age <= 60; age++) {
       const first = shiftISO(TODAY, -age)
       const days = Array.from({ length: 12 }, (_, i) => shiftISO(first, i * 7)).filter((d) => d <= TODAY).map((d) => bench(d, 9))
-      const usual = muscleMap({ first, days }, [], [], TODAY, 'week').usual
+      const usual = muscleFigures({ first, days }, [], [], TODAY, 1).usual
       expect([age, usual && usual.chest]).toEqual([age, age < 20 ? null : 9])
+      const whole = wholeWeeks(first, TODAY)
+      if (whole > 1) expect([age, muscleFigures({ first, days }, [], [], TODAY, whole).perWeek.chest]).toEqual([age, 9])
     }
   })
 
-  it('does not stretch a first few days into a week', () => {
-    const map = muscleMap({ first: '2026-12-22', days: [bench('2026-12-22', 3)] }, [], [], TODAY, 'month')
-    expect(map.perWeek.chest).toBe(3)
-  })
-
   it('has no usual with under two weeks behind it', () => {
-    const since = (first: string) => muscleMap({ first, days: [bench(first, 3), bench(TODAY, 3)] }, [], [], TODAY, 'week').usual
+    const since = (first: string) => muscleFigures({ first, days: [bench(first, 3), bench(TODAY, 3)] }, [], [], TODAY, 1).usual
     expect(since('2026-12-05')).toBeNull()
     expect(since('2026-12-04')?.chest).toBe(1.5)
     expect(since('2026-12-20')).toBeNull()
   })
 
   it('has nothing to show for an account with no sets', () => {
-    const map = muscleMap({ first: null, days: [] }, [], [], TODAY, 'month')
+    const map = muscleFigures({ first: null, days: [] }, [], [], TODAY, 1)
     expect(Object.values(map.perWeek).every((n) => n === 0)).toBe(true)
     expect(map.unplaced).toEqual([])
   })
