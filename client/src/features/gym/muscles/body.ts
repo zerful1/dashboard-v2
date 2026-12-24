@@ -58,12 +58,12 @@ export function standing(sex: Sex, w: number, h: number, between: number): Recor
   return { front: left + front / 2, back: left + front + between + back / 2 };
 }
 
-/** The muscle under a point, or the nearest within `reach` of it: some are thinner than a fingertip. Any but `not`. */
-export function muscleAt(view: BodyView, x: number, y: number, reach: number, not?: Muscle): Muscle | null {
+/** The muscle under a point, or the nearest within `reach` of it: some are thinner than a fingertip. Any of `among`. */
+export function muscleAt(view: BodyView, x: number, y: number, reach: number, among?: readonly Muscle[]): Muscle | null {
   let best: Muscle | null = null;
   let most = -reach;
   for (const [muscle, path] of view.shapes) {
-    if (muscle === not) continue;
+    if (among && !among.includes(muscle)) continue;
     for (const ring of ringsOf(path)) {
       const depth = depthIn(ring, x, y);
       if (depth >= 0) return muscle;

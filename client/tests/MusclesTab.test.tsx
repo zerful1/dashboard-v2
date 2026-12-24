@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager, QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import type { ExerciseMuscles, SetCount, SetCounts } from "@dashboard/shared";
+import type { ExerciseMuscles, Muscle, SetCount, SetCounts } from "@dashboard/shared";
 import { toast } from "sonner";
 import { MusclesTab } from "../src/features/gym/muscles/MusclesTab";
 import { WeekStacks } from "../src/features/gym/muscles/WeekStacks";
@@ -117,7 +117,7 @@ describe("Muscles, the last 7 days", () => {
     await userEvent.click(screen.getByRole("button", { name: "Triceps, 2½ sets" }));
     expect(screen.getByRole("status")).toHaveTextContent(/^Triceps, 2½ sets$/);
     expect((await panel("Triceps")).getByRole("button", { name: "Bench Press, 2½ sets, half of 5" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "4 weeks" }));
+    await userEvent.click(screen.getByRole("button", { name: "4-week average" }));
     expect(screen.getByRole("status")).toHaveTextContent(/^Triceps, 2 sets a week$/);
   });
 
@@ -186,25 +186,59 @@ describe("Muscles, the last 7 days", () => {
     }
   });
 
-  // Three muscles share 15 px of a shoulder: the wrong one is chosen now and then, and the next tap puts it right.
-  it("goes to the next muscle along when the chosen one is tapped again", async () => {
+  // They share 15 px on a phone: the wrong one is chosen now and then, and the next tap puts it right.
+  it("goes between the heads of a shoulder when one is tapped again, and leaves any other muscle chosen", async () => {
     mockApi();
     const { container } = show();
     await panel("Chest");
     const svg = container.querySelector("svg")!;
     const [w, h] = [Number(svg.getAttribute("width")), Number(svg.getAttribute("height"))];
-    const tap = (x: number, y: number) => fireEvent.click(svg, { clientX: standing("male", w, h, 4).front + (x * h) / TALL, clientY: (y * h) / TALL });
-    const [x, y] = BODIES.male.front.at["side-delts"]!;
-    tap(x, y);
+    const tap = (side: "front" | "back", muscle: Muscle) => {
+      const [x, y] = BODIES.male[side].at[muscle]!;
+      fireEvent.click(svg, { clientX: standing("male", w, h, 4)[side] + (x * h) / TALL, clientY: (y * h) / TALL });
+    };
+    tap("front", "side-delts");
     await panel("Side shoulder");
-    tap(x, y);
+    tap("front", "side-delts");
     await panel("Front shoulder");
-    // Nothing else is within a thumb's miss of the middle of the chest.
-    const [cx, cy] = [-110, 480];
-    tap(cx, cy);
-    await panel("Chest");
-    tap(cx, cy);
-    await panel("Chest");
+    // Chosen by its number, so the tap on its spot is not a second try.
+    await userEvent.click(screen.getByRole("button", { name: "Chest, 8 sets" }));
+    await userEvent.click(screen.getByRole("button", { name: "Front shoulder, 4 sets" }));
+    tap("back", "lats");
+    tap("front", "front-delts");
+    await panel("Front shoulder");
+    // Each of these has another muscle within a thumb's miss.
+    for (const [side, muscle, name] of [["back", "lats", "Lats"], ["front", "biceps", "Biceps"], ["front", "quads", "Quads"]] as const) {
+      tap(side, muscle);
+      await panel(name);
+      tap(side, muscle);
+      await panel(name);
+    }
+  });
+
+  // Correcting one makes another muscle the most worked, and the figures behind the sheet would change to its.
+  it("keeps to the muscle whose lift was opened, and moves nothing for it", async () => {
+    const seen: string[] = [];
+    Element.prototype.scrollIntoView = function () { seen.push("moved"); };
+    try {
+      let mine: ExerciseMuscles[] = [];
+      mockApi({
+        "/api/exercises/muscles": () => mine,
+        "/api/workouts/stats?exercise_name=Bench": [
+          { session_id: "s1", date: "2026-12-21", day_name: "Push", exercise_name: "Bench Press", set_number: 1, weight_kg: 80, reps: 8, reps_left: null, reps_right: null, is_bodyweight: false },
+        ],
+      });
+      let client!: QueryClient;
+      show((qc) => (client = qc));
+      await userEvent.click((await panel("Chest")).getByRole("button", { name: "Bench Press, 5 sets" }));
+      await screen.findByRole("dialog", { name: "Bench Press" });
+      mine = [{ exercise_name: "Bench Press", main: ["abs"], also: [] }];
+      await act(() => client.invalidateQueries({ queryKey: ["exerciseMuscles"] }));
+      await vi.waitFor(() => expect(screen.getByRole("region", { name: "Chest", hidden: true })).toHaveTextContent(/^3Chest/));
+      expect(seen).toEqual([]);
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
   });
 
   it("draws the 12 weeks behind the figure, this one lit", async () => {
@@ -214,7 +248,7 @@ describe("Muscles, the last 7 days", () => {
     expect(weeks).toHaveAccessibleName("Sets in each week, the latest last: 0, 0, 0, 0, 0, 0, 0, 4, 4, 4, 4, 8");
     const lit = () => [...weeks.querySelectorAll("path.stroke-text")].length;
     expect(lit()).toBe(1);
-    await userEvent.click(screen.getByRole("button", { name: "4 weeks" }));
+    await userEvent.click(screen.getByRole("button", { name: "4-week average" }));
     expect(lit()).toBe(4);
   });
 });
@@ -224,21 +258,43 @@ describe("Muscles, 4 weeks", () => {
     mockApi();
     show();
     await panel("Chest");
-    await userEvent.click(screen.getByRole("button", { name: "4 weeks" }));
+    await userEvent.click(screen.getByRole("button", { name: "4-week average" }));
     const chest = await panel("Chest");
     // 27 November to 24 December: 4 + 4 + 4 + 5 + 3.
     expect(chest.getByText("5")).toBeInTheDocument();
     expect(chest.getByText("sets a week, 20 in all")).toBeInTheDocument();
-    // Each lift's own average week, as they are what the 5 is made of: 17 and 3 sets over the four.
-    expect(rows(chest)).toEqual(["Bench Press4½", "Pec Deck1"]);
+    // Each lift's own average week, as they are what the 5 is made of: 4¼ and ¾, rounded to add up to it.
+    expect(rows(chest)).toEqual(["Bench Press4½", "Pec Deck½"]);
     expect(chest.getByRole("button", { name: "Bench Press, 4½ sets a week" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Chest, 5 sets a week" })).toBeInTheDocument();
+  });
+
+  // Half of a rounded average need not be what is shown beside it.
+  it("shows lifts that add up to the figure, and says which count half", async () => {
+    const days = [day("2026-12-01", "Hack Squat", 12), day("2026-12-02", "Leg Extension", 12), day("2026-12-03", "Bulgarian Split Squats", 9), day("2026-12-04", "Leg Press", 9)];
+    mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days } });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "4-week average" }));
+    await userEvent.click(screen.getByRole("button", { name: "Quads, 10½ sets a week" }));
+    expect(rows(await panel("Quads"))).toEqual(["Hack Squat3", "Leg Extension3", "Bulgarian Split Squats2½", "Leg Press2"]);
+    await userEvent.click(screen.getByRole("button", { name: /^Inner thigh, / }));
+    const thigh = await panel("Inner thigh");
+    expect(rows(thigh)).toEqual(["Hack Squatcounts half1½", "Leg Presscounts half1"]);
+    expect(thigh.getByRole("button", { name: "Leg Press, 1 set a week, counts half" })).toBeInTheDocument();
+  });
+
+  it("says how many days it is of when time off was left out", async () => {
+    mockApi({ "/api/time-off": [{ id: "o1", start_date: "2026-11-30", end_date: "2026-12-06", note: null }] });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "4-week average" }));
+    // Bench was logged on the 30th, so six of the seven days are empty.
+    expect((await panel("Chest")).getByText("sets a week, 20 over 22 days")).toBeInTheDocument();
   });
 
   it("says a muscle had nothing in all that time", async () => {
     mockApi();
     show();
-    await userEvent.click(await screen.findByRole("button", { name: "4 weeks" }));
+    await userEvent.click(await screen.findByRole("button", { name: "4-week average" }));
     await userEvent.click(screen.getByRole("button", { name: "traps" }));
     expect((await panel("Traps")).getByText("sets in 4 weeks")).toBeInTheDocument();
   });
@@ -251,8 +307,8 @@ describe("Muscles, before there have been 4 weeks", () => {
     mockApi(since("2026-12-03"));
     show();
     const chest = await panel("Chest");
-    expect(screen.queryByRole("button", { name: "4 weeks" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "3 weeks" }));
+    expect(screen.queryByRole("button", { name: "4-week average" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "3-week average" }));
     // From the 4th: the first day of all lies outside the last 21.
     expect(chest.getByText("3", { selector: "p" })).toBeInTheDocument();
     expect(chest.getByText("sets a week, 9 in all")).toBeInTheDocument();
@@ -274,7 +330,7 @@ describe("Muscles, 4 weeks, rounded", () => {
     // 9 sets that only help the biceps: 4½ in all, 1.125 a week, shown as 1.
     mockApi({ "/api/workouts/set-counts": { first: "2026-06-01", days: [day("2026-12-01", "Seated Cable Row", 9)] } });
     show();
-    await userEvent.click(await screen.findByRole("button", { name: "4 weeks" }));
+    await userEvent.click(await screen.findByRole("button", { name: "4-week average" }));
     await userEvent.click(screen.getByRole("button", { name: "Biceps, 1 set a week" }));
     expect((await panel("Biceps")).getByText("set a week, 4½ in all")).toBeInTheDocument();
   });

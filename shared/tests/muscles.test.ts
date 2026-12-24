@@ -3,6 +3,7 @@ import {
   counted,
   guessMuscles,
   halves,
+  halvesOf,
   lastWorked,
   MUSCLES,
   MUSCLE_NAMES,
@@ -128,7 +129,6 @@ describe('what an exercise works, from its name', () => {
     ['Reverse Hyper', 'glutes hamstrings'],
     ['Kettlebell Swings', 'glutes hamstrings'],
     ['External Rotation', 'rear-delts'],
-    ['Internal Cable Rotation', 'rear-delts'],
     ['Cable Rotation', 'obliques'],
     ['Bridging', 'glutes'],
     ['Push Jerk', 'front-delts'],
@@ -203,6 +203,11 @@ describe('what an exercise works, from its name', () => {
     ['PJR Pullover', 'triceps'],
     ['Pronated Cable Curl', 'forearms'],
     ['Barbell Curl (Reverse)', 'forearms'],
+    ['Y Press', 'front-delts'],
+    ['Cable Shoulder Extension', 'lats'],
+    ['Shoulder Fly', 'side-delts'],
+    ['Rear Shoulder Fly', 'rear-delts'],
+    ['Shoulder Pres', 'front-delts'],
   ])('%s: %s', (name, expected) => {
     expect(main(name)).toBe(expected)
   })
@@ -261,7 +266,7 @@ describe('what an exercise works, from its name', () => {
     expect(guessMuscles('')).toBeNull()
   })
 
-  it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads', 'Incline Walk', 'Treadmill Incline Walk', 'Stairmaster', 'Rowing Machine', 'Run', 'Walking', 'Sprints', 'Hike', 'Bike', 'Rower', 'Ski Erg', 'Boxing', 'Yoga', 'Warm-Up', 'Cardio'])('knows %s works nothing on the map', (name) => {
+  it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads', 'Internal Cable Rotation', 'Incline Walk', 'Treadmill Incline Walk', 'Stairmaster', 'Rowing Machine', 'Run', 'Walking', 'Sprints', 'Hike', 'Bike', 'Rower', 'Ski Erg', 'Boxing', 'Yoga', 'Warm-Up', 'Cardio'])('knows %s works nothing on the map', (name) => {
     expect(guessMuscles(name)).toEqual({ main: [], also: [] })
   })
 
@@ -313,6 +318,29 @@ describe('the words for it', () => {
     expect([0, 0.5, 1, 9.5, 12, 9.2, 9.3, 9.75].map(halves)).toEqual(['0', '½', '1', '9½', '12', '9', '9½', '10'])
     // A little is not none, and one set in four weeks is not half a set a week.
     expect([0.125, 0.25, 0.49].map(halves)).toEqual(['<½', '<½', '<½'])
+  })
+
+  it('rounds the parts of a total so that what is shown of them adds up to it', () => {
+    // 10½ in all, though each 2¼ alone would show as 2½.
+    expect(halvesOf(10.5, [3, 3, 2.25, 2.25])).toEqual(['3', '3', '2½', '2'])
+    expect(halvesOf(20 / 3, [10 / 3, 7 / 3, 1])).toEqual(['3½', '2', '1'])
+    expect(halvesOf(5, [4, 1])).toEqual(['4', '1'])
+    // A little is still not none, whether the total shows as nearly nothing too or not.
+    expect(halvesOf(0.25, [0.125, 0.125])).toEqual(['<½', '<½'])
+    expect(halvesOf(2.375, [2.25, 0.125])).toEqual(['2½', '<½'])
+    expect(halvesOf(0, [])).toEqual([])
+  })
+
+  it('adds up whatever was logged, over any number of weeks and days off', () => {
+    const shown = (text: string) => (text === '<½' ? 0 : Number(text.replace('½', '.5')))
+    for (let i = 0; i < 400; i++) {
+      // Whole or half sets, shared over 1 to 4 weeks less some days off.
+      const parts = Array.from({ length: 1 + (i % 6) }, (_, j) => ((1 + ((i * 7 + j * 5) % 23)) / 2 / (7 + ((i * 3) % 22))) * 7)
+      const total = parts.reduce((a, b) => a + b, 0)
+      const said = halvesOf(total, parts)
+      expect([i, said.reduce((a, b) => a + shown(b), 0)]).toEqual([i, shown(halves(total))])
+      said.forEach((text, j) => expect(Math.abs(shown(text) - parts[j]!)).toBeLessThan(0.5))
+    }
   })
 
   it('says set or sets by the figure it shows, not the one behind it', () => {
@@ -478,6 +506,7 @@ describe('the map over a week and over more', () => {
     // 1 to 14 December off, but bench was logged on the 4th and the 11th: 12 empty days of 28.
     const off = [{ start_date: '2026-12-01', end_date: '2026-12-14' }]
     expect(muscleFigures(counts, [], off, TODAY, 4).perWeek.chest).toBeCloseTo(22 / (16 / 7))
+    expect([muscleFigures(counts, [], off, TODAY, 4).days, muscleFigures(counts, [], [], TODAY, 4).days]).toEqual([16, 28])
     // Before them: 20 November to 17 December, the same 12 days empty.
     expect(muscleFigures(counts, [], off, TODAY, 1).usual?.chest).toBeCloseTo(16 / (16 / 7))
   })

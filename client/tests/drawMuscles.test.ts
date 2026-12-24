@@ -46,13 +46,16 @@ afterEach(() => {
 });
 
 describe("how a muscle's lines look", () => {
-  it("is closer and whiter the more sets it had, up to a full week", () => {
+  it("is closer, wider and whiter the more sets it had, up to a full week", () => {
     const steps = [0.25, 1, 3, 6, 10, 15].map(look);
     for (let i = 1; i < steps.length; i++) {
       expect(steps[i]!.gap).toBeLessThan(steps[i - 1]!.gap);
+      expect(steps[i]!.wide).toBeGreaterThan(steps[i - 1]!.wide);
       expect(steps[i]!.white).toBeGreaterThan(steps[i - 1]!.white);
     }
-    expect(look(15)).toEqual({ gap: 4, white: 255 });
+    expect(look(15).white).toBe(255);
+    // Any wider and the lines would run together.
+    expect(look(15).wide).toBeLessThan(look(15).gap * 0.6);
     expect(look(40)).toEqual(look(15));
   });
 });
@@ -70,6 +73,16 @@ describe("drawing the muscles", () => {
     const [few] = drawn("back", { lats: 2 });
     const [many] = drawn("back", { lats: 15 });
     expect(many!.lines.length).toBeGreaterThan(few!.lines.length * 1.6);
+  });
+
+  it("draws the left as the mirror of the right", () => {
+    for (const [side, muscle] of [["front", "quads"], ["front", "chest"], ["back", "lats"], ["back", "hamstrings"]] as const) {
+      const lines = drawn(side, { [muscle]: 8 })[0]!.lines;
+      const [left, right] = [lines.filter((l) => l.from[0] < 0), lines.filter((l) => l.from[0] > 0)];
+      const at = ([x, y]: number[], [u, v]: number[]) => Math.hypot(x! + u!, y! - v!) < 3;
+      const alike = left.filter((l) => right.some((r) => (at(l.from, r.from) && at(l.to, r.to)) || (at(l.from, r.to) && at(l.to, r.from))));
+      expect([muscle, alike.length / left.length > 0.7, alike.length, left.length]).toEqual([muscle, true, alike.length, left.length]);
+    }
   });
 
   // They are cut there one by one, in place of a clip.

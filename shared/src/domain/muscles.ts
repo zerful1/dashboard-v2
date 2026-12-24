@@ -69,7 +69,7 @@ const works = (main: string, also = ''): Worked => ({
 const RULES: [RegExp, Worked][] = [
   // Nothing on the map. A stretch isn't a set for what it stretches.
   [/\b(stretch(es|ing)?|foam roll\w*|mobility)\b/, works('')],
-  [/^neck$|^(?!.*\bbehind\b).*\bneck (\w+ )?(curls?|extensions?|flexions?|harness|bridges?|raises?|rotations?|resistance|exercises?|bends?|tilts?|holds?|machines?)\b|\bhip flex(ors?|ions?)\b|\btib(ialis)?( anterior)? raises?\b|\btibialis\b/, works('')],
+  [/^neck$|^(?!.*\bbehind\b).*\bneck (\w+ )?(curls?|extensions?|flexions?|harness|bridges?|raises?|rotations?|resistance|exercises?|bends?|tilts?|holds?|machines?)\b|\bhip flex(ors?|ions?)\b|\btib(ialis)?( anterior)? raises?\b|\btibialis\b|\binternal (\w+ )?rotations?\b/, works('')],
   // Cardio, or an "incline walk" would count as an incline press.
   [/\b(treadmills?|(incline|hill) (walk|run|jog|sprint)\w*|stair ?(masters?|climbers?)|ellipticals?|cross ?trainers?|(air|assault|exercise|fan|spin|stationary) bikes?|rowing machines?|cycling|jogging|running|swimming|skipping|jump ropes?|rope jumping)\b/, works('')],
   [/^(cardio|warm ?ups?|walk(s|ing)?|runs?|jogs?|sprints?|hik(es?|ing)|bikes?|rowers?|((row|ski|bike) ?)?ergs?|boxing|yoga|pilates)$/, works('')],
@@ -77,7 +77,7 @@ const RULES: [RegExp, Worked][] = [
   // Leaning over, a shrug pulls the shoulder blades together as a row does. Standing up, it only lifts them.
   [/\bkelsos?\b|\b(incline|bent ?over|chest supported|prone|seal) (\w+ )*shrugs?\b/, works('traps upper-back')],
   [/\bshrugs?\b/, works('traps')],
-  [/\b((internal|external) (\w+ )?rotations?|cuban)\b/, works('rear-delts')],
+  [/\b(external (\w+ )?rotations?|cuban)\b/, works('rear-delts')],
   [/\bcopenhagens?\b/, works('adductors', 'obliques')],
   [/\b(russians?|wood ?chop\w*|side bends?|obliques?|side (planks?|bridges?|crunch(es)?)|(torso|trunk|cable|landmine|seated|plate) (twists?|rotations?)|rotary torso|landmine 180s?|pallof|windmills?|windshield wipers?)\b/, works('obliques', 'abs')],
   [/\bsuitcase (carr(y|ies)|walks?|holds?)\b/, works('obliques', 'forearms traps')],
@@ -127,7 +127,7 @@ const RULES: [RegExp, Worked][] = [
   [/\b(upright (\w+ )?rows?|high pulls?)\b/, works('side-delts traps')],
   [/\bfront\b.*\braises?\b|\bfront (delts?|deltoids?)\b|\bplate raises?\b/, works('front-delts')],
   // Some people write "lateral pulldown", and mean the lats.
-  [/\blaterals?\b(?! (pull|row|bounds?\b|(cone )?hops?\b|shuffles?\b))|\bside (delts?|deltoids?)\b|\b(lats?|side|shoulder|delts?) (\w+ )?raises?\b|\blu raises?\b|\bscaptions?\b/, works('side-delts')],
+  [/\blaterals?\b(?! (pull|row|bounds?\b|(cone )?hops?\b|shuffles?\b))|\bside (delts?|deltoids?)\b|\b(lats?|side|shoulder|delts?) (\w+ )?raises?\b|\bshoulder fl[yi]e?s?\b|\blu raises?\b|\bscaptions?\b/, works('side-delts')],
   [/\bdelts? fl[yi]e?s?\b/, works('rear-delts', 'upper-back')],
   [/\by raises?\b/, works('side-delts rear-delts', 'upper-back')],
   [/\bhalos?\b/, works('front-delts', 'side-delts')],
@@ -137,7 +137,7 @@ const RULES: [RegExp, Worked][] = [
   [/\bjerks?\b/, works('front-delts', 'side-delts triceps quads')],
 
   // Arms and back
-  [/\b(straight|stiff) ?arms?\b|\blats? ((\w+ )?(push|press) ?downs?|prayers?)\b/, works('lats')],
+  [/\b(straight|stiff) ?arms?\b|\bshoulder extensions?\b|\blats? ((\w+ )?(push|press) ?downs?|prayers?)\b/, works('lats')],
   [/\b(pjr|push ?downs?|press ?downs?|skulls?|(skull ?)?crushers?|kick ?backs?|(french|tate) press|extensions?)\b/, works('triceps')],
   [/\bjm press(es)?\b/, works('triceps', 'chest front-delts')],
   [/\b(close|narrow) ?grip\b.*\b(bench|press|push)\b|\b(bench|press|push ?ups?)\b.*\b(close|narrow) ?grip\b|\b(pin|board) press(es)?\b/, works('triceps chest', 'front-delts')],
@@ -156,7 +156,7 @@ const RULES: [RegExp, Worked][] = [
   // Chest, then whatever is left that says "press"
   [/\b(fl[yi]e?s?|pecs?|cross ?overs?|butterfl(y|ies)|svend)\b/, works('chest', 'front-delts')],
   [/\bdips?\b/, works('chest triceps', 'front-delts')],
-  [/\b(ohp|military|arn(olds?|ies?)|(push|strict|z|bradford|viking|landmine|log|axle|jammer) press|behind (the )?neck|(shoulders?|over ?head) (\w+ )*press(es)?|shoulders? machine)\b/, works('front-delts', 'side-delts triceps')],
+  [/\b(ohp|military|arn(olds?|ies?)|(push|strict|[yz]|bradford|viking|landmine|log|axle|jammer) press|behind (the )?neck|(shoulders?|over ?head) (\w+ )*press(es)?|shoulders? machine)\b/, works('front-delts', 'side-delts triceps')],
   [/\b(bench|chest|incline|decline|flat|floor press|push ?ups?|press ?ups?)\b/, works('chest', 'front-delts triceps')],
   [/\b(standing|seated|alternating|kettlebell|kb) (\w+ )*press(es)?\b/, works('front-delts', 'side-delts triceps')],
   [/\bpress(es)?\b/, works('chest', 'front-delts triceps')],
@@ -171,7 +171,7 @@ const RULES: [RegExp, Worked][] = [
 /** Shorthand for a word that changes the answer: "OH press" is not a chest press, nor a "rev fly" a chest fly. */
 const SHORT: Record<string, string> = {
   bp: 'bench press', btn: 'behind the neck', cgbp: 'close grip bench press', dl: 'deadlift', dls: 'deadlift', ext: 'extension', exts: 'extension',
-  hlr: 'hanging leg raise', lpd: 'lat pulldown', mil: 'military', oh: 'overhead', peck: 'pec', rev: 'reverse', rfess: 'split squat', shldr: 'shoulder', t2b: 'toes to bar', ttb: 'toes to bar',
+  hlr: 'hanging leg raise', lpd: 'lat pulldown', mil: 'military', oh: 'overhead', peck: 'pec', pres: 'press', rev: 'reverse', rfess: 'split squat', shldr: 'shoulder', t2b: 'toes to bar', ttb: 'toes to bar',
 }
 
 /**
@@ -246,6 +246,16 @@ export function halves(n: number): string {
   const twice = Math.round(n * 2)
   const whole = Math.floor(twice / 2)
   return twice % 2 === 0 ? String(whole) : `${whole || ''}½`
+}
+
+/** The parts of a total as halves shows them, and adding up to what it shows of the total: 2¼ and 2¼ are 2½ and 2, not 5. */
+export function halvesOf(total: number, parts: readonly number[]): string[] {
+  const down = parts.map((n) => Math.floor(n * 2 + 1e-9))
+  const lost = parts.map((n, i) => n * 2 - down[i]!)
+  const owed = (total < 0.5 ? 0 : Math.round(total * 2)) - down.reduce((a, b) => a + b, 0)
+  // The halves still owed go to the parts that lost the most by rounding down.
+  const first = parts.map((_, i) => i).sort((a, b) => lost[b]! - lost[a]! || a - b).slice(0, Math.max(0, owed))
+  return parts.map((n, i) => halves((down[i]! + Number(first.includes(i))) / 2 || Math.min(n, 0.25)))
 }
 
 /** The word after a figure, which goes by what is shown: 1.1 shows as 1, so "1 set". */
@@ -335,6 +345,8 @@ export function wholeWeeks(first: string | null, to: string): number {
 export interface MuscleFigures extends MuscleTotals {
   /** Sets a week on each muscle: the last 7 days as they are, or an average week. `lifts` add up to these, `sets` is the whole span's. */
   perWeek: Record<Muscle, number>
+  /** How many days those are of, the empty days off left out. */
+  days: number
   /** For the last 7 days: an average week of the ones before them. Null with under two of those to go on. */
   usual: Record<Muscle, number> | null
 }
@@ -351,20 +363,21 @@ export function muscleFigures(
   // Days off with nothing logged aren't training weeks.
   const over = (from: string, to: string) => ({
     totals: muscleTotals(counts.days, own, from, to),
-    by: (daysBetweenISO(from, to) + 1 - emptyDaysOff(off, from, to, trained)) / 7,
+    days: daysBetweenISO(from, to) + 1 - emptyDaysOff(off, from, to, trained),
   })
-  const { totals, by } = over(shiftISO(today, 1 - weeks * 7), today)
+  const { totals, days } = over(shiftISO(today, 1 - weeks * 7), today)
   if (weeks > 1) {
     // Between long spells off there can be a day or two of training, which is a week's and not a third of one.
-    const shares = Math.max(1, by)
+    const shares = Math.max(1, days / 7)
     return {
       ...totals,
       perWeek: each((m) => totals.sets[m] / shares),
+      days,
       lifts: each((m) => totals.lifts[m].map((l) => ({ ...l, sets: l.sets / shares }))),
       usual: null,
     }
   }
   const before = shiftISO(today, -7)
   const earlier = over(shiftISO(before, 1 - wholeWeeks(counts.first, before) * 7), before)
-  return { ...totals, perWeek: totals.sets, usual: earlier.by < 2 ? null : each((m) => earlier.totals.sets[m] / earlier.by) }
+  return { ...totals, perWeek: totals.sets, days, usual: earlier.days < 14 ? null : each((m) => (earlier.totals.sets[m] / earlier.days) * 7) }
 }

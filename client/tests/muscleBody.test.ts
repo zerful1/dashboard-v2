@@ -69,9 +69,9 @@ describe("a tap on the body", () => {
     expect(muscleAt(view, 5, 30, 14)).toBeNull();
   });
 
-  it("goes to the next one along when the nearest is not wanted", () => {
-    expect(muscleAt(view, 8, 5, 25, "chest")).toBe("abs");
-    expect(muscleAt(view, 8, 5, 14, "chest")).toBeNull();
+  it("goes only to the muscles asked about", () => {
+    expect(muscleAt(view, 8, 5, 25, ["abs", "lats"])).toBe("abs");
+    expect(muscleAt(view, 8, 5, 14, ["abs", "lats"])).toBeNull();
   });
 });
 
@@ -129,19 +129,6 @@ describe("pointing at the muscles", () => {
       turn(a[i]!, a[i + 1]!, b[j]!) !== turn(a[i]!, a[i + 1]!, b[j + 1]!) && turn(b[j]!, b[j + 1]!, a[i]!) !== turn(b[j]!, b[j + 1]!, a[i + 1]!)));
   };
 
-  it.each(SCREENS)("crosses no two lines on $name, whichever muscles were worked", (screen) => {
-    const crossed: string[] = [];
-    for (const sex of SEXES) {
-      // All of them, and all but one or two: leaving one out moves the rest.
-      const without = [[], ...MUSCLES.map((a) => [a]), ...MUSCLES.flatMap((a, i) => MUSCLES.slice(i + 1).map((b) => [a, b]))];
-      for (const out of without) {
-        const lines = point(MUSCLES.filter((m) => !out.includes(m)), sex, screen);
-        lines.forEach((p, i) => lines.slice(i + 1).forEach((q) => { if (cross(p, q)) crossed.push(`${sex} ${p.muscle} ${q.muscle}, without ${out.join(" ")}`); }));
-      }
-    }
-    expect(crossed).toEqual([]);
-  });
-
   /** How far a point lies from a pointer's line. */
   const clear = ({ x, y }: { x: number; y: number }, p: Pointer) => {
     const c = corners(p);
@@ -153,19 +140,22 @@ describe("pointing at the muscles", () => {
     }));
   };
 
-  // Nearer than this, a line looks as if it ended at the dot it only passes.
-  it.each(SCREENS)("keeps every line clear of the other muscles' dots on $name, whichever were worked", (screen) => {
-    const close: string[] = [];
+  // Nearer than 8 px, a line looks as if it ended at the dot it only passes. Leaving one muscle out moves the rest.
+  it.each(SCREENS)("crosses no two lines on $name, and keeps each clear of the other dots, whichever muscles were worked", (screen) => {
+    const wrong: string[] = [];
     for (const sex of SEXES) {
       for (const side of SIDES) {
         const those = point(MUSCLES, sex, screen).filter((p) => p.side === side).map((p) => p.muscle);
         for (let set = 1; set < 2 ** those.length; set++) {
           const lines = point(those.filter((_, i) => (set >> i) & 1), sex, screen);
-          for (const a of lines) for (const b of lines) if (a !== b && clear(a.spot, b) < 8) close.push(`${sex} ${b.muscle} past ${a.muscle}`);
+          lines.forEach((a, i) => lines.forEach((b, j) => {
+            if (i !== j && clear(a.spot, b) < 8) wrong.push(`${sex} ${b.muscle} past ${a.muscle}`);
+            if (i < j && cross(a, b)) wrong.push(`${sex} ${a.muscle} over ${b.muscle}`);
+          }));
         }
       }
     }
-    expect([...new Set(close)]).toEqual([]);
+    expect([...new Set(wrong)]).toEqual([]);
   });
 
   // On a phone on its side the last numbers once stood under the feet, over the figure there.

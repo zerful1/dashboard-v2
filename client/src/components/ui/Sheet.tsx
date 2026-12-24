@@ -45,7 +45,8 @@ export function Sheet({ open, onClose, title, children }: Props) {
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     return () => {
       const to = back.find((at) => at.isConnected);
-      if (to && to !== back[0]) to.tabIndex = -1;
+      // A place to carry on from, not something to press, so no ring is drawn round it.
+      if (to && to !== back[0]) [to.tabIndex, to.style.outline] = [-1, "none"];
       to?.focus({ preventScroll: true });
     };
   }, [open]);

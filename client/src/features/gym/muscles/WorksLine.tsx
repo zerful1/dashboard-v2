@@ -109,8 +109,8 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
   const [host, { w }] = useSize<HTMLDivElement>({ w: 353, h: 0 });
   const h = Math.min(300, Math.floor(w * 0.8));
   const turn = (m: Muscle) => setDraft((d) => turned(d, m));
-  // Drawn as the fullest week on what it works, and next to nothing on what helps, to be told apart.
-  const sets = useMemo(() => Object.fromEntries(MUSCLES.map((m) => [m, draft.main.includes(m) ? 15 : draft.also.includes(m) ? 1 : 0])) as Record<Muscle, number>, [draft]);
+  // Drawn as the fullest week on what it works, and a light one on what helps, to be told apart.
+  const sets = useMemo(() => Object.fromEntries(MUSCLES.map((m) => [m, draft.main.includes(m) ? 15 : draft.also.includes(m) ? 3 : 0])) as Record<Muscle, number>, [draft]);
 
   return (
     <section aria-label="What it works" className="pb-4">
@@ -129,10 +129,15 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
                 aria-pressed={main || (also && "mixed")}
                 aria-label={`${MUSCLE_NAMES[m]}${main ? ", works" : also ? ", helps" : ""}`}
                 onClick={() => turn(m)}
-                className={cn(also && "text-text")}
+                className={cn("grid justify-items-start gap-0 *:[grid-area:1/1]", also && "text-text")}
               >
-                {MUSCLE_NAMES[m]}
-                {also && " ½"}
+                <span>
+                  {MUSCLE_NAMES[m]}
+                  {also && " ½"}
+                </span>
+                {/* Room for the widest it gets, so the words after it stay under the finger. */}
+                <span aria-hidden="true" className="invisible font-medium">{MUSCLE_NAMES[m]} ½</span>
+                <span aria-hidden="true" className="invisible font-extrabold font-stretch-expanded">{MUSCLE_NAMES[m]}</span>
               </Button>
             );
           })}

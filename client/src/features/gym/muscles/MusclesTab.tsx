@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
-import { counted, halves, lastWorked, MUSCLES, MUSCLE_NAMES, muscleFigures, muscleTotals, setWord, weeklySets, wholeWeeks, type ExerciseMuscles, type Muscle, type MuscleFigures, type SetCount } from "@dashboard/shared";
+import { counted, halves, halvesOf, lastWorked, MUSCLES, MUSCLE_NAMES, muscleFigures, muscleTotals, setWord, weeklySets, wholeWeeks, type ExerciseMuscles, type Muscle, type MuscleFigures, type SetCount } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
 import { Sheet } from "@/components/ui/Sheet";
@@ -54,30 +54,38 @@ function Behind({ top, muscle, weeks, map, days, own, today, onLift }: {
   const past = total > 0 ? [] : lastWorked(days, own, muscle, today);
   const stacks = weeklySets(days, own, muscle, today, COUNTED_WEEKS);
   const usual = map.usual && (map.usual[muscle] > 0 ? `, usually ${halves(map.usual[muscle])} a week` : ", usually none");
-  const said = weeks === 1 ? `${setWord(n)}${usual ?? ""}` : total > 0 ? `${setWord(n)} a week, ${halves(total)} in all` : `sets in ${weeks} weeks`;
+  // With days off left out, dividing by the whole of the weeks would not give the figure.
+  const span = map.days < weeks * 7 ? `over ${map.days} days` : "in all";
+  const said = weeks === 1 ? `${setWord(n)}${usual ?? ""}` : total > 0 ? `${setWord(n)} a week, ${halves(total)} ${span}` : `sets in ${weeks} weeks`;
+  const parts = halvesOf(n, lifts.map(counted));
   return (
     <section aria-label={MUSCLE_NAMES[muscle]}>
       {/* Its margin is the map's own height on a phone, so the two come into view together. */}
-      <div ref={top} className="flex scroll-mt-[min(520px,48vh)] scroll-mb-3 items-end gap-4 pb-[18px] lg:scroll-mt-14">
-        <p className="figure -ml-[3px] text-[84px] lg:text-[128px]">{halves(n)}</p>
+      <div ref={top} className="flex scroll-mt-[min(520px,48vh)] scroll-mb-3 items-end gap-4 pb-[18px] lg:scroll-mt-14 lg:pt-5">
+        {/* Its box is taller than its line, and would take the clicks meant for the words above it. */}
+        <p className="figure pointer-events-none -ml-[3px] text-[84px] lg:text-[128px]">{halves(n)}</p>
         <div className="min-w-0">
           <h2 className="place text-2xl">{MUSCLE_NAMES[muscle]}</h2>
           <p className="lbl tnum mt-[3px]">{said}</p>
         </div>
       </div>
-      {lifts.map((l) => (
-        <button
-          key={`${l.name} ${l.main}`}
-          type="button"
-          aria-label={`${l.name}, ${setsOver(counted(l), weeks)}${l.main ? "" : `, half of ${halves(l.sets)}`}`}
-          onClick={() => onLift(l.name)}
-          className={ROW}
-        >
-          <span className={LIFT}>{l.name}</span>
-          {!l.main && <span className="lbl tnum shrink-0">half of {halves(l.sets)}</span>}
-          <span className="figure min-w-[22px] text-right text-[23px]">{halves(counted(l))}</span>
-        </button>
-      ))}
+      {lifts.map((l, i) => {
+        // Not of an average, which is rounded: half of 2½ would show as 1.
+        const half = l.main ? null : weeks > 1 ? "counts half" : `half of ${halves(l.sets)}`;
+        return (
+          <button
+            key={`${l.name} ${l.main}`}
+            type="button"
+            aria-label={`${l.name}, ${parts[i]} ${setWord(counted(l))}${weeks > 1 ? " a week" : ""}${half ? `, ${half}` : ""}`}
+            onClick={() => onLift(l.name)}
+            className={ROW}
+          >
+            <span className={LIFT}>{l.name}</span>
+            {half && <span className="lbl tnum shrink-0">{half}</span>}
+            <span className="figure min-w-[22px] text-right text-[23px]">{parts[i]}</span>
+          </button>
+        );
+      })}
       {past.map((l) => (
         <button key={l.name} type="button" onClick={() => onLift(l.name)} className={ROW}>
           <span className={LIFT}>{l.name}</span>
@@ -105,7 +113,8 @@ export function MusclesTab() {
   const sex = useMapBody();
   const retry = useRetryFailed();
   const [longer, setLonger] = useState(false);
-  const [picked, setPicked] = useState<Muscle | null>(null);
+  const [picked, setPicked] = useState<{ muscle: Muscle; pressed: boolean } | null>(null);
+  const pick = (muscle: Muscle) => setPicked({ muscle, pressed: true });
   const [lift, setLift] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const safe = useMotionSafe();
@@ -113,7 +122,7 @@ export function MusclesTab() {
   const foot = useRef<HTMLParagraphElement>(null);
   // A muscle can be pressed with its figures out of sight: below a short screen's map, or up above the names at the foot.
   useEffect(() => {
-    if (picked) top.current?.scrollIntoView?.({ block: "nearest", behavior: safe ? "smooth" : "auto" });
+    if (picked?.pressed) top.current?.scrollIntoView?.({ block: "nearest", behavior: safe ? "smooth" : "auto" });
   }, [picked, safe]);
   // The word that unfolds the names goes with its focus, so that passes to the first of them.
   useEffect(() => {
@@ -131,7 +140,12 @@ export function MusclesTab() {
 
   const none = MUSCLES.filter((m) => map.sets[m] === 0);
   const most = MUSCLES.reduce((a, b) => (map.perWeek[b] > map.perWeek[a] ? b : a));
-  const shown = picked ?? (map.perWeek[most] > 0 ? most : null);
+  const shown = picked?.muscle ?? (map.perWeek[most] > 0 ? most : null);
+  const open = (name: string) => {
+    // Its muscle stays, or putting the lift right could make another the most worked, and swap this one away behind the sheet.
+    setPicked((p) => p ?? (shown && { muscle: shown, pressed: false }));
+    setLift(name);
+  };
   const said = weeks > 1 ? `the last ${weeks} weeks` : "the last 7 days";
   // Sets can be logged and work nothing here, such as a neck curl's.
   const blank = map.logged ? `Nothing on the map in ${said}.` : counts.first ? `Nothing logged in ${said}.` : "Log some sets and the muscles they work will show here.";
@@ -139,7 +153,7 @@ export function MusclesTab() {
   const before = none.length === MUSCLES.length ? muscleTotals(counts.days, own, "", today).sets : null;
   const named = before ? MUSCLES.filter((m) => before[m] > 0) : none;
   const folded = !all && named.length > NAMED;
-  const words = (folded ? named.slice(0, FIRST) : named).map((m) => ({ text: MUSCLE_NAMES[m].toLowerCase(), go: () => setPicked(m) }));
+  const words = (folded ? named.slice(0, FIRST) : named).map((m) => ({ text: MUSCLE_NAMES[m].toLowerCase(), go: () => pick(m) }));
   if (folded) words.push({ text: `${named.length - FIRST} more`, go: () => setAll(true) });
 
   return (
@@ -148,7 +162,7 @@ export function MusclesTab() {
         <div role="group" aria-label="Which sets" className="-mx-2.5 mb-2 flex lg:col-start-2 lg:mb-6">
           {[1, whole].map((n) => (
             <Button key={n} type="button" variant={weeks === n ? "selected" : "subtle"} aria-pressed={weeks === n} onClick={() => setLonger(n > 1)}>
-              {n > 1 ? `${n} weeks` : "Last 7 days"}
+              {n > 1 ? `${n}-week average` : "Last 7 days"}
             </Button>
           ))}
         </div>
@@ -156,7 +170,7 @@ export function MusclesTab() {
         <p className="mb-2 flex min-h-11 items-center text-muted lg:col-start-2 lg:mb-6">Last 7 days</p>
       )}
       <div className="lg:sticky lg:top-14 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-        <MuscleMap sex={sex} perWeek={map.perWeek} weeks={weeks} selected={shown} onSelect={setPicked} />
+        <MuscleMap sex={sex} perWeek={map.perWeek} weeks={weeks} selected={shown} onSelect={pick} />
       </div>
       <div className="mt-6 lg:col-start-2 lg:mt-0">
         {(before || named.length > 0) && (
@@ -168,12 +182,12 @@ export function MusclesTab() {
         )}
         {/* What a screen reader hears of the muscle pressed: its figures change somewhere else on the page. */}
         <p role="status" className="sr-only">
-          {picked && `${MUSCLE_NAMES[picked]}, ${setsOver(map.perWeek[picked], weeks)}`}
+          {picked?.pressed && `${MUSCLE_NAMES[picked.muscle]}, ${setsOver(map.perWeek[picked.muscle], weeks)}`}
         </p>
-        {shown && <Behind top={top} muscle={shown} weeks={weeks} map={map} days={counts.days} own={own} today={today} onLift={setLift} />}
+        {shown && <Behind top={top} muscle={shown} weeks={weeks} map={map} days={counts.days} own={own} today={today} onLift={open} />}
         {map.unplaced.length > 0 && (
           <Foot>
-            Not on the map: <Words words={map.unplaced.map((name) => ({ text: name, go: () => setLift(name) }))} last="and" />
+            Not on the map: <Words words={map.unplaced.map((name) => ({ text: name, go: () => open(name) }))} last="and" />
           </Foot>
         )}
       </div>

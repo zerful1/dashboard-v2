@@ -6,14 +6,16 @@ import { BODIES, depthIn, ringsOf, TALL, type Side } from "./body";
 
 /** The grid a muscle's lines are found on, in px. */
 const CELL = 2;
-/** How far a muscle stands up from the land: 0 lies flat, 1 is as tall as half its width. Much more, and a thin one's lines look like scales. */
-const BEND = 0.38;
+/** How far a muscle stands up from the land: 0 lies flat, 1 is as tall as half its width. */
+const BEND = 0.8;
+/** How steeply the land is tipped towards the feet, beside its own steepest part. Over 1, or a muscle can have a flat patch with no lines. */
+const TIP = 1.4;
 
-/** The room between two lines, and how white they are, for so many sets a week. By spacing alone 9 sets looked like 15. */
-export function look(sets: number): { gap: number; white: number } {
+/** The room between two lines, how wide they are and how white, for so many sets a week. By spacing alone 9 sets looked like 15. */
+export function look(sets: number): { gap: number; wide: number; white: number } {
   // From 15 up the lines are as close as they can be and still be lines. The greyest must be brighter than the muscle's own edge.
   const full = Math.min(1, sets / 15);
-  return { gap: 10.4 - 6.4 * full ** 0.7, white: Math.round(255 * (0.76 + 0.24 * full)) };
+  return { gap: 8.8 - 5.6 * full ** 0.6, wide: 1.1 + 0.5 * full, white: Math.round(255 * (0.55 + 0.45 * full ** 0.8)) };
 }
 
 /** One shape, raised from the land that lies under it. */
@@ -26,7 +28,10 @@ interface Hill {
   top: number;
 }
 
-/** One muscle's hills. The body lies on the last five weeks of the land, each side of it on its own half of the week. */
+/**
+ * One muscle's hills. The body lies on the last five weeks of the land, each side of it on its own half of the week.
+ * The land is tipped, so lines run across a muscle as they do on an engraving, and mirrored, so the left matches the right.
+ */
 function hillsOf(muscle: Muscle, sex: Sex, side: Side, land: Land, h: number): Hill[] {
   const k = h / TALL;
   const under = (x: number, y: number) =>
@@ -36,25 +41,34 @@ function hillsOf(muscle: Muscle, sex: Sex, side: Side, land: Land, h: number): H
     ringsOf(path).flatMap((ring) => {
       const [xs, ys] = [ring.map((p) => p[0] * k), ring.map((p) => p[1] * k)];
       const [left, top] = [Math.min(...xs) - 1, Math.min(...ys) - 1];
-      const nx = Math.ceil((Math.max(...xs) + 1 - left) / CELL);
+      const right = Math.max(...xs) + 1;
+      const nx = Math.ceil((right - left) / CELL);
       const ny = Math.ceil((Math.max(...ys) + 1 - top) / CELL);
-      const ground = sample(nx, ny, (x, y) => under(left + x * CELL, top + y * CELL));
+      const mirror = left + right > 0 ? -1 : 1;
+      const ground = sample(nx, ny, (x, y) => under(mirror * (left + x * CELL), top + y * CELL));
       const depth = sample(nx, ny, (x, y) => depthIn(ring, (left + x * CELL) / k, (top + y * CELL) / k) * k);
 
       const { g } = ground;
-      const slopes: number[] = [];
-      for (let y = 0; y < ny; y++) {
-        for (let x = 0; x < nx; x++) {
-          const o = y * (nx + 1) + x;
-          slopes.push(Math.hypot(g[o + 1]! - g[o]!, g[o + nx + 1]! - g[o]!) / CELL);
+      /** How steep the ground is where only so much of it is steeper. */
+      const steep = (less: number) => {
+        const slopes: number[] = [];
+        for (let y = 0; y < ny; y++) {
+          for (let x = 0; x < nx; x++) {
+            const o = y * (nx + 1) + x;
+            slopes.push(Math.hypot(g[o + 1]! - g[o]!, g[o + nx + 1]! - g[o]!) / CELL);
+          }
         }
-      }
+        return Math.max(1e-6, slopes.sort((a, b) => a - b)[Math.floor(slopes.length * (1 - less))]!);
+      };
+      const steepest = steep(0.05);
+      g.forEach((v, i) => (g[i] = v / steepest - TIP * CELL * Math.floor(i / (nx + 1))));
       // A little steeper than the middle one, or the lines on a steep part would run together.
-      const usual = Math.max(1e-6, slopes.sort((a, b) => a - b)[Math.floor(slopes.length * 0.65)]!);
+      const usual = steep(0.35);
       const most = depth.g.reduce((a, b) => Math.max(a, b), 0);
       depth.g.forEach((d, i) => {
-        // Round at the top, and on down outside the edge, so no line turns back before it is cut off.
-        g[i] = g[i]! / usual + BEND * most * Math.sin((Math.max(-0.35, d / most) * Math.PI) / 2);
+        // Round like a ball, and on down outside the edge, so no line turns back before it is cut off.
+        const t = Math.max(-0.35, d / most);
+        g[i] = g[i]! / usual + BEND * most * (t < 0 ? 2 * t : Math.sqrt(1 - (1 - t) ** 2));
       });
       const inside = g.filter((_, i) => depth.g[i]! >= 0);
       // A sliver can lie between the grid's points.
@@ -94,7 +108,7 @@ function linesOn({ ground: { g, nx, ny }, depth, left, top }: Hill, gap: number)
 }
 
 /**
- * Draws one side of the body, `h` px tall: black, with each muscle filled by the land's lines, closer and whiter the more sets it had.
+ * Draws one side of the body, `h` px tall: black, with each muscle filled by the land's lines, closer, wider and whiter the more sets it had.
  * Finding a muscle's hills is most of the work, so it waits until the muscle has a set, and is kept: new figures only need new lines.
  * The drawing is null where there is no canvas (jsdom).
  */
@@ -117,12 +131,12 @@ export function muscleDrawing(sex: Sex, side: Side, land: Land, h: number): (set
     const size = Math.max(0.8, Math.min(1.2, h / 420));
     ctx.lineCap = "butt";
     ctx.lineJoin = "round";
-    ctx.lineWidth = 1.35 * size;
     for (const muscle of muscles) {
       if (!sets[muscle]) continue;
       if (!hills.has(muscle)) hills.set(muscle, hillsOf(muscle, sex, side, land, h));
-      const { gap, white } = look(sets[muscle]);
+      const { gap, wide, white } = look(sets[muscle]);
       ctx.strokeStyle = `rgb(${white} ${white} ${white})`;
+      ctx.lineWidth = wide * size;
       ctx.beginPath();
       for (const line of hills.get(muscle)!.flatMap((hill) => linesOn(hill, gap * size))) {
         // Rounded: it bends at each point, and touches the middle of every piece.

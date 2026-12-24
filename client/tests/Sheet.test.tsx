@@ -174,6 +174,8 @@ describe("Sheet focus", () => {
     await user.click(screen.getByText("bench"));
     await user.click(screen.getByText("delete"));
     expect(screen.getByRole("list")).toHaveFocus();
+    // It can't be pressed, so nothing is drawn round it.
+    expect(screen.getByRole("list").style.outline).toBe("none");
     // Tab goes on from there.
     await user.tab();
     expect(screen.getByText("squat")).toHaveFocus();
