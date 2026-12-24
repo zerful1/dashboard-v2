@@ -220,6 +220,25 @@ describe('what an exercise works, from its name', () => {
     ['Frontal Raise', 'front-delts'],
     ['Cable Frenchies', 'triceps'],
     ['Hip Hinge', 'hamstrings'],
+    ['Step-Down', 'quads glutes'],
+    ['Lateral Step-Down', 'quads glutes'],
+    ['Human Flag', 'obliques lats'],
+    ['Climbing Rope', 'lats'],
+    ['Swimmers', 'lower-back'],
+    ['JM Bench Press', 'triceps'],
+    // A word that means nothing, or another muscle, in most names it is in.
+    ['Shin Box Squat', 'quads'],
+    ['Calf Raise With Dorsiflexion', 'calves'],
+    ['Downward Dog Push Up', 'chest'],
+    ['Frenchies Pull Up', 'lats'],
+    ['Frontal Plane Lateral Raise', 'side-delts'],
+    ['Russian Kettlebell Swing', 'glutes hamstrings'],
+    ['Russian Split Squat', 'quads glutes'],
+    ['Russian Leg Curl', 'hamstrings'],
+    ['Russian Twist', 'obliques'],
+    ['Stretch-Position Curl', 'biceps'],
+    ['Cable Fly Stretch Partials', 'chest'],
+    ['Band Stretch Pull-Apart', 'rear-delts'],
   ])('%s: %s', (name, expected) => {
     expect(main(name)).toBe(expected)
   })
@@ -275,10 +294,13 @@ describe('what an exercise works, from its name', () => {
   it('says nothing for a name it does not know, rather than guess', () => {
     expect(guessMuscles('Burpees')).toBeNull()
     expect(guessMuscles('Machine 4')).toBeNull()
+    // Two exercises go by it, one for the upper back and one for the lower.
+    expect(guessMuscles('Prone Swimmers')).toBeNull()
     expect(guessMuscles('')).toBeNull()
   })
 
-  it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads', 'Internal Cable Rotation', 'Incline Walk', 'Treadmill Incline Walk', 'Stairmaster', 'Rowing Machine', 'Run', 'Walking', 'Sprints', 'Hike', 'Bike', 'Rower', 'Ski Erg', 'Boxing', 'Yoga', 'Warm-Up', 'Cardio', 'Shin Raises', 'Shins', 'Dorsiflexion Machine', 'Incline Hiking', 'Arc Trainer', 'Recumbent Bike', 'Upright Bike', 'Airdyne', 'Stepmill', 'SkiErg Intervals', "Jacob's Ladder", 'Vertical Climber', 'VersaClimber', 'HIIT Session', 'Dynamic Warm-Up', 'General Warm Up', 'Cat-Cow', "Child's Pose", 'Downward Dog', 'Pigeon Pose'])('knows %s works nothing on the map', (name) => {
+  it.each(['Neck Curl', 'Neck Side Bend', 'Tibialis Raise', 'Hip Flexor Raise', 'Calf Stretch', 'Foam Rolling Quads', 'Internal Cable Rotation', 'Incline Walk', 'Treadmill Incline Walk', 'Stairmaster', 'Rowing Machine', 'Run', 'Walking', 'Sprints', 'Hike', 'Bike', 'Rower', 'Ski Erg', 'Boxing', 'Yoga', 'Warm-Up', 'Cardio', 'Shin Raises', 'Shins', 'Dorsiflexion Machine', 'Incline Hiking', 'Arc Trainer', 'Recumbent Bike', 'Upright Bike', 'Airdyne', 'Stepmill', 'SkiErg Intervals', "Jacob's Ladder", 'Vertical Climber', 'VersaClimber', 'HIIT Session', 'Dynamic Warm-Up', 'General Warm Up', 'Cat-Cow', "Child's Pose", 'Downward Dog', 'Pigeon Pose',
+    'Hamstring Stretch', 'Thread the Needle', 'Seated Forward Fold', 'Jumping Jacks', 'High Knees', 'Arm Circles', 'Hip Circles', 'Brisk Walk', 'Outdoor Run', 'Run 5k', '30 min Walk', 'Cool-Down', 'Shadow Boxing', 'Spin Class', 'HIIT', 'HIIT Bike'])('knows %s works nothing on the map', (name) => {
     expect(guessMuscles(name)).toEqual({ main: [], also: [] })
   })
 
@@ -288,6 +310,8 @@ describe('what an exercise works, from its name', () => {
     expect(main("Farmer's Walk")).toBe('forearms')
     expect(main('Box Jumps')).toBe('quads glutes')
     expect(main('Bike Crunch')).toBe('abs')
+    expect(main('Air Bike Crunch')).toBe('abs')
+    expect(main('HIIT Squats')).toBe('quads')
     expect(main('Overhead Walk')).toBe('front-delts')
     expect(main('Upright Row')).toBe('side-delts traps')
     expect(main('Bird Dog')).toBe('lower-back')
