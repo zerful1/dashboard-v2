@@ -19,13 +19,23 @@ function Fill({ sex, side, middle, h, sets }: { sex: Sex; side: Side; middle: nu
   const host = useRef<HTMLDivElement>(null);
   const draw = useMemo(() => land && muscleDrawing(sex, side, land, h), [sex, side, land, h]);
   useEffect(() => {
-    const canvas = draw?.(sets);
-    if (!canvas || !host.current) return;
-    const before = [...host.current.children];
-    const clear = () => before.forEach((c) => c.remove());
-    host.current.append(canvas);
-    if (safe && canvas.animate) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 240).finished.then(clear, clear);
-    else clear();
+    if (!draw) return;
+    const fill = () => {
+      const canvas = draw(sets);
+      if (!canvas || !host.current) return;
+      const before = [...host.current.children];
+      const clear = () => before.forEach((c) => c.remove());
+      host.current.append(canvas);
+      if (safe && canvas.animate) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 240).finished.then(clear, clear);
+      else clear();
+    };
+    // After the next paint: on a slow phone the lines are most of the work, and the outlines and numbers answer the tap first.
+    let later: ReturnType<typeof setTimeout>;
+    const frame = requestAnimationFrame(() => (later = setTimeout(fill)));
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(later);
+    };
   }, [draw, sets, safe]);
   return <div ref={host} className="absolute top-0 *:absolute *:top-0 *:left-0" style={{ left: middle - (BODIES[sex][side].width * h) / TALL / 2 }} />;
 }
