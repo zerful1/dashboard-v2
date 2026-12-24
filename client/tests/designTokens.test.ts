@@ -38,6 +38,11 @@ describe("the palette", () => {
     expect(token("accent")).toBe("#ffffff");
   });
 
+  // There every word would be a white block: Chrome paints a stroke in the text's colour, whatever it is set to.
+  it("leaves no halo round words in high contrast", () => {
+    expect(CSS).toMatch(/@media \(forced-colors: active\) \{\s*\* \{\s*-webkit-text-stroke: 0 !important;/);
+  });
+
   it("names colours by their job, so sage and gold are gone", () => {
     expect(CSS).not.toMatch(/--color-(sage|gold)\b/);
   });

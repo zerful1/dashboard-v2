@@ -7,10 +7,10 @@ export type Zoom = "year" | "weeks";
 const VIEWS = [{ id: "pages", label: "Pages" }, { id: "days", label: "Days" }] as const;
 const ZOOMS = [{ id: "year", label: "Year" }, { id: "weeks", label: "Weeks" }] as const;
 
-/** A phone's two maps, the pages and the days, and how close the days are. */
+/** A phone's two maps, the pages and the days, and how close the days are. Over the map: in high contrast the black behind the year's name reaches up here. */
 export function MapTabs({ days, onDays, zoom, onZoom }: { days: boolean; onDays: (days: boolean) => void; zoom: Zoom; onZoom: (zoom: Zoom) => void }) {
   return (
-    <div className="arrive fixed inset-x-0 top-0 z-10 flex justify-between bg-bg px-5 pt-[env(safe-area-inset-top)] lg:hidden">
+    <div className="arrive fixed inset-x-0 top-0 z-20 flex justify-between bg-bg px-5 pt-[env(safe-area-inset-top)] lg:hidden">
       <Tabs tabs={VIEWS} value={days ? "days" : "pages"} onChange={(v) => onDays(v === "days")} />
       {days && <Tabs tabs={ZOOMS} value={zoom} onChange={onZoom} />}
     </div>

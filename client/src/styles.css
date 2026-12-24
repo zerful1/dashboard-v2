@@ -89,6 +89,13 @@
   }
 }
 
+/* High contrast paints a stroke in the letter's own colour, so the halo that clears the lines away would fill the words in. */
+@media (forced-colors: active) {
+  * {
+    -webkit-text-stroke: 0 !important;
+  }
+}
+
 /* From iOS 26 an installed app's top 40px or so is blurred into the status bar, and no setting turns it off. WebKit
    leaves the blur out when a fixed, full-width box over 10px tall lies on the top edge, and reads that box's colour for
    the status bar. The background is clipped to text it doesn't have, so nothing is painted. */
