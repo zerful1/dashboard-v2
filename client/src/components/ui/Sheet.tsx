@@ -38,11 +38,15 @@ export function Sheet({ open, onClose, title, children }: Props) {
   useEffect(() => {
     wasOpen.current = open;
     if (!open) return;
-    const from = opener.current;
+    // What it opened from, and all that was in: a row can be gone by the time its sheet closes.
+    const back: HTMLElement[] = [];
+    for (let at = opener.current; at && at !== document.body; at = at.parentElement) back.push(at);
     const el = panel.current;
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     return () => {
-      if (from?.isConnected) from.focus({ preventScroll: true });
+      const to = back.find((at) => at.isConnected);
+      if (to && to !== back[0]) to.tabIndex = -1;
+      to?.focus({ preventScroll: true });
     };
   }, [open]);
 
