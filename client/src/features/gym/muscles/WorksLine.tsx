@@ -146,8 +146,8 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
     <section ref={top} aria-label="What it works" className="scroll-mt-28 pb-4 lg:scroll-mt-20">
       <p className="lbl pb-3">Press a muscle to switch it: works, helps, off.</p>
       {/* Not while it saves: what was tapped then would be gone with the editor. */}
-      <div inert={saving} className={cn("transition-opacity duration-200", !inSheet && "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-6", saving && "opacity-50")} {...over}>
-        <div ref={host}>{sex && <MuscleBodies sex={sex} sets={sets} w={w} h={h} middle={standing(sex, w, h, 20)} under={under} onTap={turn} />}</div>
+      <div inert={saving} className={cn("transition-opacity duration-200", !inSheet && "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-x-6", saving && "opacity-50")} {...over}>
+        <div ref={host} className={cn(!inSheet && "sticky top-0")}>{sex && <MuscleBodies sex={sex} sets={sets} w={w} h={h} middle={standing(sex, w, h, 20)} under={under} onTap={turn} />}</div>
         <div ref={words} className={cn("flex flex-wrap *:scroll-mb-20", inSheet && "-mx-2.5 mt-3")}>
           {MUSCLES.map((m) => {
             const [main, also] = [draft.main.includes(m), draft.also.includes(m)];
