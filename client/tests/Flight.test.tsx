@@ -309,7 +309,9 @@ describe("the flight over the year", () => {
       [...screen.getByRole("slider").parentElement!.querySelectorAll<HTMLElement>("ul > li")].map((el) => {
         const [x = 0, y = 0, k = 1] = el.style.transform.match(/-?[\d.]+/g)?.map(Number) ?? [];
         const mid = x + Number.parseFloat(el.style.getPropertyValue("--aside") || "0") * k;
-        return { name: el.textContent, plain: el.style.visibility === "visible" ? Number(el.style.opacity) : 0, left: mid - 75 * k, right: mid + 75 * k, top: y - 56 * k, foot: y };
+        // Over its day, or hung under it.
+        const top = el.hasAttribute("data-under") ? y + Number.parseFloat(el.style.getPropertyValue("--drop")) * k : y - 56 * k;
+        return { name: el.textContent, plain: el.style.visibility === "visible" ? Number(el.style.opacity) : 0, left: mid - 75 * k, right: mid + 75 * k, top, foot: top + 56 * k };
       });
     /** How far down the screen the figure stands. */
     const figure = () => {
@@ -319,8 +321,8 @@ describe("the flight over the year", () => {
     };
 
     it("tell every record for a while, under the figure and over the date", async () => {
-      // On a screen this small, one from the last fortnight can have no room under the figure.
-      const records = ["2026-05-21", "2026-06-11", "2026-07-23"];
+      // The flight ends before it comes near the last one, which has the figure right over it.
+      const records = ["2026-05-21", "2026-06-11", "2026-07-23", "2026-08-13"];
       await show({ records });
       await fly();
       const read = new Map<string, number>();

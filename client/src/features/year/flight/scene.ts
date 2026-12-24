@@ -215,7 +215,8 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
   let sky: { line: number; point: number } | null = null;
   const stands = marks.map((m) => {
     const [x, z] = [xOf(m.weekday), zOf(m.week)];
-    return { ...m, x, z, foot: landAt(g, x, z), seen: 0, half: 0, high: 0 };
+    // The flight ends before it comes near a day of the last weeks, so the figure can stand right over it.
+    return { ...m, x, z, foot: landAt(g, x, z), late: g.last - (m.week * 7 + m.weekday) < 28, under: false, seen: 0, half: 0, high: 0 };
   });
 
   const size = () => {
@@ -261,7 +262,7 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
     return [follow("week", 7), follow("turn", 9), now.lift !== want.lift, cruising, pace].some(Boolean);
   };
 
-  /** A name stands over its place while it can be seen: lower on its pole where the figure is in the way, and gone before it gets to the words at the foot. */
+  /** A name stands over its place while it can be seen: lower on its pole where the figure is in the way, or under its day at the end of the year. It is gone before it gets to the words at the foot. */
   const place = (view: View, dt: number): boolean => {
     const reach = mix(18, 60, view.above);
     foot = Math.abs(words.foot - foot) < 0.5 ? words.foot : mix(foot, words.foot, 1 - Math.exp(-6 * dt));
@@ -275,15 +276,25 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
       const [half, tall] = [m.half * k, m.high * k];
       // Kept on the screen, while its pole stays where it is.
       const mid = w > 2 * half + 24 ? clamp(x, half + 12, w - half - 12) : w / 2;
-      return { m, top, x, y: Math.max(high, foot + tall + 8), ground: project(view, [m.x, base, m.z], w, h)[1], depth, far, k, half, tall, mid };
+      const ground = project(view, [m.x, base, m.z], w, h)[1];
+      const over = Math.max(high, foot + tall + 8);
+      const under = m.late && !!m.pole && ground - over <= (m.under ? 20 : 8);
+      // It changes sides only while it can't be seen.
+      if (m.seen <= 0.01) m.under = under;
+      // How far under its day the name begins, clear of the figure.
+      const drop = Math.max(8, foot + 8 - ground);
+      const room = m.under ? drop < 70 : ground - over > (m.pole ? 8 : -3);
+      const [from, to] = m.under ? [ground, ground + drop + tall] : [over - tall, over];
+      return { m, x, y: m.under ? ground : over, look: m.under ? base + 0.1 : top, from, to, drop, room: room && m.under === under, ground, depth, far, k, half, mid };
     });
     const read: typeof standing = [];
-    // The nearest first: a name that would lie over a nearer one waits for it to go by.
-    for (const it of standing.sort((a, b) => a.far - b.far)) {
-      const { m, x, y, k, far, half, tall, mid } = it;
-      const clear = it.depth > 0.9 && x > 6 && x < w - 6 && y < words.floor && it.ground - y > (m.pole ? 8 : -3) && far > 2 && far < reach && view.tall > 0.5
-        && !read.some((r) => Math.abs(r.mid - mid) < r.half + half && y > r.y - r.tall && y - tall < r.y)
-        && !hidden(view, m.x, it.top, m.z);
+    // The nearest first: a name that would lie over a nearer one waits for it to go by. At the end none goes by any more, so there the last weeks' come first.
+    const last = end - now.week < 3;
+    for (const it of standing.sort((a, b) => (last ? Number(b.m.late) - Number(a.m.late) : 0) || a.far - b.far)) {
+      const { m, x, y, k, far, half, mid } = it;
+      const clear = it.depth > 0.9 && x > 6 && x < w - 6 && it.to < words.floor && it.room && far > 2 && far < reach && view.tall > 0.5
+        && !read.some((r) => Math.abs(r.mid - mid) < r.half + half && it.to > r.from && it.from < r.to)
+        && !hidden(view, m.x, it.look, m.z);
       if (clear) read.push(it);
       // There or not: one that stayed faint would only look like a smudge. It takes its time to come, and less to go.
       const aim = Number(clear);
@@ -295,7 +306,9 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
       m.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${k.toFixed(3)})`;
       m.el.style.zIndex = String(1000 - Math.round(far * 10));
       m.el.style.setProperty("--aside", `${((mid - x) / k).toFixed(1)}px`);
-      if (m.pole) m.pole.style.height = `${Math.max(0, (it.ground - y) / k).toFixed(1)}px`;
+      m.el.toggleAttribute("data-under", m.under);
+      m.el.style.setProperty("--drop", `${(it.drop / k).toFixed(1)}px`);
+      if (m.pole) m.pole.style.height = `${Math.max(0, (m.under ? it.drop - 4 : it.ground - y) / k).toFixed(1)}px`;
     }
     return moving;
   };

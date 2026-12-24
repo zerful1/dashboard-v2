@@ -92,7 +92,6 @@ const winding = (week: number) => 1.5 * Math.sin(week * 0.33) + 0.7 * Math.sin(w
 export function viewFrom(g: Ground, { week, turn, lift }: Place, w: number, h: number, lie: () => Lie, sway: boolean): View {
   const upright = h > w;
   const above = 1 - eased(lift, 0.16, 1);
-  const way = sway ? winding : () => 0;
   const [s, c] = [Math.sin(turn), Math.cos(turn)];
   const [from, last] = [weekOf(g.first), weekOf(g.last)];
   // Up to two weeks ahead of the day it tells of to begin with, or it would look down over the edge of the land. That day catches up with it.
@@ -101,8 +100,10 @@ export function viewFrom(g: Ground, { week, turn, lift }: Place, w: number, h: n
 
   // The day it is over lies ahead, low on the screen. At the end it draws back and up, or there would be nothing left to see.
   const end = eased(week, last - 6, last + 1);
-  const back = (upright ? 6 : 5.6) + 5 * end;
-  const up = (upright ? 4.7 : 3.7) + 1.6 * end;
+  // A phone sees less from side to side, so it goes further back, and straight, for the whole of the last week.
+  const way = (over: number) => (sway ? winding(over) * (upright ? 1 - end : 1) : 0);
+  const back = upright ? 6 + 8 * end : 5.6 + 5 * end;
+  const up = upright ? 4.7 + 2.8 * end : 3.7 + 1.6 * end;
   const ahead = (upright ? 6.5 : 8) - 7.5 * end;
   const [x0, z0] = [way(at) + s * back, zOf(at) + c * back];
   // Never lower than a little over the hills under it and just before it.

@@ -264,8 +264,8 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
       <div ref={host} aria-hidden="true" className="absolute inset-0" />
       <ul ref={names} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         {marks.map((m) => (
-          <li key={m.key} className="invisible absolute top-0 left-0 origin-top-left">
-            <p className={cn("absolute bottom-1.5 left-0 w-max max-w-44 -translate-x-1/2 text-center text-[13px] leading-[1.15] font-semibold text-balance lg:max-w-64 lg:text-base", HALO, !m.figure && "text-muted")} style={{ marginLeft: "var(--aside)" }}>
+          <li key={m.key} className="group invisible absolute top-0 left-0 origin-top-left">
+            <p className={cn("absolute bottom-1.5 left-0 w-max max-w-44 -translate-x-1/2 group-data-under:top-(--drop) group-data-under:bottom-auto text-center text-[13px] leading-[1.15] font-semibold text-balance lg:max-w-64 lg:text-base", HALO, !m.figure && "text-muted")} style={{ marginLeft: "var(--aside)" }}>
               {m.figure && <b className="figure mb-1 block text-[28px] font-[400] lg:text-[40px]">{m.figure}</b>}
               {m.name}
             </p>
