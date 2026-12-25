@@ -6,8 +6,8 @@ import { getProfile, updateProfile, deleteAccount } from "../repositories/profil
 import { findUserByIdWithPassword } from "../repositories/users";
 import { verifyPassword } from "../services/password";
 import { NotFound, Unauthorized } from "../errors";
-import { isTimeZone, within } from "../validation";
-import { LIMITS, PASSWORD_MAX_LENGTH } from "@dashboard/shared";
+import { bodyDetails, isTimeZone } from "../validation";
+import { PASSWORD_MAX_LENGTH } from "@dashboard/shared";
 import { route } from "./route";
 
 export const profileRouter = Router();
@@ -21,15 +21,10 @@ profileRouter.get("/", route(async (req, res) => {
   res.json(profile);
 }));
 
-const patchBody = z
-  .object({
+const patchBody = bodyDetails
+  .extend({
     // A zone both sides know: copyDay hands it to Postgres (AT TIME ZONE), where an unknown name was a 500.
     timezone: z.string().min(1).max(60).refine(isTimeZone, "Unknown time zone").optional(),
-    // Optional TDEE details: the DB CHECKs repeat these bounds, and null clears a detail.
-    height_cm: within(LIMITS.heightCm).nullable().optional(),
-    birth_year: within(LIMITS.birthYear).nullable().optional(),
-    sex: z.enum(["male", "female"]).nullable().optional(),
-    activity_level: z.enum(["sedentary", "light", "moderate", "very", "extra"]).nullable().optional(),
     map_body: z.enum(["male", "female"]).nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: "No fields to update" });

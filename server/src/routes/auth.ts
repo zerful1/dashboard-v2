@@ -38,6 +38,9 @@ const credentials = z.object({
   password: passwordField,
 });
 
+// Not `passwordField`: sign-in checks a password, so a rule for new ones would answer before the check does.
+const loginBody = z.object({ email: emailField, password: z.string().min(1).max(PASSWORD_MAX_LENGTH) });
+
 /** Promise wrapper around session.regenerate, which is callback-only. */
 function regenerate(req: import("express").Request): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -65,8 +68,8 @@ authRouter.post("/register", validate({ body: credentials }), route(async (req, 
   res.status(201).json({ id: user.id, email: user.email });
 }));
 
-authRouter.post("/login", validate({ body: credentials }), route(async (req, res) => {
-  const { email, password } = req.body as z.infer<typeof credentials>;
+authRouter.post("/login", validate({ body: loginBody }), route(async (req, res) => {
+  const { email, password } = req.body as z.infer<typeof loginBody>;
   // The demo is reachable only through /demo, so here it is an unknown address, dummy hash and all.
   const user = isDemoEmail(email) ? null : await findUserByEmail(email);
 

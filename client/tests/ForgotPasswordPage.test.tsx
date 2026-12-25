@@ -45,3 +45,20 @@ describe("ForgotPasswordPage — enumeration defence", () => {
     expect(screen.queryByText(/error|failed|wrong|try again/i)).not.toBeInTheDocument();
   });
 });
+
+describe("ForgotPasswordPage, an address that isn't one", () => {
+  it.each(["", "a", "a@", "@b.com"])("asks for one and sends nothing for '%s'", async (typed) => {
+    const spy = vi.spyOn(apiModule, "api").mockResolvedValue(undefined);
+    renderPage();
+    const box = screen.getByLabelText("Email");
+    if (typed) await userEvent.type(box, typed);
+    await userEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(box).toHaveAccessibleDescription("Enter your email address");
+    expect(box).toHaveFocus();
+    expect(spy).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "Check your email" })).toBeNull();
+
+    await userEvent.type(box, "x");
+    expect(box).not.toHaveAccessibleDescription();
+  });
+});

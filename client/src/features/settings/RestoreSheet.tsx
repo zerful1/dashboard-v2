@@ -8,7 +8,7 @@ import { SheetAction } from "@/components/ui/SheetAction";
 import { FormError } from "@/components/ui/FormError";
 import { ApiError } from "@/lib/api";
 import { writeFailureMessage } from "@/lib/queryClient";
-import { cantSend, missingParts, packBody, readDownload, total, type PackedBody } from "./restoreFile";
+import { cantSend, missingParts, packBody, readDownload, staysLine, total, type PackedBody } from "./restoreFile";
 
 /** The toast's own words, since both mutations opt out; offline and timeout read as elsewhere in the app. */
 const message = (err: Error) =>
@@ -35,14 +35,13 @@ function RestoreBody({ onDone }: { onDone: () => void }) {
   const restore = useMutation({
     mutationFn: (p: PackedBody) => restoreApi.restore(p),
     meta: { errorToast: false },
-    onSuccess: ({ added }) => {
+    onSuccess: ({ added, kept }) => {
       void qc.invalidateQueries();
       onDone();
       const n = total(added);
       // Another device can restore the same file between the preview and this.
-      toast.success(
-        n === 0 ? "Everything in this file is already here" : `Added back ${n} ${n === 1 ? "thing" : "things"}`,
-      );
+      const none = staysLine(kept) ?? "Everything in this file is already here";
+      toast.success(n === 0 ? none : `Added back ${n} ${n === 1 ? "thing" : "things"}`);
     },
   });
 
@@ -68,6 +67,7 @@ function RestoreBody({ onDone }: { onDone: () => void }) {
 
   const error = restore.error ?? preview.error;
   const parts = preview.data && missingParts(preview.data.added);
+  const stays = preview.data && staysLine(preview.data.kept);
 
   return (
     <div className="flex flex-col gap-4">
@@ -100,7 +100,9 @@ function RestoreBody({ onDone }: { onDone: () => void }) {
       {preview.isPending && <p className="text-muted">Checking the file…</p>}
       {error && <FormError>{message(error)}</FormError>}
 
-      {parts && parts.length === 0 && <p className="text-muted">Everything in this file is already here.</p>}
+      {parts && parts.length === 0 && (
+        <p className="text-muted">{stays ? `${stays}. Everything else in this file is already here.` : "Everything in this file is already here."}</p>
+      )}
       {parts && parts.length > 0 && (
         <>
           <ul className="grid grid-cols-[minmax(70px,max-content)_minmax(0,1fr)] gap-x-4 gap-y-3">
@@ -114,7 +116,7 @@ function RestoreBody({ onDone }: { onDone: () => void }) {
             })}
           </ul>
           <p className="text-muted">
-            Everything else in the file is already here. Nothing in your account will change or be removed.
+            {stays && `${stays}. `}Everything else in the file is already here. Nothing in your account will change or be removed.
           </p>
           <SheetAction>
             <Button loading={restore.isPending} onClick={() => packed && restore.mutate(packed)}>

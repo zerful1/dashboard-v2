@@ -40,6 +40,23 @@ describe("mutation failures", () => {
   });
 });
 
+describe("a save after the session ended elsewhere", () => {
+  const toastFor = async (err: ApiError) => {
+    const observer = new MutationObserver(createQueryClient(), { mutationFn: () => Promise.reject(err), retry: false });
+    await observer.mutate(undefined).catch(() => {});
+    return vi.mocked(toast.error).mock.calls.at(-1)![0];
+  };
+
+  it("says it is signed out and nothing was saved", async () => {
+    expect(await toastFor(new ApiError(401, "Not authenticated", "unauthorized"))).toBe("You're signed out — not saved");
+  });
+
+  // The same status and code, but the session still stands.
+  it.each(["Current password is incorrect", "Password is incorrect", "Invalid email or password"])("leaves '%s' as it is", async (words) => {
+    expect(await toastFor(new ApiError(401, words, "unauthorized"))).toBe(words);
+  });
+});
+
 describe("writes made offline", () => {
   afterEach(() => onlineManager.setOnline(true));
 

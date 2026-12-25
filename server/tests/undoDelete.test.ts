@@ -233,7 +233,7 @@ describe("restoring a download made before a delete and its Undo", () => {
     const { date, day_type, day_name, created_at } = session;
     await agent.post("/api/cardio/undo-delete").send({ ...ran, session: { date, day_type, day_name, created_at } }).expect(201);
 
-    const added = await restoreUserData(id, file.tables, { dryRun: false });
+    const { added } = await restoreUserData(id, file.tables, { dryRun: false });
     expect(added).toMatchObject({ food_log_entries: 0, cardio_entries: 0, workout_sessions: 0 });
     expect((await agent.get(`/api/nutrition/diary?date=${DAY.date}`)).body).toHaveLength(1);
     expect(await listCardio(id, (await sessionOf(agent)).id)).toHaveLength(1);

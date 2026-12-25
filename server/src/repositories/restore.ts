@@ -1,14 +1,20 @@
 import type { PoolClient } from "pg";
-import { RESTORED_TABLES, type RestoreCounts, type RestoredTable } from "@dashboard/shared";
+import { RESTORED_TABLES, type RestoreCounts, type RestoreResult, type RestoredTable } from "@dashboard/shared";
 import { withTransaction } from "../db/pool";
 import { T } from "../config";
 
 type Row = Record<string, unknown>;
 
-/** Settings and the template, where the current ones win. */
-export const NOT_RESTORED = ["profiles", "workout_split", "exercises"] as const;
+/** A table the download holds that a restore never brings back goes here; none does today. */
+export const NOT_RESTORED: readonly string[] = [];
+
+/** The only fields a restore takes from the profile, and only into empty ones. */
+const BODY_DETAILS = ["height_cm", "birth_year", "sex", "activity_level"] as const;
 
 const REF: Record<RestoredTable, string> = {
+  profiles: T.profiles,
+  workout_split: T.workoutSplit,
+  exercises: T.exercises,
   body_weight: T.bodyWeight,
   nutrition_targets: T.nutritionTargets,
   food_items: T.foodItems,
@@ -54,9 +60,39 @@ async function afterCurrentHabits(client: PoolClient, userId: string, rows: Row[
   return rows.map((r) => ({ ...r, sort_order: Number(r.sort_order) + top - low + 1 }));
 }
 
+/** Fills the account's empty body details from the file's, and says how many it filled. */
+async function fillBodyDetails(client: PoolClient, userId: string, file: Row): Promise<number> {
+  const { rows } = await client.query<Row>(
+    `SELECT ${BODY_DETAILS.join(", ")} FROM ${T.profiles} WHERE user_id = $1 FOR UPDATE`,
+    [userId],
+  );
+  const fill = BODY_DETAILS.filter((k) => rows[0]?.[k] === null && file[k] != null);
+  if (fill.length > 0) {
+    await client.query(
+      `UPDATE ${T.profiles} SET ${fill.map((k, i) => `${k} = $${i + 2}`).join(", ")}, updated_at = now() WHERE user_id = $1`,
+      [userId, ...fill.map((k) => file[k])],
+    );
+  }
+  return fill.length;
+}
+
+/** Whether the account has its own split, or exercises, that aren't the file's; exercises by name and order. */
+async function differs(client: PoolClient, userId: string, table: "workout_split" | "exercises", rows: Row[]) {
+  const ref = REF[table];
+  const theirs = `jsonb_populate_recordset(NULL::${ref}, $2::jsonb)`;
+  const list = "jsonb_agg(jsonb_build_array(day_type, exercise_name) ORDER BY day_type, sort_order, id)";
+  const sql =
+    table === "workout_split"
+      ? `SELECT EXISTS (SELECT 1 FROM ${ref} m, ${theirs} f WHERE m.user_id = $1 AND m.config <> f.config) AS differs`
+      : `SELECT mine.list IS NOT NULL AND mine.list IS DISTINCT FROM file.list AS differs
+           FROM (SELECT ${list} AS list FROM ${ref} WHERE user_id = $1) mine, (SELECT ${list} AS list FROM ${theirs}) file`;
+  const res = await client.query<{ differs: boolean }>(sql, [userId, JSON.stringify(rows)]);
+  return res.rows[0]!.differs;
+}
+
 /** Thrown at the end of a preview so its transaction rolls back, carrying what it counted. */
 class DryRun extends Error {
-  constructor(readonly counts: RestoreCounts) {
+  constructor(readonly result: RestoreResult) {
     super("dry run");
   }
 }
@@ -83,17 +119,21 @@ async function parentMap(
   return new Map(found.map((r) => [r.file_id, r.mine]));
 }
 
-/** Adds back rows the account lacks, changing nothing it has, in one transaction; `dryRun` rolls back. */
+/** Adds back what the account lacks, changing nothing it has, in one transaction; `dryRun` rolls back. */
 export async function restoreUserData(
   userId: string,
   tables: Record<string, Row[]>,
   opts: { dryRun: boolean },
-): Promise<RestoreCounts> {
+): Promise<RestoreResult> {
   try {
     return await withTransaction(async (client) => {
       const counts = {} as RestoreCounts;
       for (const table of RESTORED_TABLES) {
         let rows: Row[] = (tables[table] ?? []).map((r) => ({ ...r, user_id: userId }));
+        if (table === "profiles") {
+          counts[table] = rows[0] ? await fillBodyDetails(client, userId, rows[0]) : 0;
+          continue;
+        }
         if (table === "habits") rows = await afterCurrentHabits(client, userId, rows);
         const child = CHILD[table];
         if (child) {
@@ -111,13 +151,19 @@ export async function restoreUserData(
         }
         // Two spells can't overlap and no constraint says so: one row at a time, so each sees those before it.
         const off = table === "time_off";
+        // Exercises come back only to an account with none, never merged; one statement, so its own rows don't count.
+        const only = off
+          ? `WHERE NOT EXISTS (SELECT 1 FROM ${T.timeOff} t
+                WHERE t.user_id = f.user_id AND t.start_date <= f.end_date AND t.end_date >= f.start_date)`
+          : table === "exercises"
+            ? `WHERE NOT EXISTS (SELECT 1 FROM ${T.exercises} e WHERE e.user_id = f.user_id)`
+            : "";
         counts[table] = 0;
         for (const batch of off ? rows.map((r) => [r]) : [rows]) {
           const res = await client.query(
             `INSERT INTO ${REF[table]}
              SELECT * FROM jsonb_populate_recordset(NULL::${REF[table]}, $1::jsonb) f
-             ${off ? `WHERE NOT EXISTS (SELECT 1 FROM ${T.timeOff} t
-                        WHERE t.user_id = f.user_id AND t.start_date <= f.end_date AND t.end_date >= f.start_date)` : ""}
+             ${only}
              ON CONFLICT DO NOTHING
              RETURNING 1`,
             [JSON.stringify(batch)],
@@ -125,11 +171,17 @@ export async function restoreUserData(
           counts[table] += res.rowCount ?? 0;
         }
       }
-      if (opts.dryRun) throw new DryRun(counts);
-      return counts;
+      const kept: RestoreResult["kept"] = [];
+      for (const table of ["workout_split", "exercises"] as const) {
+        const rows = tables[table] ?? [];
+        if (counts[table] === 0 && rows.length > 0 && (await differs(client, userId, table, rows))) kept.push(table);
+      }
+      const result = { added: counts, kept };
+      if (opts.dryRun) throw new DryRun(result);
+      return result;
     });
   } catch (err) {
-    if (err instanceof DryRun) return err.counts;
+    if (err instanceof DryRun) return err.result;
     throw err;
   }
 }

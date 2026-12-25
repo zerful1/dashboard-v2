@@ -7,6 +7,8 @@ import { MAX_AGE } from "@/lib/persister";
 export function writeFailureMessage(err: unknown): string {
   // api() timed out: a slow write can still land, so not "not saved"; the refetch on settle shows which.
   if (err instanceof ApiError && err.code === "timeout") return "Timed out — may not have saved";
+  // The server's words for no session (errors.ts); a wrong password is a 401 too, with words of its own.
+  if (err instanceof ApiError && err.status === 401 && err.message === "Not authenticated") return "You're signed out — not saved";
   if (err instanceof ApiError) return err.message;
   // onlineManager only changes on events, so check navigator.onLine (trustworthy when false) here too.
   if (!onlineManager.isOnline() || navigator.onLine === false) return "You're offline — not saved";

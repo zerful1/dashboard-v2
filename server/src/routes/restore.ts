@@ -5,9 +5,17 @@ import { requireAuth } from "../middleware/requireAuth";
 import { restoreUserData } from "../repositories/restore";
 import { findUserById } from "../repositories/users";
 import { AppError, BadRequest } from "../errors";
+import { bodyDetails, splitConfig } from "../validation";
 import { route } from "./route";
 
 const COULDNT = "This file couldn't be restored. Nothing was changed.";
+
+// Held to their routes' own rules, since the database checks less. Exercises, like sets, are held only to
+// what the database checks, so an account's own download always goes back in.
+const held = z.object({
+  profiles: z.array(bodyDetails).optional(),
+  workout_split: z.array(z.object({ config: splitConfig })).optional(),
+});
 
 const envelope = z.object({
   format: z.literal("dashboard-export"),
@@ -34,13 +42,13 @@ function restoreRoute(dryRun: boolean) {
       if (body?.format !== "dashboard-export") throw new BadRequest(COULDNT);
       if (body.version !== 1) throw new BadRequest("This download is from a different version of the app.");
       const parsed = envelope.safeParse(body);
-      if (!parsed.success) throw new BadRequest(COULDNT);
+      if (!parsed.success || !held.safeParse(parsed.data.tables).success) throw new BadRequest(COULDNT);
       const user = await findUserById(req.userId);
       if (!user || user.email.toLowerCase() !== parsed.data.account.email.toLowerCase()) {
         throw new BadRequest("This download belongs to another account.");
       }
-      const added = await restoreUserData(req.userId, parsed.data.tables, { dryRun });
-      res.set("Cache-Control", "no-store").json({ added });
+      const result = await restoreUserData(req.userId, parsed.data.tables, { dryRun });
+      res.set("Cache-Control", "no-store").json(result);
     } catch (err) {
       throw isDataError(err) ? new BadRequest(COULDNT) : err;
     }

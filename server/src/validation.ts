@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EXERCISE_NAME_MAX, isRealDate, type Limit } from "@dashboard/shared";
+import { EXERCISE_NAME_MAX, isRealDate, LIMITS, SPLIT_LABEL_MAX, type Limit } from "@dashboard/shared";
 
 /** A YYYY-MM-DD that exists: "2026-02-31" must not reach Postgres, where it is a 500. */
 export const isoDate = z.string().refine(isRealDate, "Expected a date as YYYY-MM-DD");
@@ -12,13 +12,33 @@ export function within({ min, max, over, whole }: Limit) {
 
 export const exerciseName = z.string().trim().min(1).max(EXERCISE_NAME_MAX);
 
+/** What the calorie estimate works from: each may be missing, and null clears it. The DB CHECKs repeat these bounds. */
+export const bodyDetails = z.object({
+  height_cm: within(LIMITS.heightCm).nullish(),
+  birth_year: within(LIMITS.birthYear).nullish(),
+  sex: z.enum(["male", "female"]).nullish(),
+  activity_level: z.enum(["sedentary", "light", "moderate", "very", "extra"]).nullish(),
+});
+
+const dayType = z.number().int().positive();
+
+export const splitConfig = z
+  .object({
+    days: z.array(z.object({ day_type: dayType, label: z.string().trim().min(1).max(SPLIT_LABEL_MAX) })).min(1).max(14),
+    // Exactly seven, Monday-first: a shorter array makes getTodayDayType return 'rest' silently.
+    week: z.array(z.union([dayType, z.literal("rest")])).length(7),
+  })
+  .refine((c) => c.week.every((slot) => slot === "rest" || c.days.some((d) => d.day_type === slot)), {
+    message: "Every week slot must be 'rest' or an existing day_type",
+  });
+
 /** An instant as the API sends one, for putting a deleted row back with its own time. */
 export const isoInstant = z.string().datetime({ offset: true });
 
 /** A deleted entry's session as the client last saw it (repositories/sessions.ts, putBackSession). */
 export const sessionSnapshot = z.object({
   date: isoDate,
-  day_type: z.number().int().positive(),
+  day_type: dayType,
   day_name: z.string().min(1).max(200),
   created_at: isoInstant,
 });

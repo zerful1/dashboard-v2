@@ -131,3 +131,51 @@ describe("LoginPage, for a visitor", () => {
     expect(screen.getByRole("form", { name: "Sign in" })).not.toContainElement(alert);
   });
 });
+
+describe("LoginPage, an empty box", () => {
+  async function open() {
+    const spy = vi.spyOn(apiModule, "api").mockRejectedValue(new ApiError(401, "Not authenticated"));
+    renderPage();
+    const signIn = await screen.findByRole("button", { name: "Sign in" });
+    // Every call but the session check is a sign-in that was sent.
+    const sent = () => spy.mock.calls.filter(([path]) => path !== "/api/auth/me");
+    return { spy, signIn, sent, email: screen.getByLabelText("Email"), password: screen.getByLabelText("Password") };
+  }
+
+  it("says what each empty box wants, sends nothing and goes to the first", async () => {
+    const { signIn, sent, email, password } = await open();
+    await userEvent.click(signIn);
+    expect(email).toHaveAccessibleDescription("Enter your email address");
+    expect(password).toHaveAccessibleDescription("Enter your password");
+    expect(email).toHaveFocus();
+    expect(sent()).toEqual([]);
+
+    // Each box's words go once that box is typed in.
+    await userEvent.type(email, "a@b.com");
+    expect(email).not.toHaveAccessibleDescription();
+    expect(password).toHaveAccessibleDescription("Enter your password");
+    await userEvent.click(signIn);
+    expect(password).toHaveFocus();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(sent()).toEqual([]);
+  });
+
+  it("sends a short password to be checked like any other", async () => {
+    const { signIn, sent, email, password } = await open();
+    await userEvent.type(email, "a@b.com");
+    await userEvent.type(password, "short");
+    await userEvent.click(signIn);
+    expect(sent()).toEqual([["/api/auth/login", expect.objectContaining({ body: JSON.stringify({ email: "a@b.com", password: "short" }) })]]);
+  });
+
+  it("puts what the server refuses in an address under its box", async () => {
+    const { spy, signIn, email, password } = await open();
+    spy.mockRejectedValueOnce(new ApiError(400, "Validation failed", "bad_request", { email: "Enter a valid email address" }));
+    await userEvent.type(email, "nobody");
+    await userEvent.type(password, "password-1");
+    await userEvent.click(signIn);
+    await waitFor(() => expect(email).toHaveAccessibleDescription("Enter a valid email address"));
+    expect(email).toHaveFocus();
+    expect(screen.queryByText("Validation failed")).toBeNull();
+  });
+});

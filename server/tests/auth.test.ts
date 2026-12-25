@@ -3,7 +3,8 @@ import request from "supertest";
 import { createApp } from "../src/app";
 import { pool } from "../src/db/pool";
 import { T } from "../src/config";
-import { PASSWORD_MIN_LENGTH } from "@dashboard/shared";
+import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from "@dashboard/shared";
+import { hashPassword } from "../src/services/password";
 
 const app = createApp();
 const creds = { email: "alice@example.com", password: "correct-horse-9" };
@@ -164,5 +165,37 @@ describe("session lifecycle", () => {
     await pool.query(`DELETE FROM ${T.users} WHERE id = $1`, [reg.body.id]);
 
     await agent.get("/api/auth/me").expect(401);
+  });
+});
+
+// The client tells an ended session from a wrong password by these words (lib/queryClient.ts).
+describe("the two 401s", () => {
+  it("says 'Not authenticated' only when there is no session", async () => {
+    const agent = request.agent(app);
+    await agent.post("/api/auth/register").send(creds).expect(201);
+    const wrong = await agent.post("/api/auth/change-password").send({ currentPassword: "not-the-one", newPassword: "correct-horse-10" }).expect(401);
+    expect(wrong.body.message).toBe("Current password is incorrect");
+    const none = await request(app).post("/api/habits").send({ name: "Stretch" }).expect(401);
+    expect(none.body).toEqual({ error: "unauthorized", message: "Not authenticated" });
+  });
+});
+
+describe("sign-in takes any password to the check", () => {
+  const REFUSED = { error: "unauthorized", message: "Invalid email or password" };
+
+  it.each([creds.email, "nobody@example.com"])("answers a short one the same as a wrong one, for %s", async (email) => {
+    await request(app).post("/api/auth/register").send(creds).expect(201);
+    const short = await request(app).post("/api/auth/login").send({ email, password: "x" }).expect(401);
+    expect(short.body).toEqual(REFUSED);
+  });
+
+  it("signs in a password shorter than a new one may be", async () => {
+    await request(app).post("/api/auth/register").send(creds).expect(201);
+    await pool.query(`UPDATE ${T.users} SET password_hash = $1`, [await hashPassword("short")]);
+    await request(app).post("/api/auth/login").send({ email: creds.email, password: "short" }).expect(200);
+  });
+
+  it.each(["", "x".repeat(PASSWORD_MAX_LENGTH + 1)])("still refuses an empty one and one past the maximum", async (password) => {
+    await request(app).post("/api/auth/login").send({ email: creds.email, password }).expect(400);
   });
 });
