@@ -26,6 +26,15 @@ describe("keepFocus, when what had the focus is taken off the page", () => {
     expect(document.querySelector("ul")).toHaveFocus();
   });
 
+  // A desktop takes the page that is left out of a box that stays, hidden.
+  it.each(["hidden", "inert"])("passes over a box that is %s, which couldn't take it", async (off) => {
+    el("cross").focus();
+    el("row").toggleAttribute(off, true);
+    el("cross").remove();
+    await settled();
+    expect(document.querySelector("ul")).toHaveFocus();
+  });
+
   it("leaves a focus that went somewhere of its own", async () => {
     el("cross").focus();
     el("other").focus();

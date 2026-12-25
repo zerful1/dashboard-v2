@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { RecordEvent } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
@@ -12,6 +12,11 @@ export function RecordList({ title, events, empty }: { title: string; events: Re
   const [all, setAll] = useState(false);
   const ordered = orderRecords(events);
   const shown = all ? ordered : ordered.slice(0, SHOWN);
+  const list = useRef<HTMLUListElement>(null);
+  // Once pressed "N more" goes, so its focus passes to the first of what it brought.
+  useLayoutEffect(() => {
+    if (all) list.current?.querySelectorAll("a")[SHOWN]?.focus({ preventScroll: true });
+  }, [all]);
 
   return (
     <section>
@@ -23,7 +28,7 @@ export function RecordList({ title, events, empty }: { title: string; events: Re
         <p className="mt-2 text-muted">{empty}</p>
       ) : (
         <>
-          <ul aria-label={title} className="mt-1">
+          <ul ref={list} aria-label={title} className="mt-1">
             {shown.map((e) => {
               const l = recordLine(e);
               return (

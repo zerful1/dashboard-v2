@@ -78,6 +78,8 @@ describe("HabitsPage", () => {
     expect(await rows()).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(await rows()).toHaveLength(2);
+    // Edit is gone and stood under the list, so the next Tab would have left the page.
+    expect(screen.getByRole("heading", { name: "Edit" })).toHaveFocus();
   });
 
   it("toggles a day in the strip: PUT when it wasn't done, DELETE when it was", async () => {

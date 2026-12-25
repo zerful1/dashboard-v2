@@ -459,6 +459,8 @@ describe("Gym's count and the next stop", () => {
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Edit exercises" }));
     expect(screen.getByRole("button", { name: "Drag Curl" })).toBeInTheDocument();
+    // The button is gone and stood under all this, so the next Tab would have left the page.
+    expect(screen.getByRole("heading", { level: 2 })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Done editing" }));
     expect(screen.queryByRole("button", { name: "Drag Curl" })).toBeNull();
   });

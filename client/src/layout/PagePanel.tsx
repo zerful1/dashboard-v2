@@ -69,6 +69,9 @@ export const PagePanel = memo(function PagePanel({ index, near, open, address, v
             {wide && <DeskLand box={boxOf(index, { ...view, wide })} />}
             <div
               data-page
+              // The name on the land is a drawing. This says it when the focus comes here from another page.
+              role={named ? "group" : undefined}
+              aria-label={named ? label : undefined}
               className="land-words relative mx-auto w-full max-w-[1680px] px-5 pt-28 pb-10 lg:px-(--m) lg:pt-(--top) lg:pb-[72px] short:pb-6"
             >
               {named && (

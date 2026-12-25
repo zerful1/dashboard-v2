@@ -1,5 +1,7 @@
 import { Suspense, use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type MouseEvent } from "react";
 import { Outlet, UNSAFE_DataRouterContext as DataRouterContext, useLocation, useNavigate, useNavigation, useNavigationType } from "react-router-dom";
+import { focusBack } from "@/lib/focusBack";
+import { lastFocus } from "@/lib/keepFocus";
 import { useOpenSheet } from "@/lib/openSheets";
 import { useMotionSafe } from "@/lib/motion";
 import { useViewport } from "@/hooks/useViewport";
@@ -84,7 +86,12 @@ export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) 
   useLayoutEffect(() => {
     const ahead = Math.sign(index - was.current);
     was.current = index;
-    if (!ahead || !wide) return;
+    if (!ahead) return;
+    // A link pressed in a page goes with it, and its focus passes to the page it led to, or Tab would start from the menu.
+    const from = lastFocus();
+    const page = strip.current?.querySelector<HTMLElement>("[data-panel]:not([inert]) [data-page]");
+    if (page && from?.closest("[data-panel]") && !page.contains(from)) focusBack([from, page]);
+    if (!wide) return;
     if (safe) {
       strip.current?.querySelector("[data-page]")?.animate?.(
         [{ transform: `translateX(${ahead * 40}px)`, opacity: 0.4 }, { opacity: 1, offset: 0.3 }, { transform: "none", opacity: 1 }],

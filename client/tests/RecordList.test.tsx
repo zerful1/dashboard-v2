@@ -47,6 +47,8 @@ describe("RecordList", () => {
     expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Lift 8");
     await userEvent.click(screen.getByRole("button", { name: "3 more" }));
     expect(within(list).getAllByRole("listitem")).toHaveLength(8);
+    // The button is gone, so the first of what it brought has the focus.
+    expect(within(list).getAllByRole("link")[5]).toHaveFocus();
     expect(screen.queryByRole("button", { name: /more/ })).toBeNull();
   });
 

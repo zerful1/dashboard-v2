@@ -13,6 +13,7 @@ import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
 import { monthLabel } from "@/lib/dates";
+import { takesFocus } from "@/lib/focusBack";
 import { DESK, HabitRow, MonthHabitRow } from "./HabitRow";
 import { EditHabitRow } from "./EditHabitRow";
 import { AddHabitForm, type HabitDraft } from "./AddHabitForm";
@@ -61,7 +62,9 @@ export function HabitsPage() {
 
   const editHead = editing && habits.length > 0 && (
     <>
-      <h2 className="place text-[34px] leading-none">Edit</h2>
+      <h2 ref={takesFocus} tabIndex={-1} className="place text-[34px] leading-none outline-hidden">
+        Edit
+      </h2>
       <Button variant="ghost" onClick={() => setEditing(false)}>
         Done
       </Button>

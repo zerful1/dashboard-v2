@@ -18,6 +18,7 @@ import { useOneTap } from "@/hooks/useOneTap";
 import { useWide } from "@/hooks/useWide";
 import { cn } from "@/lib/cn";
 import { canonicalName, suggestNames } from "@/lib/exerciseNames";
+import { takesFocus } from "@/lib/focusBack";
 import { ExerciseRow } from "./ExerciseRow";
 import { GymRoad } from "./GymRoad";
 import { topSet } from "./topSet";
@@ -155,7 +156,9 @@ export function ExerciseList({
   return (
     <div className="lg:max-w-[760px]">
       <div className="flex items-center justify-between gap-4 pb-1">
-        <h2 className="place min-w-0 text-[30px] [overflow-wrap:anywhere] lg:text-[38px]">{title}</h2>
+        <h2 ref={takesFocus} tabIndex={-1} className="place min-w-0 text-[30px] outline-hidden [overflow-wrap:anywhere] lg:text-[38px]">
+          {title}
+        </h2>
         {onDone && (
           <Button variant="ghost" onClick={onDone} aria-label="Done editing">
             Done
