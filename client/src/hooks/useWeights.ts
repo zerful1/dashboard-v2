@@ -22,8 +22,9 @@ export function useWeights() {
   const refetchReaders = () => {
     void qc.invalidateQueries({ queryKey: key });
     invalidateInsightsReaders(qc);
-    // A weigh-in moves the adaptive TDEE estimate.
+    // A weigh-in moves the adaptive TDEE estimate, and the first one is the start of a weight goal set before it.
     void qc.invalidateQueries({ queryKey: ["tdeeHint"] });
+    void qc.invalidateQueries({ queryKey: ["goals"] });
   };
 
   const saveWeight = useMutation({

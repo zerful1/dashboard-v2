@@ -29,7 +29,6 @@ export * from "./domain/nutrition/choice";
 export * from "./domain/nutrition/dedup";
 export * from "./domain/nutrition/tdee";
 export * from "./domain/nutrition/tdeeInputs";
-export * from "./domain/nutrition/adherence";
 export * from "./domain/nutrition/weekStrip";
 export * from "./domain/nutrition/rowSum";
 export * from "./restore";

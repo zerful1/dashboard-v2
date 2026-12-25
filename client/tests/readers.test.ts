@@ -45,7 +45,7 @@ const QUERIES: Record<string, Write[] | string> = {
   exerciseNames: "the template's names, changed by a rename",
   exerciseNotes: "changed by its own write and a rename",
   exerciseMuscles: "changed by its own write and a rename",
-  goals: "changed by its own write and a rename",
+  goals: ["weigh-in"],
   habits: "only habit and time off writes change it",
   habitMonth: "only habit and time off writes change it",
   split: "only the split editor changes it",
