@@ -133,6 +133,21 @@ describe("GoalsSection", () => {
     expect(calls).toContainEqual({ key: "POST /api/goals/lifts", body: { exercise_name: "Lat Pulldown", target_kg: 75 } });
   });
 
+  it("says why a target can't be saved, before anything is sent", async () => {
+    mockApi([], []);
+    renderSection();
+    await openSheet();
+    const weight = await screen.findByLabelText("Target weight (kg)");
+    await userEvent.type(weight, "745");
+    expect(weight).toHaveAccessibleDescription("Up to 500 kg");
+    expect(weight).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Lift"), "Squat");
+    await userEvent.type(screen.getByLabelText("Target (kg)"), "1oo");
+    expect(screen.getByLabelText("Target (kg)")).toHaveAccessibleDescription("Numbers only");
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+  });
+
   // The form goes away at the limit.
   it("hides the add form at 5 lift goals", async () => {
     const lifts = ["A", "B", "C", "D", "E"].map((n, i) => goal({ id: `l${i}`, kind: "lift", exercise_name: n }));

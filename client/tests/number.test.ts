@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { LIMITS } from "@dashboard/shared";
-import { numberIn, refusal } from "../src/lib/number";
+import { n0, numberIn, refusal } from "../src/lib/number";
 
 describe("a typed number against its limits", () => {
   it("takes what the server takes, to the edge", () => {
@@ -34,5 +34,12 @@ describe("a typed number against its limits", () => {
     expect(refusal("80", LIMITS.setKg)).toBeUndefined();
     expect(refusal(" ", LIMITS.setKg)).toBeUndefined();
     expect(refusal("0", LIMITS.bodyKg)).toBeUndefined();
+  });
+});
+
+// A food said 1650 beside a meal that said 1,650.
+describe("n0", () => {
+  it("rounds, and puts a comma in thousands, whatever the browser's language", () => {
+    expect([n0(1650.4), n0(999.5), n0(82), n0(0)]).toEqual(["1,650", "1,000", "82", "0"]);
   });
 });

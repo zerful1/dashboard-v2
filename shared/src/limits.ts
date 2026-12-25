@@ -25,6 +25,8 @@ export const LIMITS = {
   entryKcal: { min: 0, max: 20_000 },
   entryGrams: { min: 0, max: 5000 },
   labelGrams: { min: 0, max: 1000 },
+  heightCm: { min: 100, max: 250 },
+  birthYear: { min: 1900, max: 2100, whole: true },
 } as const satisfies Record<string, Limit>;
 
 /** Sets of one exercise in a session. */

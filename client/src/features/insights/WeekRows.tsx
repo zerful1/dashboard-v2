@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { trendTone, type WeeklyReview } from "@dashboard/shared";
 import { spokenDate } from "@/lib/dates";
+import { n0 } from "@/lib/number";
 import { percentChange, signed } from "./format";
 import { FoodBars, TrainingDots, WeekdayRow, WeightLine } from "./WeekStrips";
 
-const n0 = (n: number) => Math.round(n).toLocaleString("en-GB");
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** "Monday, Tuesday and Friday". */
 const days = (dates: string[]) => {

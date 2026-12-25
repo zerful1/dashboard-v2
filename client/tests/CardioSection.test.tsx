@@ -65,7 +65,7 @@ describe("adding cardio", () => {
       "Cardio exercise": "Treadmill",
       "Distance (mi)": "2,5",
       "Duration (min)": "22,5",
-      Calories: "180.4",
+      "Calories (kcal)": "180.4",
     });
     await userEvent.click(sheet.getByRole("button", { name: "Log cardio" }));
 
@@ -77,5 +77,16 @@ describe("adding cardio", () => {
     open(async () => ({}));
     const sheet = await fill({ "Cardio exercise": "Treadmill", "Duration (min)": "1:30" });
     expect(sheet.getByRole("button", { name: "Log cardio" })).toBeDisabled();
+    expect(sheet.getByLabelText("Duration (min)")).toHaveAccessibleDescription("Numbers only");
+  });
+
+  // The server refused these, and all it said was "Validation failed".
+  it("says how far a figure may go, before anything is sent", async () => {
+    open(async () => ({}));
+    const sheet = await fill({ "Cardio exercise": "Treadmill", "Calories (kcal)": "10001" });
+    expect(sheet.getByLabelText("Calories (kcal)")).toHaveAccessibleDescription("Up to 10,000 kcal");
+    expect(sheet.getByRole("button", { name: "Log cardio" })).toBeDisabled();
+    await userEvent.type(sheet.getByLabelText("Calories (kcal)"), "{Backspace}");
+    expect(sheet.getByRole("button", { name: "Log cardio" })).toBeEnabled();
   });
 });

@@ -1,28 +1,22 @@
 import { useState } from "react";
-import { cardioFacts } from "@dashboard/shared";
+import { CARDIO_NAME_MAX, cardioFacts, LIMITS } from "@dashboard/shared";
 import { Arrow } from "@/components/ui/Arrow";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { NumberField } from "@/components/ui/NumberField";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { useCardio } from "@/hooks/useCardio";
-import { parseDecimal } from "@/lib/number";
+import { numberIn, refusal } from "@/lib/number";
 
 const FIELDS = [
-  { key: "distance_miles", label: "Distance", unit: "mi" },
-  { key: "duration_minutes", label: "Duration", unit: "min" },
-  { key: "speed", label: "Speed", unit: "mph" },
-  { key: "incline", label: "Incline", unit: "%" },
-  { key: "calories_burned", label: "Calories", unit: "kcal" },
+  { key: "distance_miles", label: "Distance", unit: "mi", limit: LIMITS.cardioOther },
+  { key: "duration_minutes", label: "Duration", unit: "min", limit: LIMITS.cardioMinutes },
+  { key: "speed", label: "Speed", unit: "mph", limit: LIMITS.cardioOther },
+  { key: "incline", label: "Incline", unit: "%", limit: LIMITS.cardioOther },
+  { key: "calories_burned", label: "Calories", unit: "kcal", limit: LIMITS.cardioKcal },
 ] as const;
-
-const NAMES: Record<(typeof FIELDS)[number]["key"], string> = {
-  distance_miles: "Distance (mi)",
-  duration_minutes: "Duration (min)",
-  speed: "Speed",
-  incline: "Incline",
-  calories_burned: "Calories",
-};
+type Key = (typeof FIELDS)[number]["key"];
 
 /** The last stops on the day's road: what was done, then adding more. */
 export function CardioSection({
@@ -41,27 +35,21 @@ export function CardioSection({
   const [open, setOpen] = useState(false);
   // Held here, so closing the sheet keeps what was typed.
   const [exercise, setExercise] = useState("");
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Partial<Record<Key, string>>>({});
 
-  const num = (k: string) => parseDecimal(values[k] ?? "");
+  const read = Object.fromEntries(FIELDS.map((f) => [f.key, numberIn(values[f.key] ?? "", f.limit)])) as Record<Key, number | null>;
   // Minutes and calories are kept whole.
-  const whole = (k: string) => {
-    const v = num(k);
-    return v === null ? null : Math.round(v);
-  };
-  // A filled box that isn't a number would otherwise be dropped without a word.
-  const valid = !!exercise.trim() && FIELDS.every(({ key }) => !values[key]?.trim() || num(key) !== null);
+  const whole = (n: number | null) => (n === null ? null : Math.round(n));
+  const valid = !!exercise.trim() && !FIELDS.some(({ key, limit }) => refusal(values[key] ?? "", limit));
 
   const submit = () => {
     if (!valid) return;
     addCardio.mutate(
       {
+        ...read,
         exercise: exercise.trim(),
-        distance_miles: num("distance_miles"),
-        duration_minutes: whole("duration_minutes"),
-        speed: num("speed"),
-        incline: num("incline"),
-        calories_burned: whole("calories_burned"),
+        duration_minutes: whole(read.duration_minutes),
+        calories_burned: whole(read.calories_burned),
       },
       // Only once saved: a failure leaves the sheet as it was, to try again.
       {
@@ -117,31 +105,20 @@ export function CardioSection({
         <Input
           id="cardio-exercise"
           placeholder="e.g. Treadmill"
+          maxLength={CARDIO_NAME_MAX}
           value={exercise}
           onChange={(e) => setExercise(e.target.value)}
           aria-label="Cardio exercise"
         />
         <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
-          {FIELDS.map(({ key, label, unit }) => (
-            <div key={key}>
-              <label htmlFor={`cardio-${key}`} className="lbl block">
-                {label}
-              </label>
-              <div className="relative">
-                <Input
-                  id={`cardio-${key}`}
-                  type="text"
-                  inputMode="decimal"
-                  aria-label={NAMES[key]}
-                  className="pr-12"
-                  value={values[key] ?? ""}
-                  onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
-                />
-                <span aria-hidden="true" className="pointer-events-none absolute right-0 bottom-3 text-muted">
-                  {unit}
-                </span>
-              </div>
-            </div>
+          {FIELDS.map(({ key, ...field }) => (
+            <NumberField
+              key={key}
+              id={`cardio-${key}`}
+              {...field}
+              value={values[key] ?? ""}
+              onChange={(value) => setValues((was) => ({ ...was, [key]: value }))}
+            />
           ))}
         </div>
         {/* POST /api/cardio creates the session itself, so no "log a set first" guard. */}

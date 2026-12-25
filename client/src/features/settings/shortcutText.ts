@@ -1,7 +1,7 @@
 import type { Goal, NutritionTarget, SplitConfig } from "@dashboard/shared";
+import { n0 } from "@/lib/number";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const n0 = (n: number) => Math.round(n).toLocaleString("en-GB");
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** "Wed", "Wed and Sun", "Wed, Sat and Sun". */
