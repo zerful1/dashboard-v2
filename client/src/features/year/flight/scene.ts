@@ -1,6 +1,7 @@
-import { landAt, project, skyline, towards, unit, viewFrom, xOf, zOf, type Lie, type Place, type View } from "./camera";
-import { ACROSS, ALONG, clamp, groundAt, mix, weekOf, type Ground } from "./ground";
+import { landAt, project, skyline, towards, viewFrom, xOf, zOf, type Lie, type Place, type View } from "./camera";
+import { clamp, mix, topAt, weekOf, type Ground } from "./ground";
 import { shaders } from "./shaders";
+import { CORNER, stackOf, type Stack } from "./stack";
 
 /** Weeks a second, flying by itself: a year in under a minute. */
 const PACE = 1.05;
@@ -70,56 +71,8 @@ export function sharpness(): (ms: number) => number {
   };
 }
 
-/** The hills as a grid of points: weekday, week, and how much of a low sun falls there past the hills before it. */
-export function mesh(g: Ground, fine: number): { points: Float32Array; corners: Uint32Array } {
-  // The week before and the week after stand on either side.
-  const [nx, ny, row] = [21 * fine, g.weeks * fine, 21 * fine + 1];
-  const y = new Float32Array(row * (ny + 1));
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) y[j * row + i] = groundAt(g.heights, i / fine - 7.5, j / fine - 0.5);
-  const highest = y.reduce((a, b) => Math.max(a, b));
-  const [dx, dz] = [ACROSS / fine, ALONG / fine];
-  const sun = unit([-0.8, 0.4, 0.2]);
-  const flat = Math.hypot(sun[0], sun[2]);
-  const [di, dj, rise] = [sun[0] / flat / dx, -sun[2] / flat / dz, sun[1] / flat];
-  const points = new Float32Array(row * (ny + 1) * 3);
-  for (let j = 0; j <= ny; j++) {
-    for (let i = 0; i <= nx; i++) {
-      const o = j * row + i;
-      const here = y[o]!;
-      const across = (y[j * row + Math.min(nx, i + 1)]! - y[j * row + Math.max(0, i - 1)]!) / (2 * dx);
-      const along = (y[Math.min(ny, j + 1) * row + i]! - y[Math.max(0, j - 1) * row + i]!) / (2 * dz);
-      // Nothing made in here but numbers: it runs over a million times before the first picture.
-      let shade = 0;
-      for (let k = 1; k <= 26 && shade < 1; k++) {
-        const far = k * 0.24;
-        const a = i + di * far;
-        const b = j + dj * far;
-        if (a < 0 || b < 0 || a >= nx || b >= ny || here + far * rise > highest) break;
-        const p = Math.floor(a);
-        const q = Math.floor(b);
-        const c = q * row + p;
-        const top = mix(mix(y[c]!, y[c + 1]!, a - p), mix(y[c + row]!, y[c + row + 1]!, a - p), b - q);
-        shade = Math.max(shade, (top - here - far * rise) / (0.12 + far * 0.09));
-      }
-      const lit = Math.max(0, sun[1] - across * sun[0] + along * sun[2]) / Math.hypot(across, 1, along);
-      points[o * 3] = i / fine - 7.5;
-      points[o * 3 + 1] = j / fine - 0.5;
-      points[o * 3 + 2] = lit ** 1.25 * (1 - Math.min(1, shade));
-    }
-  }
-  const corners = new Uint32Array(nx * ny * 6);
-  let k = 0;
-  for (let j = 0; j < ny; j++) {
-    for (let i = 0; i < nx; i++) {
-      const a = j * row + i;
-      for (const corner of [a, a + 1, a + row, a + row, a + 1, a + row + 1]) corners[k++] = corner;
-    }
-  }
-  return { points, corners };
-}
-
 /** Hands the land to the graphics chip. Gives back what draws one view of it; throws where the chip can't. */
-function painter(gl: WebGL2RenderingContext, g: Ground, { points, corners }: ReturnType<typeof mesh>) {
+function painter(gl: WebGL2RenderingContext, g: Ground, { corners, order }: Stack) {
   const program = gl.createProgram();
   shaders(g).forEach((source, i) => {
     const shader = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER)!;
@@ -132,24 +85,22 @@ function painter(gl: WebGL2RenderingContext, g: Ground, { points, corners }: Ret
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "No program");
   gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, corners, gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 12, 0);
-  gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 12, 8);
-  // Counted from a heavy line near them: the chip's numbers are too coarse for a tenth of 85 kilos.
-  const base = Math.round(g.kilos[0]! / (g.step * 20)) * g.step * 20;
-  const days = new Float32Array(g.heights.flatMap((y, i) => [y, g.kilos[i]! - base, Number(g.off[i]), Number(g.trained[i])]));
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
+  const size = CORNER.reduce((a, b) => a + b) * 4;
+  CORNER.forEach((many, i) => {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, many, gl.FLOAT, false, size, i * 16);
+  });
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, g.heights.length, 1, 0, gl.RGBA, gl.FLOAT, days);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, g.trained.length, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(g.trained.map((t) => (t ? 255 : 0))));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.enable(gl.DEPTH_TEST);
   // Nothing is drawn where there is sky, so the figure behind the canvas shows there and the hills stand in front of it.
   gl.clearColor(0, 0, 0, 0);
-  const [uView, uEye, uDot, uDpr, uFar, uTall] = ["uView", "uEye", "uDot", "uDpr", "uFar", "uTall"].map((name) => gl.getUniformLocation(program, name));
+  const [uView, uEye, uDot, uDpr, uFar, uTall, uSide] = ["uView", "uEye", "uDot", "uDpr", "uFar", "uTall", "uSide"].map((name) => gl.getUniformLocation(program, name));
   return (view: View, w: number, h: number, dpr: number) => {
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -159,7 +110,11 @@ function painter(gl: WebGL2RenderingContext, g: Ground, { points, corners }: Ret
     gl.uniform1f(uDpr!, dpr);
     gl.uniform1f(uFar!, mix(38, 90, view.above));
     gl.uniform1f(uTall!, view.tall);
-    gl.drawElements(gl.TRIANGLES, corners.length, gl.UNSIGNED_INT, 0);
+    // The week before and the week after stand on either side: the same land, a week along. While it is flat they are out of sight.
+    for (const side of view.tall ? [0, -1, 1] : [0]) {
+      gl.uniform1f(uSide!, side);
+      gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_INT, 0);
+    }
   };
 }
 
@@ -193,7 +148,7 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
 }): Scene | null {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true });
   if (!gl) return null;
-  const land = mesh(g, canvas.clientWidth > 900 ? 12 : 7);
+  const land = stackOf(g);
   let paint: ReturnType<typeof painter>;
   try {
     paint = painter(gl, g, land);
@@ -216,7 +171,7 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
   const stands = marks.map((m) => {
     const [x, z] = [xOf(m.weekday), zOf(m.week)];
     // The flight ends before it comes near a day of the last weeks, so the figure can stand right over it.
-    return { ...m, x, z, foot: landAt(g, x, z), late: g.last - (m.week * 7 + m.weekday) < 28, under: false, seen: 0, half: 0, high: 0 };
+    return { ...m, x, z, foot: topAt(g, m.weekday, m.week), late: g.last - (m.week * 7 + m.weekday) < 28, under: false, seen: 0, half: 0, high: 0 };
   });
 
   const size = () => {

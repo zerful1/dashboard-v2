@@ -458,6 +458,13 @@ no library, and only while something moves. Its code is fetched when it is wante
 - **A hill's height isn't kilos.** The year's trend is kept low and each day's
   step off it is raised, or a year's loss would be one long slope. The lines on
   the hills are kilos, as on the flat map.
+- **The hills are a stack of card, with a sheet to every fine line of the map**
+  (`stack.ts`), so a sheet starts where that line runs. It is cut once, one week
+  wide, and drawn three times: the land on either side is the same card, a week
+  along.
+- **A weigh-in to a tenth of a kilo often lies right on a line**, and its hill
+  would end in a thin chimney. `settled` moves each hilltop and hollow, by less
+  than half a sheet, towards the middle of its sheet. The flat map stays exact.
 - **The figure stands behind the hills, but its decimal point never does**, or
   84.2 would read as 842. The camera looks up where the year climbs, to leave it
   room.

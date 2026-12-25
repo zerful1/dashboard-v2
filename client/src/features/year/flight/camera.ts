@@ -173,7 +173,8 @@ export function skyline(g: Ground, view: View, way: number, h: number, step: num
   let top = h;
   for (let far = 3; ; far = Math.min(most, far + clamp(far * 0.06, 0.02, step))) {
     const [x, z] = [view.eye[0] - Math.sin(way) * far, view.eye[2] - Math.cos(way) * far];
-    top = Math.min(top, project(view, [x, landAt(g, x, z) * view.tall, z], 1, h)[1]);
+    // A lip can stand half a sheet higher than the smooth land.
+    top = Math.min(top, project(view, [x, (landAt(g, x, z) + g.thick / 2) * view.tall, z], 1, h)[1]);
     if (far >= most) return top;
   }
 }

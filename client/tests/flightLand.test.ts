@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { shiftISO } from "@dashboard/shared";
 import { canFly, yearMap } from "../src/features/year/yearMap";
-import { averages, groundAt, groundFrom, weekOf } from "../src/features/year/flight/ground";
+import { ACROSS, ALONG, averages, groundAt, groundFrom, topAt, weekOf } from "../src/features/year/flight/ground";
 import { landAt, project, skyline, towards, viewFrom, xOf, zOf, type Lie } from "../src/features/year/flight/camera";
-import { mesh, sharpness } from "../src/features/year/flight/scene";
+import { sharpness } from "../src/features/year/flight/scene";
+import { CORNER, stackOf } from "../src/features/year/flight/stack";
 
 const TODAY = "2026-12-24";
 /** A year of weigh-ins that wanders, newest first. */
@@ -48,6 +49,8 @@ describe("the camera", () => {
           for (const turn of [-1.6, -0.7, 0, 0.7, 1.6]) {
             const { eye } = viewFrom(g, { week, turn, lift: 1 }, w, h, () => lie, true);
             expect(eye[1] - landAt(g, eye[0], eye[2])).toBeGreaterThan(1.5);
+            // Nor through the card, which can stand half a sheet higher.
+            expect(eye[1] - topAt(g, eye[0] / ACROSS + 3, -eye[2] / ALONG)).toBeGreaterThan(1.2);
           }
         }
       }
@@ -140,13 +143,150 @@ describe("the ground", () => {
     expect(["2026-09-30", "2026-10-01", "2026-10-07", "2026-10-08", "2026-12-10", "2026-12-12", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"].map(on)).toEqual([null, 90, 90, null, 80, 81, 81, 82, 82, null]);
   });
 
-  it("lights some hills and leaves others in their shadow, with every corner a point there is", () => {
-    const { points, corners } = mesh(ground, 4);
-    const sun = points.filter((_, i) => i % 3 === 2);
-    expect(Math.min(...sun)).toBe(0);
-    expect(Math.max(...sun)).toBeGreaterThan(0.6);
-    expect(Math.max(...sun)).toBeLessThanOrEqual(1);
-    expect(corners.reduce((a, b) => Math.max(a, b))).toBe(points.length / 3 - 1);
+  it("is low where the weight hardly moved", () => {
+    const tall = (g: typeof ground) => Math.max(...g.heights) - Math.min(...g.heights);
+    expect(tall(ground)).toBeGreaterThan(5);
+    expect(tall(groundFrom(mapOf(year.map((e, i) => ({ ...e, weight_kg: 80 + (i % 2) / 10 })))))).toBeLessThan(2);
+  });
+
+  it("ends no hill in a sheet too small to stand on, and no hollow in a pinhole", () => {
+    // To a tenth of a kilo, as a scale gives it, two days side by side are often the same.
+    const tenths = groundFrom(mapOf(year.map((e, i) => ({ ...e, weight_kg: Math.round(10 * (84 + 2 * Math.sin(i / 23) + 0.3 * Math.sin(i * 1.7 + 1) + 0.4 * Math.sin(i * 0.61))) / 10 }))));
+    for (const g of [ground, ...YEARS, tenths]) {
+      for (const way of [1, -1]) {
+        const up = (u: number, v: number) => way * groundAt(g.sheets, u, v);
+        for (let v = first; v < last; v += 1 / 8) {
+          for (let u = 0; u < 7; u += 1 / 8) {
+            const top = up(u, v);
+            if ([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => (a || b) && up(u + a / 8, v + b / 8) >= top))) continue;
+            expect(top - Math.floor(top)).toBeGreaterThan(0.1);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("the stack of card", () => {
+  const SIZE = CORNER.reduce((a, b) => a + b);
+  /** Where each number is in a corner's own. */
+  const [U, V, Y, KILOS, SUN, SHEET, DOWN] = [0, 1, 2, 3, 7, 9, 10];
+  const cut = (g: typeof ground) => {
+    const { corners, order } = stackOf(g);
+    return { many: corners.length / SIZE, order, at: (corner: number, what: number) => corners[corner * SIZE + what]! };
+  };
+
+  it("lies over every day once, as far as the line the year ends on", () => {
+    // Today on a Thursday, and on a Monday and a Sunday, which are at the ends of a row.
+    for (const today of [TODAY, "2026-12-21", "2026-12-27"]) {
+      const g = groundFrom(yearMap({ weights: year, sessions: [], peaks: [], timeOff: [], today })!);
+      const { order, at } = cut(g);
+      const square = (u: number, v: number) => `${Math.floor((u + 0.5) * 8)} ${Math.floor((v + 0.5) * 8)}`;
+      const laid = new Map<string, number>();
+      for (let t = 0; t < order.length; t += 3) {
+        const [a, b, c] = [order[t]!, order[t + 1]!, order[t + 2]!];
+        const area = Math.abs((at(b, U) - at(a, U)) * (at(c, V) - at(a, V)) - (at(c, U) - at(a, U)) * (at(b, V) - at(a, V))) / 2;
+        if (at(a, DOWN) >= 0 || area < 1e-9) continue;
+        const key = square((at(a, U) + at(b, U) + at(c, U)) / 3, (at(a, V) + at(b, V) + at(c, V)) / 3);
+        laid.set(key, (laid.get(key) ?? 0) + area);
+      }
+      expect(Math.max(...[...laid.values()].map((area) => Math.abs(area * 64 - 1)))).toBeLessThan(0.01);
+      const missing: string[] = [];
+      for (let day = g.first; day < g.last + 0.55; day += 0.05) for (let u = -0.49; u < 6.5; u += 0.24) if (!laid.has(square(u, (day - u) / 7))) missing.push(`${day.toFixed(2)} at ${u.toFixed(2)}`);
+      expect(missing).toEqual([]);
+    }
+  });
+
+  it("is never more than half a sheet off the land, and each face goes down by one sheet", () => {
+    for (const g of [ground, ...YEARS]) {
+      const { many, order, at } = cut(g);
+      let [off, feet, wrong] = [0, 0, 0];
+      for (let i = 0; i < many; i++) {
+        if (at(i, DOWN) < 0) off = Math.max(off, Math.abs(at(i, Y) - groundAt(g.heights, at(i, U), at(i, V))) / g.thick);
+        if (at(i, DOWN) !== 1) continue;
+        feet++;
+        // The lip over it is the corner made before it, at the same place.
+        const same = at(i - 1, DOWN) === 0 && [SHEET, U, V].every((what) => at(i - 1, what) === at(i, what));
+        const down = [at(i - 1, Y) - at(i, Y) - g.thick, at(i - 1, KILOS) - at(i, KILOS) - g.step / 2];
+        if (!same || down.some((d) => Math.abs(d) > 1e-4)) wrong++;
+      }
+      expect(wrong).toBe(0);
+      // By half, and a little for the straight lines from one point to the next.
+      expect(off).toBeGreaterThan(0.45);
+      expect(off).toBeLessThan(0.65);
+      expect(feet).toBeGreaterThan(5000);
+      expect(order.reduce((a, b) => Math.max(a, b))).toBe(many - 1);
+    }
+  });
+
+  /** Down a kilo twice, and four months at each: all of it on a line of the map. */
+  const terraces = groundFrom(mapOf(year.map((e, ago) => ({ ...e, weight_kg: ago < 120 ? 78 : ago < 240 ? 79 : 80 }))));
+
+  it("holds what stands on a day up on its own top", () => {
+    for (const g of [ground, terraces]) {
+      const { many, at } = cut(g);
+      let [days, off] = [0, 0];
+      for (let i = 0; i < many; i++) {
+        const [u, v] = [at(i, U), at(i, V)];
+        if (at(i, DOWN) >= 0 || u % 1 || v % 1 || v < 0) continue;
+        days++;
+        off = Math.max(off, Math.abs(at(i, Y) - topAt(g, u, v)));
+      }
+      expect(days).toBeGreaterThan(360);
+      expect(off).toBeLessThan(1e-3);
+    }
+  });
+
+  it("has no lip over the skyline that the figure's decimal point stands clear of", () => {
+    for (const g of [ground, ...YEARS]) {
+      const { many, at } = cut(g);
+      for (const [w, h, lie] of SCREENS) {
+        for (const week of [first + 3, 17, 30.4, 41]) {
+          const view = viewFrom(g, { week, turn: 0, lift: 1 }, w, h, () => lie, true);
+          const sky = skyline(g, view, towards(view, 55, h), h, 0.7);
+          let highest = h;
+          for (let i = 0; i < many; i++) {
+            if (at(i, DOWN) !== 0) continue;
+            const [x, y, depth] = project(view, [xOf(at(i, U)), at(i, Y), zOf(at(i, V))], w, h);
+            // Further off it is too dark to see.
+            if (depth > 3 && depth < 60 && Math.abs(x - w / 2 - 55) < 1) highest = Math.min(highest, y);
+          }
+          expect(sky - highest).toBeLessThan(5);
+        }
+      }
+    }
+  });
+
+  it("is lit by a low sun, and level ground is dark only in the shadow of a hill", () => {
+    const { many, at } = cut(ground);
+    const sun: number[] = [];
+    const level: number[] = [];
+    for (let i = 0; i < many; i++) {
+      sun.push(at(i, SUN));
+      const [u, v] = [at(i, U), at(i, V)];
+      const slope = (a: number, b: number) => groundAt(ground.heights, u + a, v + b) - groundAt(ground.heights, u - a, v - b);
+      if (at(i, DOWN) < 0 && Math.abs(slope(0.1, 0)) < 0.01 && Math.abs(slope(0, 0.1)) < 0.01) level.push(at(i, SUN));
+    }
+    const most = (list: number[]) => list.reduce((a, b) => Math.max(a, b));
+    expect(sun.reduce((a, b) => Math.min(a, b))).toBe(0);
+    expect(most(sun)).toBeGreaterThan(0.6);
+    expect(most(sun)).toBeLessThanOrEqual(1);
+    expect(most(level)).toBeGreaterThan(0.3);
+    expect(level.filter((lit) => lit < 0.05).length).toBeGreaterThan(5);
+  });
+
+  it("is one sheet as long as the weight stayed the same, though that lies on a line of the map", () => {
+    const { many, at } = cut(terraces);
+    for (const [from, to] of [[3, 15], [21, 32], [38, 49]]) {
+      const sheets = new Set<number>();
+      for (let i = 0; i < many; i++) if (at(i, V) > from! && at(i, V) < to!) sheets.add(at(i, SHEET));
+      expect(sheets.size).toBe(1);
+    }
+  });
+
+  it("stays small enough for a phone, whatever was typed", () => {
+    const wild = groundFrom(mapOf(year.map((e, i) => ({ ...e, weight_kg: 200 + 180 * Math.sin(i * i) }))));
+    expect(cut(wild).many).toBeLessThan(9e5);
   });
 });
 
