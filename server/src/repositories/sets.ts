@@ -91,22 +91,25 @@ export async function lastTimes(
   names: string[],
   before: string,
 ): Promise<Record<string, LastTime>> {
+  // One look per name (LATERAL). Joined to a list of latest sessions instead, Postgres could make that list again for
+  // every set: it guesses one row for an account it has not counted yet, as after a restore, and the answer took minutes.
   const { rows } = await pool.query<WorkoutSet & { date: string }>(
-    `WITH latest AS (
-       SELECT DISTINCT ON (s.exercise_name) s.exercise_name, s.session_id, ws.date
-         FROM ${T.workoutSets} s
-         JOIN ${T.workoutSessions} ws ON ws.id = s.session_id
-        WHERE s.user_id = $1 AND ws.user_id = $1
-          AND s.exercise_name = ANY($2::text[])
-          AND ws.date < $3
-        ORDER BY s.exercise_name, ws.date DESC, ws.created_at DESC
-     )
-     SELECT s.id, s.user_id, s.session_id, s.exercise_name, s.set_number,
+    `SELECT s.id, s.user_id, s.session_id, s.exercise_name, s.set_number,
             s.weight_kg::float8 AS weight_kg, s.reps, s.reps_left, s.reps_right,
             s.is_bodyweight, latest.date::text AS date
-       FROM ${T.workoutSets} s
-       JOIN latest ON latest.session_id = s.session_id AND latest.exercise_name = s.exercise_name
-      WHERE s.user_id = $1
+       FROM (SELECT DISTINCT unnest($2::text[]) AS name) n
+      CROSS JOIN LATERAL (
+        SELECT x.session_id, ws.date
+          FROM ${T.workoutSets} x
+          JOIN ${T.workoutSessions} ws ON ws.id = x.session_id
+         WHERE x.user_id = $1 AND ws.user_id = $1
+           AND x.exercise_name = n.name
+           AND ws.date < $3
+         ORDER BY ws.date DESC, ws.created_at DESC
+         LIMIT 1
+      ) latest
+       JOIN ${T.workoutSets} s
+         ON s.session_id = latest.session_id AND s.exercise_name = n.name AND s.user_id = $1
       ORDER BY s.exercise_name, s.set_number`,
     [userId, names, before],
   );

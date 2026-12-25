@@ -3,7 +3,8 @@ import request from "supertest";
 import { createApp } from "../src/app";
 import { pool } from "../src/db/pool";
 import { T } from "../src/config";
-import { findUserByEmail } from "../src/repositories/users";
+import { lastTimes as lastTimesOf } from "../src/repositories/sets";
+import { createUserWithProfile, findUserByEmail } from "../src/repositories/users";
 
 const app = createApp();
 const alice = { email: "alice@example.com", password: "correct-horse-9" };
@@ -155,6 +156,35 @@ describe("sets", () => {
     await lastTimes(agent, "2026-08-16", ...Array.from({ length: 51 }, (_, i) => `Lift ${i}`)).expect(400);
     // The positive complement: fifty names is fine.
     await lastTimes(agent, "2026-08-16", ...Array.from({ length: 50 }, (_, i) => `Lift ${i}`)).expect(200);
+  });
+
+  it("last-times answers at once for an account the database hasn't counted yet, as after a restore", async () => {
+    const lifts = ["Lift 1", "Lift 2", "Lift 3", "Lift 4", "Lift 5"];
+    const withAYear = async (email: string) => {
+      const { id } = await createUserWithProfile(email, "x");
+      await pool.query(
+        `WITH days AS (
+           INSERT INTO ${T.workoutSessions} (user_id, date, day_type, day_name)
+           SELECT $1::uuid, DATE '2025-08-01' + d, 1, 'Legs' FROM generate_series(0, 199) d RETURNING id
+         )
+         INSERT INTO ${T.workoutSets} (user_id, session_id, exercise_name, set_number, weight_kg, reps)
+         SELECT $1::uuid, days.id, 'Lift ' || lift, n, 50, 8
+           FROM days, generate_series(1, 5) lift, generate_series(1, 3) n`,
+        [id],
+      );
+      return id;
+    };
+    // Counted while it held only the first account, so Postgres expects one row for the second.
+    await withAYear(alice.email);
+    await pool.query(`ANALYZE ${T.workoutSets}`);
+    await pool.query(`ANALYZE ${T.workoutSessions}`);
+    const id = await withAYear(bob.email);
+
+    const started = performance.now();
+    const times = await lastTimesOf(id, lifts, "2026-08-16");
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(Object.keys(times)).toEqual(lifts);
+    expect(times["Lift 1"]).toMatchObject({ date: "2026-02-16", sets: [{ set_number: 1 }, { set_number: 2 }, { set_number: 3 }] });
   });
 
   it("last-times needs a session", async () => {
