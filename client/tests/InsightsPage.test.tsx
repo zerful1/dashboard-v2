@@ -103,6 +103,29 @@ describe("Insights: the week", () => {
     expect(screen.getByRole("button", { name: "Next week" })).toBeEnabled();
   });
 
+  it("has the week before ready, so stepping back shows it at once", async () => {
+    freeze();
+    const calls = mockApi({ review: (week) => review(week, { current: numbers({ training: { days: 4, sets: week === "2026-09-14" ? 41 : 38, volume: 9120 } }) }) });
+    renderPage();
+    await screen.findByText("38 sets, 9,120 kg");
+    await waitFor(() => expect(calls).toContain("/api/insights/review?week=2026-09-14"));
+    await act(async () => {});
+    act(() => screen.getByRole("button", { name: "Previous week" }).click());
+    // Now, not once something has loaded.
+    expect(screen.getByText("41 sets, 9,120 kg")).toBeInTheDocument();
+  });
+
+  // A spinner holds back what stands below it, so one that never ended would hide the goals for good.
+  it("says it couldn't load what isn't saved when there is no signal", async () => {
+    freeze();
+    mockApi();
+    onlineManager.setOnline(false);
+    renderPage();
+    expect(await screen.findByText("Could not load this week")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load records")).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: /Loading the week|Loading records/ })).toBeNull();
+  });
+
   it("moves on to the new last full week when the app wakes on Monday", async () => {
     freeze();
     const calls = mockApi();

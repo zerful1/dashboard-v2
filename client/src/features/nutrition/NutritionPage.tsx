@@ -3,8 +3,8 @@ import { isRealDate, shiftISO, weekStrip } from "@dashboard/shared";
 import type { FoodLogEntry } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Band } from "@/components/ui/Band";
+import { KeepRoom } from "@/components/ui/KeepRoom";
 import { Problem } from "@/components/ui/Problem";
-import { Spinner } from "@/components/ui/Spinner";
 import { useDiary } from "@/hooks/useDiary";
 import { useFoodDays } from "@/hooks/useFoodDays";
 import { useTargets } from "@/hooks/useTargets";
@@ -100,11 +100,9 @@ export function NutritionPage() {
         Your diary could not be fetched. Check your connection and retry.
       </span>
     </Problem>
-  ) : loading ? (
-    // BOTH, not either: "2,402 left" from an unloaded diary would be a wrong, real-looking number (CLAUDE.md).
-    <Spinner label="Loading your day" />
   ) : (
-    <div>
+    // BOTH, not either: "2,402 left" from an unloaded diary would be a wrong, real-looking number (CLAUDE.md).
+    <KeepRoom waiting={loading} label="Loading your day">
       {stale && <p className="mb-3 text-muted">Couldn't refresh — showing saved data.</p>}
       <DayFigure
         summary={summary}
@@ -119,7 +117,7 @@ export function NutritionPage() {
           )
         }
       />
-    </div>
+    </KeepRoom>
   );
 
   const weekStripView = (
@@ -136,11 +134,13 @@ export function NutritionPage() {
     />
   );
 
-  const meals = loaded && (
-    <div className="space-y-6">
-      <DiaryList entries={diary.entries} onSelect={setEditing} />
-      <LabelStrip labels={summary.labels} />
-    </div>
+  const meals = !failed && (
+    <KeepRoom waiting={loading}>
+      <div className="space-y-6">
+        <DiaryList entries={diary.entries} onSelect={setEditing} />
+        <LabelStrip labels={summary.labels} />
+      </div>
+    </KeepRoom>
   );
 
   return (
@@ -150,7 +150,7 @@ export function NutritionPage() {
         <>
           <Band>{header}</Band>
           <div className="grid grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)_minmax(0,1.04fr)] items-start gap-x-[clamp(32px,3.5vw,64px)]">
-            <div className="space-y-8">
+            <div className="fill-down space-y-8">
               {day}
               {weekStripView}
             </div>
@@ -162,7 +162,7 @@ export function NutritionPage() {
           </div>
         </>
       ) : (
-        <div className="space-y-6">
+        <div className="fill-down space-y-6">
           {header}
           {day}
           {weekStripView}

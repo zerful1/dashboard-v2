@@ -3,6 +3,7 @@ import type { HomeTop } from "@dashboard/shared";
 import { useToday } from "@/hooks/useToday";
 import { useHomeDay } from "@/hooks/useHomeDay";
 import { useHabits } from "@/hooks/useHabits";
+import { useLastTimes } from "@/hooks/useLastTimes";
 import { useGlide } from "@/hooks/useGlide";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useViewport } from "@/hooks/useViewport";
@@ -34,6 +35,8 @@ export function HomePage() {
   const home = useHomeDay(today);
   // Started here with the rest of the day, as the habits were the last thing to arrive; the list reads the same entry.
   useHabits();
+  // Gym's first question, asked while the day is still being read: its road stands where last time's weights put it.
+  useLastTimes(home.workout.list.map((e) => e.name), today);
   const retry = useRetryFailed();
   const wide = useWide();
   const view = useViewport();
@@ -95,7 +98,7 @@ export function HomePage() {
       )}
 
       {home.isPending ? (
-        <div className="mt-10">
+        <div className="pt-10">
           <Spinner label="Loading your day" />
         </div>
       ) : wide ? (

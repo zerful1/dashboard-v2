@@ -82,7 +82,7 @@ export function SettingsPage() {
   const deviceDiffers = normalizeTimeZone(device) !== normalizeTimeZone(timezone);
 
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,.9fr)_minmax(0,1fr)] lg:items-start lg:gap-x-10 xl:grid-cols-3 xl:gap-x-[clamp(48px,6vw,110px)]">
+    <div className="fill-down lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,.9fr)_minmax(0,1fr)] lg:items-start lg:gap-x-10 xl:grid-cols-3 xl:gap-x-[clamp(48px,6vw,110px)]">
       <h1 className="sr-only">Settings</h1>
 
       <ShortcutList today={today} />

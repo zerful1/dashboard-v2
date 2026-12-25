@@ -4,12 +4,12 @@ import { insightsApi } from "@/api/insights";
 
 // Each Insights section renders its own failure, so these opt out of the toast.
 
-export function useWeeklyReview(week: string) {
+export function useWeeklyReview(week: string, { enabled = true }: { enabled?: boolean } = {}) {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["insightsReview", user?.id ?? "anon", week],
     queryFn: () => insightsApi.review(week),
-    enabled: !!user,
+    enabled: !!user && enabled,
     meta: { errorToast: false },
   });
 }

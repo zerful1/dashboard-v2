@@ -89,7 +89,7 @@ export function WeightPage() {
   const composition = liftQuery.lifts
     ? compositionLine(summary.fit, liftQuery.lifts.map((l) => l.status), goal)
     : null;
-  const facts = <WeightFacts summary={summary} today={today} goal={goal} goalsFailed={goalsFailed} composition={composition} />;
+  const facts = <WeightFacts summary={summary} today={today} goal={goal} goalsFailed={goalsFailed} composition={composition} compositionPending={liftQuery.isPending} />;
   const edit = (entry: BodyWeightEntry) => setTarget({ mode: "edit", entry });
 
   // A desktop always has a row's days open beside the list: the newest with any, until one is chosen.

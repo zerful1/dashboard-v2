@@ -14,6 +14,7 @@ import type { Exercise, WorkoutSet } from "@dashboard/shared";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useWide } from "@/hooks/useWide";
+import { cn } from "@/lib/cn";
 import { canonicalName, suggestNames } from "@/lib/exerciseNames";
 import { ExerciseRow } from "./ExerciseRow";
 import { GymRoad } from "./GymRoad";
@@ -120,8 +121,10 @@ export function ExerciseList({
   ));
 
   if (!editMode) {
+    // The road stands where the weights put it, so with none known yet it waits a moment for them.
+    const unweighed = lastPending && !kg.some(Boolean);
     return (
-      <div className="relative">
+      <div className={cn("relative", unweighed && "hold-back")}>
         <GymRoad />
         {rows}
         {exercises.length === 0 && (

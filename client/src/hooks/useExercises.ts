@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import type { Exercise } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
+import { loadState } from "@/lib/loadState";
 import { offerUndo } from "@/lib/undoToast";
 import { invalidateSessionReaders } from "./invalidate";
 
@@ -101,8 +102,8 @@ export function useExercises(dayType: number) {
 
   return {
     exercises: query.data ?? [],
-    isLoading: query.isLoading,
-    isPending: query.isPending,
+    ...loadState(query),
+    refetch: query.refetch,
     addExercise,
     deleteExercise,
     reorder,

@@ -112,6 +112,31 @@ describe("Gym's header", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Training day" })).toBeNull());
   });
 
+  it("doesn't say a day has no exercises before its list is in, or when it couldn't be loaded", async () => {
+    freeze();
+    let answer: { list?: unknown; fail?: (e: Error) => void } = {};
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path === "/api/exercises?day_type=2" || path.startsWith("/api/exercises?")) {
+        if (answer.list) return answer.list as never;
+        return new Promise((_, no) => (answer.fail = no)) as never;
+      }
+      const hit = ROUTES.find(([p]) => path.startsWith(p));
+      if (!hit) throw new Error(`unmocked path: ${path}`);
+      return hit[1] as never;
+    });
+    renderPage();
+    expect(await screen.findByRole("status", { name: "Loading the day" })).toBeInTheDocument();
+    expect(screen.queryByText(/No exercises on this day/)).toBeNull();
+
+    await act(async () => answer.fail!(new ApiError(500, "boom")));
+    expect(await screen.findByText("Couldn't load this day's exercises.")).toBeInTheDocument();
+    expect(screen.queryByText(/No exercises on this day/)).toBeNull();
+
+    answer = { list: [] };
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(/No exercises on this day/)).toBeInTheDocument();
+  });
+
   // Deferred from #32: Add before today's sets loaded overwrote set 1.
   it("won't log a set while today's sets are still loading", async () => {
     freeze();

@@ -29,7 +29,12 @@ export function FoodHeader({
         date={date}
         today={today}
         onDate={onDate}
-        className={cn("place font-extrabold leading-none", wide ? "text-[28px] xl:text-4xl" : date === today ? "text-[34px]" : "text-[28px]")}
+        hang={!wide}
+        // A phone's past day is as large as the widest date ("Wed 30 Sept") can be and still leave the two buttons their row.
+        className={cn(
+          "place font-extrabold leading-none",
+          wide ? "text-[28px] xl:text-4xl" : date === today ? "text-[34px]" : "text-[clamp(20px,calc((100vw-225px)/6.93),28px)]",
+        )}
       >
         {date === today ? "Today" : prettyDate(date)}
       </DateEyebrow>

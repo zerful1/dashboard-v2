@@ -11,6 +11,7 @@ export function DateEyebrow({
   onDate,
   today = toLocalISO(),
   className,
+  hang = false,
   children,
 }: {
   date: string;
@@ -18,11 +19,13 @@ export function DateEyebrow({
   today?: string;
   /** The words' own look, when the date is the page's heading. */
   className?: string;
+  /** Back to today hangs in the gap under the date, so going to another day moves nothing below. */
+  hang?: boolean;
   /** Other words for the date ("Today"); the long date without it. */
   children?: ReactNode;
 }) {
   return (
-    <span className="flex flex-wrap items-center gap-x-5">
+    <span className={cn("flex flex-wrap items-center gap-x-5", hang && "relative")}>
       <DateOver
         date={date}
         onDate={onDate}
@@ -39,7 +42,12 @@ export function DateEyebrow({
         <button
           type="button"
           onClick={() => onDate(today)}
-          className={cn("min-h-11 text-[15px] font-medium text-muted underline decoration-dim underline-offset-[6px] hover:text-text", FOCUS)}
+          className={cn(
+            "min-h-11 text-[15px] font-medium text-muted underline decoration-dim underline-offset-[6px] hover:text-text",
+            // On the narrowest phones the page's buttons have wrapped to this line, so there it stands level with them.
+            hang && "absolute top-full left-0 whitespace-nowrap min-[346px]:pb-5 min-[346px]:leading-6",
+            FOCUS,
+          )}
         >
           Back to today
         </button>

@@ -62,10 +62,13 @@ export function GoalsSection({ today, historyNames }: { today: string; historyNa
   const byGoal = new Map((projections.data ?? []).map((p) => [p.goalId, p]));
   const weightGoal = g.goals.find((x) => x.kind === "weight");
   const lifts = g.goals.filter((x) => x.kind === "lift");
+  // The projections come with the goals, as they make each one taller; not when paused offline.
+  const waiting = !g.hasData || (g.goals.length > 0 && projections.isPending && !projections.isPaused);
 
   return (
     <section>
-      <div className="flex items-center justify-between gap-3">
+      {/* As high as its button from the start, or the title would drop when that comes. */}
+      <div className="flex min-h-11 items-center justify-between gap-3">
         <h2 className="place text-[19px]">Goals</h2>
         {g.hasData && (
           <Button variant="subtle" className="justify-end px-0 underline decoration-dim underline-offset-[6px]" onClick={() => setOpen(true)}>
@@ -73,9 +76,9 @@ export function GoalsSection({ today, historyNames }: { today: string; historyNa
           </Button>
         )}
       </div>
-      {!g.hasData ? (
+      {waiting ? (
         <div className="mt-2">
-          {g.isError ? <Problem onRetry={() => void g.refetch()}>Could not load goals</Problem> : <Spinner label="Loading goals" />}
+          {g.isError && !g.hasData ? <Problem onRetry={() => void g.refetch()}>Could not load goals</Problem> : <Spinner label="Loading goals" />}
         </div>
       ) : (
         <div>

@@ -8,6 +8,7 @@ import { AboutPage } from "../src/pages/AboutPage";
 import { routes } from "../src/routes";
 import { Button } from "../src/components/ui/Button";
 import { AuthProvider } from "../src/auth/AuthProvider";
+import { saveUser } from "../src/auth/savedUser";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
 
@@ -65,6 +66,8 @@ const never = new Promise<never>(() => {});
 
 // jsdom has no scrolling; the page scrolls to the top on mount.
 beforeEach(() => {
+  // Whoever a test signed in is remembered, and the next one would open as them.
+  window.localStorage.clear();
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());
@@ -109,6 +112,14 @@ describe("AboutPage", () => {
     expect(screen.queryByRole("button", { name: "Try the demo" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Open the app" })).toBeNull();
+  });
+
+  it("offers the app at once to whoever was signed in here last, while the session is checked", () => {
+    saveUser({ ...USER, demo: false });
+    mockApi({ me: never });
+    renderPage();
+    expect(screen.getByRole("link", { name: "Open the app" })).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Checking your session" })).toBeNull();
   });
 
   it("still offers the demo when the session check fails", async () => {

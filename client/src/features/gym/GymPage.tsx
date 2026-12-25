@@ -23,6 +23,7 @@ import { HistoryTab } from "./HistoryTab";
 import { PlatesTab } from "./PlatesTab";
 import { MusclesTab } from "./muscles/MusclesTab";
 import { cn } from "@/lib/cn";
+import { KeepRoom } from "@/components/ui/KeepRoom";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/Tabs";
@@ -58,7 +59,8 @@ export function GymPage() {
     arrived.current = true;
     jumpTo(sentDay, toLocalISO());
   }, [sentDay, jumpTo]);
-  const { exercises, isPending: exercisesPending, addExercise, deleteExercise, reorder, renameExercise } = useExercises(dayType);
+  const { exercises, isPending: exercisesPending, isError: exercisesFailed, refetch: refetchExercises, addExercise, deleteExercise, reorder, renameExercise } =
+    useExercises(dayType);
   const { session, sets, isPending: setsPending, failed: setsFailed, logSet, deleteSet } = useWorkoutDay(dayType, date);
   // The panel's and the sheet's choice, by id, so a refetch or a resize keeps the same one open.
   const [picked, setPicked] = useState<string | null>(null);
@@ -168,96 +170,103 @@ export function GymPage() {
         className="mb-4 max-[359px]:gap-0 max-[359px]:*:px-[7px] lg:mb-8 lg:text-[17px]"
       />
 
-      {/* In a box of their own, where the focus stays when a second try takes Retry away. With the tabs in it, the next stop would be Log. */}
-      <div>
-        {tab === "stats" && <StatsTab initialLift={sentLift} />}
+      <div className="fill-down">
+        {/* In a box of their own, where the focus stays when a second try takes Retry away. With the tabs in it, the next stop would be Log. */}
+        <div>
+          {tab === "stats" && <StatsTab initialLift={sentLift} />}
 
-        {tab === "plates" && <PlatesTab />}
+          {tab === "plates" && <PlatesTab />}
 
-        {tab === "muscles" && <MusclesTab />}
+          {tab === "muscles" && <MusclesTab />}
 
-        {tab === "history" && (
-          <HistoryTab
-            key={sentSession?.id}
-            open={sentSession}
-            onEditInLog={(s) => {
-              // jumpTo sets day, date and latch; selectDay + selectDate would let lastLoggedDay pull it back.
-              jumpTo(s.day_type, s.date);
-              setTab("log");
-            }}
-          />
-        )}
-      </div>
-
-      <div className={cn(showLog && "lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-[clamp(36px,4vw,72px)]")}>
-        {tab === "log" && (
-          <ExerciseList
-            // Edit mode is the day's list alone.
-            exercises={editMode ? exercises : listed}
-            sets={sets}
-            lastSets={lastSets}
-            lastPending={lastPending}
-            todayUnknown={setsPending || setsFailed}
-            selectedId={active?.id}
-            editMode={editMode}
-            title={wide ? "Edit exercises" : splitName}
-            onDone={() => setEditMode(false)}
-            onOpen={(e) => setPicked(e.id)}
-            onDelete={(id) => deleteExercise.mutate(id)}
-            onReorder={(ids) => reorder.mutate(ids)}
-            onRename={setRenaming}
-            onAdd={(name) => addExercise.mutate(name)}
-            historyNames={historyNames.data ?? []}
-          >
-            <CardioSection
-              sessionId={session?.id ?? null}
-              date={date}
-              dayType={dayType}
-              here={!setsPending && !setsFailed && exercises.length > 0 && !next}
+          {tab === "history" && (
+            <HistoryTab
+              key={sentSession?.id}
+              open={sentSession}
+              onEditInLog={(s) => {
+                // jumpTo sets day, date and latch; selectDay + selectDate would let lastLoggedDay pull it back.
+                jumpTo(s.day_type, s.date);
+                setTab("log");
+              }}
             />
-          </ExerciseList>
-        )}
-
-        {/* Hidden rather than gone on a desktop's other tabs, so a half-typed set waits there. */}
-        <div hidden={wide && !showLog} className="lg:sticky lg:top-14 lg:max-h-[calc(100dvh-160px)] lg:overflow-y-auto">
-          <ExerciseSheet
-            panel={wide}
-            date={date}
-            exercise={active}
-            todaySets={activeSets}
-            todayPending={setsPending || setsFailed}
-            todayFailed={setsFailed}
-            last={active ? (lastTimes[active.exercise_name] ?? null) : null}
-            lastPending={lastPending}
-            failedSet={failedSet}
-            onClose={() => setPicked(null)}
-            previous={at > 0 ? step(listed[at - 1]) : null}
-            next={at >= 0 ? step(listed[at + 1]) : null}
-            onLogSet={(weightKg, reps, isBodyweight, setNumber) => {
-              if (!active) return;
-              logSet.mutate({
-                exercise_name: active.exercise_name,
-                set_number: setNumber,
-                weight_kg: weightKg,
-                is_bodyweight: isBodyweight,
-                ...(typeof reps === "number" ? { reps } : { reps_left: reps.left, reps_right: reps.right }),
-              });
-            }}
-            onDeleteSet={(id) => deleteSet.mutate(id)}
-          />
+          )}
         </div>
-      </div>
 
-      {/* Below every tab, so the split stays one tap away. */}
-      <div className="mt-6 flex flex-wrap gap-x-8">
-        <Button variant="subtle" className={QUIET} onClick={() => setSplitOpen(true)}>
-          Edit split
-        </Button>
-        {showLog && (
-          <Button variant="subtle" className={QUIET} onClick={() => setEditMode(true)}>
-            Edit exercises
+        <div className={cn(showLog && "lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-[clamp(36px,4vw,72px)]")}>
+          {tab === "log" &&
+            (exercisesFailed && listed.length === 0 ? (
+              <Problem onRetry={() => void refetchExercises()}>Couldn&apos;t load this day&apos;s exercises.</Problem>
+            ) : (
+              <KeepRoom waiting={exercisesPending} label="Loading the day">
+                <ExerciseList
+                  // Edit mode is the day's list alone.
+                  exercises={editMode ? exercises : listed}
+                  sets={sets}
+                  lastSets={lastSets}
+                  lastPending={lastPending}
+                  todayUnknown={setsPending || setsFailed}
+                  selectedId={active?.id}
+                  editMode={editMode}
+                  title={wide ? "Edit exercises" : splitName}
+                  onDone={() => setEditMode(false)}
+                  onOpen={(e) => setPicked(e.id)}
+                  onDelete={(id) => deleteExercise.mutate(id)}
+                  onReorder={(ids) => reorder.mutate(ids)}
+                  onRename={setRenaming}
+                  onAdd={(name) => addExercise.mutate(name)}
+                  historyNames={historyNames.data ?? []}
+                >
+                  <CardioSection
+                    sessionId={session?.id ?? null}
+                    date={date}
+                    dayType={dayType}
+                    here={!setsPending && !setsFailed && exercises.length > 0 && !next}
+                  />
+                </ExerciseList>
+              </KeepRoom>
+            ))}
+
+          {/* Hidden rather than gone on a desktop's other tabs, so a half-typed set waits there. */}
+          <div hidden={wide && !showLog} className="lg:sticky lg:top-14 lg:max-h-[calc(100dvh-160px)] lg:overflow-y-auto">
+            <ExerciseSheet
+              panel={wide}
+              date={date}
+              exercise={active}
+              todaySets={activeSets}
+              todayPending={setsPending || setsFailed}
+              todayFailed={setsFailed}
+              last={active ? (lastTimes[active.exercise_name] ?? null) : null}
+              lastPending={lastPending}
+              failedSet={failedSet}
+              onClose={() => setPicked(null)}
+              previous={at > 0 ? step(listed[at - 1]) : null}
+              next={at >= 0 ? step(listed[at + 1]) : null}
+              onLogSet={(weightKg, reps, isBodyweight, setNumber) => {
+                if (!active) return;
+                logSet.mutate({
+                  exercise_name: active.exercise_name,
+                  set_number: setNumber,
+                  weight_kg: weightKg,
+                  is_bodyweight: isBodyweight,
+                  ...(typeof reps === "number" ? { reps } : { reps_left: reps.left, reps_right: reps.right }),
+                });
+              }}
+              onDeleteSet={(id) => deleteSet.mutate(id)}
+            />
+          </div>
+        </div>
+
+        {/* Below every tab, so the split stays one tap away. */}
+        <div className="mt-6 flex flex-wrap gap-x-8">
+          <Button variant="subtle" className={QUIET} onClick={() => setSplitOpen(true)}>
+            Edit split
           </Button>
-        )}
+          {showLog && (
+            <Button variant="subtle" className={QUIET} onClick={() => setEditMode(true)}>
+              Edit exercises
+            </Button>
+          )}
+        </div>
       </div>
 
       <RenameExerciseSheet

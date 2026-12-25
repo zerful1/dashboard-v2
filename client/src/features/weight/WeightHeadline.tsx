@@ -11,6 +11,8 @@ interface Props {
   goalsFailed: boolean;
   /** What the weight is made of (compositionLine), or null with too little to say. */
   composition: CompositionLine | null;
+  /** The lifts it is worked out from are still on their way. */
+  compositionPending?: boolean;
 }
 
 const TONE_CLASS = { good: "text-good", caution: "text-caution", neutral: "text-text" } as const;
@@ -36,7 +38,7 @@ export function WeightAverage({ average }: { average: number | null }) {
 }
 
 /** Where the weight is heading, in words: Insights' rate, the last weigh-in, the goal's projection, what it is made of. */
-export function WeightFacts({ summary, today, goal, goalsFailed, composition }: Props) {
+export function WeightFacts({ summary, today, goal, goalsFailed, composition, compositionPending = false }: Props) {
   const rate = rateLine(summary.fit, goal);
   const stale = summary.average7 === null;
   const aim = goal && goalLine(goal, summary.points, today, stale);
@@ -78,6 +80,12 @@ export function WeightFacts({ summary, today, goal, goalsFailed, composition }: 
             {composition.verdict}
           </span>
           <span className="block text-sm text-muted">{composition.detail}</span>
+        </p>
+      )}
+      {/* Its room, so the chart below stays put when the lifts arrive. */}
+      {compositionPending && !stale && summary.fit.status === "fit" && (
+        <p aria-hidden="true" className="mt-3">
+          &nbsp;<span className="block text-sm">&nbsp;</span>
         </p>
       )}
     </div>

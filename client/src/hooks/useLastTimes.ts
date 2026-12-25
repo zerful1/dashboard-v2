@@ -15,10 +15,16 @@ export function lastTimesQueryOptions(userId: string, names: string[], before: s
   });
 }
 
-/** Last time by name; callers say nothing while `isPending`, which counts only while enabled. */
+/** Last time by name; callers say nothing of a name that isn't there while `isPending`, which counts only while enabled. */
 export function useLastTimes(names: string[], before: string): { byName: Record<string, LastTime>; isPending: boolean } {
   const { user } = useAuth();
+  const userId = user?.id ?? "anon";
   const enabled = !!user && names.length > 0;
-  const query = useQuery({ ...lastTimesQueryOptions(user?.id ?? "anon", names, before), enabled });
-  return { byName: query.data ?? NONE, isPending: enabled && query.isPending };
+  const query = useQuery({
+    ...lastTimesQueryOptions(userId, names, before),
+    enabled,
+    // A lift joined or left the list: the others keep their figures while the new list is asked about.
+    placeholderData: (old, was) => (was?.queryKey[1] === userId && was.queryKey[2] === before ? old : undefined),
+  });
+  return { byName: query.data ?? NONE, isPending: enabled && (query.isPending || query.isPlaceholderData) };
 }

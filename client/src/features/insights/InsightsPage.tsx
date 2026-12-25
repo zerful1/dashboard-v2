@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { mondayOf, shiftISO } from "@dashboard/shared";
 import { Band } from "@/components/ui/Band";
+import { KeepRoom } from "@/components/ui/KeepRoom";
 import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
 import { useWide } from "@/hooks/useWide";
@@ -9,6 +10,7 @@ import { useToday } from "@/hooks/useToday";
 import { useGoals } from "@/hooks/useGoals";
 import { useRecords, useWeeklyReview } from "@/hooks/useInsights";
 import { useHistoryExerciseNames } from "@/hooks/useExerciseStats";
+import { loadState } from "@/lib/loadState";
 import { lastFullWeek, weekLabel } from "./format";
 import { WeekRows } from "./WeekRows";
 import { WeekHabits } from "./WeekHabits";
@@ -30,6 +32,8 @@ export function InsightsPage() {
   const setWeek = (w: string) => setPicked(w >= latest ? null : w);
 
   const review = useWeeklyReview(week);
+  // The week before as well, so stepping back shows it at once.
+  useWeeklyReview(shiftISO(week, -7), { enabled: !!review.data });
   const records = useRecords();
   const goals = useGoals();
   const historyNames = useHistoryExerciseNames();
@@ -40,6 +44,9 @@ export function InsightsPage() {
   useEffect(() => {
     if (showWeek) setDrawn(true);
   }, [showWeek]);
+  // Waiting for a signal with nothing saved counts as failed, or its spinner would hold the rest of the page back for good.
+  const weekFailed = !review.data && loadState(review).isError;
+  const recordsFailed = !records.data && loadState(records).isError;
   const goalKg = goals.goals.find((g) => g.kind === "weight")?.target_kg ?? null;
   const all = records.data ?? [];
 
@@ -85,22 +92,22 @@ export function InsightsPage() {
         </div>
       )}
       {review.data && review.isError && <p className="mb-2 text-sm text-muted">{SAVED}</p>}
-      {review.data && showWeek ? (
-        <WeekRows review={review.data} goalKg={goalKg} />
-      ) : review.isError && !review.data ? (
+      {weekFailed ? (
         <Problem onRetry={() => void review.refetch()}>Could not load this week</Problem>
       ) : (
-        <Spinner label="Loading the week" />
+        <KeepRoom waiting={!showWeek} label="Loading the week">
+          {review.data && <WeekRows review={review.data} goalKg={goalKg} />}
+        </KeepRoom>
       )}
     </section>
   );
 
   const habits =
-    review.data && showWeek && review.data.habits.length > 0 ? (
+    weekFailed || (showWeek && !review.data?.habits.length) ? null : (
       <div key="habits" className="min-w-0 lg:col-span-2">
-        <WeekHabits habits={review.data.habits} />
+        <KeepRoom waiting={!showWeek}>{review.data && <WeekHabits habits={review.data.habits} />}</KeepRoom>
       </div>
-    ) : null;
+    );
 
   const recordBlocks = records.data ? (
     [
@@ -115,7 +122,7 @@ export function InsightsPage() {
     ]
   ) : (
     <div key="records" className="min-w-0 lg:col-span-2">
-      {records.isError ? (
+      {recordsFailed ? (
         <section>
           <h2 className="place mb-2 text-[19px]">Records that week</h2>
           <Problem onRetry={() => void records.refetch()}>Couldn't load records</Problem>
@@ -138,7 +145,7 @@ export function InsightsPage() {
   return (
     <div>
       <h1 className="sr-only">Insights</h1>
-      <div className="grid gap-y-10 lg:grid-cols-6 lg:items-start lg:gap-x-[clamp(28px,3.4vw,56px)] lg:gap-y-14">{blocks.flat()}</div>
+      <div className="grid gap-y-10 fill-down lg:grid-cols-6 lg:items-start lg:gap-x-[clamp(28px,3.4vw,56px)] lg:gap-y-14">{blocks.flat()}</div>
     </div>
   );
 }

@@ -110,7 +110,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
       {open && (
         <>
           <motion.div
-            className="fixed inset-0 z-40 bg-black/70"
+            className="visible fixed inset-0 z-40 bg-black/70"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -124,7 +124,8 @@ export function Sheet({ open, onClose, title, children }: Props) {
             aria-label={title}
             // Focusable by script only, as the place focus lands on opening.
             tabIndex={-1}
-            className="no-halo fixed inset-x-0 top-0 z-50 flex h-[var(--seen,100dvh)] flex-col bg-bg text-left outline-hidden
+            // Visible even inside a block that is held back while its page fills in (fill-down).
+            className="no-halo visible fixed inset-x-0 top-0 z-50 flex h-[var(--seen,100dvh)] flex-col bg-bg text-left outline-hidden
                        lg:left-auto lg:w-[min(540px,48vw)] lg:border-l lg:border-accent"
             style={{ transformOrigin: origin }}
             initial={from}

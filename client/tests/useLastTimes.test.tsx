@@ -44,6 +44,24 @@ describe("useLastTimes", () => {
     await waitFor(() => expect(result.current.isPending).toBe(false));
   });
 
+  it("keeps the others' figures while a lift that joined the list is asked about", async () => {
+    const SQUAT = { Squat: { date: "2026-10-02", sets: [] } };
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => (path.includes("Curl") ? new Promise(() => {}) : SQUAT) as never);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { result, rerender } = renderHook(({ names, before }) => useLastTimes(names, before), {
+      wrapper,
+      initialProps: { names: ["Squat"], before: "2026-10-06" },
+    });
+    await waitFor(() => expect(result.current).toEqual({ byName: SQUAT, isPending: false }));
+    rerender({ names: ["Squat", "Curl"], before: "2026-10-06" });
+    // Still pending, or the curl would read as never done.
+    expect(result.current).toEqual({ byName: SQUAT, isPending: true });
+    // Another day's figures are not this day's.
+    rerender({ names: ["Squat", "Curl"], before: "2026-10-01" });
+    expect(result.current).toEqual({ byName: {}, isPending: true });
+  });
+
   it("is one cache entry for the same names in any order", () => {
     expect(lastTimesQueryOptions("u1", ["B", "A"], "2026-10-06").queryKey).toEqual(
       lastTimesQueryOptions("u1", ["A", "B"], "2026-10-06").queryKey,

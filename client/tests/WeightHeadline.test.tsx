@@ -16,7 +16,7 @@ const goal = (target_kg: number, start_kg: number | null = 84): Goal => ({
 /** The goal, and what the trend says about it, as one line of words. */
 const goalText = () => screen.getByText(/^Goal /).textContent!.trim();
 
-function show(entries: BodyWeightEntry[], opts: { goal?: Goal | null; goalsFailed?: boolean; composition?: CompositionLine | null } = {}) {
+function show(entries: BodyWeightEntry[], opts: { goal?: Goal | null; goalsFailed?: boolean; composition?: CompositionLine | null; compositionPending?: boolean } = {}) {
   const summary = deriveWeightSummary(entries, TODAY);
   return render(
     <>
@@ -27,6 +27,7 @@ function show(entries: BodyWeightEntry[], opts: { goal?: Goal | null; goalsFaile
         goal={opts.goal ?? null}
         goalsFailed={opts.goalsFailed ?? false}
         composition={opts.composition ?? null}
+        compositionPending={opts.compositionPending}
       />
     </>,
   );
@@ -38,6 +39,14 @@ describe("Weight's average and facts", () => {
     show(daily(14, 80, -0.5));
     expect(screen.getByText("7-day average")).toBeInTheDocument();
     expect(screen.getByText("80.2")).toBeInTheDocument();
+  });
+
+  it("keeps the room of the line about the lifts until they are in, where there will be one", () => {
+    const rooms = (c: HTMLElement) => c.querySelectorAll("p[aria-hidden]").length;
+    expect(rooms(show(daily(14, 80, -0.5), { compositionPending: true }).container)).toBe(1);
+    expect(rooms(show(daily(14, 80, -0.5)).container)).toBe(0);
+    // Too few weigh-ins for a trend: no line will come.
+    expect(rooms(show(daily(3, 80, -0.5), { compositionPending: true }).container)).toBe(0);
   });
 
   it("words the rate, green toward the goal", () => {

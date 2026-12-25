@@ -5,11 +5,13 @@ import { exportApi } from "@/api/export";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Arrow } from "@/components/ui/Arrow";
+import { Spinner } from "@/components/ui/Spinner";
 import { Ticks } from "@/components/ui/Ticks";
 import { useDataSummary } from "@/hooks/useDataSummary";
 import { useSize } from "@/hooks/useSize";
 import { ApiError } from "@/lib/api";
 import { dayMonthYear } from "@/lib/dates";
+import { loadState } from "@/lib/loadState";
 import { RestoreSheet } from "./RestoreSheet";
 
 /** Hands the browser a file to save, through a temporary link. */
@@ -89,8 +91,8 @@ export function YourDataCard({ beside, children }: { beside?: ReactNode; childre
     <>
       <div className="mt-8 lg:mt-0">
         <h2 className="sr-only">Your data</h2>
-        {/* Absent while loading or failed: the download doesn't depend on it. */}
-        {summary.data && <Stored s={summary.data} />}
+        {/* Absent when it failed or there's no signal: the download doesn't depend on it. */}
+        {summary.data ? <Stored s={summary.data} /> : loadState(summary).isPending && <Spinner label="Counting" />}
       </div>
       <div className="mt-7 flex flex-col items-start lg:mt-0">
         <Button variant="ghost" loading={busy} onClick={() => void onDownload()}>
