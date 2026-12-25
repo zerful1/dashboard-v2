@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
-import { MAX_LIFT_GOALS } from "@dashboard/shared";
+import { LIMITS, MAX_LIFT_GOALS } from "@dashboard/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
+import { exerciseName, within } from "../validation";
 import { addLiftGoal, deleteGoal, listGoals, setWeightGoal } from "../repositories/goals";
 import { Conflict, NotFound } from "../errors";
 import { route } from "./route";
@@ -11,7 +12,7 @@ export const goalsRouter = Router();
 // Router level, so a route added to this file is protected by default.
 goalsRouter.use(requireAuth);
 
-const targetKg = z.number().positive().max(500);
+const targetKg = within(LIMITS.goalKg);
 const weightBody = z.object({ target_kg: targetKg });
 
 goalsRouter.get("/", route(async (req, res) => {
@@ -22,7 +23,7 @@ goalsRouter.put("/weight", validate({ body: weightBody }), route(async (req, res
   res.json(await setWeightGoal(req.userId, (req.body as z.infer<typeof weightBody>).target_kg));
 }));
 
-const liftBody = z.object({ exercise_name: z.string().trim().min(1).max(80), target_kg: targetKg });
+const liftBody = z.object({ exercise_name: exerciseName, target_kg: targetKg });
 
 goalsRouter.post("/lifts", validate({ body: liftBody }), route(async (req, res) => {
   const b = req.body as z.infer<typeof liftBody>;

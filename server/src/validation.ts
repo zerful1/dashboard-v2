@@ -1,8 +1,16 @@
 import { z } from "zod";
-import { isRealDate } from "@dashboard/shared";
+import { EXERCISE_NAME_MAX, isRealDate, type Limit } from "@dashboard/shared";
 
 /** A YYYY-MM-DD that exists: "2026-02-31" must not reach Postgres, where it is a 500. */
 export const isoDate = z.string().refine(isRealDate, "Expected a date as YYYY-MM-DD");
+
+/** A number inside one of shared's LIMITS, which the forms show beside the box. */
+export function within({ min, max, over, whole }: Limit) {
+  const n = over ? z.number().gt(min).max(max) : z.number().min(min).max(max);
+  return whole ? n.int() : n;
+}
+
+export const exerciseName = z.string().trim().min(1).max(EXERCISE_NAME_MAX);
 
 /** An instant as the API sends one, for putting a deleted row back with its own time. */
 export const isoInstant = z.string().datetime({ offset: true });

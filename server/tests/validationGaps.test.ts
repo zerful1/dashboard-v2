@@ -52,7 +52,7 @@ describe("a date that doesn't exist is a 400 everywhere", () => {
     ]) {
       const res = await send();
       expect(res.status, `${res.request.method} ${res.request.url}`).toBe(400);
-      expect(res.body.message).toBe("Validation failed");
+      expect(res.body.message).toBe("Expected a date as YYYY-MM-DD");
     }
   });
 

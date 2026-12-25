@@ -2,8 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { isoDate, isoInstant } from "../validation";
-import { isRealDate } from "@dashboard/shared";
+import { isoDate, isoInstant, within } from "../validation";
+import { isRealDate, LIMITS } from "@dashboard/shared";
 import { listTargets, insertTarget } from "../repositories/nutritionTargets";
 import { NotFound } from "../errors";
 import {
@@ -25,10 +25,10 @@ nutritionRouter.use(requireAuth);
 const targetBody = z.object({
   effective_from: isoDate,
   goal_mode: z.enum(["cut", "maintain", "bulk"]),
-  calories: z.number().int().positive().max(10000),
-  protein_g: z.number().int().min(0).max(1000),
-  fat_g: z.number().int().min(0).max(1000),
-  carbs_g: z.number().int().min(0).max(1500),
+  calories: within(LIMITS.targetKcal),
+  protein_g: within(LIMITS.targetProtein),
+  fat_g: within(LIMITS.targetFat),
+  carbs_g: within(LIMITS.targetCarbs),
 });
 
 nutritionRouter.get("/targets", route(async (req, res) => {
@@ -39,10 +39,10 @@ nutritionRouter.post("/targets", validate({ body: targetBody }), route(async (re
   res.status(201).json(await insertTarget(req.userId, req.body as z.infer<typeof targetBody>));
 }));
 
-const amount = z.number().positive().max(100000);
-const grams = z.number().min(0).max(5000);
-const perAmount = z.number().min(0).max(20000).nullable();
-const label = z.number().min(0).max(1000).nullable().default(null);
+const amount = within(LIMITS.foodAmount);
+const grams = within(LIMITS.entryGrams);
+const perAmount = within(LIMITS.foodValue).nullable();
+const label = within(LIMITS.labelGrams).nullable().default(null);
 
 const foodBody = z
   .object({
@@ -52,7 +52,7 @@ const foodBody = z
     brand: z.string().trim().max(200).nullable(),
     barcode: z.string().regex(/^\d{8,14}$/, "A barcode is 8 to 14 digits").nullable().optional(),
     serving_description: z.string().trim().max(100).nullable(),
-    serving_grams: z.number().positive().max(5000).nullable(),
+    serving_grams: within(LIMITS.servingGrams).nullable(),
     kcal_per_serving: perAmount,
     protein_per_serving: perAmount,
     fat_per_serving: perAmount,
@@ -80,7 +80,7 @@ const entryBody = z
     name: z.string().trim().min(1).max(200),
     quantity: amount,
     unit: z.enum(["serving", "g"]),
-    calories: z.number().min(0).max(20000),
+    calories: within(LIMITS.entryKcal),
     protein_g: grams,
     fat_g: grams,
     carbs_g: grams,

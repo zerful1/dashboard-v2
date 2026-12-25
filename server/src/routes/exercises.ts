@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { evaluateRename, getDayName, MUSCLES, NOTE_MAX } from "@dashboard/shared";
+import { exerciseName } from "../validation";
+import { evaluateRename, getDayName, MAX_DAY_EXERCISES, MUSCLES, NOTE_MAX } from "@dashboard/shared";
 import {
   listExercises,
   listAllExerciseNames,
@@ -31,7 +32,7 @@ exercisesRouter.get("/", validate({ query: dayTypeQuery }), route(async (req, re
 
 const addBody = z.object({
   day_type: z.number().int().positive(),
-  exercise_name: z.string().trim().min(1).max(80),
+  exercise_name: exerciseName,
 });
 
 exercisesRouter.post("/", validate({ body: addBody }), route(async (req, res) => {
@@ -39,6 +40,7 @@ exercisesRouter.post("/", validate({ body: addBody }), route(async (req, res) =>
 
   // Same-day duplicates are blocked (workout_sets is UNIQUE per session and name); across days they are one.
   const existing = await listExercises(req.userId, day_type);
+  if (existing.length >= MAX_DAY_EXERCISES) throw new Conflict(`A day can have up to ${MAX_DAY_EXERCISES} exercises`);
   if (existing.some((e) => e.exercise_name.toLowerCase() === exercise_name.toLowerCase())) throw new Conflict("That exercise is already on this day");
 
   res.status(201).json(await addExercise(req.userId, day_type, exercise_name));
@@ -63,7 +65,7 @@ exercisesRouter.get("/notes", route(async (req, res) => {
   res.json(await listNotes(req.userId));
 }));
 
-const noteBody = z.object({ exercise_name: z.string().trim().min(1).max(80), note: z.string().trim().max(NOTE_MAX) });
+const noteBody = z.object({ exercise_name: exerciseName, note: z.string().trim().max(NOTE_MAX) });
 
 /** Blank removes it. The exercise needn't be in the split: sets outlive the template, and so does its note. */
 exercisesRouter.put("/notes", validate({ body: noteBody }), route(async (req, res) => {
@@ -78,7 +80,7 @@ exercisesRouter.get("/muscles", route(async (req, res) => {
 const muscleList = z.array(z.enum(MUSCLES));
 
 const muscleBody = z.object({
-  exercise_name: noteBody.shape.exercise_name,
+  exercise_name: exerciseName,
   works: z
     .object({ main: muscleList, also: muscleList })
     // Named twice, its sets would count twice.
@@ -105,7 +107,7 @@ exercisesRouter.delete(
 const reorderBody = z.object({
   day_type: z.number().int().positive(),
   // Bounded: each id is one UPDATE in reorderExercises.
-  ordered_ids: z.array(z.string().uuid()).min(1).max(200),
+  ordered_ids: z.array(z.string().uuid()).min(1).max(MAX_DAY_EXERCISES),
 });
 
 exercisesRouter.post("/reorder", validate({ body: reorderBody }), route(async (req, res) => {
@@ -114,9 +116,9 @@ exercisesRouter.post("/reorder", validate({ body: reorderBody }), route(async (r
 }));
 
 const renameBody = z.object({
-  old_name: z.string().trim().min(1).max(80),
+  old_name: exerciseName,
   day_type: z.number().int().positive(),
-  new_name: z.string().trim().min(1).max(80),
+  new_name: exerciseName,
 });
 
 exercisesRouter.post("/rename", validate({ body: renameBody }), route(async (req, res) => {

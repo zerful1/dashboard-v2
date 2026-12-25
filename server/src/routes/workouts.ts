@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { isoDate, sessionSnapshot } from "../validation";
+import { exerciseName, isoDate, sessionSnapshot, within } from "../validation";
 import {
   findSession,
   listSessions,
@@ -11,7 +11,7 @@ import {
 } from "../repositories/sessions";
 import { getSplit } from "../repositories/split";
 import { listSets, upsertSet, deleteSet, lastTimes, putBackSet } from "../repositories/sets";
-import { computeRecommendation, liftProgress } from "@dashboard/shared";
+import { computeRecommendation, liftProgress, EXERCISE_NAME_MAX, LIMITS, MAX_DAY_EXERCISES, MAX_SETS } from "@dashboard/shared";
 import { recentSessionGroups } from "../repositories/coaching";
 import { liftRows, sessionDetail, historyExerciseNames, setCounts } from "../repositories/stats";
 import { Conflict, NotFound } from "../errors";
@@ -28,7 +28,7 @@ const sessionsQuery = z.object({
   since: isoDate.optional(),
 });
 const sessionIdQuery = z.object({ session_id: z.string().uuid() });
-const exerciseQuery = z.object({ exercise_name: z.string().trim().min(1).max(80) });
+const exerciseQuery = z.object({ exercise_name: exerciseName });
 
 workoutsRouter.get(
   "/session",
@@ -60,15 +60,15 @@ workoutsRouter.get("/day-names", route(async (req, res) => {
   res.json(await listHistoryDayNames(req.userId));
 }));
 
-const repsCount = z.number().int().min(1).max(200);
+const repsCount = within(LIMITS.reps);
 
 const setBody = z
   .object({
     date: isoDate,
     day_type: z.number().int().positive(),
-    exercise_name: z.string().trim().min(1).max(80),
-    set_number: z.number().int().min(1).max(20),
-    weight_kg: z.number().min(0).max(500),
+    exercise_name: exerciseName,
+    set_number: z.number().int().min(1).max(MAX_SETS),
+    weight_kg: within(LIMITS.setKg),
     reps: repsCount.optional(),
     // A single-sided set sends both sides and no `reps`; the count is derived below as the lower side.
     reps_left: repsCount.optional(),
@@ -116,7 +116,7 @@ workoutsRouter.post("/sets", validate({ body: setBody }), route(async (req, res)
 const undoSetBody = z
   .object({
     session: sessionSnapshot,
-    exercise_name: z.string().min(1).max(80),
+    exercise_name: z.string().min(1).max(EXERCISE_NAME_MAX),
     set_number: z.number().int().min(1).max(30000),
     weight_kg: z.number().min(0),
     reps: z.number().int().min(1).max(30000),
@@ -171,7 +171,7 @@ workoutsRouter.delete(
 /** One name or many: `?name=A` arrives as a string, `?name=A&name=B` as an array. */
 const exerciseNames = z.preprocess(
   (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]),
-  z.array(z.string().trim().min(1).max(80)).min(1).max(50),
+  z.array(exerciseName).min(1).max(MAX_DAY_EXERCISES),
 );
 
 const lastTimesQuery = z.object({ before: isoDate, name: exerciseNames });

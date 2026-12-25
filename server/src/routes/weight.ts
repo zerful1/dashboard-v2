@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { isoDate, isoInstant } from "../validation";
+import { LIMITS } from "@dashboard/shared";
+import { isoDate, isoInstant, within } from "../validation";
 import { listWeights, upsertWeight, deleteWeight, putBackWeight } from "../repositories/bodyWeight";
 import { Conflict, NotFound } from "../errors";
 import { fillWeightGoalStart } from "../repositories/goals";
@@ -16,7 +17,7 @@ weightRouter.use(requireAuth);
 const entryBody = z.object({
   // The client sends its own calendar day: a server-side today is wrong outside the deployment's timezone.
   date: isoDate,
-  weight_kg: z.number().positive().max(500),
+  weight_kg: within(LIMITS.bodyKg),
   notes: z.string().max(500).nullish(),
 });
 

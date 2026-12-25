@@ -22,6 +22,8 @@ export const LIMITS = {
   foodAmount: { min: 0, over: true, max: 100_000 },
   servingGrams: { min: 0, over: true, max: 5000 },
   foodValue: { min: 0, max: 20_000 },
+  entryKcal: { min: 0, max: 20_000 },
+  entryGrams: { min: 0, max: 5000 },
   labelGrams: { min: 0, max: 1000 },
 } as const satisfies Record<string, Limit>;
 

@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
+import { CARDIO_NAME_MAX, LIMITS } from "@dashboard/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { isoDate, isoInstant, sessionSnapshot } from "../validation";
+import { isoDate, isoInstant, sessionSnapshot, within } from "../validation";
 import { getSplit } from "../repositories/split";
 import { getOrCreateSession } from "../repositories/sessions";
 import { listCardio, addCardio, updateCardio, deleteCardio, putBackCardio } from "../repositories/cardio";
@@ -12,15 +13,15 @@ import { route } from "./route";
 export const cardioRouter = Router();
 cardioRouter.use(requireAuth);
 
-const nullableNum = z.number().min(0).nullable().default(null);
+const measure = within(LIMITS.cardioOther).nullable().default(null);
 
 const fields = z.object({
-  exercise: z.string().trim().min(1).max(60),
-  distance_miles: nullableNum,
-  duration_minutes: z.number().int().min(0).max(1000).nullable().default(null),
-  speed: nullableNum,
-  incline: nullableNum,
-  calories_burned: z.number().int().min(0).max(10000).nullable().default(null),
+  exercise: z.string().trim().min(1).max(CARDIO_NAME_MAX),
+  distance_miles: measure,
+  duration_minutes: within(LIMITS.cardioMinutes).int().nullable().default(null),
+  speed: measure,
+  incline: measure,
+  calories_burned: within(LIMITS.cardioKcal).int().nullable().default(null),
 });
 
 const sessionIdQuery = z.object({ session_id: z.string().uuid() });
@@ -47,7 +48,17 @@ cardioRouter.post("/", validate({ body: createBody }), route(async (req, res) =>
   res.status(201).json(await addCardio(req.userId, session.id, b));
 }));
 
-const undoBody = fields.extend({ session: sessionSnapshot, id: z.string().uuid(), created_at: isoInstant.nullable() });
+/** Distance, speed and incline had no ceiling once, and what is deleted has to go back. */
+const anyMeasure = z.number().min(0).nullable().default(null);
+
+const undoBody = fields.extend({
+  session: sessionSnapshot,
+  id: z.string().uuid(),
+  created_at: isoInstant.nullable(),
+  distance_miles: anyMeasure,
+  speed: anyMeasure,
+  incline: anyMeasure,
+});
 
 /** Undo: the session goes back under its own name, where POST / would name it from today's split. */
 cardioRouter.post("/undo-delete", validate({ body: undoBody }), route(async (req, res) => {
