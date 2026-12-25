@@ -83,8 +83,8 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
   };
   const [there, setThere] = useState(false);
   /** Where the last frame was, and where it is being taken to by hand. */
-  const at = useRef({ week: start, day: -1, aim: start, turned: start });
-  /** Where the bar begins on a screen of this size. Read once for each: reading it in every frame would lay the page out again. */
+  const at = useRef({ week: start, day: -1, aim: start, turned: start, weighed: -9, told: null as boolean | null });
+  /** Where the bar begins, on a screen of this size and with this date: on a narrow one a long date takes two lines. Reading it in every frame would lay the page out again. */
   const floor = useRef({ w: 0, h: 0, y: 0 });
   /** The scroll position set from here, so that it isn't taken for a finger's. */
   const placed = useRef(-9);
@@ -108,9 +108,16 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
       date.current.textContent = over === ground.last ? "Today" : dayMonth(shiftISO(map.start, over), map.today);
       // It fades out where nothing was weighed, so it goes on saying what it said.
       if (kg !== null) number.textContent = kg.toFixed(1);
-      number.style.opacity = String(Number(kg !== null));
-      said.current.textContent = kg === null ? "No weigh-in in 7 days" : "Weight, 7-day average";
       setThere(over === ground.last);
+      floor.current.w = 0;
+    }
+    if (kg !== null) at.current.weighed = week;
+    // It stays while a few days without one go by, or it would flicker all year for someone who steps on the scale once a week.
+    const told = kg !== null || (!still && Math.abs(week - at.current.weighed) < 0.7);
+    if (told !== at.current.told) {
+      at.current.told = told;
+      number.style.opacity = String(Number(told));
+      said.current.textContent = told ? "Weight, 7-day average" : "No weigh-in in 7 days";
     }
     if (floor.current.w !== w || floor.current.h !== h) floor.current = { w, h, y: (bar.current.offsetTop || h) - 8 };
     // Read out once it is still, not for every day it goes by.
@@ -126,7 +133,7 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
     p.style.transform = `translateY(${top.toFixed(1)}px) scale(${(size / full).toFixed(3)})`;
     p.style.opacity = String(clamp(1 - above * 4, 0, 1));
     // Each figure is 0.44 of its height wide, and the point comes before the last of them.
-    return { foot: kg !== null && above < 0.25 ? top + size * 0.76 : 0, point: size * 0.22 * (number.textContent.length - 3), floor: floor.current.y };
+    return { foot: told && above < 0.25 ? top + size * 0.76 : 0, point: size * 0.22 * (number.textContent.length - 3), floor: floor.current.y };
   };
 
   /** Down into the hills and off, whether for the first time or called back on its way up. */
@@ -266,7 +273,7 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
         {marks.map((m) => (
           <li key={m.key} className="group invisible absolute top-0 left-0 origin-top-left">
             <p className={cn("absolute bottom-1.5 left-0 w-max max-w-44 -translate-x-1/2 group-data-under:top-(--drop) group-data-under:bottom-auto text-center text-[13px] leading-[1.15] font-semibold text-balance lg:max-w-64 lg:text-base", HALO, !m.figure && "text-muted")} style={{ marginLeft: "var(--aside)" }}>
-              {m.figure && <b className="figure mb-1 block text-[28px] font-[400] lg:text-[40px]">{m.figure}</b>}
+              {m.figure && <b className="figure mb-1 block text-[28px] font-[400] forced-color-adjust-auto! lg:text-[40px]">{m.figure}</b>}
               {m.name}
             </p>
             {m.figure && <i className="absolute -top-[3px] -left-[3px] h-1.5 w-1.5 rounded-full bg-accent" />}

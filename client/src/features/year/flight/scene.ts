@@ -1,5 +1,5 @@
-import { landAt, project, skyline, towards, viewFrom, xOf, zOf, type Lie, type Place, type View } from "./camera";
-import { clamp, mix, weekOf, type Ground } from "./ground";
+import { project, skyline, towards, viewFrom, xOf, zOf, type Lie, type Place, type View } from "./camera";
+import { ACROSS, ALONG, clamp, mix, weekOf, type Ground } from "./ground";
 import { shaders } from "./shaders";
 import { CORNER, stackOf, type Stack } from "./stack";
 
@@ -10,6 +10,10 @@ const DIVE = 2.7;
 const CLIMB = 1.5;
 /** No sharper than this, in pixels: a 4K screen would draw nine times a phone's. */
 const MOST_PIXELS = 4.5e6;
+/** How near the camera has to be for a name to be told. */
+const REACH = 18;
+/** How much of its pole has to be in view under it, in px. */
+const HOLD = 12;
 
 /** Something standing on the land: a point that is moved over it, with a name above. */
 export interface Mark {
@@ -253,8 +257,8 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
 
   /** A name stands over its place while it can be seen: lower on its pole where the figure is in the way, or under its day at the end of the year. It is gone before it gets to the words at the foot. */
   const place = (view: View, dt: number): boolean => {
-    const reach = mix(18, 60, view.above);
-    foot = Math.abs(words.foot - foot) < 0.5 ? words.foot : mix(foot, words.foot, 1 - Math.exp(-6 * dt));
+    // Quick to make room for the figure, as that comes back at once.
+    foot = Math.abs(words.foot - foot) < 0.5 ? words.foot : mix(foot, words.foot, 1 - Math.exp(-(words.foot > foot ? 14 : 6) * dt));
     let moving = foot !== words.foot;
     const standing = stands.map((m) => {
       const base = m.foot * view.tall;
@@ -275,7 +279,9 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
       const drop = Math.max(8, foot + 8 - ground);
       const room = m.under ? drop < 70 : ground - over > (m.pole ? 8 : -3);
       const [from, to] = m.under ? [ground, ground + drop + tall] : [over - tall, over];
-      return { m, x, y: m.under ? ground : over, look: m.under ? base + 0.1 : top, from, to, drop, room: room && m.under === under, ground, depth, far, k, half, mid };
+      // What has to be in view: a name with none of its pole to be seen would seem to stand on the hill in front.
+      const look = m.under ? base + 0.1 : m.pole ? mix(top, base, clamp((over + HOLD - high) / (ground - high), 0, 1)) : top;
+      return { m, x, y: m.under ? ground : over, look, from, to, drop, room: room && m.under === under, ground, depth, far, k, half, mid };
     });
     poles = [];
     const read: typeof standing = [];
@@ -283,9 +289,10 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
     const last = end - now.week < 3;
     for (const it of standing.sort((a, b) => (last ? Number(b.m.late) - Number(a.m.late) : 0) || a.far - b.far)) {
       const { m, x, y, k, far, half, mid } = it;
-      const clear = it.depth > 0.9 && x > 6 && x < w - 6 && it.to < words.floor && it.room && far > 2 && far < reach && view.tall > 0.5
+      const clear = it.depth > 0.9 && x > 6 && x < w - 6 && it.to < words.floor && it.room && far > 2 && far < REACH && view.tall > 0.5
         && !read.some((r) => Math.abs(r.mid - mid) < r.half + half && it.to > r.from && it.from < r.to)
-        && !hidden(view, m.x, it.look, m.z);
+        // Easier to stay than to come, or it would flicker at the edge of a hill.
+        && !hidden(view, m.x, it.look + (m.seen > 0.01 ? 0.1 : 0), m.z);
       if (clear) read.push(it);
       // There or not: one that stayed faint would only look like a smudge. It takes its time to come, and less to go.
       const aim = Number(clear);
@@ -305,10 +312,16 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
     }
     return moving;
   };
+  /** Whether the card stands between a point and the camera. Followed from the point: from the camera, the steps would slide over every edge on the way as it flies. */
   const hidden = ({ eye, tall, above }: View, x: number, y: number, z: number) => {
-    for (let i = 1; above < 0.5 && i < 16; i++) {
-      const t = i / 16;
-      if (landAt(g, mix(eye[0], x, t), mix(eye[2], z, t)) * tall > mix(eye[1], y, t) + 0.05) return true;
+    const far = Math.hypot(x - eye[0], z - eye[2]);
+    // It begins where a pole is drawn: a little nearer than its day, so the card there doesn't hide it.
+    for (let d = far * 0.05 + 0.5; above < 0.5 && d < far - 1; d += 0.25) {
+      const t = d / far;
+      const day = mix(x, eye[0], t) / ACROSS + 3;
+      // On either side stands the same land, a week along.
+      const aside = Math.floor((day + 0.5) / 7);
+      if (land.top(day - aside * 7, aside - mix(z, eye[2], t) / ALONG) * tall > mix(y, eye[1], t)) return true;
     }
     return false;
   };

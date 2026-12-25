@@ -473,6 +473,12 @@ no library, and only while something moves. Its code is fetched when it is wante
   would end in a thin chimney, or its hollow in a pinhole. `sheetsOf` leaves out
   any that small (`SCRAP`). Don't nudge the hilltops off the line instead: the
   steps then no longer start where the map's lines run.
+- **A name shows only while some of its pole can be seen**, or it would seem to
+  stand on the hill in front. `hidden` looks from the day towards the camera. The
+  other way round, its steps slid over the hills' edges as the camera moved, and
+  the names flickered.
+- **The way through leans towards the records** (`winding`). A phone sees so
+  little to either side that one set on a Monday was in view for half a second.
 - **The figure stands behind the hills, but its decimal point never does**, or
   84.2 would read as 842. The camera looks up where the year climbs, to leave it
   room.

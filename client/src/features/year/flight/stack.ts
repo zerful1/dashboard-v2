@@ -34,7 +34,7 @@ export interface Stack {
   corners: Float32Array;
   /** Three corners to a triangle. */
   order: Uint32Array;
-  /** The top of the card on a day. */
+  /** The top of the card at a place in the year, to an eighth of a day. */
   top: (weekday: number, week: number) => number;
 }
 

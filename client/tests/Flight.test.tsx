@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { shiftISO } from "@dashboard/shared";
 import { MapLayer } from "../src/layout/MapLayer";
-import { project, xOf, zOf, type View } from "../src/features/year/flight/camera";
-import { ALONG } from "../src/features/year/flight/ground";
+import { landAt, project, xOf, zOf, type View } from "../src/features/year/flight/camera";
+import { ACROSS, ALONG, groundFrom } from "../src/features/year/flight/ground";
+import { stackOf } from "../src/features/year/flight/stack";
+import { yearMap } from "../src/features/year/yearMap";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 
@@ -17,17 +19,37 @@ const motion = vi.hoisted(() => ({ safe: true }));
 vi.mock("@/lib/motion", () => ({ useMotionSafe: () => motion.safe }));
 
 const TODAY = "2026-08-25"; // a Tuesday
-const weighIns = (days: number) => Array.from({ length: days }, (_, i) => ({ id: `w${i}`, user_id: "u1", date: shiftISO(TODAY, -i), weight_kg: 80 + i * 0.02 + (i % 3) * 0.2, notes: null, created_at: "" }));
+const steady = (ago: number) => 80 + ago * 0.02 + (ago % 3) * 0.2;
+/** One that makes hills. */
+const wandering = (ago: number) => 84 + 2 * Math.sin(ago / 9) + 0.5 * Math.sin(ago * 1.7) + 0.4 * Math.sin(ago * 0.61);
+const weighIns = (days: number, kilos = steady) => Array.from({ length: days }, (_, i) => ({ id: `w${i}`, user_id: "u1", date: shiftISO(TODAY, -i), weight_kg: kilos(i), notes: null, created_at: "" }));
 const [W, H] = [393, 600];
 
-/** A graphics chip that draws nothing and counts how often it was asked to. */
+/** A graphics chip that draws nothing and keeps what it was told. */
 function chip() {
-  const seen = { draws: 0, dots: 0, lost: 0, gone: false, view: [] as number[], points: [] as ArrayLike<number>, poles: [] as ArrayLike<number> };
+  const seen = {
+    ...{ draws: 0, dots: 0, programs: 0, lost: 0, gone: false },
+    ...{ points: [] as ArrayLike<number>, poles: [] as ArrayLike<number> },
+    /** What the shaders were told last, by name, and how many weeks along the land was drawn, each time in one view. */
+    told: {} as Record<string, number[]>,
+    sides: [] as number[],
+  };
+  const tell = (name: string, ...what: (number | number[])[]) => (seen.told[name] = what.flat());
   const does: Record<string, unknown> = {
     isContextLost: () => seen.gone,
     getExtension: () => ({ loseContext: () => seen.lost++ }),
-    uniformMatrix4fv: (_: unknown, __: boolean, m: number[]) => (seen.view = m),
-    drawElements: () => seen.draws++,
+    createProgram: () => ++seen.programs,
+    getUniformLocation: (_: unknown, name: string) => name,
+    ...{ uniform1f: tell, uniform2f: tell, uniform2fv: tell, uniform3fv: tell },
+    uniformMatrix4fv: (name: string, _: boolean, m: number[]) => tell(name, m),
+    viewport: (...box: number[]) => {
+      tell("viewport", box);
+      seen.sides = [];
+    },
+    drawElements: () => {
+      seen.draws++;
+      seen.sides.push(seen.told.uSide![0]!);
+    },
     drawArrays: (what: string, _: unknown, many: number) => what === "POINTS" && (seen.dots = many),
     // The dots are the last it is handed to keep: a weekday, a week and a height for each. The poles come anew with every view.
     bufferData: (_: unknown, points: ArrayLike<number>, how: string) => points.length && (seen[how === "DYNAMIC_DRAW" ? "poles" : "points"] = points),
@@ -43,6 +65,10 @@ const rowOf = (m: number[]) => {
 };
 
 let drawn = chip();
+/** Where a point is on the screen in the last view drawn. */
+const onScreen = (point: [number, number, number]) => project({ matrix: drawn.seen.told.uView! } as unknown as View, point, W, H);
+/** The land under the flight, which this knows for itself. */
+const landOf = (days: number, kilos: (ago: number) => number) => groundFrom(yearMap({ weights: weighIns(days, kilos), sessions: [], peaks: [], timeOff: [], today: TODAY })!);
 beforeEach(() => {
   motion.safe = true;
   drawn = chip();
@@ -66,13 +92,13 @@ function Screen({ wide }: { wide: boolean }) {
   return <MapLayer index={0} view={{ w: wide ? 1440 : W, h: 844 }} wide={wide} day={day} onDay={setDay} onClose={() => {}} />;
 }
 /** Opens the map on the days. Gives back what makes the screen wide or narrow. */
-async function show({ days = 140, wide = false, records = ["2026-06-05"], unweighed = [] as string[], trained = [] as string[] } = {}) {
+async function show({ days = 140, kilos = steady, wide = false, records = ["2026-06-05"], unweighed = [] as string[], trained = [] as string[] } = {}) {
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
     if (path.startsWith("/api/time-off")) return [{ id: "o1", user_id: "u1", start_date: "2026-07-04", end_date: "2026-07-12", reason: null, created_at: "" }] as never;
     if (path.startsWith("/api/insights/records")) return records.map((date) => ({ date, exercise_name: `Lift ${date}`, heaviest: { weightKg: 72.5, reps: 10, previousKg: 70 } })) as never;
     if (path.startsWith("/api/year")) return { sessions: trained.map((date) => ({ id: date, date, day_name: "Legs", minutes: null, sets: 9 })), food: [], habits: [] } as never;
     if (path.startsWith("/api/habits")) return [] as never;
-    if (path.startsWith("/api/weight")) return weighIns(days).filter((w) => !(w.date >= unweighed[0]! && w.date <= unweighed[1]!)) as never;
+    if (path.startsWith("/api/weight")) return weighIns(days, kilos).filter((w) => !(w.date >= unweighed[0]! && w.date <= unweighed[1]!)) as never;
     throw new Error(`unmocked path: ${path}`);
   });
   const client = createQueryClient();
@@ -94,9 +120,11 @@ const pass = (ms: number) => {
   });
 };
 const flight = () => screen.findByRole("slider");
-const at = () => screen.getByRole("slider").getAttribute("aria-valuetext");
+/** The flight on the screen. Asked for by what it is and not by its role, which takes a while and is done hundreds of times here. */
+const sky = () => document.querySelector<HTMLElement>("[role=slider]")!.parentElement!;
+const at = () => sky().querySelector("[role=slider]")!.getAttribute("aria-valuetext");
 /** The date under the flight, not the map's own behind it. */
-const date = () => within(screen.getByRole("slider").parentElement!).getByRole("heading").textContent;
+const date = () => sky().querySelector("h2")!.textContent;
 async function fly() {
   fireEvent.click(await screen.findByRole("tab", { name: "Fly" }));
   const it = await flight();
@@ -119,6 +147,47 @@ describe("the flight over the year", () => {
     pass(2500);
     expect(date()).toBe("8 April");
     expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  });
+
+  it("draws in the screen's own pixels, and the land a week along on both sides once it is in the air", async () => {
+    vi.stubGlobal("devicePixelRatio", 2);
+    await show();
+    const it = await fly();
+    expect(drawn.seen.sides).toEqual([0]);
+    pass(4000);
+    expect(drawn.seen.sides).toEqual([0, -1, 1]);
+    const canvas = it.parentElement!.querySelector("canvas")!;
+    expect([canvas.width, canvas.height]).toEqual([2 * W, 2 * H]);
+    expect(drawn.seen.told.viewport).toEqual([0, 0, 2 * W, 2 * H]);
+    expect(drawn.seen.told.uSize).toEqual([W, H]);
+  });
+
+  it("never puts a hill in front of the figure's decimal point, or 84.2 would read as 842", async () => {
+    await show({ kilos: wandering });
+    const p = (await fly()).parentElement!.querySelector<HTMLElement>("p.figure")!;
+    const land = landOf(140, wandering);
+    let [read, worst] = [0, -99];
+    for (let i = 0; i < 200; i++) {
+      pass(100);
+      if (Number(p.style.opacity) < 1) continue;
+      read++;
+      const [top, k] = p.style.transform.match(/-?[\d.]+/g)!.map(Number) as [number, number];
+      const size = Number.parseFloat(p.style.fontSize) * k;
+      const across = W / 2 + size * 0.22;
+      for (let week = 0; week < land.weeks - 0.5; week += 0.12) {
+        // The place in this row that is straight under the point.
+        let [left, right] = [-40, 40];
+        for (let j = 0; j < 16; j++) {
+          const mid = (left + right) / 2;
+          if (onScreen([mid, 0, zOf(week)])[0] < across) left = mid;
+          else right = mid;
+        }
+        const [, y, depth] = onScreen([left, landAt(land, left, zOf(week)), zOf(week)]);
+        if (depth > 1) worst = Math.max(worst, top + size * 0.76 - y);
+      }
+    }
+    expect(read).toBeGreaterThan(100);
+    expect(worst).toBeLessThan(1);
   });
 
   it("puts one dot on the land for each day trained", async () => {
@@ -171,6 +240,38 @@ describe("the flight over the year", () => {
     pass(2000);
     // Ten weeks on from 8 April.
     expect(at()).toMatch(/^17 June, /);
+  });
+
+  it("looks about with the arrows or a drag aside, and straight ahead again a few weeks on", async () => {
+    await show();
+    const it = await fly();
+    fireEvent.keyDown(it, { key: " " });
+    pass(5000);
+    /** Which way it looks, to the right of straight ahead, in radians. */
+    const aside = () => Math.atan2(drawn.seen.told.uView![3]!, -drawn.seen.told.uView![11]!);
+    const ahead = aside();
+    fireEvent.keyDown(it, { key: "ArrowLeft" });
+    pass(2000);
+    expect(aside() - ahead).toBeCloseTo(-0.3, 1);
+    fireEvent.keyDown(it, { key: "ArrowRight" });
+    pass(2000);
+    expect(aside()).toBeCloseTo(ahead, 1);
+    const scrolled = it.scrollTop;
+    const drag = (pointerType: string) => {
+      fireEvent.pointerDown(it, { pointerId: 1, pointerType, clientX: 100, clientY: 300 });
+      fireEvent.pointerMove(it, { pointerId: 1, pointerType, clientX: 200, clientY: 330 });
+      fireEvent.pointerUp(it, { pointerId: 1, pointerType });
+    };
+    drag("touch");
+    pass(2000);
+    expect(aside() - ahead).toBeCloseTo(0.4, 1);
+    // A finger scrolls by itself. A mouse pulls the land along.
+    expect(it.scrollTop).toBe(scrolled);
+    drag("mouse");
+    expect(it.scrollTop).toBe(scrolled - 30);
+    fireEvent.keyDown(it, { key: "PageUp" });
+    pass(3000);
+    expect(Math.abs(aside())).toBeLessThan(0.15);
   });
 
   it("draws nothing once it is still", async () => {
@@ -271,15 +372,36 @@ describe("the flight over the year", () => {
     expect(screen.queryByRole("slider")).toBeNull();
   });
 
+  it("draws again once it gets the graphics back, as after a while behind other apps", async () => {
+    await show();
+    const canvas = (await fly()).parentElement!.querySelector("canvas")!;
+    pass(4000);
+    const { programs } = drawn.seen;
+    const lost = new Event("webglcontextlost", { cancelable: true });
+    drawn.seen.gone = true;
+    fireEvent(canvas, lost);
+    // Only one who asks gets them back.
+    expect(lost.defaultPrevented).toBe(true);
+    const { draws } = drawn.seen;
+    pass(1000);
+    expect(drawn.seen.draws).toBe(draws);
+    drawn.seen.gone = false;
+    fireEvent(canvas, new Event("webglcontextrestored"));
+    pass(200);
+    // Everything it had made is gone with them.
+    expect(drawn.seen.programs).toBe(2 * programs);
+    expect(drawn.seen.draws).toBeGreaterThan(draws);
+  });
+
   it("settles on the weeks when it is the weeks that were asked for", async () => {
     await show();
     await fly();
     // 21 weeks in the height of the whole year.
-    expect(rowOf(drawn.seen.view)).toBeCloseTo(H / 21, 1);
+    expect(rowOf(drawn.seen.told.uView!)).toBeCloseTo(H / 21, 1);
     pass(4000);
     fireEvent.click(screen.getByRole("tab", { name: "Weeks" }));
     pass(1550);
-    expect(rowOf(drawn.seen.view)).toBeCloseTo(56, 1);
+    expect(rowOf(drawn.seen.told.uView!)).toBeCloseTo(56, 1);
   });
 
   it("opens in the hills, still, for someone who asked for less motion", async () => {
@@ -307,16 +429,16 @@ describe("the flight over the year", () => {
   });
 
   describe("the names", () => {
-    /** Where the date and the buttons begin, down the screen. */
-    const WORDS = 540;
+    /** Where the date and the buttons begin, down the screen: on a narrow one, some dates take two lines. */
+    const words = () => (date().includes("June") ? 500 : 540);
     beforeEach(() => {
       vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(150);
       vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(50);
-      vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockReturnValue(WORDS);
+      vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(words);
     });
     /** Each name's place on the screen, and how plainly it can be read. */
     const names = () =>
-      [...screen.getByRole("slider").parentElement!.querySelectorAll<HTMLElement>("ul > li")].map((el) => {
+      [...sky().querySelectorAll<HTMLElement>("ul > li")].map((el) => {
         const [x = 0, y = 0, k = 1] = el.style.transform.match(/-?[\d.]+/g)?.map(Number) ?? [];
         const mid = x + Number.parseFloat(el.style.getPropertyValue("--aside") || "0") * k;
         // Over its day, or hung under it.
@@ -325,14 +447,18 @@ describe("the flight over the year", () => {
       });
     /** How far down the screen the figure stands. */
     const figure = () => {
-      const p = screen.getByRole("slider").parentElement!.querySelector<HTMLElement>("p.figure")!;
+      const p = sky().querySelector<HTMLElement>("p.figure")!;
       const [top, k] = p.style.transform.match(/-?[\d.]+/g)!.map(Number);
       return Number(p.style.opacity) > 0.5 ? top! + 0.75 * Number.parseFloat(p.style.fontSize) * k! : 0;
     };
 
-    it("tell every record for a while, under the figure and over the date", async () => {
-      // The flight ends before it comes near the last one, which has the figure right over it.
-      const records = ["2026-05-21", "2026-06-11", "2026-07-23", "2026-08-13"];
+    // The flight ends before it comes near the last one, which has the figure right over it.
+    it.each([
+      ["Thursday", ["2026-05-21", "2026-06-11", "2026-07-23", "2026-08-13"]],
+      // At the side of the land, which a phone sees little of.
+      ["Monday", ["2026-05-18", "2026-06-15", "2026-07-20", "2026-08-10"]],
+      ["Sunday", ["2026-05-17", "2026-06-14", "2026-07-19", "2026-08-09"]],
+    ])("tell every record for a while, under the figure and over the date: each on a %s", async (_, records) => {
       await show({ records });
       await fly();
       const read = new Map<string, number>();
@@ -341,7 +467,7 @@ describe("the flight over the year", () => {
         for (const n of names().filter((n) => n.plain > 0.9)) {
           read.set(n.name!, (read.get(n.name!) ?? 0) + 1);
           expect(n.top).toBeGreaterThan(figure());
-          expect(n.foot).toBeLessThan(WORDS);
+          expect(n.foot).toBeLessThan(words());
         }
       }
       expect(records.filter((date) => (read.get(`72.5 kgLift ${date}`) ?? 0) < 10)).toEqual([]);
@@ -359,7 +485,7 @@ describe("the flight over the year", () => {
         const { plain, x, y } = names().find((n) => n.name!.includes(monday))!;
         if (plain < 0.5) continue;
         read++;
-        const [dotX, dotY] = project({ matrix: drawn.seen.view } as unknown as View, [xOf(weekday), up, zOf(week)], W, H);
+        const [dotX, dotY] = onScreen([xOf(weekday), up, zOf(week)]);
         // Its six corners are at the dot or so far up from there as the name is.
         const pole = Array.from(drawn.seen.poles);
         expect(pole).toHaveLength(36);
@@ -368,6 +494,42 @@ describe("the flight over the year", () => {
       }
       expect(read).toBeGreaterThan(10);
       expect(off).toBeLessThan(0.1);
+    });
+
+    it("wait while a hill hides them down to their foot, or they would seem to stand on that hill", async () => {
+      await show({ kilos: wandering, records: ["2026-05-16", "2026-06-20", "2026-07-15", "2026-08-05"] });
+      await fly();
+      const { top } = stackOf(landOf(140, wandering));
+      /** The top of the card: on either side stands the same land, a week along. */
+      const card = (x: number, z: number) => {
+        const day = x / ACROSS + 3;
+        const aside = Math.floor((day + 0.5) / 7);
+        return top(day - aside * 7, aside - z / ALONG);
+      };
+      let [read, alone] = [0, 0];
+      for (let i = 0; i < 300; i++) {
+        pass(100);
+        // Once the hills are all the way up.
+        if (drawn.seen.told.uTall![0]! < 1) continue;
+        const [ex, ey, ez] = drawn.seen.told.uEye as [number, number, number];
+        const all = Array.from(drawn.seen.poles);
+        const poles = Array.from({ length: all.length / 36 }, (_, i) => all.slice(i * 36, i * 36 + 36)).map(([weekday, week, base, ...rest]) => {
+          const [x, z] = [xOf(weekday!), zOf(week!)];
+          const [footX, footY] = onScreen([x, base!, z]);
+          return { x, z, base: base!, footX, headY: footY - rest[13]! };
+        });
+        for (const n of names().filter((n) => n.plain > 0.9 && n.top < n.y && n.name !== "Time off")) {
+          const { x, z, base } = poles.find((p) => Math.abs(p.footX - n.x) < 0.1 && Math.abs(p.headY - n.y) < 0.1)!;
+          // The place on its pole just under the name.
+          let up = base;
+          while (onScreen([x, up, z])[1] > n.y + 3) up += 0.01;
+          read++;
+          const far = Math.hypot(ex - x, ez - z);
+          if (Array.from({ length: 200 }, (_, d) => 0.1 * d + 0.05 * far + 0.6).some((d) => d < far - 1 && card(x + ((ex - x) * d) / far, z + ((ez - z) * d) / far) > up + ((ey - up) * d) / far)) alone++;
+        }
+      }
+      expect(read).toBeGreaterThan(50);
+      expect(alone).toBe(0);
     });
 
     it("are never written over each other", async () => {
@@ -416,6 +578,24 @@ describe("the flight over the year", () => {
     expect(at()).toBe("1 July, no weigh-in in 7 days");
     expect(screen.getByText("No weigh-in in 7 days")).toBeInTheDocument();
     expect(it.parentElement!.querySelector("p span")).toHaveStyle({ opacity: "0" });
+  });
+
+  it("keeps its figure while a few days without one go by, but not where it stops on them", async () => {
+    // No average from 26 to 29 June.
+    await show({ unweighed: ["2026-06-20", "2026-06-29"] });
+    const it = await fly();
+    const figure = it.parentElement!.querySelector<HTMLElement>("p span")!;
+    pass(9000);
+    const seen = new Set<string>();
+    for (let i = 0; i < 400 && date() !== "28 June"; i++) {
+      pass(20);
+      seen.add(figure.style.opacity);
+    }
+    expect([...seen]).toEqual(["1"]);
+    fireEvent.keyDown(it, { key: " " });
+    pass(3000);
+    expect(at()).toBe("29 June, no weigh-in in 7 days");
+    expect(figure.style.opacity).toBe("0");
   });
 
   it("isn't offered to a new account", async () => {
