@@ -4,6 +4,7 @@ import { SPLIT_LABEL_MAX } from "@dashboard/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
 import { getSplit, saveSplit } from "../repositories/split";
+import { route } from "./route";
 
 export const splitRouter = Router();
 splitRouter.use(requireAuth);
@@ -32,18 +33,10 @@ const configSchema = z
     { message: "Every week slot must be 'rest' or an existing day_type" },
   );
 
-splitRouter.get("/", async (req, res, next) => {
-  try {
-    res.json(await getSplit(req.userId));
-  } catch (err) {
-    next(err);
-  }
-});
+splitRouter.get("/", route(async (req, res) => {
+  res.json(await getSplit(req.userId));
+}));
 
-splitRouter.put("/", validate({ body: configSchema }), async (req, res, next) => {
-  try {
-    res.json(await saveSplit(req.userId, req.body as z.infer<typeof configSchema>));
-  } catch (err) {
-    next(err);
-  }
-});
+splitRouter.put("/", validate({ body: configSchema }), route(async (req, res) => {
+  res.json(await saveSplit(req.userId, req.body as z.infer<typeof configSchema>));
+}));

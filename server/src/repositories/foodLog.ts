@@ -3,22 +3,22 @@ import { T } from "../config";
 import { dedupRecents } from "@dashboard/shared";
 import type { DayTotal, DiaryEntryInput, DiaryEntryPatch, FoodLogEntry, RecentFood } from "@dashboard/shared";
 import { listFoodItemsByIds, ownsFoodItem, upsertFoodItem } from "./foodItems";
+import { isoText } from "./sql";
 
 const NUMERIC = ["quantity", "calories", "protein_g", "fat_g", "carbs_g", "fibre_g", "sugar_g", "sat_fat_g", "salt_g"] as const;
 const SNAPSHOT = ["calories", "protein_g", "fat_g", "carbs_g", "fibre_g", "sugar_g", "sat_fat_g", "salt_g"] as const;
 
-// date::text for the BST reason in bodyWeight.ts. logged_at is an instant
-// (timestamptz), so it is safe as a Date and serialises to ISO.
+// date::text for the BST reason in bodyWeight.ts.
 export const ENTRY_COLS = [
-  "id", "user_id", "date::text AS date", "logged_at", "food_item_id", "name", "unit",
+  "id", "user_id", "date::text AS date", isoText("logged_at"), "food_item_id", "name", "unit",
   ...NUMERIC.map((c) => `${c}::float8 AS ${c}`),
 ].join(", ");
 
 export async function listDiary(userId: string, date: string): Promise<FoodLogEntry[]> {
   const { rows } = await pool.query<FoodLogEntry>(
-    `SELECT ${ENTRY_COLS} FROM ${T.foodLogEntries}
+    `SELECT ${ENTRY_COLS} FROM ${T.foodLogEntries} e
       WHERE user_id = $1 AND date = $2
-      ORDER BY logged_at, id`,
+      ORDER BY e.logged_at, id`,
     [userId, date],
   );
   return rows;
@@ -97,7 +97,7 @@ export async function copyDay(userId: string, from: string, to: string, ids?: st
           AND ($4::uuid[] IS NULL OR id = ANY($4::uuid[]))
        RETURNING *
      )
-     SELECT ${ENTRY_COLS} FROM ins ORDER BY logged_at, id`,
+     SELECT ${ENTRY_COLS} FROM ins ORDER BY ins.logged_at, id`,
     [userId, from, to, ids ?? null],
   );
   return rows;
@@ -106,9 +106,9 @@ export async function copyDay(userId: string, from: string, to: string, ids?: st
 /** Distinct recent foods with their latest entry; two scoped queries, not a join, so items are the user's. */
 export async function listRecents(userId: string, limit = 30): Promise<RecentFood[]> {
   const { rows } = await pool.query<FoodLogEntry>(
-    `SELECT ${ENTRY_COLS} FROM ${T.foodLogEntries}
+    `SELECT ${ENTRY_COLS} FROM ${T.foodLogEntries} e
       WHERE user_id = $1
-      ORDER BY logged_at DESC, id DESC
+      ORDER BY e.logged_at DESC, id DESC
       LIMIT 200`,
     [userId],
   );

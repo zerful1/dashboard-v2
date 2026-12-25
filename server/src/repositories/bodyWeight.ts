@@ -1,5 +1,6 @@
 import { pool } from "../db/pool";
 import { T } from "../config";
+import { isoText } from "./sql";
 import type { BodyWeightEntry } from "@dashboard/shared";
 
 export interface WeightInput {
@@ -9,7 +10,7 @@ export interface WeightInput {
 }
 
 /** Every function takes userId first; `date` is read ::text because node-pg's local-midnight Date shifts in BST. */
-const COLS = `id, user_id, date::text AS date, weight_kg::float8 AS weight_kg, notes, created_at`;
+const COLS = `id, user_id, date::text AS date, weight_kg::float8 AS weight_kg, notes, ${isoText("created_at")}`;
 
 export async function listWeights(userId: string): Promise<BodyWeightEntry[]> {
   const { rows } = await pool.query<BodyWeightEntry>(

@@ -9,13 +9,13 @@ import { NotFound } from "../errors";
 import {
   addEntry, copyDay, dayTotals, deleteEntry, listDiary, listEntryCalories, listRecents, updateEntry,
 } from "../repositories/foodLog";
-import type { DiaryEntryInput, DiaryEntryPatch } from "@dashboard/shared";
 import {
   mifflinStJeor, plausibleAdaptive, shiftISO, tdeeFromLog, TDEE_WINDOW_DAYS, wholeDays,
 } from "@dashboard/shared";
 import type { BodyWeightEntry, Profile, TdeeHint } from "@dashboard/shared";
 import { getProfile } from "../repositories/profiles";
 import { listWeights } from "../repositories/bodyWeight";
+import { route } from "./route";
 
 export const nutritionRouter = Router();
 
@@ -31,26 +31,18 @@ const targetBody = z.object({
   carbs_g: z.number().int().min(0).max(1500),
 });
 
-nutritionRouter.get("/targets", async (req, res, next) => {
-  try {
-    res.json(await listTargets(req.userId));
-  } catch (err) {
-    next(err);
-  }
-});
+nutritionRouter.get("/targets", route(async (req, res) => {
+  res.json(await listTargets(req.userId));
+}));
 
-nutritionRouter.post("/targets", validate({ body: targetBody }), async (req, res, next) => {
-  try {
-    res.status(201).json(await insertTarget(req.userId, req.body as z.infer<typeof targetBody>));
-  } catch (err) {
-    next(err);
-  }
-});
+nutritionRouter.post("/targets", validate({ body: targetBody }), route(async (req, res) => {
+  res.status(201).json(await insertTarget(req.userId, req.body as z.infer<typeof targetBody>));
+}));
 
 const amount = z.number().positive().max(100000);
 const grams = z.number().min(0).max(5000);
 const perAmount = z.number().min(0).max(20000).nullable();
-const label = z.number().min(0).max(1000).nullish();
+const label = z.number().min(0).max(1000).nullable().default(null);
 
 const foodBody = z
   .object({
@@ -116,13 +108,11 @@ const copyBody = z
   .object({ from: isoDate, to: isoDate, ids: z.array(z.string().uuid()).min(1).max(500).optional() })
   .refine((b) => b.from !== b.to, { message: "Pick a different day to copy from" });
 
-nutritionRouter.get("/diary", validate({ query: z.object({ date: isoDate }) }), async (req, res, next) => {
-  try {
-    res.json(await listDiary(req.userId, (req.query as { date: string }).date));
-  } catch (err) {
-    next(err);
-  }
-});
+const dateQuery = z.object({ date: isoDate });
+
+nutritionRouter.get("/diary", validate({ query: dateQuery }), route(async (req, res) => {
+  res.json(await listDiary(req.userId, (req.query as z.infer<typeof dateQuery>).date));
+}));
 
 // Food's 7-day strip, bounded; refines check each date first, as shiftISO throws on a malformed one (500 not 400).
 const daysQuery = z
@@ -130,74 +120,41 @@ const daysQuery = z
   .refine((q) => !isRealDate(q.from) || !isRealDate(q.to) || q.from <= q.to, { message: "from must not be after to" })
   .refine((q) => !isRealDate(q.from) || !isRealDate(q.to) || q.to <= shiftISO(q.from, 30), { message: "At most 31 days" });
 
-nutritionRouter.get("/days", validate({ query: daysQuery }), async (req, res, next) => {
-  try {
-    const { from, to } = req.query as { from: string; to: string };
-    res.json(await dayTotals(req.userId, from, to));
-  } catch (err) {
-    next(err);
-  }
-});
+nutritionRouter.get("/days", validate({ query: daysQuery }), route(async (req, res) => {
+  const { from, to } = req.query as z.infer<typeof daysQuery>;
+  res.json(await dayTotals(req.userId, from, to));
+}));
 
-nutritionRouter.post("/diary", validate({ body: entryBody }), async (req, res, next) => {
-  try {
-    const entry = await addEntry(req.userId, req.body as DiaryEntryInput);
-    if (!entry) {
-      // Not the caller's food. 404, not 403 - see weight.ts.
-      next(new NotFound("Food not found"));
-      return;
-    }
-    res.status(201).json(entry);
-  } catch (err) {
-    next(err);
-  }
-});
+nutritionRouter.post("/diary", validate({ body: entryBody }), route(async (req, res) => {
+  const entry = await addEntry(req.userId, req.body as z.infer<typeof entryBody>);
+  // Not the caller's food. 404, not 403 - see weight.ts.
+  if (!entry) throw new NotFound("Food not found");
+  res.status(201).json(entry);
+}));
 
-nutritionRouter.post("/diary/copy", validate({ body: copyBody }), async (req, res, next) => {
-  try {
-    const { from, to, ids } = req.body as z.infer<typeof copyBody>;
-    res.status(201).json(await copyDay(req.userId, from, to, ids));
-  } catch (err) {
-    next(err);
-  }
-});
+nutritionRouter.post("/diary/copy", validate({ body: copyBody }), route(async (req, res) => {
+  const { from, to, ids } = req.body as z.infer<typeof copyBody>;
+  res.status(201).json(await copyDay(req.userId, from, to, ids));
+}));
 
 nutritionRouter.patch(
   "/diary/:id",
   validate({ params: idParam, body: entryPatch }),
-  async (req, res, next) => {
-    try {
-      const entry = await updateEntry(req.userId, req.params.id!, req.body as DiaryEntryPatch);
-      if (!entry) {
-        next(new NotFound("Entry not found"));
-        return;
-      }
-      res.json(entry);
-    } catch (err) {
-      next(err);
-    }
-  },
+  route(async (req, res) => {
+    const entry = await updateEntry(req.userId, req.params.id!, req.body as z.infer<typeof entryPatch>);
+    if (!entry) throw new NotFound("Entry not found");
+    res.json(entry);
+  }),
 );
 
-nutritionRouter.delete("/diary/:id", validate({ params: idParam }), async (req, res, next) => {
-  try {
-    if (!(await deleteEntry(req.userId, req.params.id!))) {
-      next(new NotFound("Entry not found"));
-      return;
-    }
-    res.sendStatus(204);
-  } catch (err) {
-    next(err);
-  }
-});
+nutritionRouter.delete("/diary/:id", validate({ params: idParam }), route(async (req, res) => {
+  if (!(await deleteEntry(req.userId, req.params.id!))) throw new NotFound("Entry not found");
+  res.sendStatus(204);
+}));
 
-nutritionRouter.get("/recents", async (req, res, next) => {
-  try {
-    res.json(await listRecents(req.userId));
-  } catch (err) {
-    next(err);
-  }
-});
+nutritionRouter.get("/recents", route(async (req, res) => {
+  res.json(await listRecents(req.userId));
+}));
 
 /** The formula hint, or null until all four body details and a weigh-in exist. */
 function formulaHint(profile: Profile | null, latest: BodyWeightEntry | null, today: string): TdeeHint["formula"] {
@@ -213,32 +170,30 @@ function formulaHint(profile: Profile | null, latest: BodyWeightEntry | null, to
   };
 }
 
-nutritionRouter.get("/tdee", validate({ query: z.object({ today: isoDate }) }), async (req, res, next) => {
-  try {
-    const { today } = req.query as { today: string };
-    // The 28 days ending YESTERDAY: today is still being eaten.
-    const windowStart = shiftISO(today, -TDEE_WINDOW_DAYS);
-    const windowEnd = shiftISO(today, -1);
-    const [profile, weightsNewestFirst, entries] = await Promise.all([
-      getProfile(req.userId),
-      listWeights(req.userId),
-      listEntryCalories(req.userId, windowStart, windowEnd),
-    ]);
-    const latest = weightsNewestFirst.find((w) => w.date <= today) ?? null;
-    const adaptive = tdeeFromLog({ entries, weights: [...weightsNewestFirst].reverse(), windowStart, windowEnd });
-    const formula = formulaHint(profile, latest, today);
-    const { kcal: whole, short } = wholeDays(entries);
-    const body: TdeeHint = {
-      formula,
-      adaptive:
-        adaptive && plausibleAdaptive(adaptive.kcal, formula?.kcal ?? null)
-          ? { kcal: adaptive.kcal, days_logged: adaptive.daysLogged, weigh_ins: adaptive.weighIns }
-          : null,
-      days_logged: whole.length,
-      short_days: short,
-    };
-    res.json(body);
-  } catch (err) {
-    next(err);
-  }
-});
+const todayQuery = z.object({ today: isoDate });
+
+nutritionRouter.get("/tdee", validate({ query: todayQuery }), route(async (req, res) => {
+  const { today } = req.query as z.infer<typeof todayQuery>;
+  // The 28 days ending YESTERDAY: today is still being eaten.
+  const windowStart = shiftISO(today, -TDEE_WINDOW_DAYS);
+  const windowEnd = shiftISO(today, -1);
+  const [profile, weightsNewestFirst, entries] = await Promise.all([
+    getProfile(req.userId),
+    listWeights(req.userId),
+    listEntryCalories(req.userId, windowStart, windowEnd),
+  ]);
+  const latest = weightsNewestFirst.find((w) => w.date <= today) ?? null;
+  const adaptive = tdeeFromLog({ entries, weights: [...weightsNewestFirst].reverse(), windowStart, windowEnd });
+  const formula = formulaHint(profile, latest, today);
+  const { kcal: whole, short } = wholeDays(entries);
+  const body: TdeeHint = {
+    formula,
+    adaptive:
+      adaptive && plausibleAdaptive(adaptive.kcal, formula?.kcal ?? null)
+        ? { kcal: adaptive.kcal, days_logged: adaptive.daysLogged, weigh_ins: adaptive.weighIns }
+        : null,
+    days_logged: whole.length,
+    short_days: short,
+  };
+  res.json(body);
+}));

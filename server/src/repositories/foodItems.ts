@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { pool } from "../db/pool";
 import { T } from "../config";
+import { isoText } from "./sql";
 import type { FoodInput, FoodItem } from "@dashboard/shared";
 
 /** The nutrition columns, in one order shared by every insert and select. */
@@ -14,7 +15,7 @@ export const NUTRITION_COLUMNS = [
 
 // Numeric columns arrive as strings without the cast.
 export const ITEM_COLS = [
-  "id", "user_id", "name", "brand", "is_favourite", "external_source", "external_id", "barcode", "created_at",
+  "id", "user_id", "name", "brand", "is_favourite", "external_source", "external_id", "barcode", isoText("created_at"),
   "serving_description",
   ...NUTRITION_COLUMNS.filter((c) => c !== "serving_description").map((c) => `${c}::float8 AS ${c}`),
 ].join(", ");
@@ -61,8 +62,8 @@ function barcodeSpellings(code: string): string[] {
 /** The caller's own food with this barcode, newest first. */
 export async function findFoodByBarcode(userId: string, barcode: string): Promise<FoodItem | null> {
   const { rows } = await pool.query<FoodItem>(
-    `SELECT ${ITEM_COLS} FROM ${T.foodItems}
-     WHERE user_id = $1 AND barcode = ANY($2::text[]) ORDER BY created_at DESC LIMIT 1`,
+    `SELECT ${ITEM_COLS} FROM ${T.foodItems} f
+     WHERE user_id = $1 AND barcode = ANY($2::text[]) ORDER BY f.created_at DESC LIMIT 1`,
     [userId, barcodeSpellings(barcode)],
   );
   return rows[0] ?? null;

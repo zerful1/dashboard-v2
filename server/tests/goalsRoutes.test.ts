@@ -22,7 +22,7 @@ describe("goals endpoints", () => {
     expect(dup.body.message).toMatch(/already/i);
     for (const name of ["A", "B", "C", "D"]) await agent.post("/api/goals/lifts").send({ exercise_name: name, target_kg: 50 }).expect(201);
     const full = await agent.post("/api/goals/lifts").send({ exercise_name: "E", target_kg: 50 }).expect(409);
-    expect(full.body.message).toMatch(/5/);
+    expect(full.body.message).toBe("You can have up to 5 lift goals");
     expect((await agent.get("/api/goals").expect(200)).body).toHaveLength(6);
   });
 

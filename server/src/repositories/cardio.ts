@@ -1,11 +1,12 @@
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
+import { isoText } from "./sql";
 import type { CardioEntry } from "@dashboard/shared";
 import { deleteFromSession, putBackSession, type SessionSnapshot } from "./sessions";
 
 const COLS = `id, user_id, session_id, exercise,
               distance_miles::float8 AS distance_miles, duration_minutes,
-              speed::float8 AS speed, incline::float8 AS incline, calories_burned, created_at`;
+              speed::float8 AS speed, incline::float8 AS incline, calories_burned, ${isoText("created_at")}`;
 
 export interface CardioFields {
   exercise: string;
@@ -18,8 +19,8 @@ export interface CardioFields {
 
 export async function listCardio(userId: string, sessionId: string): Promise<CardioEntry[]> {
   const { rows } = await pool.query<CardioEntry>(
-    `SELECT ${COLS} FROM ${T.cardioEntries}
-      WHERE user_id = $1 AND session_id = $2 ORDER BY created_at NULLS FIRST, id`,
+    `SELECT ${COLS} FROM ${T.cardioEntries} c
+      WHERE user_id = $1 AND session_id = $2 ORDER BY c.created_at NULLS FIRST, id`,
     [userId, sessionId],
   );
   return rows;

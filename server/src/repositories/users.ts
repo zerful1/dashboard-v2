@@ -1,6 +1,7 @@
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
 import { Conflict } from "../errors";
+import { isoText } from "./sql";
 
 export interface UserRow {
   id: string;
@@ -42,7 +43,7 @@ export async function createUserWithProfile(
 
 export async function findUserByEmail(email: string): Promise<UserRow | null> {
   const { rows } = await pool.query<UserRow>(
-    `SELECT id, email, password_hash, created_at FROM ${T.users} WHERE email = $1`,
+    `SELECT id, email, password_hash, ${isoText("created_at")} FROM ${T.users} WHERE email = $1`,
     [normaliseEmail(email)],
   );
   return rows[0] ?? null;
@@ -51,7 +52,7 @@ export async function findUserByEmail(email: string): Promise<UserRow | null> {
 /** Routine lookup that deliberately does NOT select password_hash, so a route returning a whole row can't leak it. */
 export async function findUserById(id: string): Promise<SafeUser | null> {
   const { rows } = await pool.query<SafeUser>(
-    `SELECT id, email, created_at FROM ${T.users} WHERE id = $1`,
+    `SELECT id, email, ${isoText("created_at")} FROM ${T.users} WHERE id = $1`,
     [id],
   );
   return rows[0] ?? null;
@@ -60,7 +61,7 @@ export async function findUserById(id: string): Promise<SafeUser | null> {
 /** Same lookup including the hash. Used only by change-password. */
 export async function findUserByIdWithPassword(id: string): Promise<UserRow | null> {
   const { rows } = await pool.query<UserRow>(
-    `SELECT id, email, password_hash, created_at FROM ${T.users} WHERE id = $1`,
+    `SELECT id, email, password_hash, ${isoText("created_at")} FROM ${T.users} WHERE id = $1`,
     [id],
   );
   return rows[0] ?? null;

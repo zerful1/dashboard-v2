@@ -34,7 +34,7 @@ export function createApp(options: { signups?: SignupPolicy; rateLimits?: boolea
   // Required for `secure` cookies to be set behind a TLS-terminating proxy.
   app.set("trust proxy", 1);
 
-  // CSP is off: the client's inline styles (Motion, Recharts SVG) would be blocked by a default policy.
+  // CSP is off: the site's policy is set in vercel.json, and this API only sends JSON.
   app.use(helmet({ contentSecurityPolicy: false }));
 
   // Restore reads a whole download, so it brings its own larger parser.

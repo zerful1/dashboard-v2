@@ -1,11 +1,12 @@
 import { pool } from "../db/pool";
 import { T } from "../config";
+import { isoText } from "./sql";
 import type { NutritionTarget, TargetInput } from "@dashboard/shared";
 
 // Dates are ::text and created_at an ISO string: latestActiveTarget's localeCompare needs a string, not a Date.
 const COLS = `id, user_id, effective_from::text AS effective_from, goal_mode,
               calories, protein_g, fat_g, carbs_g,
-              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at`;
+              ${isoText("created_at")}`;
 
 /** Every row, newest first. latestActiveTarget in shared picks the one in force on a day. */
 export async function listTargets(userId: string): Promise<NutritionTarget[]> {

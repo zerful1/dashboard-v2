@@ -1,11 +1,11 @@
 import { bestStreak, habitStreak, shiftISO, MAX_HABITS, type Habit, type HabitMonth, type HabitSummary } from "@dashboard/shared";
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
+import { isoText } from "./sql";
 import { listTimeOff } from "./timeOff";
 
-// created_at as an ISO string, as the type says (see nutritionTargets.ts).
 const COLS = `id, user_id, name, emoji, per_week, sort_order,
-              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at`;
+              ${isoText("created_at")}`;
 
 /** Each habit with its streak and its days in the strip, both counted from the caller's `today`. */
 export async function listHabits(userId: string, today: string): Promise<HabitSummary[]> {

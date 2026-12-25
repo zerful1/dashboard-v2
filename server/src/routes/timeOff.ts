@@ -5,7 +5,8 @@ import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
 import { isoDate } from "../validation";
 import { Conflict, NotFound } from "../errors";
-import { addTimeOff, deleteTimeOff, listTimeOff, updateTimeOff, type TimeOffInput } from "../repositories/timeOff";
+import { addTimeOff, deleteTimeOff, listTimeOff, updateTimeOff } from "../repositories/timeOff";
+import { route } from "./route";
 
 export const timeOffRouter = Router();
 // Router level, so a route added to this file is protected by default.
@@ -24,41 +25,25 @@ const body = z
 const overlap = () => new Conflict("Some of those days are already time off");
 const notFound = () => new NotFound("Time off not found");
 
-timeOffRouter.get("/", async (req, res, next) => {
-  try {
-    res.json(await listTimeOff(req.userId));
-  } catch (err) {
-    next(err);
-  }
-});
+timeOffRouter.get("/", route(async (req, res) => {
+  res.json(await listTimeOff(req.userId));
+}));
 
-timeOffRouter.post("/", validate({ body }), async (req, res, next) => {
-  try {
-    const added = await addTimeOff(req.userId, req.body as TimeOffInput);
-    if (added === "overlap") return next(overlap());
-    res.status(201).json(added);
-  } catch (err) {
-    next(err);
-  }
-});
+timeOffRouter.post("/", validate({ body }), route(async (req, res) => {
+  const added = await addTimeOff(req.userId, req.body as z.infer<typeof body>);
+  if (added === "overlap") throw overlap();
+  res.status(201).json(added);
+}));
 
-timeOffRouter.put("/:id", validate({ params: idParams, body }), async (req, res, next) => {
-  try {
-    const saved = await updateTimeOff(req.userId, req.params.id!, req.body as TimeOffInput);
-    if (saved === "overlap") return next(overlap());
-    // 404, not 403, for another user's id: a foreign id is not confirmed to exist.
-    if (!saved) return next(notFound());
-    res.json(saved);
-  } catch (err) {
-    next(err);
-  }
-});
+timeOffRouter.put("/:id", validate({ params: idParams, body }), route(async (req, res) => {
+  const saved = await updateTimeOff(req.userId, req.params.id!, req.body as z.infer<typeof body>);
+  if (saved === "overlap") throw overlap();
+  // 404, not 403, for another user's id: a foreign id is not confirmed to exist.
+  if (!saved) throw notFound();
+  res.json(saved);
+}));
 
-timeOffRouter.delete("/:id", validate({ params: idParams }), async (req, res, next) => {
-  try {
-    if (!(await deleteTimeOff(req.userId, req.params.id!))) return next(notFound());
-    res.sendStatus(204);
-  } catch (err) {
-    next(err);
-  }
-});
+timeOffRouter.delete("/:id", validate({ params: idParams }), route(async (req, res) => {
+  if (!(await deleteTimeOff(req.userId, req.params.id!))) throw notFound();
+  res.sendStatus(204);
+}));

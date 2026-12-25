@@ -1,12 +1,11 @@
 import { pool } from "../db/pool";
 import { T } from "../config";
-import type { Goal, ProjectionPoint } from "@dashboard/shared";
+import { isoText } from "./sql";
+import { MAX_LIFT_GOALS, type Goal, type ProjectionPoint } from "@dashboard/shared";
 
-// created_at as an ISO string, as the type says (see nutritionTargets.ts).
 const COLS = `id, user_id, kind, exercise_name, target_kg::float8 AS target_kg,
               start_kg::float8 AS start_kg,
-              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at`;
-const MAX_LIFT_GOALS = 5;
+              ${isoText("created_at")}`;
 
 export async function listGoals(userId: string): Promise<Goal[]> {
   const { rows } = await pool.query<Goal>(

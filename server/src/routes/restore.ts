@@ -1,10 +1,11 @@
-import express, { Router, type ErrorRequestHandler, type Request, type Response, type NextFunction } from "express";
+import express, { Router, type ErrorRequestHandler } from "express";
 import { z } from "zod";
 import { RESTORE_MAX_BYTES } from "@dashboard/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { restoreUserData } from "../repositories/restore";
 import { findUserById } from "../repositories/users";
 import { AppError, BadRequest } from "../errors";
+import { route } from "./route";
 
 const COULDNT = "This file couldn't be restored. Nothing was changed.";
 
@@ -26,7 +27,7 @@ const isDataError = (err: unknown) =>
   typeof err === "object" && err !== null && /^2[23]/.test(String((err as { code?: unknown }).code));
 
 function restoreRoute(dryRun: boolean) {
-  return async (req: Request, res: Response, next: NextFunction) => {
+  return route(async (req, res) => {
     try {
       // Only a download of another version is told so; anything else, even non-JSON, can't be restored.
       const body = req.body as Record<string, unknown>;
@@ -41,9 +42,9 @@ function restoreRoute(dryRun: boolean) {
       const added = await restoreUserData(req.userId, parsed.data.tables, { dryRun });
       res.set("Cache-Control", "no-store").json({ added });
     } catch (err) {
-      next(isDataError(err) ? new BadRequest(COULDNT) : err);
+      throw isDataError(err) ? new BadRequest(COULDNT) : err;
     }
-  };
+  });
 }
 
 // Preview runs the identical restore and rolls back, so its numbers are what the restore will do.
