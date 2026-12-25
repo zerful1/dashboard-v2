@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { deriveHome, mondayOf, nextUp, plannedDays, shiftISO, todaysWorkout, workoutProgress, type HomeTop, type WorkoutProgress } from "@dashboard/shared";
+import { dayLifts, deriveHome, mondayOf, nextUp, plannedDays, shiftISO, todaysWorkout, workoutProgress, type HomeTop, type WorkoutProgress } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { useSplit } from "@/hooks/useSplit";
 import { useWeights } from "@/hooks/useWeights";
@@ -86,7 +86,10 @@ export function useHomeDay(today: string) {
   const list = useMemo(
     () =>
       progress && exercises.data && sets.data
-        ? exercises.data.map((e) => ({ name: e.exercise_name, sets: sets.data.sets.filter((s) => s.exercise_name === e.exercise_name) }))
+        ? dayLifts(exercises.data.map((e) => e.exercise_name), sets.data.sets.map((s) => s.exercise_name)).map((name) => ({
+            name,
+            sets: sets.data.sets.filter((s) => s.exercise_name === name),
+          }))
         : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- progress is rebuilt every render; only its presence matters
     [progress === null, exercises.data, sets.data],

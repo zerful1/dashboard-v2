@@ -70,8 +70,13 @@ export function deriveHome(
   }
 }
 
+/** The day's exercises, then any others logged that day (an old split's, or one since removed), as Gym lists them. */
+export function dayLifts(exerciseNames: string[], loggedNames: string[]): string[] {
+  return [...new Set([...exerciseNames, ...loggedNames])]
+}
+
 export interface WorkoutProgress {
-  /** Exercises on today's list. */
+  /** Exercises in today's workout (dayLifts). */
   total: number
   /** Of those, how many have at least one set today. */
   done: number
@@ -80,23 +85,21 @@ export interface WorkoutProgress {
   /** Cardio entries in today's session. */
   cardio: number
   started: boolean
-  /** Every listed exercise has a set (any set if the list is empty), or cardio with no sets. */
+  /** Every exercise on the day's own list has a set (any set if it is empty), or cardio with no sets. */
   finished: boolean
 }
 
 /** `loggedNames` holds one exercise_name per set logged today, so its length is the set count. */
 export function workoutProgress(exerciseNames: string[], loggedNames: string[], cardio = 0): WorkoutProgress {
   const logged = new Set(loggedNames)
-  const total = exerciseNames.length
-  const done = exerciseNames.filter((n) => logged.has(n)).length
   const sets = loggedNames.length
   return {
-    total,
-    done,
+    total: dayLifts(exerciseNames, loggedNames).length,
+    done: logged.size,
     sets,
     cardio,
     started: sets > 0 || cardio > 0,
-    finished: sets === 0 ? cardio > 0 : total > 0 ? done === total : true,
+    finished: sets === 0 ? cardio > 0 : exerciseNames.every((n) => logged.has(n)),
   }
 }
 

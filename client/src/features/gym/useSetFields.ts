@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from "react";
+import { LIMITS, sheetDefaults, type Limit, type WorkoutSet } from "@dashboard/shared";
+import { numberIn, parseDecimal, refusal } from "@/lib/number";
+
+export type Reps = number | { left: number; right: number };
+
+/** One box to write a number in. */
+export interface NumberBox {
+  value: string;
+  /** Last time's figure: shown while the box is empty, and logged if it stays so. */
+  hint: string;
+  change: (value: string) => void;
+  /** Up or down a notch, for the arrow keys. */
+  step: (by: 1 | -1) => void;
+  /** Why what is typed can't be logged. */
+  why?: string;
+}
+
+const EMPTY = { weight: "", added: "", reps: "", left: "", right: "" };
+const UNTOUCHED = { weight: false, added: false, bodyweight: false, sides: false };
+
+/** What is being typed for the next set of an exercise: where it starts, what late data may still change, and what would be logged. */
+export function useSetFields({ open, name, todaySets, lastSets, next, todayPending, failedSet }: {
+  /** Which exercise and date are open, or null. By id and date, not the object: a refetch must not clear what is being typed. */
+  open: string | null;
+  name: string;
+  todaySets: WorkoutSet[];
+  lastSets: WorkoutSet[];
+  next: number;
+  todayPending: boolean;
+  failedSet: { exercise_name: string; reps: Reps } | null;
+}) {
+  const defaults = sheetDefaults(todaySets, lastSets, next);
+  // Added stands apart from the weight, so switching bodyweight on never carries an ordinary weight over.
+  const [typed, setTyped] = useState(EMPTY);
+  const [isBodyweight, setIsBodyweight] = useState(false);
+  const [sides, setSides] = useState(false);
+  // Once the user has typed in a box or flipped a switch, data arriving later does not overrule them.
+  const touched = useRef(UNTOUCHED);
+  const touch = (...what: (keyof typeof UNTOUCHED)[]) => {
+    touched.current = { ...touched.current, ...Object.fromEntries(what.map((w) => [w, true])) };
+  };
+  const put = (patch: Partial<typeof EMPTY>) => setTyped((was) => ({ ...was, ...patch }));
+
+  // On for a 'Unilateral' name or when last time was per side; the switch overrides, today's sets count.
+  const sidedByDefault = /unilateral/i.test(name) || [...lastSets, ...todaySets].some((s) => s.reps_left !== null);
+
+  // Reset on open, not close: clearing during the exit animation blanks the fields as the sheet slides away.
+  useEffect(() => {
+    if (!open) return;
+    put({ reps: "", left: "", right: "" });
+    touched.current = UNTOUCHED;
+  }, [open]);
+
+  // A failed Add set gives back its reps, only to the sheet they were typed in; once per failure.
+  useEffect(() => {
+    if (!failedSet || failedSet.exercise_name !== name) return;
+    const { reps } = failedSet;
+    put(typeof reps === "number" ? { reps: String(reps) } : { left: String(reps.left), right: String(reps.right) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failedSet]);
+
+  // Weight starts from today's previous set, which can arrive late: on open and once they load, unless typed.
+  useEffect(() => {
+    if (open && !touched.current.weight) put({ weight: defaults.weight });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the default is read when they load; a later one must not move the field
+  }, [open, todayPending]);
+
+  // Separate from the reset: last time can arrive after open, and the switches follow it until touched.
+  useEffect(() => {
+    if (open && !touched.current.sides) setSides(sidedByDefault);
+  }, [open, sidedByDefault]);
+
+  useEffect(() => {
+    if (open && !touched.current.bodyweight) setIsBodyweight(defaults.bodyweight);
+  }, [open, defaults.bodyweight]);
+
+  // Filled rather than hinted, as blank means plain bodyweight; it can come from last time, which arrives late.
+  useEffect(() => {
+    if (open && !touched.current.added) put({ added: defaults.added });
+  }, [open, defaults.added]);
+
+  const box = (key: keyof typeof EMPTY, hint: string | null, limit: Limit, notch: number, unit = ""): NumberBox => {
+    const value = typed[key];
+    const change = (v: string) => {
+      // Typing a weight is a choice: a late last time must not flip the switch under it.
+      if (key === "weight" || key === "added") touch(key, "bodyweight");
+      put({ [key]: v });
+    };
+    return {
+      value,
+      hint: hint ?? "",
+      change,
+      step: (by) => change(String(Math.max(limit.min, Math.round(((parseDecimal(value) ?? 0) + by * notch) * 100) / 100))),
+      why: refusal(value, limit, unit),
+    };
+  };
+  const reps = box("reps", defaults.repsHint, LIMITS.reps, 1);
+  const left = box("left", defaults.leftHint, LIMITS.reps, 1);
+  const right = box("right", defaults.rightHint, LIMITS.reps, 1);
+  const kg = isBodyweight ? box("added", "0", LIMITS.setKg, 0.5, "kg") : box("weight", defaults.weightHint, LIMITS.setKg, 0.5, "kg");
+
+  // An empty box takes its hint: same as last time is common, and a mistaken set is one tap to delete.
+  const inBox = (b: NumberBox, limit: Limit) => numberIn(b.value.trim() === "" ? b.hint : b.value, limit);
+  const weight = inBox(kg, LIMITS.setKg);
+  if (weight === 0 && !isBodyweight) kg.why = "For no weight, turn on Bodyweight";
+  const [r, l, rt] = [inBox(reps, LIMITS.reps), inBox(left, LIMITS.reps), inBox(right, LIMITS.reps)];
+  const counted: Reps | null = sides ? (l !== null && rt !== null ? { left: l, right: rt } : null) : r;
+
+  return {
+    kg,
+    /** One box, or left and right. */
+    reps: sides ? [left, right] : [reps],
+    isBodyweight,
+    sides,
+    flipBodyweight: () => {
+      touch("bodyweight");
+      setIsBodyweight((on) => !on);
+    },
+    flipSides: () => {
+      touch("sides");
+      setSides((on) => !on);
+    },
+    /** What Add set would log, or null while something is missing or refused. */
+    ready: weight !== null && (isBodyweight || weight > 0) && counted !== null ? { kg: weight, reps: counted, isBodyweight } : null,
+    /** A set was logged or deleted: a showing Added stays put, as the weight does, since it is often logged again. */
+    keepAdded: () => {
+      if (isBodyweight) touch("added");
+    },
+    /** The weight stays for the next set; the reps go, so the hint shows. */
+    clearReps: () => put({ reps: "", left: "", right: "" }),
+  };
+}

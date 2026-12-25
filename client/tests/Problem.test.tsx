@@ -1,8 +1,9 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { Problem } from "../src/components/ui/Problem";
+import { keepFocus } from "../src/lib/keepFocus";
 
 /** A section that failed, and what it shows once it has loaded. */
 function Page({ children }: { children: ReactNode }) {
@@ -17,6 +18,11 @@ function Page({ children }: { children: ReactNode }) {
 const later = () => act(() => new Promise((done) => setTimeout(done, 20)));
 
 describe("something that failed", () => {
+  // As the app does, for every page.
+  let stop: () => void;
+  beforeEach(() => void (stop = keepFocus()));
+  afterEach(() => stop());
+
   it("leaves the focus where it was once a retry loads, so Tab goes on from there", async () => {
     const user = userEvent.setup();
     render(<Page><button>Bench Press</button></Page>);

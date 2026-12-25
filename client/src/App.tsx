@@ -1,9 +1,10 @@
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { RouterProvider } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/auth/AuthProvider";
 import { router } from "@/router";
+import { keepFocus } from "@/lib/keepFocus";
 import { MAX_AGE, persister } from "@/lib/persister";
 import { shouldPersistQuery } from "@/lib/persistFilter";
 import { createQueryClient } from "@/lib/queryClient";
@@ -12,6 +13,7 @@ import { createQueryClient } from "@/lib/queryClient";
 const queryClient = createQueryClient();
 
 export function App() {
+  useEffect(keepFocus, []);
   return (
     <PersistQueryClientProvider
       client={queryClient}

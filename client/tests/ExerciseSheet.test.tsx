@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ExerciseSheet } from "../src/features/gym/ExerciseSheet";
@@ -73,13 +73,85 @@ describe("ExerciseSheet, logging", () => {
     expect(onLogSet).toHaveBeenCalledWith(105, 5, false, 3);
   });
 
-  it("continues numbering from the highest existing set, not the count", async () => {
-    // Set 2 was deleted; the next must be 4, or it collides with set 3 on the server's upsert key.
+  it("puts a set logged again back in the place of the one deleted", async () => {
+    // Never set 3: the server upserts on the number, so that would overwrite it.
     mockCoaching(null);
     const { onLogSet } = renderSheet({ todaySets: [aSet(1), aSet(3)] });
     await userEvent.type(reps(), "5");
-    await userEvent.click(screen.getByRole("button", { name: /add set 4/i }));
-    expect(onLogSet).toHaveBeenCalledWith(100, 5, false, 4);
+    await userEvent.click(screen.getByRole("button", { name: /add set 2/i }));
+    expect(onLogSet).toHaveBeenCalledWith(100, 5, false, 2);
+  });
+
+  // The reps clear as a set is logged and last time's take their place, so the second half of a double tap logged another.
+  it("logs one set for a double tap, and another for a tap after it", async () => {
+    mockCoaching(null);
+    let now = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { onLogSet } = renderSheet({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
+    const add = screen.getByRole("button", { name: /add set 1/i });
+    await userEvent.click(add);
+    now += 200;
+    await userEvent.click(add);
+    expect(onLogSet).toHaveBeenCalledTimes(1);
+    now += 400;
+    await userEvent.click(add);
+    expect(onLogSet).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs one set while Enter is held down", async () => {
+    mockCoaching(null);
+    const { onLogSet } = renderSheet({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
+    fireEvent.keyDown(reps(), { key: "Enter", repeat: true });
+    expect(onLogSet).not.toHaveBeenCalled();
+    fireEvent.keyDown(reps(), { key: "Enter" });
+    expect(onLogSet).toHaveBeenCalledTimes(1);
+  });
+
+  it("says out loud that a set was logged", async () => {
+    mockCoaching(null);
+    renderSheet();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    await userEvent.type(weight(), "72.5");
+    await userEvent.type(reps(), "9");
+    await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
+    expect(screen.getByRole("status")).toHaveTextContent("Set 1 logged, 72.5 × 9");
+  });
+
+  // Sent as they were, these came back as "Validation failed" with the number already gone.
+  it.each([
+    [weight, "5000", "Up to 500 kg"],
+    [weight, "80kg", "Numbers only"],
+    [reps, "201", "Up to 200"],
+    [reps, "8.5", "Whole numbers only"],
+  ])("says by the box why a number can't be logged (%#)", async (box, typed, why) => {
+    mockCoaching(null);
+    renderSheet({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
+    expect(screen.getByRole("button", { name: /add set 1/i })).toBeEnabled();
+    await userEvent.type(box(), typed);
+    expect(box()).toBeInvalid();
+    expect(box()).toHaveAccessibleDescription(why);
+    expect(screen.getByRole("button", { name: /add set 1/i })).toBeDisabled();
+  });
+
+  it("points a weight of 0 to Bodyweight, which logs it", async () => {
+    mockCoaching(null);
+    renderSheet();
+    await userEvent.type(weight(), "0");
+    await userEvent.type(reps(), "9");
+    expect(weight()).toHaveAccessibleDescription("For no weight, turn on Bodyweight");
+    expect(screen.getByRole("button", { name: /add set 1/i })).toBeDisabled();
+    await userEvent.click(bodyweight());
+    expect(screen.getByRole("button", { name: /add bw set 1/i })).toBeEnabled();
+  });
+
+  it("stops at the most sets the server takes, and says so", () => {
+    mockCoaching(null);
+    const sets = Array.from({ length: 20 }, (_, i) => aSet(i + 1));
+    const { update } = renderSheet({ todaySets: sets.slice(0, 19), last: lastTime([aSet(1)]) });
+    expect(screen.getByRole("button", { name: "Add set 20" })).toBeEnabled();
+    update({ todaySets: sets });
+    expect(screen.getByRole("button", { name: "Add set" })).toBeDisabled();
+    expect(screen.getByText("20 sets is the most for one exercise.")).toBeInTheDocument();
   });
 
   it("logs plain bodyweight when nothing is added", async () => {
@@ -121,7 +193,7 @@ describe("ExerciseSheet, logging", () => {
     await userEvent.type(reps(), "5");
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
     expect(weight()).toHaveValue("100");
-    expect(reps()).toHaveValue(null);
+    expect(reps()).toHaveValue("");
     // So a stray tap cannot log the same set twice.
     expect(screen.getByRole("button", { name: /add set/i })).toBeDisabled();
   });
@@ -175,13 +247,28 @@ describe("ExerciseSheet, last time", () => {
     expect(row(4).getByText("—")).toBeInTheDocument();
   });
 
-  it("shows a deleted set as a gap, with no delete, and continues from the highest", () => {
+  it("shows a deleted set as a gap, to be filled next, with the sets after it still below", () => {
     mockCoaching(null);
-    renderSheet({ todaySets: [aSet(1), aSet(3)], last: lastTime([aSet(1), aSet(2), aSet(3)]) });
-    expect(row(2).getByText("100 × 5")).toBeInTheDocument();
+    renderSheet({ todaySets: [aSet(1), aSet(3)], last: lastTime([aSet(1), aSet(2, { reps: 7 })]) });
+    expect(row(2).getByText("100 × 7")).toBeInTheDocument();
     expect(row(2).getByText("—")).toBeInTheDocument();
     expect(row(2).queryByRole("button", { name: /delete/i })).toBeNull();
-    expect(screen.getByRole("group", { name: "Set 4" })).toHaveTextContent("No set 4 last time");
+    expect(row(3).getByRole("button", { name: "Delete set 3" })).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Set 2" })).getByText("100 × 7")).toBeInTheDocument();
+  });
+
+  it("says when last time had no set of that number", () => {
+    mockCoaching(null);
+    renderSheet({ todaySets: [aSet(1)], last: lastTime([aSet(1)]) });
+    expect(screen.getByRole("group", { name: "Set 2" })).toHaveTextContent("No set 2 last time");
+  });
+
+  // The cross goes with its set, and the focus fell to the top of the page.
+  it("moves the focus from a deleted set to the one to log next", async () => {
+    mockCoaching(null);
+    renderSheet({ todaySets: [aSet(1)] });
+    await userEvent.click(row(1).getByRole("button", { name: "Delete set 1" }));
+    expect(screen.getByRole("group", { name: "Set 2" })).toHaveFocus();
   });
 
   it("deletes a set from its row", async () => {
@@ -216,11 +303,11 @@ describe("ExerciseSheet, last time", () => {
     await userEvent.type(weight(), "100");
     await userEvent.type(reps(), "5");
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
-    expect(reps()).toHaveValue(null);
+    expect(reps()).toHaveValue("");
     update({ failedSet: { exercise_name: "Bench Press", reps: 5 } });
-    expect(reps()).toHaveValue(null);
+    expect(reps()).toHaveValue("");
     update({ failedSet: { exercise_name: "Squat", reps: 5 } });
-    expect(reps()).toHaveValue(5);
+    expect(reps()).toHaveValue("5");
   });
 
   it("refills both sides when a set logged per side fails", async () => {
@@ -228,8 +315,8 @@ describe("ExerciseSheet, last time", () => {
     const { update } = renderSheet();
     await userEvent.click(sidesToggle());
     update({ failedSet: { exercise_name: "Squat", reps: { left: 7, right: 8 } } });
-    expect(screen.getByLabelText("Left")).toHaveValue(7);
-    expect(screen.getByLabelText("Right")).toHaveValue(8);
+    expect(screen.getByLabelText("Left")).toHaveValue("7");
+    expect(screen.getByLabelText("Right")).toHaveValue("8");
   });
 
   // 'Nothing last time' is not 'First time' while today's sets may still hold this exercise.
@@ -264,7 +351,7 @@ describe("ExerciseSheet, last time", () => {
       last: lastTime([aSet(1, { weight_kg: 80, reps: 8 }), aSet(2, { weight_kg: 80, reps: 7 })]),
     });
     expect(weight()).toHaveValue("82.5");
-    expect(reps()).toHaveValue(null);
+    expect(reps()).toHaveValue("");
     expect(reps()).toHaveAttribute("placeholder", "7");
   });
 
@@ -303,7 +390,7 @@ describe("ExerciseSheet, last time", () => {
     await userEvent.type(reps(), "6");
     update({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
     expect(weight()).toHaveValue("90");
-    expect(reps()).toHaveValue(6);
+    expect(reps()).toHaveValue("6");
   });
 
   // Until last time has loaded, the sheet must not claim there is none, nor rebuild the inputs on arrival.
@@ -369,8 +456,11 @@ describe("ExerciseSheet, the hints count as values", () => {
   it("clicks through every set the same way, each from its own hint", async () => {
     mockCoaching(null);
     const last = lastTime([aSet(1, { weight_kg: 80, reps: 8 }), aSet(2, { weight_kg: 80, reps: 7 })]);
+    let now = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
     const { onLogSet, update } = renderSheet({ last });
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
+    now += 1000;
     update({ last, todaySets: [aSet(1, { weight_kg: 80, reps: 8 })] });
     await userEvent.click(screen.getByRole("button", { name: /add set 2/i }));
     expect(onLogSet).toHaveBeenLastCalledWith(80, 7, false, 2);
@@ -481,7 +571,7 @@ describe("ExerciseSheet, left / right", () => {
     await userEvent.type(screen.getByLabelText("Right"), "8");
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
     expect(onLogSet).toHaveBeenCalledWith(20, { left: 7, right: 8 }, false, 1);
-    expect(screen.getByLabelText("Left")).toHaveValue(null);
+    expect(screen.getByLabelText("Left")).toHaveValue("");
   });
 
   it("switches itself on for an exercise named Unilateral", () => {

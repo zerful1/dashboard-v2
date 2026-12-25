@@ -100,7 +100,8 @@ describe("DiaryList", () => {
     );
     expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Breakfast", "Dinner"]);
     const breakfast = within(screen.getByRole("region", { name: "Breakfast" }));
-    expect(breakfast.getByText("1,201 kcal")).toBeInTheDocument();
+    // As its rows show them, 1,000 and 200, not the 1,201 their fractions come to.
+    expect(breakfast.getByText("1,200 kcal")).toBeInTheDocument();
     expect(breakfast.getAllByRole("button")).toHaveLength(2);
     expect(within(screen.getByRole("region", { name: "Dinner" })).getByText("Curry")).toBeInTheDocument();
   });

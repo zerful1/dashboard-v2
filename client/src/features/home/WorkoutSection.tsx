@@ -14,19 +14,19 @@ export interface HomeWorkout {
   dayType: number | null;
   isRest: boolean;
   progress: WorkoutProgress | null;
-  /** Today's exercises, each with today's sets. */
+  /** Today's exercises and any others logged, each with today's sets. */
   list: { name: string; sets: WorkoutSet[] }[];
   isError: boolean;
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** "5 exercises, not started", "3 of 5 exercises, 9 sets", or "9 sets" with an empty list. */
+/** "5 exercises, not started", or "3 of 5 exercises, 9 sets". */
 function detail(p: WorkoutProgress): string {
   // A cardio-only day is done.
   if (p.sets === 0 && p.cardio > 0) return "Cardio only";
   if (!p.started) return p.total > 0 ? `${plural(p.total, "exercise")}, not started` : "Not started";
-  return p.total > 0 ? `${p.done} of ${plural(p.total, "exercise")}, ${plural(p.sets, "set")}` : plural(p.sets, "set");
+  return `${p.done} of ${plural(p.total, "exercise")}, ${plural(p.sets, "set")}`;
 }
 
 /** Today's workout: huge with the white action in the top slot, smaller below it. A desktop lists the exercises too. */

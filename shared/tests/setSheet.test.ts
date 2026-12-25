@@ -19,36 +19,41 @@ describe('lastTimeRows', () => {
   it('lines today up against last time by set number, and puts the rest below', () => {
     const r = lastTimeRows([s(1, 82.5, 8), s(2, 82.5, 7)], [s(1), s(2), s(3, 80, 7), s(4, 80, 6)])
     expect(r.next).toBe(3)
-    expect(r.above.map((row) => [row.n, row.last?.reps, row.today?.weight_kg])).toEqual([
+    expect(r.rows.map((row) => [row.n, row.last?.reps, row.today?.weight_kg])).toEqual([
       [1, 8, 82.5],
       [2, 8, 82.5],
+      [3, 7, undefined],
+      [4, 6, undefined],
     ])
     expect(r.nextLast?.reps).toBe(7)
-    expect(r.below.map((x) => x.set_number)).toEqual([4])
   })
 
-  it('continues from the highest set after a deleted middle one, and shows the gap', () => {
-    const r = lastTimeRows([s(1), s(3)], [s(1), s(2), s(3)])
-    expect(r.next).toBe(4)
-    expect(r.above.map((row) => [row.n, row.today?.set_number ?? null, row.last?.set_number ?? null])).toEqual([
+  it('puts a set logged again back into the place of the one deleted', () => {
+    const r = lastTimeRows([s(1), s(3)], [s(1), s(2, 80, 9), s(3)])
+    expect(r.next).toBe(2)
+    expect(r.nextLast?.reps).toBe(9)
+    expect(r.rows.map((row) => [row.n, row.today?.set_number ?? null, row.last?.set_number ?? null])).toEqual([
       [1, 1, 1],
       [2, null, 2],
       [3, 3, 3],
     ])
-    expect(r.nextLast).toBeNull()
   })
 
-  it('has nothing above set 1, and the rest of last time below it', () => {
+  it('carries on past the highest once every place below it is taken', () => {
+    expect(lastTimeRows([s(3), s(1), s(2)], []).next).toBe(4)
+  })
+
+  it('starts at set 1, with the rest of last time after it', () => {
     const r = lastTimeRows([], [s(1), s(2)])
-    expect(r).toMatchObject({ next: 1, above: [] })
+    expect(r.next).toBe(1)
     expect(r.nextLast?.set_number).toBe(1)
-    expect(r.below.map((x) => x.set_number)).toEqual([2])
+    expect(r.rows.map((x) => x.n)).toEqual([1, 2])
   })
 
   it('works with no last time at all', () => {
     const r = lastTimeRows([s(1)], [])
-    expect(r.above).toEqual([{ n: 1, last: null, today: s(1) }])
-    expect(r).toMatchObject({ next: 2, nextLast: null, below: [] })
+    expect(r.rows).toEqual([{ n: 1, last: null, today: s(1) }, { n: 2, last: null, today: null }])
+    expect(r).toMatchObject({ next: 2, nextLast: null })
   })
 })
 
@@ -56,6 +61,12 @@ describe('sheetDefaults', () => {
   it('starts from the previous set weight today, with last time reps as the hint', () => {
     const d = sheetDefaults([s(1, 82.5, 8), s(2, 85, 6)], [s(1), s(2), s(3, 80, 7)], 3)
     expect(d).toMatchObject({ weight: '85', weightHint: '80', repsHint: '7', bodyweight: false })
+  })
+
+  it('takes the weight of the set before it, not of a later one', () => {
+    expect(sheetDefaults([s(1, 82.5), s(3, 90)], [], 2).weight).toBe('82.5')
+    // Nothing comes before set 1.
+    expect(sheetDefaults([s(2, 85), s(3, 90)], [], 1).weight).toBe('90')
   })
 
   it('before the first set, leaves the weight empty and hints last time set 1', () => {

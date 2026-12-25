@@ -9,32 +9,30 @@ export interface SheetRow {
 }
 
 export interface SheetLayout {
-  /** Every set number below `next` that appears today or last time, in order. */
-  above: SheetRow[]
-  /** The set being logged: one past today's HIGHEST number, never the count. */
+  /** Every set number of today or last time, and `next`, in order. */
+  rows: SheetRow[]
+  /** The set being logged: the lowest number free today, so a set deleted to redo it goes back into its place. */
   next: number
   /** Last time's set numbered `next`, or null. */
   nextLast: WorkoutSet | null
-  /** Last time's sets numbered above `next`, in order. */
-  below: WorkoutSet[]
 }
 
-/** Today against last time by set number; `next` follows the highest so a deleted middle set can't collide. */
+/** Today against last time by set number. */
 export function lastTimeRows(today: WorkoutSet[], last: WorkoutSet[]): SheetLayout {
-  const next = today.reduce((m, s) => Math.max(m, s.set_number), 0) + 1
   const t = new Map(today.map((s) => [s.set_number, s]))
   const l = new Map(last.map((s) => [s.set_number, s]))
-  const numbers = [...new Set([...t.keys(), ...l.keys()])].filter((n) => n < next).sort((a, b) => a - b)
+  let next = 1
+  while (t.has(next)) next++
+  const numbers = [...new Set([...t.keys(), ...l.keys(), next])].sort((a, b) => a - b)
   return {
-    above: numbers.map((n) => ({ n, last: l.get(n) ?? null, today: t.get(n) ?? null })),
+    rows: numbers.map((n) => ({ n, last: l.get(n) ?? null, today: t.get(n) ?? null })),
     next,
     nextLast: l.get(next) ?? null,
-    below: last.filter((s) => s.set_number > next).sort((a, b) => a.set_number - b.set_number),
   }
 }
 
 export interface SheetDefaults {
-  /** The weight box's starting value: the previous set's weight today, or "". */
+  /** The weight box's starting value: the weight of the set before it today, or "". */
   weight: string
   /** The Added box's starting value on a bodyweight set, filled in rather than hinted: blank means plain bodyweight. */
   added: string
@@ -49,7 +47,8 @@ export interface SheetDefaults {
 
 /** Starting values for set `next`; reps are only hinted, never filled, so Add set can't log an untyped set. */
 export function sheetDefaults(today: WorkoutSet[], last: WorkoutSet[], next: number): SheetDefaults {
-  const previous = today.reduce<WorkoutSet | null>((p, s) => (!p || s.set_number > p.set_number ? s : p), null)
+  const before = today.filter((s) => s.set_number < next)
+  const previous = (before.length > 0 ? before : today).reduce<WorkoutSet | null>((p, s) => (!p || s.set_number > p.set_number ? s : p), null)
   const ordered = [...last].sort((a, b) => a.set_number - b.set_number)
   const match = ordered.find((s) => s.set_number === next) ?? ordered[ordered.length - 1] ?? null
   // An ordinary weight is never offered as added weight, nor the other way round.

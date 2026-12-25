@@ -1,0 +1,33 @@
+/** What a number may be. The server refuses the rest, and the box says so before anything is sent. */
+export interface Limit {
+  min: number;
+  max: number;
+  /** Above the minimum, not on it: nobody weighs 0. */
+  over?: true;
+  whole?: true;
+}
+
+export const LIMITS = {
+  bodyKg: { min: 0, over: true, max: 500 },
+  goalKg: { min: 0, over: true, max: 500 },
+  setKg: { min: 0, max: 500 },
+  reps: { min: 1, max: 200, whole: true },
+  cardioMinutes: { min: 0, max: 1000 },
+  cardioKcal: { min: 0, max: 10_000 },
+  cardioOther: { min: 0, max: 1000 },
+  targetKcal: { min: 0, over: true, max: 10_000, whole: true },
+  targetProtein: { min: 0, max: 1000, whole: true },
+  targetFat: { min: 0, max: 1000, whole: true },
+  targetCarbs: { min: 0, max: 1500, whole: true },
+  foodAmount: { min: 0, over: true, max: 100_000 },
+  servingGrams: { min: 0, over: true, max: 5000 },
+  foodValue: { min: 0, max: 20_000 },
+  labelGrams: { min: 0, max: 1000 },
+} as const satisfies Record<string, Limit>;
+
+/** Sets of one exercise in a session. */
+export const MAX_SETS = 20;
+/** Exercises on one day, and so the most last times asked for at once. */
+export const MAX_DAY_EXERCISES = 200;
+export const EXERCISE_NAME_MAX = 80;
+export const CARDIO_NAME_MAX = 60;

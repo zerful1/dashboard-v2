@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
 import { act, render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { DEFAULT_SPLIT } from "@dashboard/shared";
 import { GymPage } from "../src/features/gym/GymPage";
 import { createQueryClient } from "../src/lib/queryClient";
+import { keepFocus } from "../src/lib/keepFocus";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
 import { toast } from "sonner";
@@ -169,7 +170,7 @@ describe("Gym's header", () => {
     await userEvent.type(sheet.getByLabelText(/weight/i), "90");
     await userEvent.type(sheet.getByLabelText(/reps/i), "6");
     await userEvent.click(sheet.getByRole("button", { name: /add set 1/i }));
-    await waitFor(() => expect(sheet.getByLabelText(/reps/i)).toHaveValue(6));
+    await waitFor(() => expect(sheet.getByLabelText(/reps/i)).toHaveValue("6"));
     expect(sheet.getByLabelText(/weight/i)).toHaveValue("90");
   });
 
@@ -255,6 +256,8 @@ describe("Gym, when the split fails to load", () => {
       }
       return ROUTES.find(([p]) => path.startsWith(p))![1] as never;
     });
+    // As the app does, for every page.
+    onTestFinished(keepFocus());
     renderPage();
     await userEvent.click(await screen.findByRole("tab", { name: "Muscles" }));
     const first = await screen.findByRole("button", { name: "Retry" });
@@ -371,7 +374,7 @@ describe("Gym's count and the next stop", () => {
     await userEvent.type(panel.getByLabelText("Reps"), "11");
     await act(() => qc.refetchQueries({ queryKey: ["exercises"] }));
     expect(n).toBeGreaterThan(2);
-    expect(panel.getByLabelText("Reps")).toHaveValue(11);
+    expect(panel.getByLabelText("Reps")).toHaveValue("11");
   });
 
   it("goes to the next exercise and back from inside the sheet, and stops at each end", async () => {
@@ -399,7 +402,7 @@ describe("Gym's count and the next stop", () => {
     await userEvent.click(screen.getByRole("tab", { name: "History" }));
     expect(screen.queryByRole("region", { name: "Curl" })).toBeNull();
     await userEvent.click(screen.getByRole("tab", { name: "Log" }));
-    expect(screen.getByLabelText("Reps")).toHaveValue(7);
+    expect(screen.getByLabelText("Reps")).toHaveValue("7");
   });
 
   it("edits exercises from the word under the road, and Done leaves", async () => {

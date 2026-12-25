@@ -133,14 +133,14 @@ describe('workoutProgress', () => {
   it('is finished when every listed exercise has a set', () => {
     expect(workoutProgress(['Squat', 'Lunge'], ['Lunge', 'Squat']).finished).toBe(true)
   })
-  it('ignores sets of exercises not on the list', () => {
-    // A Push exercise logged on a Pull day counts as a set, not as progress.
-    expect(workoutProgress(['Squat'], ['Bench Press'])).toEqual({ total: 1, done: 0, sets: 1, cardio: 0, started: true, finished: false })
+  it('counts an exercise that is not on the list, as Gym does, but it finishes nothing', () => {
+    expect(workoutProgress(['Squat'], ['Bench Press'])).toEqual({ total: 2, done: 1, sets: 1, cardio: 0, started: true, finished: false })
+    expect(workoutProgress(['Squat'], ['Bench Press', 'Squat'])).toMatchObject({ total: 2, done: 2, finished: true })
   })
   // An empty list (production's was cleared on 2026-10-03 to refill): any set finishes it.
   it('with an empty list, is finished by any set', () => {
     expect(workoutProgress([], []).finished).toBe(false)
-    expect(workoutProgress([], ['Squat']).finished).toBe(true)
+    expect(workoutProgress([], ['Squat'])).toMatchObject({ total: 1, done: 1, finished: true })
   })
 
   it('counts a cardio-only session as done', () => {
