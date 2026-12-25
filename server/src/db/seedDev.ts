@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { withTransaction, pool } from "./pool";
 import { config, T } from "../config";
-import { shiftISO } from "@dashboard/shared";
+import { shiftISO, toLocalISO } from "@dashboard/shared";
 
 /** Sample gym history for a dev account: two split eras sharing day_types; never writes to `public`. */
 
@@ -10,9 +10,11 @@ const SEEDABLE_SCHEMA = /_dev$/;
 
 // --- Timeline ---
 
-const ERA_1_START = "2026-02-02"; // Monday
-const ERA_2_START = "2026-04-27"; // Monday
-const HISTORY_END = "2026-08-23"; // yesterday, leaving today an empty slate to log into
+// How far before the history's last day each era starts.
+const ERA_1_DAYS_BACK = 202;
+const ERA_2_DAYS_BACK = 118;
+
+const SEED = 20260824;
 
 /** Chance a scheduled session simply did not happen. Real history has holes. */
 const MISSED_SESSION_RATE = 0.18;
@@ -283,18 +285,21 @@ function generateWeights(rand: () => number, endDate: string): WeightRow[] {
 
 // --- Generation ---
 
-function generate(rand: () => number) {
+function generate(rand: () => number, endDate: string) {
   const sessions: SessionRow[] = [];
   const sets: SetRow[] = [];
   const cardio: CardioRow[] = [];
 
-  for (let date = ERA_1_START; date <= HISTORY_END; date = shiftISO(date, 1)) {
-    const era = date < ERA_2_START ? ERA_1 : ERA_2;
+  const era1Start = shiftISO(endDate, -ERA_1_DAYS_BACK);
+  const era2Start = shiftISO(endDate, -ERA_2_DAYS_BACK);
+
+  for (let date = era1Start; date <= endDate; date = shiftISO(date, 1)) {
+    const era = date < era2Start ? ERA_1 : ERA_2;
     const plan = era[weekdayMon(date)];
     if (!plan) continue;
     if (rand() < MISSED_SESSION_RATE) continue;
 
-    const week = Math.floor(daysBetween(ERA_1_START, date) / 7);
+    const week = Math.floor(daysBetween(era1Start, date) / 7);
     const session: SessionRow = {
       id: randomUUID(),
       date,
@@ -394,6 +399,17 @@ function plantEdgeCases(sessions: SessionRow[], sets: SetRow[]): string[] {
   return planted;
 }
 
+/** Yesterday on this computer, so today is left empty to log into. */
+export const historyEnd = (now: Date = new Date()): string => shiftISO(toLocalISO(now), -1);
+
+export function generateHistory(seed: number, endDate: string) {
+  const rand = mulberry32(seed);
+  const { sessions, sets, cardio } = generate(rand, endDate);
+  const planted = plantEdgeCases(sessions, sets);
+  const weights = generateWeights(rand, endDate);
+  return { sessions, sets, cardio, weights, planted };
+}
+
 // --- Insert ---
 
 async function insertRows(
@@ -456,11 +472,7 @@ async function main(): Promise<void> {
     );
   }
 
-  const rand = mulberry32(20260824);
-  const { sessions, sets, cardio } = generate(rand);
-  const planted = plantEdgeCases(sessions, sets);
-  // Ends on HISTORY_END, the same yesterday the sessions stop at.
-  const weights = generateWeights(rand, HISTORY_END);
+  const { sessions, sets, cardio, weights, planted } = generateHistory(SEED, historyEnd());
 
   await withTransaction(async (client) => {
     if (reset) {
@@ -566,7 +578,9 @@ async function main(): Promise<void> {
   await pool.end();
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  });
+}
