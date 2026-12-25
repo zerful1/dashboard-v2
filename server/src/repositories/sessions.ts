@@ -1,10 +1,11 @@
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
+import { isoText } from "./sql";
 import { getDayName } from "@dashboard/shared";
 import type { SessionSummary, SplitConfig, WorkoutSession } from "@dashboard/shared";
 
-const COLS = `id, user_id, date::text AS date, day_type, day_name, notes, created_at`;
+const COLS = `id, user_id, date::text AS date, day_type, day_name, notes, ${isoText("created_at")}`;
 
 /** Deletes a set or cardio entry, and its session if left empty and note-less; the session is locked first. */
 export async function deleteFromSession(
@@ -103,17 +104,17 @@ export async function listSessions(
   opts: SessionListOptions,
 ): Promise<SessionSummary[]> {
   const { rows } = await pool.query<SessionSummary>(
-    `SELECT ws.id, ws.user_id, ws.date::text AS date, ws.day_type, ws.day_name, ws.notes, ws.created_at,
-            COALESCE(c.lifts, 0)::int AS lifts, COALESCE(c.sets, 0)::int AS sets,
-            COALESCE(c.volume, 0)::float8 AS volume_kg
+    `SELECT ws.id, ws.user_id, ws.date::text AS date, ws.day_type, ws.day_name, ws.notes, ${isoText("ws.created_at", "created_at")},
+            c.lifts::int AS lifts, c.sets::int AS sets, COALESCE(c.volume, 0)::float8 AS volume_kg
        FROM ${T.workoutSessions} ws
-       LEFT JOIN (
-         SELECT session_id, COUNT(DISTINCT exercise_name) AS lifts, COUNT(*) AS sets,
+       -- One look per session: grouped once for all of them, the grouping can run again for every session (see lastTimes).
+       LEFT JOIN LATERAL (
+         SELECT COUNT(DISTINCT exercise_name) AS lifts, COUNT(*) AS sets,
                 SUM(weight_kg * reps) FILTER (WHERE NOT is_bodyweight) AS volume
-           FROM ${T.workoutSets}
+           -- OFFSET 0 keeps the user filter outside, so this goes by session: by user it reads every set they have.
+           FROM (SELECT * FROM ${T.workoutSets} WHERE session_id = ws.id OFFSET 0) s
           WHERE user_id = $1
-          GROUP BY session_id
-       ) c ON c.session_id = ws.id
+       ) c ON true
       WHERE ws.user_id = $1
         AND ($2::text IS NULL OR ws.day_name = $2)
         AND ($5::date IS NULL OR ws.date >= $5)

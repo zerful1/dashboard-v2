@@ -2,8 +2,10 @@ import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
 import { DEFAULT_SPLIT } from "@dashboard/shared";
+import { pool } from "../src/db/pool";
+import { T } from "../src/config";
 import { getOrCreateSession, findSession, listSessions } from "../src/repositories/sessions";
-import { findUserByEmail } from "../src/repositories/users";
+import { createUserWithProfile, findUserByEmail } from "../src/repositories/users";
 
 const app = createApp();
 const alice = { email: "alice@example.com", password: "correct-horse-9" };
@@ -126,6 +128,35 @@ describe("sessions", () => {
     const res = await agent.get("/api/workouts/sessions").expect(200);
     expect(res.body.map((s: { volume_kg: number }) => s.volume_kg)).toEqual([372.5, 0, 0]);
   });
+
+  it("lists at once for an account the database hasn't counted yet, as after a restore", async () => {
+    const withYears = async (email: string) => {
+      const { id } = await createUserWithProfile(email, "x");
+      await pool.query(
+        `WITH days AS (
+           INSERT INTO ${T.workoutSessions} (user_id, date, day_type, day_name)
+           SELECT $1::uuid, DATE '2023-01-01' + d, 1, 'Legs' FROM generate_series(0, 1199) d RETURNING id
+         )
+         INSERT INTO ${T.workoutSets} (user_id, session_id, exercise_name, set_number, weight_kg, reps)
+         SELECT $1::uuid, days.id, 'Lift ' || lift, n, 50, 8
+           FROM days, generate_series(1, 5) lift, generate_series(1, 3) n`,
+        [id],
+      );
+      return id;
+    };
+    // Counted while it held only the first account, so Postgres expects one row for the second.
+    await withYears(alice.email);
+    await pool.query(`ANALYZE ${T.workoutSets}`);
+    await pool.query(`ANALYZE ${T.workoutSessions}`);
+    const id = await withYears(bob.email);
+
+    const started = performance.now();
+    // As many as the year asks for: with a page's 100, far fewer lookups run.
+    const sessions = await listSessions(id, { limit: 1478, offset: 0 });
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(sessions).toHaveLength(1200);
+    expect(sessions[0]).toMatchObject({ date: "2026-04-14", lifts: 5, sets: 15, volume_kg: 6000 });
+  }, 60_000);
 
   it("keeps sessions on or after since", async () => {
     const { agent, id } = await idFor(alice);
