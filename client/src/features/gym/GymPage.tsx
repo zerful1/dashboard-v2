@@ -213,7 +213,7 @@ export function GymPage() {
                   onDelete={(id) => deleteExercise.mutate(id)}
                   onReorder={(ids) => reorder.mutate(ids)}
                   onRename={setRenaming}
-                  onAdd={(name) => addExercise.mutate(name)}
+                  onAdd={(name) => addExercise.mutateAsync(name)}
                   historyNames={historyNames.data ?? []}
                 >
                   <CardioSection

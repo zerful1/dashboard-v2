@@ -33,7 +33,7 @@ describe("Gym's delete buttons are at least 44px", () => {
     ["Delete Treadmill", ["h-11", "w-11"], <CardioSection key="c" sessionId="ws1" date="2026-08-16" dayType={1} />],
     ["Delete Squat", ["h-11", "w-11"], (
       <DndContext key="e"><SortableContext items={["e1"]}>
-        <ExerciseRow exercise={exercise} lastSets={[]} todaySets={[]} editMode onOpen={noop} onDelete={noop} onRename={noop} />
+        <ExerciseRow exercise={exercise} lastSets={[]} todaySets={[]} editMode onOpen={noop} onDelete={noop} onRename={noop} first last={false} onMove={noop} />
       </SortableContext></DndContext>
     )],
   ] as const)("%s", async (name, size, ui) => {

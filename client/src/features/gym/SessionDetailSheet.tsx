@@ -1,12 +1,21 @@
+import type { CSSProperties } from "react";
 import { bodyweightLabel, cardioFacts, setCell, type WorkoutSession, type WorkoutSet } from "@dashboard/shared";
 import { listDate } from "@/lib/dates";
 import { useToday } from "@/hooks/useToday";
 import { useSessionDetail } from "@/hooks/useSessionDetail";
+import { cn } from "@/lib/cn";
 import { Arrow } from "@/components/ui/Arrow";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
+
+/** About how wide SetFigure draws a set, in ems of its cell: the narrow figures average 0.42 a character, and two sides stand on two smaller lines. */
+function widthOf(set: WorkoutSet): number {
+  if (set.reps_left == null || set.reps_right == null) return 0.42 * setCell(set).length;
+  const weight = set.is_bodyweight ? bodyweightLabel(set.weight_kg) : String(set.weight_kg);
+  return 0.42 * 0.75 * Math.max(weight.length, `L${set.reps_left} R${set.reps_right}`.length);
+}
 
 /** A set in the table; with both sides, the reps go on a second line so the column stays narrow. */
 function SetFigure({ set }: { set: WorkoutSet }) {
@@ -44,7 +53,7 @@ export function SessionDetail({ session, onEditInLog }: { session: WorkoutSessio
 
       {names.length > 0 && (
         // A phone stacks each exercise over its sets, three across; a desktop has room for the table.
-        <div className="lg:overflow-x-auto">
+        <div className="@container lg:overflow-x-auto">
           <table className="block w-full text-left lg:table lg:border-collapse">
             <thead className="sr-only lg:not-sr-only lg:table-header-group">
               <tr>
@@ -57,20 +66,35 @@ export function SessionDetail({ session, onEditInLog }: { session: WorkoutSessio
               </tr>
             </thead>
             <tbody className="block lg:table-row-group">
-              {names.map((name) => (
-                <tr key={name} className="grid grid-cols-3 items-center gap-x-1 gap-y-1.5 border-t border-raised py-2.5 lg:table-row">
-                  <td className="col-span-3 font-bold [overflow-wrap:anywhere] lg:py-3.5 lg:pr-3">{name}</td>
-                  {columns.map((n) => {
-                    const s = sets.find((x) => x.exercise_name === name && x.set_number === n);
-                    return (
-                      // nowrap: "100 × 8" must not break in a narrow column.
-                      <td key={n} className="tnum text-[clamp(22px,7.4vw,30px)] whitespace-nowrap font-stretch-75% lg:px-2 lg:text-[22px]">
-                        {s ? <SetFigure set={s} /> : <span className="text-muted">—</span>}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+              {names.map((name) => {
+                const mine = sets.filter((x) => x.exercise_name === name);
+                const last = Math.max(...mine.map((x) => x.set_number));
+                return (
+                  <tr
+                    key={name}
+                    style={{ "--em": Math.max(...mine.map(widthOf)).toFixed(2) } as CSSProperties}
+                    className="grid grid-cols-3 items-center gap-x-1 gap-y-1.5 border-t border-raised py-2.5 lg:table-row"
+                  >
+                    <td className="col-span-3 font-bold [overflow-wrap:anywhere] lg:py-3.5 lg:pr-3">{name}</td>
+                    {columns.map((n) => {
+                      const s = mine.find((x) => x.set_number === n);
+                      return (
+                        // nowrap: "100 × 8" must not break. A phone shrinks long ones, so that three stand apart.
+                        <td
+                          key={n}
+                          className={cn(
+                            "tnum text-[length:min(clamp(22px,7.4vw,30px),calc((100cqw-48px)/var(--em)/3))] whitespace-nowrap font-stretch-75%",
+                            "lg:px-2 lg:text-[22px]",
+                            n > last && "max-lg:hidden",
+                          )}
+                        >
+                          {s ? <SetFigure set={s} /> : <span className="text-muted">—</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

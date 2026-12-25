@@ -121,6 +121,8 @@ function Stepper({
           id={id}
           inputMode="decimal"
           autoComplete="off"
+          // An empty box counts as 0, as + and - do, and would otherwise be blank space.
+          placeholder="0"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="figure h-[58px] border-b-0 text-[64px] font-[275] lg:h-[68px] lg:text-[76px]"

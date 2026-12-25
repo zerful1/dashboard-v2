@@ -14,13 +14,13 @@ export function setCell(s: ShownSet) {
   return s.is_bodyweight ? `${bodyweightLabel(s.weight_kg)} × ${repsText(s)}` : `${s.weight_kg} × ${repsText(s)}`
 }
 
-/** What a cardio entry recorded, without its name: "5mi, 40min"; empty when only the name was given. */
+/** What a cardio entry recorded, without its name: "5 mi, 40 min"; empty when only the name was given. */
 export function cardioFacts(entry: CardioEntry): string {
   const parts: string[] = []
-  if (entry.distance_miles != null) parts.push(`${entry.distance_miles}mi`)
-  if (entry.duration_minutes != null) parts.push(`${entry.duration_minutes}min`)
-  if (entry.speed != null) parts.push(`${entry.speed}mph`)
+  if (entry.distance_miles != null) parts.push(`${entry.distance_miles} mi`)
+  if (entry.duration_minutes != null) parts.push(`${entry.duration_minutes} min`)
+  if (entry.speed != null) parts.push(`${entry.speed} mph`)
   if (entry.incline != null) parts.push(`${entry.incline}%`)
-  if (entry.calories_burned != null) parts.push(`${entry.calories_burned}cal`)
+  if (entry.calories_burned != null) parts.push(`${entry.calories_burned} kcal`)
   return parts.join(', ')
 }

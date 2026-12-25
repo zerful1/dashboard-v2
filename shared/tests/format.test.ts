@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { setCell } from '../src/domain/format'
+import { cardioFacts, setCell } from '../src/domain/format'
 
 const plain = { weight_kg: 36.3, reps: 7, is_bodyweight: false }
 
@@ -21,5 +21,20 @@ describe('set formatting', () => {
     const s = { weight_kg: 10, reps: 8, is_bodyweight: true }
     expect(setCell(s)).toBe('BW+10 × 8')
     expect(setCell({ ...s, weight_kg: 2.5, reps_left: 8, reps_right: 9 })).toBe('BW+2.5 × L8 R9')
+  })
+})
+
+describe('cardio figures', () => {
+  const none = { distance_miles: null, duration_minutes: null, speed: null, incline: null, calories_burned: null }
+  const entry = { id: 'c', user_id: 'u', session_id: 's', exercise: 'Treadmill', ...none }
+
+  it('gives each figure its unit, a space before every one but the incline\'s', () => {
+    const all = { ...entry, distance_miles: 2, duration_minutes: 15, speed: 4, incline: 2.5, calories_burned: 150 }
+    expect(cardioFacts(all)).toBe('2 mi, 15 min, 4 mph, 2.5%, 150 kcal')
+  })
+
+  it('leaves out what was not recorded', () => {
+    expect(cardioFacts({ ...entry, incline: 0 })).toBe('0%')
+    expect(cardioFacts(entry)).toBe('')
   })
 })

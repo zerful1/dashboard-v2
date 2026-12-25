@@ -227,6 +227,43 @@ describe("History, the session sheet", () => {
   });
 });
 
+describe("History, the session on a phone", () => {
+  const set = (exercise_name: string, n: number, more: object = {}) => ({ ...aSet(n), id: `${exercise_name}${n}`, exercise_name, ...more });
+  const open = async (sets: object[]) => {
+    mockByPath({ list: [session("a", "2026-08-16", "Legs")], detail: { sets, cardio: [] } });
+    renderTab();
+    await userEvent.click(await screen.findByText(prettyDate("2026-08-16")));
+    await screen.findByRole("table");
+    return (name: string) => screen.getByRole("cell", { name }).closest("tr")!;
+  };
+
+  // jsdom lays nothing out, so the class that keeps a cell off a phone stands for it.
+  it("gives a lift no cells past its last set, and keeps a gap in the middle", async () => {
+    const row = await open([set("Squat", 1), set("Squat", 2), set("Squat", 3), set("Curl", 1), set("Row", 2)]);
+    const shown = (name: string) =>
+      [...row(name).querySelectorAll("td")].slice(1).filter((c) => !c.classList.contains("max-lg:hidden")).map((c) => c.textContent);
+    expect(shown("Squat")).toEqual(["100 × 5", "100 × 5", "100 × 5"]);
+    expect(shown("Curl")).toEqual(["100 × 5"]);
+    expect(shown("Row")).toEqual(["—", "100 × 5"]);
+    // The desktop's table keeps every column.
+    expect(row("Curl").querySelectorAll("td")).toHaveLength(4);
+  });
+
+  // Beside the widths, in ems, of Mona Sans at 75%, as a browser draws them.
+  it("sizes each lift's cells by its longest set", async () => {
+    const row = await open([
+      set("Curl", 1, { weight_kg: 20, reps: 10 }),
+      set("Dips", 1, { is_bodyweight: true, weight_kg: 102.5, reps: 12 }),
+      set("Dips", 2, { is_bodyweight: true, weight_kg: 0, reps: 8 }),
+      set("Lunge", 1, { weight_kg: 102.5, reps_left: 12, reps_right: 11 }),
+    ]);
+    const near = (name: string, drawn: number) => Math.abs(Number(row(name).style.getPropertyValue("--em")) / drawn - 1) < 0.05;
+    // Two sides stand on two smaller lines, so they are no wider than a short set.
+    expect([near("Curl", 2.83), near("Dips", 5.43), near("Lunge", 2.14)]).toEqual([true, true, true]);
+    expect(screen.getAllByRole("cell", { name: "BW+102.5 × 12" })[0]!.className).toContain("var(--em)");
+  });
+});
+
 describe("History on a desktop", () => {
   it("shows the newest session beside the list, then the one chosen, with no sheet", async () => {
     desktop();
@@ -254,7 +291,7 @@ describe("History, a session in full", () => {
     renderTab();
     await userEvent.click(await rowOf("2026-08-16"));
     expect(await screen.findByText("Treadmill")).toBeInTheDocument();
-    expect(screen.getByText("3mi, 30min")).toBeInTheDocument();
+    expect(screen.getByText("3 mi, 30 min")).toBeInTheDocument();
     expect(screen.getByText("L9 R8").closest("td")).toHaveTextContent("100 ×L9 R8");
   });
 });

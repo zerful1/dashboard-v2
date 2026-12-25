@@ -13,6 +13,8 @@ import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifi
 import type { Exercise, WorkoutSet } from "@dashboard/shared";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { sayMoved } from "@/components/ui/MoveButtons";
+import { useOneTap } from "@/hooks/useOneTap";
 import { useWide } from "@/hooks/useWide";
 import { cn } from "@/lib/cn";
 import { canonicalName, suggestNames } from "@/lib/exerciseNames";
@@ -29,7 +31,8 @@ interface Props {
   onDelete: (id: string) => void;
   onReorder: (orderedIds: string[]) => void;
   onRename: (name: string) => void;
-  onAdd: (name: string) => void;
+  /** Rejects if the name could not be saved. */
+  onAdd: (name: string) => Promise<unknown> | void;
   /** Every exercise name in the user's history, to suggest while adding. */
   historyNames: string[];
   /** Last time is still loading: the rows must not claim there is none. */
@@ -65,15 +68,20 @@ export function ExerciseList({
   children,
 }: Props) {
   const [newName, setNewName] = useState("");
+  // One for all of edit mode: an add or a delete puts another control under the finger.
+  const oneTap = useOneTap();
   const wide = useWide();
   const addId = useId();
 
   // Names from history, so a near-miss spelling cannot split one exercise's history in two.
   const suggestions = suggestNames(historyNames, newName, exercises.map((e) => e.exercise_name));
   const add = (name: string) => {
+    if (!oneTap()) return;
     // Stats match names exactly, so a name differing from history only in case takes the history's spelling.
-    onAdd(canonicalName(historyNames, name));
+    const saved = onAdd(canonicalName(historyNames, name));
     setNewName("");
+    // A failed save gives the name back, unless something else has been typed by then.
+    Promise.resolve(saved).catch(() => setNewName((now) => now || name));
   };
 
   const byName = sets.reduce<Record<string, WorkoutSet[]>>((acc, s) => {
@@ -97,10 +105,16 @@ export function ExerciseList({
   const nameOf = (id: string | number) => exercises.find((e) => e.id === id)?.exercise_name ?? "Exercise";
 
   // reorder takes the FINAL ordering, so a drag is one request on drop, never one per row passed.
+  const reorder = (from: number, to: number) => onReorder(arrayMove(exercises.map((e) => e.id), from, to));
   const drop = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
-    const ids = exercises.map((e) => e.id);
-    onReorder(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
+    const at = (id: string | number) => exercises.findIndex((e) => e.id === id);
+    reorder(at(active.id), at(over.id));
+  };
+  const move = (i: number, by: -1 | 1) => {
+    if (!oneTap()) return;
+    reorder(i, i + by);
+    sayMoved(exercises[i]!.exercise_name, by, exercises[i + by]!.exercise_name);
   };
 
   const rows = exercises.map((e, i) => (
@@ -115,8 +129,11 @@ export function ExerciseList({
       next={e.id === next?.id}
       selected={wide ? e.id === selectedId : undefined}
       onOpen={() => onOpen(e)}
-      onDelete={() => onDelete(e.id)}
+      onDelete={() => oneTap() && onDelete(e.id)}
       onRename={() => onRename(e.exercise_name)}
+      first={i === 0}
+      last={i === exercises.length - 1}
+      onMove={(by) => move(i, by)}
     />
   ));
 

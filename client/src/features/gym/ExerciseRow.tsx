@@ -2,6 +2,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { setCell } from "@dashboard/shared";
 import type { Exercise, WorkoutSet } from "@dashboard/shared";
+import { MoveButtons } from "@/components/ui/MoveButtons";
 import { cn } from "@/lib/cn";
 import { FOCUS } from "@/lib/focus";
 import { topSet } from "./topSet";
@@ -14,6 +15,10 @@ interface Props {
   onOpen: () => void;
   onDelete: () => void;
   onRename: () => void;
+  /** At the top or the bottom of the list, in edit mode. */
+  first: boolean;
+  last: boolean;
+  onMove: (by: -1 | 1) => void;
   /** Last time is still loading: say nothing rather than "No history". */
   lastPending?: boolean;
   /** How far east the stop sits, in px: heavier lifts further. */
@@ -32,12 +37,17 @@ export function ExerciseRow({
   onOpen,
   onDelete,
   onRename,
+  first,
+  last,
+  onMove,
   lastPending = false,
   x = 18,
   next = false,
   selected,
 }: Props) {
-  if (editMode) return <EditRow exercise={exercise} onDelete={onDelete} onRename={onRename} />;
+  if (editMode) {
+    return <EditRow exercise={exercise} onDelete={onDelete} onRename={onRename} first={first} last={last} onMove={onMove} />;
+  }
 
   const done = todaySets.length > 0;
   const top = done ? topSet(todaySets) : topSet(lastSets);
@@ -98,7 +108,7 @@ export function ExerciseRow({
 }
 
 /** A row in edit mode; only the grip starts a drag (touch-action: none), so touches elsewhere still scroll. */
-function EditRow({ exercise, onDelete, onRename }: Pick<Props, "exercise" | "onDelete" | "onRename">) {
+function EditRow({ exercise, onDelete, onRename, first, last, onMove }: Pick<Props, "exercise" | "onDelete" | "onRename" | "first" | "last" | "onMove">) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: exercise.id });
   return (
@@ -127,6 +137,7 @@ function EditRow({ exercise, onDelete, onRename }: Pick<Props, "exercise" | "onD
       >
         <span className="underline decoration-dim decoration-dotted underline-offset-[6px]">{exercise.exercise_name}</span>
       </button>
+      <MoveButtons name={exercise.exercise_name} first={first} last={last} onMove={onMove} className="w-10" />
       <button
         type="button"
         onClick={onDelete}

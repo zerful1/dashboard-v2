@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Exercise, WorkoutSet } from "@dashboard/shared";
 import { ExerciseList } from "../src/features/gym/ExerciseList";
+import { Announcer } from "../src/components/ui/Announcer";
 
 const ex = (name: string, i = 0): Exercise => ({ id: `e${i}`, user_id: "u1", day_type: 2, exercise_name: name, sort_order: i });
 const HISTORY = [
@@ -151,5 +152,123 @@ describe("ExerciseList, a row's top set", () => {
     const row = screen.getByRole("button", { name: "Pull Ups, done, 2 sets, top BW × 11" });
     expect(within(row).getByText("BW × 11")).toBeInTheDocument();
     expect(within(row).getByText("2 sets")).toBeInTheDocument();
+  });
+});
+
+describe("ExerciseList, edit mode under the finger", () => {
+  let now = 0;
+  beforeEach(() => {
+    now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const three = [ex("Bench Press", 0), ex("Incline Press", 1), ex("Lateral Raise", 2)];
+  const spies = () => ({ onAdd: vi.fn(), onDelete: vi.fn(), onReorder: vi.fn() });
+  const list = (s: ReturnType<typeof spies>, exercises = three) => (
+    <>
+      <ExerciseList exercises={exercises} sets={[]} lastSets={{}} editMode historyNames={HISTORY}
+        onOpen={vi.fn()} onRename={vi.fn()} {...s} />
+      <Announcer />
+    </>
+  );
+  const said = (words: string) => waitFor(() => expect(document.querySelector("#announcer")).toHaveTextContent(words));
+  const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+
+  it("ignores a delete, a move or an add within 400 ms of an add", async () => {
+    const s = spies();
+    render(list(s));
+    await userEvent.type(box(), "Cable Curl");
+    await press("Add exercise");
+    now = 399;
+    await press("Delete Lateral Raise");
+    await press("Move Lateral Raise up");
+    await userEvent.type(box(), "Face Pull{Enter}");
+    expect(s.onAdd.mock.calls).toEqual([["Cable Curl"]]);
+    expect(s.onDelete).not.toHaveBeenCalled();
+    expect(s.onReorder).not.toHaveBeenCalled();
+    // The name ignored is still in the box.
+    expect(box()).toHaveValue("Face Pull");
+  });
+
+  it("takes two deletes a second apart, and ignores one right after a delete", async () => {
+    const s = spies();
+    render(list(s));
+    await press("Delete Bench Press");
+    now = 150;
+    await press("Delete Incline Press");
+    now = 1150;
+    await press("Delete Lateral Raise");
+    expect(s.onDelete.mock.calls).toEqual([["e0"], ["e2"]]);
+  });
+
+  it("moves a row with its buttons, saving the whole order and saying where it went", async () => {
+    const s = spies();
+    const { rerender } = render(list(s));
+    const down = screen.getByRole("button", { name: "Move Bench Press down" });
+    await userEvent.click(down);
+    expect(s.onReorder).toHaveBeenLastCalledWith(["e1", "e0", "e2"]);
+    await said("Bench Press moved below Incline Press");
+
+    rerender(list(s, [three[1]!, three[0]!, three[2]!]));
+    // The same button, so the keyboard stays on it.
+    expect(screen.getByRole("button", { name: "Move Bench Press down" })).toBe(down);
+    now = 1000;
+    await press("Move Lateral Raise up");
+    expect(s.onReorder).toHaveBeenLastCalledWith(["e1", "e2", "e0"]);
+    await said("Lateral Raise moved above Bench Press");
+  });
+
+  // aria-disabled rather than disabled: a browser drops the focus from a button that becomes disabled.
+  it("has no way up from the top or down from the bottom, and keeps those buttons focusable", async () => {
+    const s = spies();
+    render(list(s));
+    const dead = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-disabled");
+    expect(["Move Bench Press up", "Move Bench Press down", "Move Lateral Raise up", "Move Lateral Raise down"].map(dead)).toEqual([
+      "true", "false", "false", "true",
+    ]);
+    for (const name of ["Move Bench Press up", "Move Lateral Raise down"]) {
+      expect(screen.getByRole("button", { name })).toBeEnabled();
+      await press(name);
+    }
+    expect(s.onReorder).not.toHaveBeenCalled();
+    await press("Move Bench Press down");
+    expect(s.onReorder).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ExerciseList, an add that fails", () => {
+  const failing = () => {
+    let fail = () => {};
+    const onAdd = vi.fn(() => new Promise((_, reject) => (fail = () => reject(new Error("offline")))));
+    render(
+      <ExerciseList exercises={[ex("Lat Pulldown")]} sets={[]} lastSets={{}} editMode historyNames={HISTORY}
+        onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={onAdd} />,
+    );
+    return () => act(async () => fail());
+  };
+
+  it("puts the typed name back", async () => {
+    const fail = failing();
+    await userEvent.type(box(), "Cable Curl{Enter}");
+    expect(box()).toHaveValue("");
+    await fail();
+    expect(box()).toHaveValue("Cable Curl");
+  });
+
+  it("puts a tapped suggestion's name in the box", async () => {
+    const fail = failing();
+    await userEvent.type(box(), "t bar");
+    await userEvent.click(within(suggestions()!).getByRole("button", { name: "T Bar Row" }));
+    await fail();
+    expect(box()).toHaveValue("T Bar Row");
+  });
+
+  it("leaves what has been typed since", async () => {
+    const fail = failing();
+    await userEvent.type(box(), "Cable Curl{Enter}");
+    await userEvent.type(box(), "Face");
+    await fail();
+    expect(box()).toHaveValue("Face");
   });
 });

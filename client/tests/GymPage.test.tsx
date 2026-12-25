@@ -461,3 +461,19 @@ describe("a date that already has a session", () => {
     expect(screen.getAllByRole("button", { name: /Row & Press/ })).toHaveLength(1);
   });
 });
+
+describe("Gym, adding an exercise", () => {
+  it("gives the name back when the save fails", async () => {
+    freeze();
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === "POST" && path === "/api/exercises") throw new ApiError(0, "Offline", "network");
+      return ROUTES.find(([p]) => path.startsWith(p))![1] as never;
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit exercises" }));
+    const box = screen.getByLabelText("New exercise name");
+    await userEvent.type(box, "Cable Curl{Enter}");
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(box).toHaveValue("Cable Curl");
+  });
+});

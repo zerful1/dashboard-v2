@@ -30,7 +30,7 @@ export function TrainingGrid({ grid, today, current, onOpen }: {
       role="group"
       aria-label="Training, last 12 weeks"
       // minmax(0, …): a month's name is wider than its column, and must not widen it.
-      className="-mr-1.5 grid grid-flow-col grid-cols-[1rem_repeat(12,minmax(0,1fr))] grid-rows-[22px_repeat(7,30px)] lg:grid-rows-[22px_repeat(7,clamp(34px,3vw,44px))]"
+      className="-mr-1.5 grid grid-flow-col grid-cols-[1rem_repeat(12,minmax(0,1fr))] grid-rows-[22px_repeat(7,36px)] lg:grid-rows-[22px_repeat(7,clamp(34px,3vw,44px))]"
     >
       {/* The labels are hidden from screen readers: each trained day names its own date. */}
       <span aria-hidden="true" />

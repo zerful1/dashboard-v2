@@ -38,6 +38,14 @@ describe("Plates tab, just me", () => {
     expect(start).toHaveValue("0");
   });
 
+  it("marks an empty box with a 0, without filling it in", () => {
+    render(<PlatesTab />);
+    for (const name of ["Machine starts at", "Total weight"]) {
+      expect(screen.getByLabelText(name)).toHaveAttribute("placeholder", "0");
+      expect(screen.getByLabelText(name)).toHaveValue("");
+    }
+  });
+
   it("steps from a decimal without float dust", async () => {
     render(<PlatesTab />);
     await type("Total weight", "77,5");
