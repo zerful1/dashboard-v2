@@ -1,7 +1,7 @@
 /**
  * The logo, drawn on a 1024 square: a huge world breaking into pieces that fly up to a ringed one. Everything is made
  * of one mark, a chisel cut that gets chunkier towards the light at the top right. generate-icons.mjs turns it into the
- * app's icons, and og-image.mts puts the ringed world on the link picture.
+ * app's icons, and og-image.mts into the picture a link shows.
  */
 
 const { PI, sin, cos, hypot, max, min, sqrt } = Math;
@@ -56,13 +56,13 @@ const rowsOf = (rows, around, f) =>
     return draw(n, (i) => f((q) => onBall(y, (2 * PI * (i + 0.5 * (j % 2) + q)) / n), y));
   });
 
-/** The huge world, mostly off the tile, its rows running with the edge that shows. */
-function bigWorld({ r, cx, cy, rows, around, width }) {
+/** The huge world, mostly off a picture this wide and high, its rows running with the edge that shows. */
+function bigWorld({ r, cx, cy, rows, around, width }, wide = SIZE, high = SIZE) {
   const [ax, az] = [-0.2, 0.56];
   return rowsOf(rows, around, (at, y) => {
     const p = tip(at(0.45), ax, az);
     const [x, top] = place(p, r, cx, cy);
-    if (p[2] < 0.02 || min(x, top) < -90 || max(x, top) > 1110) return "";
+    if (p[2] < 0.02 || min(x, top) < -90 || x > wide + 86 || top > high + 86) return "";
     const light = 0.2 + 0.85 * smooth(0.25, -0.98, y);
     const edge = 0.4 + 0.6 * smooth(0, 0.45, p[2]);
     const side = mix(0.35, 1.08, smooth(cx - r * 0.45, cx + r * 0.66, x));
@@ -72,7 +72,7 @@ function bigWorld({ r, cx, cy, rows, around, width }) {
 }
 
 /** The ringed world: the ring's far half, the ball in front of it, then the near half across the ball. */
-export function ringedWorld(cx, cy, r) {
+function ringedWorld(cx, cy, r) {
   const [ax, az, rho, gap] = [0.36, -0.5, 1.5, 0.2];
   const z = r / 172;
   const onRing = (a, d) => place(tip(onBall(0, a).map((v) => v * d), ax, az), r, cx, cy);
@@ -145,4 +145,18 @@ export function tabIcon() {
   const corner = `<clipPath id="tile"><rect width="${SIZE}" height="${SIZE}" rx="232"/></clipPath>`;
   const edge = `<rect x="16" y="16" width="992" height="992" rx="216" fill="none" stroke="#333" stroke-width="32"/>`;
   return svg(`${corner}<g clip-path="url(#tile)">${tile}${big}${ringed}</g>${edge}`);
+}
+
+/** The scene on a wide picture, with the top left corner left clear for the name. */
+export function wideScene(wide, high) {
+  const [rx, ry, rr] = [922, 214, 148];
+  const big = { r: 1000, cx: 210, cy: 1400, rows: 34, around: 110, width: 48 };
+  // Loose pieces keep off the big world, and off an oval round the ringed one that leans as its ring does.
+  const clear = (x, y) => {
+    const [dx, dy] = [x - rx, y - ry];
+    const [along, across] = [dx * cos(0.5) - dy * sin(0.5), dx * sin(0.5) + dy * cos(0.5)];
+    return hypot(along / 1.95, across / 1.25) > rr && hypot(x - big.cx, y - big.cy) > big.r + 26;
+  };
+  const flying = pieces([560, 470], [790, 320], { count: 24, spread: 300, width: 32, seed: 12, clear });
+  return bigWorld(big, wide, high) + flying + ringedWorld(rx, ry, rr);
 }

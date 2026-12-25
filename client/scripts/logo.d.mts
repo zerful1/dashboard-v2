@@ -1,5 +1,5 @@
-/** Each returns a whole SVG document, except ringedWorld, which returns the shapes alone. */
+/** Each returns a whole SVG document, except wideScene, which returns the shapes alone. */
 export function icon(): string;
 export function maskableIcon(): string;
 export function tabIcon(): string;
-export function ringedWorld(cx: number, cy: number, r: number): string;
+export function wideScene(wide: number, high: number): string;
