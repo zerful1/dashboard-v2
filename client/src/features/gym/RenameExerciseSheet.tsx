@@ -7,10 +7,12 @@ import { SheetAction } from "@/components/ui/SheetAction";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Field } from "@/components/ui/Field";
+import { Problem } from "@/components/ui/Problem";
 import { useAuth } from "@/auth/AuthProvider";
 import { useHistoryExerciseNames } from "@/hooks/useExerciseStats";
 import { useSplit } from "@/hooks/useSplit";
 import { gymApi } from "@/api/gym";
+import { loadState } from "@/lib/loadState";
 
 interface Props {
   oldName: string | null;
@@ -32,17 +34,20 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
   const { split, isPending: splitPending } = useSplit();
   // Logged sets hold names the template has dropped; renaming onto one merges too.
   const history = useHistoryExerciseNames();
-  const { data: names = [] } = useQuery<ExerciseNameRow[]>({
+  const names = useQuery<ExerciseNameRow[]>({
     queryKey: ["exerciseNames", user?.id ?? "anon"],
     queryFn: gymApi.listExerciseNames,
     enabled: !!user && !!oldName,
   });
+  // Until both are in, a merge can't be seen coming, and it can't be undone.
+  const known = !!names.data && !!history.data;
+  const failed = [names, history].some((q) => !q.data && loadState(q).isError);
 
   const trimmed = value.trim();
   const evaluation =
     oldName && trimmed
       ? evaluateRename(
-          [...names, ...(history.data ?? []).map((exercise_name) => ({ exercise_name, day_type: 0 }))],
+          [...(names.data ?? []), ...(history.data ?? []).map((exercise_name) => ({ exercise_name, day_type: 0 }))],
           oldName,
           dayType,
           trimmed,
@@ -52,7 +57,7 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
       : { sameDayCollision: false, collisionDay: null, mergeWith: null };
 
   const unchanged = trimmed === oldName;
-  const canSave = trimmed.length > 0 && !unchanged && !evaluation.sameDayCollision;
+  const canSave = known && trimmed.length > 0 && !unchanged && !evaluation.sameDayCollision;
 
   return (
     <Sheet open={!!oldName} onClose={onClose} title="Rename exercise">
@@ -87,6 +92,8 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
             combine.
           </p>
         )}
+
+        {failed && <Problem onRetry={() => void Promise.all([names.refetch(), history.refetch()])}>Couldn&apos;t load your other lifts</Problem>}
 
         <p className="text-sm text-muted">
           Renames everywhere this exercise appears, including past sessions.

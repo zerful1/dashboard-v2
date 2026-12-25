@@ -615,7 +615,7 @@ describe("a habit's month", () => {
     mockMonth({ month: async () => { throw new ApiError(500, "boom"); } });
     renderPage();
     const sheet = await open();
-    const said = await sheet.findByText("Couldn't load this month.");
+    const said = await sheet.findByText("Couldn't load this month");
     expect(said.parentElement!.querySelector('[data-node="problem"]')).toHaveClass("text-negative");
     expect(sheet.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
@@ -628,7 +628,7 @@ describe("a habit's month", () => {
     onlineManager.setOnline(false);
     try {
       const sheet = await open();
-      expect(await sheet.findByText("Couldn't load this month.")).toBeInTheDocument();
+      expect(await sheet.findByText("Couldn't load this month")).toBeInTheDocument();
     } finally {
       onlineManager.setOnline(true);
     }

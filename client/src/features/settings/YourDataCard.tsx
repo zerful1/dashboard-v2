@@ -52,8 +52,9 @@ function Stored({ s }: { s: DataSummary }) {
             <span className="figure text-right text-[78px] xl:text-[112px]">{n.toLocaleString("en-GB")}</span>{" "}
             <span ref={i === 0 ? room : undefined} className="min-w-0 leading-none">
               <span className="block whitespace-nowrap xl:text-[17px]">{word}</span>
-              <span className="mt-[9px] block overflow-hidden">
-                <Ticks value={n} each={each} tall={10} height={14} />
+              {/* One or two strokes read as a cursor, not a ruler; the room stays, so every word stands level. */}
+              <span className="mt-[9px] block h-3.5 overflow-hidden">
+                {Math.round(n / each) >= 3 && <Ticks value={n} each={each} tall={10} height={14} />}
               </span>
             </span>
           </li>

@@ -163,10 +163,11 @@ describe("the year on the map", () => {
     expect(where()[0]).toBe("/weight");
   });
 
-  it("says so when the year can't be loaded, not that it is empty", async () => {
-    mockApi({ down: "/api/year" });
+  // Without the weigh-ins it said "No land yet", to someone with a year of them.
+  it.each(["/api/year", "/api/weight"])("says so when %s can't be loaded, not that it is empty", async (down) => {
+    mockApi({ down });
     show();
-    expect(await screen.findByText("Couldn't load your year.", undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your year", undefined, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText("No land yet")).not.toBeInTheDocument();
   });
 });

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { nutritionApi } from "@/api/nutrition";
+import { loadState } from "@/lib/loadState";
 import type { NutritionTarget, TargetInput } from "@dashboard/shared";
 
 export const targetsKey = (userId: string) => ["targets", userId] as const;
 
-export function useTargets({ errorToast = true }: { errorToast?: boolean } = {}) {
+export function useTargets() {
   const qc = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id ?? "anon";
@@ -15,8 +16,6 @@ export function useTargets({ errorToast = true }: { errorToast?: boolean } = {})
     queryKey: key,
     queryFn: nutritionApi.targets,
     enabled: !!user,
-    // false only for a caller that renders the failure itself (lib/queryClient.ts).
-    meta: { errorToast },
   });
 
   const addTarget = useMutation({
@@ -38,8 +37,7 @@ export function useTargets({ errorToast = true }: { errorToast?: boolean } = {})
 
   return {
     targets: query.data ?? [],
-    isPending: query.isPending,
-    isError: query.isError,
+    ...loadState(query),
     hasData: query.data !== undefined,
     refetch: query.refetch,
     addTarget,

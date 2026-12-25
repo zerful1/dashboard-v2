@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { DEFAULT_SPLIT } from "@dashboard/shared";
 import { useHomeDay } from "../src/hooks/useHomeDay";
@@ -259,5 +259,33 @@ describe("useHomeDay, with time off this week", () => {
     const { result } = run(WED);
     await waitFor(() => expect(result.current.isPending).toBe(false));
     expect(result.current.week.target).toBeNull();
+  });
+});
+
+describe("useHomeDay, with no signal on a new day", () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  /** With no signal, and only `saved` in the cache: nothing of today's own. */
+  function offline(saved: [string, unknown][]) {
+    freeze(WED);
+    onlineManager.setOnline(false);
+    const qc = client();
+    for (const [key, data] of saved) qc.setQueryData([key, "u1"], data);
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    return renderHook(() => useHomeDay(WED), { wrapper }).result.current;
+  }
+
+  it("shows what is saved and marks what only today could tell", () => {
+    const home = offline([["split", DEFAULT_SPLIT], ["homeSessions", []], ["weight", [weighIn("2026-08-25")]], ["targets", []], ["goals", []], ["timeOff", []]]);
+    expect(home.isPending).toBe(false);
+    expect([home.food.isError, home.workout.isError, home.weight.isError, home.week.isError]).toEqual([true, true, false, false]);
+    expect(home.weight.summary.latest).toBe(80.6);
+  });
+
+  it("claims no weigh-in due and no rest day with nothing saved", () => {
+    const home = offline([]);
+    expect(home.isPending).toBe(false);
+    expect([home.food.isError, home.workout.isError, home.weight.isError, home.week.isError]).toEqual([true, true, true, true]);
+    expect(home.top).toBe("food");
   });
 });

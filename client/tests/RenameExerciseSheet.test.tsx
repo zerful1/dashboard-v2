@@ -28,6 +28,10 @@ function renderSheet(names = NAMES, history: string[] = []) {
     if (path === "/api/split") return SPLIT;
     throw new Error(`unexpected ${path}`);
   });
+  return show();
+}
+
+function show() {
   const onRename = vi.fn();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -113,6 +117,37 @@ describe("RenameExerciseSheet", () => {
     await userEvent.click(screen.getByRole("button", { name: /^rename$/i }));
 
     expect(onRename).toHaveBeenCalledWith("Barbell Bench");
+  });
+});
+
+// A merge can't be undone, and only the other names can show that one is coming.
+describe("RenameExerciseSheet before the other names are in", () => {
+  it("waits for them", async () => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => (path === "/api/split" ? SPLIT : new Promise(() => {})) as never);
+    show();
+    const input = await screen.findByLabelText("Name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Bench Press");
+    expect(screen.getByRole("button", { name: /^rename$/i })).toBeDisabled();
+  });
+
+  it("says when they couldn't be loaded, and warns once they are", async () => {
+    let down = true;
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path === "/api/split") return SPLIT;
+      if (down) throw new Error("down");
+      return path === "/api/exercises/names" ? NAMES : [];
+    });
+    show();
+    const input = await screen.findByLabelText("Name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Bench Press");
+    expect(await screen.findByText("Couldn't load your other lifts")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^rename$/i })).toBeDisabled();
+    down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(/will merge with/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^rename$/i })).toBeEnabled();
   });
 });
 

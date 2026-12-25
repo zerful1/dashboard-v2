@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { weightApi, type WeightInput } from "@/api/weight";
 import { announce } from "@/lib/announce";
+import { loadState } from "@/lib/loadState";
 import { offerUndo } from "@/lib/undoToast";
 import { invalidateInsightsReaders } from "./invalidate";
 import type { BodyWeightEntry } from "@dashboard/shared";
@@ -89,8 +90,7 @@ export function useWeights() {
   return {
     entries: query.data ?? [],
     // For derived values: a disabled query reports isLoading false, so gate on isPending. See useHomeDay.
-    isPending: query.isPending,
-    isError: query.isError,
+    ...loadState(query),
     hasData: query.data !== undefined,
     saveWeight,
     deleteWeight,

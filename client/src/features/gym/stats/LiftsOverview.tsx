@@ -82,7 +82,7 @@ export function LiftsOverview({ today, search, onSearch, day, onDay, unfolded, o
 
   // A conclusion: nothing until it has loaded (CLAUDE.md, isPending).
   if (isPending) return <Spinner label="Loading your lifts" />;
-  if (!lifts) return <Problem onRetry={retry}>Couldn&apos;t load your lifts.</Problem>;
+  if (!lifts) return <Problem onRetry={retry}>Couldn&apos;t load your lifts</Problem>;
   if (lifts.length === 0) return <p className="py-6 text-muted">Log some sets and your lifts will show here.</p>;
 
   // The split only offers the names; which lifts a day has comes from the names stored with the sessions.

@@ -31,17 +31,25 @@ describe("useLastTimes", () => {
     const { result } = run([], "2026-10-06");
     await new Promise((r) => setTimeout(r, 20));
     expect(api).not.toHaveBeenCalled();
-    expect(result.current).toEqual({ byName: {}, isPending: false });
+    expect(result.current).toMatchObject({ byName: {}, unknown: false, failed: false });
   });
 
   // "Not loaded yet" must not read as "never done".
-  it("reports pending until last time arrives", async () => {
+  it("is unknown until last time arrives", async () => {
     let resolve!: (v: unknown) => void;
     vi.spyOn(apiModule, "api").mockReturnValue(new Promise((r) => { resolve = r; }) as never);
     const { result } = run(["Squat"], "2026-10-06");
-    expect(result.current.isPending).toBe(true);
+    expect(result.current).toMatchObject({ unknown: true, failed: false });
     resolve({});
-    await waitFor(() => expect(result.current.isPending).toBe(false));
+    await waitFor(() => expect(result.current.unknown).toBe(false));
+  });
+
+  // Nor "couldn't be loaded": every lift said "No history" with the server down.
+  it("is still unknown when it fails, and says that it failed", async () => {
+    vi.spyOn(apiModule, "api").mockRejectedValue(new Error("down"));
+    const { result } = run(["Squat"], "2026-10-06");
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.unknown).toBe(true);
   });
 
   it("keeps the others' figures while a lift that joined the list is asked about", async () => {
@@ -53,13 +61,13 @@ describe("useLastTimes", () => {
       wrapper,
       initialProps: { names: ["Squat"], before: "2026-10-06" },
     });
-    await waitFor(() => expect(result.current).toEqual({ byName: SQUAT, isPending: false }));
+    await waitFor(() => expect(result.current).toMatchObject({ byName: SQUAT, unknown: false }));
     rerender({ names: ["Squat", "Curl"], before: "2026-10-06" });
-    // Still pending, or the curl would read as never done.
-    expect(result.current).toEqual({ byName: SQUAT, isPending: true });
+    // Not known yet, or the curl would read as never done.
+    expect(result.current).toMatchObject({ byName: SQUAT, unknown: true });
     // Another day's figures are not this day's.
     rerender({ names: ["Squat", "Curl"], before: "2026-10-01" });
-    expect(result.current).toEqual({ byName: {}, isPending: true });
+    expect(result.current).toMatchObject({ byName: {}, unknown: true });
   });
 
   it("is one cache entry for the same names in any order", () => {

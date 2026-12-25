@@ -382,6 +382,25 @@ describe("NutritionPage errors", () => {
     await findFigure("762 kcal left");
   });
 
+  // The sheet opened on empty boxes, as if there were no targets to change.
+  it("says in the Targets sheet too that they didn't load", async () => {
+    freeze("2026-09-23");
+    let fail = true;
+    mockApi({
+      targets: () => {
+        if (fail) throw new ApiError(500, "Server error");
+        return [cut];
+      },
+    });
+    renderPage(realClient(), "/nutrition?open=targets");
+    const sheet = within(await screen.findByRole("dialog", { name: "Targets" }));
+    expect(await sheet.findByText("Couldn't load your targets")).toBeInTheDocument();
+    expect(sheet.queryByLabelText("Calories (kcal)")).toBeNull();
+    fail = false;
+    await userEvent.click(sheet.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(sheet.getByLabelText("Calories (kcal)")).toHaveValue("2402"));
+  });
+
   // A refetch that fails must not take away a day that is already on screen.
   it("keeps the loaded day when a refresh fails", async () => {
     freeze("2026-09-23");
@@ -398,7 +417,7 @@ describe("NutritionPage errors", () => {
 
     fail = true;
     await act(() => client.refetchQueries({ queryKey: ["diary"] }));
-    expect(await screen.findByText(/Couldn't refresh/)).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Couldn't refresh — showing saved data", expect.anything());
     await findFigure("762 kcal left");
     expect(screen.queryByText("Couldn't load your food")).not.toBeInTheDocument();
   });

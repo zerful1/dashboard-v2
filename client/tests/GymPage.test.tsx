@@ -130,7 +130,7 @@ describe("Gym's header", () => {
     expect(screen.queryByText(/No exercises on this day/)).toBeNull();
 
     await act(async () => answer.fail!(new ApiError(500, "boom")));
-    expect(await screen.findByText("Couldn't load this day's exercises.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load this day's exercises")).toBeInTheDocument();
     expect(screen.queryByText(/No exercises on this day/)).toBeNull();
 
     answer = { list: [] };
@@ -186,7 +186,7 @@ describe("Gym's header", () => {
     renderPage();
     await userEvent.click(await screen.findByText("Row & Press"));
     const sheet = within(await screen.findByRole("dialog", { name: "Row & Press" }));
-    expect(await sheet.findByText("Couldn't load today's sets.")).toBeInTheDocument();
+    expect(await sheet.findByText("Couldn't load today's sets")).toBeInTheDocument();
     await userEvent.type(sheet.getByLabelText(/weight/i), "90");
     await userEvent.type(sheet.getByLabelText(/reps/i), "6");
     expect(sheet.getByRole("button", { name: "Add set" })).toBeDisabled();
@@ -213,6 +213,54 @@ describe("Gym, opened from Settings", () => {
   });
 });
 
+/** One part of the day down, the rest of ROUTES as they are. */
+function mockDown(part: string, up: unknown, session: unknown = null) {
+  const state = { down: true };
+  vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+    if (path.startsWith(part)) {
+      if (state.down) throw new ApiError(500, "boom");
+      return up as never;
+    }
+    if (path.startsWith("/api/workouts/session?")) return session as never;
+    const hit = ROUTES.find(([p]) => path.startsWith(p));
+    if (!hit) throw new Error(`unmocked path: ${path}`);
+    return hit[1] as never;
+  });
+  return state;
+}
+
+describe("Gym, when part of the day fails to load", () => {
+  // Every lift said "No history", and its sheet that this was the first time.
+  it("says last time didn't load, rather than that there wasn't one", async () => {
+    freeze();
+    vi.mocked(toast.error).mockClear();
+    const set = { id: "s1", session_id: "x", exercise_name: "Row & Press", set_number: 1, weight_kg: 60, reps: 8, reps_left: null, reps_right: null, is_bodyweight: false, created_at: "" };
+    const state = mockDown("/api/workouts/last-times", { "Row & Press": { date: "2026-08-18", sets: [set] } });
+    renderPage();
+    expect(await screen.findByText("Couldn't load last time")).toBeInTheDocument();
+    expect(screen.getByText("Row & Press")).toBeInTheDocument();
+    expect(screen.queryByText("No history")).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
+    state.down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText("Couldn't load last time")).toBeNull());
+    expect(screen.queryByText("No history")).toBeNull();
+  });
+
+  // The run logged an hour ago was missing, as if it had been deleted.
+  it("says the day's cardio didn't load, rather than leaving it out", async () => {
+    freeze();
+    const run = { id: "c1", session_id: "s9", exercise: "Treadmill", distance_miles: 2, duration_minutes: 15, speed: null, incline: null, calories_burned: null, created_at: "" };
+    const state = mockDown("/api/cardio", [run], { id: "s9", user_id: "u1", date: TUE, day_type: 2, day_name: "Pull", notes: null, created_at: "" });
+    renderPage();
+    expect(await screen.findByText("Couldn't load your cardio")).toBeInTheDocument();
+    state.down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(/Treadmill/)).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load your cardio")).toBeNull();
+  });
+});
+
 describe("Gym, when the split fails to load", () => {
   /** ROUTES, with the split and the last logged day answered by the test. */
   function mockSplit(split: () => unknown, sessions: unknown[] = []) {
@@ -230,7 +278,7 @@ describe("Gym, when the split fails to load", () => {
     vi.mocked(toast.error).mockClear();
     mockSplit(() => { throw new ApiError(500, "boom"); });
     renderPage();
-    expect(await screen.findByText("Couldn't load your split.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your split")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     // One failure, one message: the page's line, not a toast as well.
     expect(toast.error).not.toHaveBeenCalled();
@@ -241,7 +289,7 @@ describe("Gym, when the split fails to load", () => {
     let down = true;
     mockSplit(() => { if (down) throw new ApiError(500, "boom"); return DEFAULT_SPLIT; });
     renderPage();
-    expect(await screen.findByText("Couldn't load your split.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your split")).toBeInTheDocument();
     down = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Pull");
@@ -280,7 +328,7 @@ describe("Gym, when the split fails to load", () => {
       [{ id: "s0", user_id: "u1", date: "2026-08-24", day_type: 5, day_name: "Upper", notes: null, created_at: "", lifts: 1, sets: 1 }],
     );
     const qc = renderPage();
-    await screen.findByText("Couldn't load your split.");
+    await screen.findByText("Couldn't load your split");
     down = false;
     await act(() => qc.refetchQueries({ queryKey: ["split"] }));
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Push");
@@ -357,7 +405,7 @@ describe("Gym's count and the next stop", () => {
     });
     renderPage();
     await userEvent.click(await screen.findByText("Row & Press"));
-    await screen.findByText("Couldn't load today's sets.");
+    await screen.findByText("Couldn't load today's sets");
     expect(screen.queryByText(/exercises done/)).toBeNull();
     expect(document.querySelector('[aria-current="step"]')).toBeNull();
   });

@@ -230,4 +230,4 @@ export function MusclesTab() {
   );
 }
 
-const Failed = ({ onRetry }: { onRetry: () => void }) => <Problem onRetry={onRetry}>Couldn&apos;t load your sets.</Problem>;
+const Failed = ({ onRetry }: { onRetry: () => void }) => <Problem onRetry={onRetry}>Couldn&apos;t load your sets</Problem>;

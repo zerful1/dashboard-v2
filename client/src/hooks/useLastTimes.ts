@@ -2,6 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { LastTime } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
+import { loadState } from "@/lib/loadState";
 
 const NONE: Record<string, LastTime> = {};
 
@@ -15,8 +16,8 @@ export function lastTimesQueryOptions(userId: string, names: string[], before: s
   });
 }
 
-/** Last time by name; callers say nothing of a name that isn't there while `isPending`, which counts only while enabled. */
-export function useLastTimes(names: string[], before: string): { byName: Record<string, LastTime>; isPending: boolean } {
+/** Last time by name. While `unknown`, on its way or failed, a name that isn't there is no sign of a first time. */
+export function useLastTimes(names: string[], before: string) {
   const { user } = useAuth();
   const userId = user?.id ?? "anon";
   const enabled = !!user && names.length > 0;
@@ -26,5 +27,10 @@ export function useLastTimes(names: string[], before: string): { byName: Record<
     // A lift joined or left the list: the others keep their figures while the new list is asked about.
     placeholderData: (old, was) => (was?.queryKey[1] === userId && was.queryKey[2] === before ? old : undefined),
   });
-  return { byName: query.data ?? NONE, isPending: enabled && (query.isPending || query.isPlaceholderData) };
+  return {
+    byName: query.data ?? NONE,
+    unknown: enabled && (query.data === undefined || query.isPlaceholderData),
+    failed: query.data === undefined && loadState(query).isError,
+    refetch: query.refetch,
+  };
 }

@@ -79,7 +79,7 @@ export function HomePage() {
     return <FoodSection food={food} prominent={prominent} wide={wide} onAdd={openAdd} onRetry={retry} />;
   };
 
-  const weekLine = week.isError ? <Problem onRetry={retry}>Couldn&apos;t load your week.</Problem> : <WeekLine week={week} today={today} />;
+  const weekLine = week.isError ? <Problem onRetry={retry}>Couldn&apos;t load your week</Problem> : <WeekLine week={week} today={today} />;
 
   return (
     <div>

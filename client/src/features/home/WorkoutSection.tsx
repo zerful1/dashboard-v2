@@ -39,7 +39,7 @@ export function WorkoutSection({ workout, prominent = false, wide = false, width
   today: string;
   onRetry?: () => void;
 }) {
-  if (workout.isError) return <Problem onRetry={onRetry}>Couldn&apos;t load your workout.</Problem>;
+  if (workout.isError) return <Problem onRetry={onRetry}>Couldn&apos;t load your workout</Problem>;
   // A rest day is not a task: no button.
   if (workout.isRest) return <h2 className={cn("place", wide ? "text-[44px] tracking-[-0.03em]" : "text-[31px]")}>Rest day</h2>;
   const p = workout.progress;

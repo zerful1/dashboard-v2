@@ -5,5 +5,4 @@ import { api } from "./api";
 export const profileQuery = {
   queryKey: ["profile"] as const,
   queryFn: () => api<Profile>("/api/profile"),
-  meta: { errorToast: false },
 };

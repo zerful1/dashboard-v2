@@ -237,9 +237,8 @@ export function AddFood({
 
 /** What the open day has left, so the choosing is done against it. Nothing until both are known. */
 function CaloriesLeft({ date }: { date: string }) {
-  // The page behind shows either failure itself.
-  const diary = useDiary(date, { errorToast: false });
-  const targets = useTargets({ errorToast: false });
+  const diary = useDiary(date);
+  const targets = useTargets();
   if (diary.isPending || targets.isPending || !diary.hasData || !targets.hasData) return <div className="h-12" />;
   const { kcal, left } = deriveDay(diary.entries, targets.targets, date);
   const over = left !== null && left < 0;
@@ -304,7 +303,7 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
           </FoodRow>
         ))}
         {search.isPending && <Spinner label="Searching" />}
-        {search.isError && <Note>Search failed. Try again.</Note>}
+        {search.isError && <Note>{search.error instanceof ApiError && search.error.status === 429 ? search.error.message : "Search failed. Try again."}</Note>}
         {lookup?.failed && hits.some((h) => h.externalId === lookup.id) && <p className="pt-2 text-[13px] text-caution">{lookup.failed}</p>}
         {search.data?.warnings?.map((w) => (
           <p key={w} className="pt-2 text-[13px] text-caution">
@@ -416,7 +415,8 @@ function matches(name: string, q: string): boolean {
 function RecentTab({ q, setQ, onPick }: { q: string; setQ: (q: string) => void; onPick: (r: RecentFood) => void }) {
   const recents = useRecents();
   if (recents.isPending) return <Spinner label="Loading recent foods" />;
-  if (recents.isError) return <Note>Couldn't load your recent foods</Note>;
+  // Not on isError: a failed refresh keeps the foods it had.
+  if (!recents.data) return <Note>Couldn't load your recent foods</Note>;
   if (recents.data.length === 0) return <Note>Foods you log will appear here.</Note>;
   const filterable = recents.data.length > FILTER_ABOVE;
   const rows = filterable ? recents.data.filter((r) => matches(r.entry.name, q)) : recents.data;

@@ -35,8 +35,8 @@ interface Props {
   onAdd: (name: string) => Promise<unknown> | void;
   /** Every exercise name in the user's history, to suggest while adding. */
   historyNames: string[];
-  /** Last time is still loading: the rows must not claim there is none. */
-  lastPending?: boolean;
+  /** Last time is not in (loading or failed): the rows must not claim there is none. */
+  lastUnknown?: boolean;
   /** Today's sets are not in (loading or failed): mark no stop as next. */
   todayUnknown?: boolean;
   /** The exercise in the desktop's panel. */
@@ -60,7 +60,7 @@ export function ExerciseList({
   onRename,
   onAdd,
   historyNames,
-  lastPending = false,
+  lastUnknown = false,
   todayUnknown = false,
   selectedId,
   title = "Edit exercises",
@@ -122,7 +122,7 @@ export function ExerciseList({
       key={e.id}
       exercise={e}
       lastSets={lastSets[e.exercise_name] ?? []}
-      lastPending={lastPending}
+      lastUnknown={lastUnknown}
       todaySets={byName[e.exercise_name] ?? []}
       editMode={editMode}
       x={Math.round(18 + kg[i]! * scale)}
@@ -139,7 +139,7 @@ export function ExerciseList({
 
   if (!editMode) {
     // The road stands where the weights put it, so with none known yet it waits a moment for them.
-    const unweighed = lastPending && !kg.some(Boolean);
+    const unweighed = lastUnknown && !kg.some(Boolean);
     return (
       <div className={cn("relative", unweighed && "hold-back")}>
         <GymRoad />

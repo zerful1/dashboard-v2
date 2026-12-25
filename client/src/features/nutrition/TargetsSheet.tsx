@@ -9,9 +9,11 @@ import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { NumberField } from "@/components/ui/NumberField";
 import { FormError } from "@/components/ui/FormError";
+import { Problem } from "@/components/ui/Problem";
 import { cn } from "@/lib/cn";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { profileQuery } from "@/lib/profileQuery";
+import { writeFailureMessage } from "@/lib/queryClient";
 import { n0, numberIn, refusal } from "@/lib/number";
 import { useTdeeHint } from "@/hooks/useTdeeHint";
 import type { useTargets } from "@/hooks/useTargets";
@@ -57,12 +59,15 @@ export function TargetsSheet({
   today,
   targets,
   addTarget,
+  onRetry,
 }: {
   open: boolean;
   onClose: () => void;
   today: string;
   targets: NutritionTarget[];
   addTarget: ReturnType<typeof useTargets>["addTarget"];
+  /** Set when the targets couldn't be loaded: empty boxes would say there are none. */
+  onRetry?: () => void;
 }) {
   const hint = useTdeeHint(today, open);
   // The target now, until something is typed. That then stays until the sheet is next opened, whatever the
@@ -87,10 +92,17 @@ export function TargetsSheet({
   const macrosOff = valid && Math.abs(fromMacros - values.calories!) * 10 > values.calories!;
   const mismatch = goalMismatch(goal, values.calories, maintenanceOf(hint.data));
 
+  if (onRetry) {
+    return (
+      <Sheet open={open} onClose={onClose} title="Targets">
+        <Problem onRetry={onRetry}>Couldn&apos;t load your targets</Problem>
+      </Sheet>
+    );
+  }
   return (
     <Sheet open={open} onClose={onClose} title="Targets">
       <div className="space-y-4">
-        <HintCard hint={hint.data} />
+        <HintCard hint={hint.data} failed={hint.isError} />
 
         <div role="group" aria-label="Goal" className="-mx-2.5 flex flex-wrap">
           {GOALS.map((g) => (
@@ -148,12 +160,13 @@ const NOT_BELIEVABLE =
 const leftOut = (n: number) =>
   n === 0 ? "" : ` ${n === 1 ? "1 day with under half your usual calories is" : `${n} days with under half your usual calories are`} left out.`;
 
-function HintCard({ hint }: { hint: TdeeHint | undefined }) {
+function HintCard({ hint, failed }: { hint: TdeeHint | undefined; failed: boolean }) {
   let headline: string | null = null;
   let detail: string;
   // Say why an estimate is hidden rather than promising "after 14 logged days" to someone already past 14.
   const pastFourteen = hint !== undefined && hint.days_logged >= 14;
   if (!hint) {
+    if (failed) return <p className="text-muted">Couldn&apos;t load your maintenance estimate</p>;
     detail = "Estimating…";
   } else if (hint.adaptive) {
     headline = `≈ ${n0(hint.adaptive.kcal)} kcal maintenance`;
@@ -267,7 +280,7 @@ function BodyDetails() {
           Save details
         </Button>
         {save.isError && (
-          <FormError>{save.error instanceof ApiError ? save.error.message : "Couldn't save your details."}</FormError>
+          <FormError>{writeFailureMessage(save.error)}</FormError>
         )}
       </div>
     </details>

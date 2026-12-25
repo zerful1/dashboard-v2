@@ -524,7 +524,7 @@ describe("Muscles with nothing to draw", () => {
     let down = true;
     mockApi({ "/api/workouts/set-counts": () => { if (down) throw new ApiError(500, "boom"); return COUNTS; } });
     show();
-    expect(await screen.findByText("Couldn't load your sets.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your sets")).toBeInTheDocument();
     down = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await panel("Chest")).toBeTruthy();
@@ -536,7 +536,7 @@ describe("Muscles with nothing to draw", () => {
     try {
       // The user's own answers are saved: missing too, they would show the same card for the sets.
       show((qc) => qc.setQueryData(["exerciseMuscles", "u1"], []));
-      expect(await screen.findByText("Couldn't load your sets.")).toBeInTheDocument();
+      expect(await screen.findByText("Couldn't load your sets")).toBeInTheDocument();
     } finally {
       act(() => onlineManager.setOnline(true));
     }
@@ -547,7 +547,7 @@ describe("Muscles with nothing to draw", () => {
   it("says so when the user's own answers don't load, rather than fall back to the guess", async () => {
     mockApi({ "/api/exercises/muscles": () => { throw new ApiError(500, "boom"); } });
     show();
-    expect(await screen.findByText("Couldn't load your sets.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your sets")).toBeInTheDocument();
     // Said once: the card, and no toast over it.
     expect(toast.error).not.toHaveBeenCalled();
   });

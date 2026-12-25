@@ -144,7 +144,7 @@ describe("Stats, the overview", () => {
   it("says when the lifts fail to load", async () => {
     mockApi({ "/api/workouts/progress": () => { throw new ApiError(500, "boom"); } });
     renderTab();
-    expect(await screen.findByText("Couldn't load your lifts.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your lifts")).toBeInTheDocument();
   });
 });
 
@@ -253,7 +253,7 @@ describe("Stats, a lift's detail", () => {
     mockApi({ "/api/workouts/progress": LIFTS, "/api/workouts/stats": () => { throw new ApiError(500, "boom"); } });
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: /Lat Pulldown/ }));
-    await waitFor(() => expect(screen.getByText("Couldn't load this lift.")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Couldn't load this lift")).toBeInTheDocument());
   });
 });
 
@@ -372,7 +372,7 @@ describe("Stats, offline on a new day", () => {
     mockApi({ "/api/workouts/progress": [] });
     onlineManager.setOnline(false);
     renderTab((qc) => qc.setQueryData(["liftProgress", "u2", "2026-10-05"], LIFTS));
-    expect(await screen.findByText("Couldn't load your lifts.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your lifts")).toBeInTheDocument();
     expect(screen.queryByText("Lat Pulldown")).toBeNull();
   });
 
@@ -387,11 +387,11 @@ describe("Stats, offline on a new day", () => {
     });
     await userEvent.click(await screen.findByRole("button", { name: /Lat Pulldown/ }));
     const sheet = within(await screen.findByRole("dialog"));
-    expect(await sheet.findByText("Couldn't load this lift.")).toBeInTheDocument();
+    expect(await sheet.findByText("Couldn't load this lift")).toBeInTheDocument();
     expect(sheet.queryByRole("status")).toBeNull();
     expect(sheet.getByRole("button", { name: /^Works lats/ })).toBeInTheDocument();
     act(() => onlineManager.setOnline(true));
     expect(await sheet.findByText("75 × 8", { selector: "p" })).toBeInTheDocument();
-    expect(sheet.queryByText("Couldn't load this lift.")).toBeNull();
+    expect(sheet.queryByText("Couldn't load this lift")).toBeNull();
   });
 });

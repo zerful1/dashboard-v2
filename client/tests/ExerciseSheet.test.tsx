@@ -396,21 +396,21 @@ describe("ExerciseSheet, last time", () => {
   // Until last time has loaded, the sheet must not claim there is none, nor rebuild the inputs on arrival.
   it("says nothing about last time while it loads", () => {
     mockCoaching(null);
-    const { update } = renderSheet({ lastPending: true });
+    const { update } = renderSheet({ lastUnknown: true });
     expect(screen.queryByText(/First time/)).toBeNull();
     expect(screen.getByRole("group", { name: "Set 1" })).not.toHaveTextContent(/last time/i);
     // The positive complement: once loaded and empty, it says so.
-    update({ lastPending: false });
+    update({ lastUnknown: false });
     expect(screen.getByText("First time on this one. Nothing to compare yet.")).toBeInTheDocument();
   });
 
   it("keeps the inputs, and the focus, when last time arrives", async () => {
     mockCoaching(null);
-    const { update } = renderSheet({ lastPending: true });
+    const { update } = renderSheet({ lastUnknown: true });
     const input = weight();
     await userEvent.type(input, "90");
     expect(input).toHaveFocus();
-    update({ lastPending: false, last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
+    update({ lastUnknown: false, last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
     expect(weight()).toBe(input);
     expect(input).toHaveFocus();
     expect(input).toHaveValue("90");
@@ -418,9 +418,9 @@ describe("ExerciseSheet, last time", () => {
 
   it("keeps a typed weight when a bodyweight last time arrives late", async () => {
     mockCoaching(null);
-    const { update } = renderSheet({ lastPending: true });
+    const { update } = renderSheet({ lastUnknown: true });
     await userEvent.type(weight(), "90");
-    update({ lastPending: false, last: lastTime([aSet(1, { is_bodyweight: true, weight_kg: 0, reps: 10 })]) });
+    update({ lastUnknown: false, last: lastTime([aSet(1, { is_bodyweight: true, weight_kg: 0, reps: 10 })]) });
     expect(bodyweight()).toHaveAttribute("aria-pressed", "false");
     expect(weight()).toBeEnabled();
     expect(weight()).toHaveValue("90");
@@ -677,17 +677,17 @@ describe("ExerciseSheet, added weight", () => {
 
   it("fills in a last time that loads late, unless something was typed", async () => {
     mockCoaching(null);
-    const { update } = renderSheet({ lastPending: true });
-    update({ lastPending: false, last: lastTime([bw(1, 10)]) });
+    const { update } = renderSheet({ lastUnknown: true });
+    update({ lastUnknown: false, last: lastTime([bw(1, 10)]) });
     expect(added()).toHaveValue("10");
   });
 
   it("keeps a typed added weight, and bodyweight on, when last time loads late", async () => {
     mockCoaching(null);
-    const { update } = renderSheet({ lastPending: true, todaySets: [] });
+    const { update } = renderSheet({ lastUnknown: true, todaySets: [] });
     await userEvent.click(bwToggle());
     await userEvent.type(added(), "5");
-    update({ lastPending: false, last: lastTime([bw(1, 10)]) });
+    update({ lastUnknown: false, last: lastTime([bw(1, 10)]) });
     expect(added()).toHaveValue("5");
     update({ last: lastTime([aSet(1)]) });
     expect(added()).toHaveValue("5");

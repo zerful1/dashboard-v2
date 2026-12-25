@@ -6,8 +6,11 @@ import { HistoryTab } from "../src/features/gym/HistoryTab";
 import { monthLabels } from "../src/features/gym/TrainingGrid";
 import { DEFAULT_SPLIT, gridSince, shiftISO } from "@dashboard/shared";
 import { prettyDate } from "../src/lib/dates";
+import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
+import { toast } from "sonner";
 
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 // Mutable so one test can render with NO user; vi.mock is hoisted above every import.
 const auth = vi.hoisted(() => ({
   user: { id: "u1", email: "a@b.com" } as { id: string; email: string } | null,
@@ -41,10 +44,8 @@ function freeze() {
   vi.setSystemTime(new Date(2026, 7, 26, 12)); // Wed 2026-08-26
 }
 
-/** `seed` fills the cache first, as a restored one would be. */
-function renderTab(onEdit = vi.fn(), seed?: (qc: QueryClient) => void) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  seed?.(qc);
+const plain = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderTab(onEdit = vi.fn(), qc = plain()) {
   render(
     <QueryClientProvider client={qc}>
       <HistoryTab onEditInLog={onEdit} />
@@ -64,6 +65,7 @@ function desktop() {
 
 afterEach(() => {
   auth.user = { id: "u1", email: "a@b.com" };
+  onlineManager.setOnline(true);
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -97,6 +99,29 @@ describe("History, the list", () => {
     expect(screen.queryByText(/No sessions logged yet/)).toBeNull();
   });
 
+  it("loads the next page, and says in the button's place when it can't", async () => {
+    const page = (from: number) => Array.from({ length: 20 }, (_, i) => session(`s${from + i}`, shiftISO("2026-08-16", -from - i), "Legs"));
+    mockByPath({ list: page(0) });
+    const answer = vi.mocked(apiModule.api).getMockImplementation()!;
+    let down = true;
+    vi.mocked(apiModule.api).mockImplementation(async (path: string, ...rest) => {
+      if (!path.includes("offset=20")) return answer(path, ...rest);
+      if (down) throw new apiModule.ApiError(500, "boom");
+      return [session("last", "2026-07-20", "Legs")] as never;
+    });
+    // The app's own client, for what it says about a failed read.
+    renderTab(vi.fn(), createQueryClient());
+    await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
+    const failed = await screen.findByRole("button", { name: "Couldn't load more. Retry" }, { timeout: 4000 });
+    expect(await rowOf("2026-08-16")).toBeInTheDocument();
+    // What is listed isn't out of date.
+    expect(toast.error).not.toHaveBeenCalled();
+    down = false;
+    await userEvent.click(failed);
+    expect(await rowOf("2026-07-20")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /load more/i })).toBeNull();
+  });
+
   it("says the sessions failed to load, never that there are none", async () => {
     mockByPath({});
     const answer = vi.mocked(apiModule.api).getMockImplementation()!;
@@ -105,8 +130,18 @@ describe("History, the list", () => {
       return answer(path, ...rest);
     });
     renderTab();
-    expect(await screen.findByText("Couldn't load your sessions.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your sessions")).toBeInTheDocument();
     expect(screen.queryByText(/No sessions logged yet/)).toBeNull();
+  });
+
+  it("says both couldn't load with no signal and nothing saved, and stops loading", async () => {
+    mockByPath({});
+    onlineManager.setOnline(false);
+    renderTab();
+    expect(screen.getByText("Couldn't load your training")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load your sessions")).toBeInTheDocument();
+    expect(screen.queryByText(/Loading|No sessions logged yet/)).toBeNull();
+    expect(screen.queryByRole("status", { name: /loading/i })).toBeNull();
   });
 
   it("surfaces retired split names as chips without a hardcoded list", async () => {
@@ -305,7 +340,9 @@ describe("History, offline on a new day", () => {
     mockByPath({ grid: [] });
     onlineManager.setOnline(false);
     const yesterday = [session("a", "2026-08-24", "Legs"), session("b", "2026-08-25", "Pull")];
-    renderTab(vi.fn(), (qc) => qc.setQueryData(["trainingGrid", "u1", gridSince("2026-08-25")], yesterday));
+    const qc = plain();
+    qc.setQueryData(["trainingGrid", "u1", gridSince("2026-08-25")], yesterday);
+    renderTab(vi.fn(), qc);
     expect(await screen.findByRole("region", { name: "Last 12 weeks" })).toBeInTheDocument();
     expect(screen.queryByLabelText(/loading your training/i)).toBeNull();
   });

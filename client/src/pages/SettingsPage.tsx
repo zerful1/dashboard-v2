@@ -3,9 +3,11 @@ import { toast } from "sonner";
 import { ChevronDown } from "lucide-react";
 import type { Profile } from "@dashboard/shared";
 import { api } from "@/lib/api";
+import { loadState } from "@/lib/loadState";
 import { profileQuery } from "@/lib/profileQuery";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
+import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
 import { YourDataCard } from "@/features/settings/YourDataCard";
 import { ShortcutList } from "@/features/settings/ShortcutList";
@@ -44,7 +46,9 @@ export function SettingsPage() {
   // One clock for the page (CLAUDE.md).
   const today = useToday();
 
-  const { data: profile, isError, isFetching, refetch } = useQuery(profileQuery);
+  const query = useQuery(profileQuery);
+  const { data: profile, refetch } = query;
+  const { isError } = loadState(query);
 
   const saveProfile = useMutation({
     mutationKey: SAVE,
@@ -61,17 +65,12 @@ export function SettingsPage() {
   const saving = useMutationState({ filters: { mutationKey: SAVE, status: "pending" }, select: (m) => m.state.variables as Patch });
   const { timezone, map_body = null }: Patch = Object.assign({}, profile, ...saving);
 
-  // Before the spinner: an errored query has no data, so it would spin forever.
-  if (isError) {
+  // Before the spinner, which would never end. A failed refresh keeps the profile it has.
+  if (isError && !profile) {
     return (
       <div>
         <h1 className="sr-only">Settings</h1>
-        <p role="alert" className="max-w-md text-negative">
-          We couldn&apos;t load your profile. The server may still be waking up.
-        </p>
-        <Button variant="ghost" className="mt-2" onClick={() => void refetch()} loading={isFetching}>
-          Try again
-        </Button>
+        <Problem onRetry={() => void refetch()}>Couldn&apos;t load your profile</Problem>
       </div>
     );
   }

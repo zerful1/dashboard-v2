@@ -2,6 +2,7 @@ import { mutationOptions, useMutation, useQuery, useQueryClient } from "@tanstac
 import { useAuth } from "@/auth/AuthProvider";
 import { nutritionApi } from "@/api/nutrition";
 import { invalidateNutritionReaders } from "@/hooks/invalidate";
+import { loadState } from "@/lib/loadState";
 import { offerUndo } from "@/lib/undoToast";
 import type { DiaryEntryInput, DiaryEntryPatch, FoodLogEntry } from "@dashboard/shared";
 
@@ -25,10 +26,7 @@ function asInput({ user_id: _user, food_item_id, ...entry }: FoodLogEntry): Diar
   return { ...entry, ...(food_item_id && { food_item_id }) };
 }
 
-export function useDiary(
-  date: string,
-  { enabled = true, errorToast = true }: { enabled?: boolean; errorToast?: boolean } = {},
-) {
+export function useDiary(date: string, { enabled = true }: { enabled?: boolean } = {}) {
   const qc = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id ?? "anon";
@@ -38,8 +36,6 @@ export function useDiary(
     queryKey: key,
     queryFn: () => nutritionApi.diary(date),
     enabled: !!user && enabled,
-    // false only for a caller that renders the failure itself (lib/queryClient.ts).
-    meta: { errorToast },
   });
 
   // The last write to settle refetches: a refetch before then would wipe the rows still being saved.
@@ -168,8 +164,7 @@ export function useDiary(
   return {
     entries: query.data ?? [],
     // isPending, not isLoading: a disabled query reports isLoading false (CLAUDE.md).
-    isPending: query.isPending,
-    isError: query.isError,
+    ...loadState(query),
     // A failed refetch keeps the last good data: isError alone does not mean there is nothing to show.
     hasData: query.data !== undefined,
     refetch: query.refetch,

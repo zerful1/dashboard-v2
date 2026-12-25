@@ -121,7 +121,7 @@ describe("Insights: the week", () => {
     mockApi();
     onlineManager.setOnline(false);
     renderPage();
-    expect(await screen.findByText("Could not load this week")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load this week")).toBeInTheDocument();
     expect(screen.getByText("Couldn't load records")).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: /Loading the week|Loading records/ })).toBeNull();
   });
@@ -208,7 +208,7 @@ describe("Insights: the week", () => {
     let fail = true;
     mockApi({ review: (w) => { if (fail) throw new ApiError(500, "Server error"); return review(w); } });
     renderPage();
-    expect(await screen.findByText("Could not load this week")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load this week")).toBeInTheDocument();
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("38 sets, 9,120 kg")).toBeInTheDocument();
@@ -222,8 +222,9 @@ describe("Insights: the week", () => {
     await screen.findByText("38 sets, 9,120 kg");
     fail = true;
     await act(() => client.refetchQueries({ queryKey: ["insightsReview"] }));
-    expect(await screen.findByText("Couldn't refresh — showing saved data.")).toBeInTheDocument();
+    expect(client.getQueryCache().find({ queryKey: ["insightsReview"], exact: false })!.state.status).toBe("error");
     expect(screen.getByText("38 sets, 9,120 kg")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load this week")).toBeNull();
   });
 });
 
@@ -281,7 +282,7 @@ describe("Insights: records", () => {
     await screen.findByRole("list", { name: "Records that week" });
     fail = true;
     await act(() => client.refetchQueries({ queryKey: ["insightsRecords"] }));
-    expect(await screen.findByText("Couldn't refresh — showing saved data.")).toBeInTheDocument();
+    expect(client.getQueryCache().find({ queryKey: ["insightsRecords"], exact: false })!.state.status).toBe("error");
     expect(screen.getByRole("list", { name: "Records that week" })).toHaveTextContent("Bench");
     expect(screen.queryByText("Couldn't load records")).toBeNull();
   });

@@ -21,7 +21,7 @@ export function FoodSection({ food, prominent = false, wide = false, onAdd, onRe
   onAdd: () => void;
   onRetry?: () => void;
 }) {
-  if (food.isError) return <Problem onRetry={onRetry}>Couldn&apos;t load your food.</Problem>;
+  if (food.isError) return <Problem onRetry={onRetry}>Couldn&apos;t load your food</Problem>;
   const { kcal, target, left, bars } = food.day;
   const over = left !== null && left < 0;
   const figure = target === null || left === null ? kcal : Math.abs(left);

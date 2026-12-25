@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { SettingsPage } from "../src/pages/SettingsPage";
 import { AuthProvider } from "../src/auth/AuthProvider";
@@ -195,9 +195,9 @@ describe("SettingsPage", () => {
 
     renderPage();
 
-    const retry = await screen.findByRole("button", { name: /try again/i });
-    // Restyled like Insights: red words, a plain underlined retry.
-    expect(screen.getByRole("alert")).toHaveClass("text-negative");
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    // The same Problem as every page: its words, and a plain underlined retry.
+    expect(screen.getByText("Couldn't load your profile")).toBeInTheDocument();
     expect(retry).toHaveClass("underline");
     expect(retry).not.toHaveClass("bg-accent");
 
@@ -348,5 +348,61 @@ describe("SettingsPage, redesigned", () => {
     await screen.findByRole("heading", { level: 1, name: "Settings" });
     expect(screen.queryByLabelText("Display name")).toBeNull();
     expect(screen.queryByText("Units")).toBeNull();
+  });
+});
+
+describe("SettingsPage, when the profile can't load", () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  function renderWith(qc: QueryClient) {
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <AuthProvider>
+            <SettingsPage />
+          </AuthProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+  }
+  const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const failProfile = (now: { down: boolean }) => {
+    mockWithDelete();
+    const answer = vi.mocked(apiModule.api).getMockImplementation()!;
+    vi.mocked(apiModule.api).mockImplementation(async (path: string, init?: RequestInit) => {
+      if (now.down && path === "/api/profile") throw new ApiError(500, "boom");
+      return answer(path, init);
+    });
+  };
+
+  it("says so with Retry, which asks again", async () => {
+    const now = { down: true };
+    failProfile(now);
+    renderWith(client());
+    expect(await screen.findByText("Couldn't load your profile")).toBeInTheDocument();
+    now.down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("combobox", { name: "Timezone" })).toBeInTheDocument();
+  });
+
+  it("says so with no signal and nothing saved, rather than loading for ever", async () => {
+    failProfile({ down: false });
+    onlineManager.setOnline(false);
+    renderWith(client());
+    expect(await screen.findByText("Couldn't load your profile")).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading your profile" })).toBeNull();
+  });
+
+  it("keeps the page it has when a refresh fails", async () => {
+    const now = { down: false };
+    failProfile(now);
+    const qc = client();
+    renderWith(qc);
+    await screen.findByRole("combobox", { name: "Timezone" });
+    now.down = true;
+    await act(() => qc.refetchQueries({ queryKey: ["profile"] }));
+    await waitFor(() => expect(qc.getQueryState(["profile"])?.status).toBe("error"));
+    expect(screen.getByRole("combobox", { name: "Timezone" })).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load your profile")).toBeNull();
   });
 });

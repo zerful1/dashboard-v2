@@ -19,8 +19,6 @@ import { RecordList } from "./RecordList";
 import { recordsIn } from "./recordLine";
 import { GoalsSection } from "./GoalsSection";
 
-const SAVED = "Couldn't refresh — showing saved data.";
-
 /** Last week at a glance, the records it set, this week's so far, and the goals. */
 export function InsightsPage() {
   // One clock for the page (CLAUDE.md).
@@ -38,10 +36,9 @@ export function InsightsPage() {
   const records = useRecords();
   const goals = useGoals();
   const historyNames = useHistoryExerciseNames();
-  // Wait for goals (isPending) as they colour the weight change, not when paused offline or once drawn.
-  const goalsSettled = !goals.isPending || goals.isPaused;
+  // Wait for goals (isPending) as they colour the weight change, but not once drawn.
   const [drawn, setDrawn] = useState(false);
-  const showWeek = !!review.data && (goalsSettled || drawn);
+  const showWeek = !!review.data && (!goals.isPending || drawn);
   useEffect(() => {
     if (showWeek) setDrawn(true);
   }, [showWeek]);
@@ -92,9 +89,8 @@ export function InsightsPage() {
           {name}
         </div>
       )}
-      {review.data && review.isError && <p className="mb-2 text-sm text-muted">{SAVED}</p>}
       {weekFailed ? (
-        <Problem onRetry={() => void review.refetch()}>Could not load this week</Problem>
+        <Problem onRetry={() => void review.refetch()}>Couldn&apos;t load this week</Problem>
       ) : (
         <KeepRoom waiting={!showWeek} label="Loading the week">
           {review.data && <WeekRows review={review.data} goalKg={goalKg} />}
@@ -113,7 +109,6 @@ export function InsightsPage() {
   const recordBlocks = records.data ? (
     [
       <div key="records" className="min-w-0 lg:col-span-2">
-        {records.isError && <p className="mb-2 text-sm text-muted">{SAVED}</p>}
         {/* Keyed by the week, so an open "N more" closes when the week changes. */}
         <RecordList key={week} title="Records that week" events={recordsIn(all, week, shiftISO(week, 6))} empty="No records that week." />
       </div>,

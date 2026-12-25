@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import type { CardioEntry, WorkoutSession } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi, type CardioInput } from "@/api/gym";
+import { loadState } from "@/lib/loadState";
 import { offerUndo } from "@/lib/undoToast";
 import { invalidateSessionReaders } from "./invalidate";
 import { workoutDayKey } from "./useWorkoutDay";
@@ -73,5 +74,13 @@ export function useCardio(sessionId: string | null, date: string, dayType: numbe
     onSettled: invalidate,
   });
 
-  return { entries: query.data ?? [], addCardio, updateCardio, deleteCardio };
+  return {
+    entries: query.data ?? [],
+    // Failed with nothing to show, which is not a day without any.
+    failed: query.data === undefined && loadState(query).isError,
+    refetch: query.refetch,
+    addCardio,
+    updateCardio,
+    deleteCardio,
+  };
 }

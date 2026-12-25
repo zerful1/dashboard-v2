@@ -86,7 +86,7 @@ export function HistoryTab({ onEditInLog, open = null }: {
 
   const { split } = useSplit();
   const { data: historicalNames = [] } = useHistoryDayNames();
-  const { sessions, hasMore, loadMore, isPending, failed, isFetchingMore } = useWorkoutHistory(dayName);
+  const { sessions, hasMore, loadMore, isPending, failed, isFetchingMore, moreFailed } = useWorkoutHistory(dayName);
   const { grid, isPending: gridPending } = useTrainingGrid(today);
   const aim = split.week.filter((slot) => slot !== "rest").length;
 
@@ -125,7 +125,7 @@ export function HistoryTab({ onEditInLog, open = null }: {
             <TrainingGrid grid={grid} today={today} current={wide ? (chosen?.date ?? null) : null} onOpen={openDay} />
           </section>
         ) : (
-          <Problem onRetry={retry}>Couldn&apos;t load your training.</Problem>
+          <Problem onRetry={retry}>Couldn&apos;t load your training</Problem>
         )}
       </div>
 
@@ -142,7 +142,7 @@ export function HistoryTab({ onEditInLog, open = null }: {
         </div>
 
         {!onDay && isPending && <p className="py-4 text-muted">Loading…</p>}
-        {!onDay && failed && <Problem onRetry={retry}>Couldn&apos;t load your sessions.</Problem>}
+        {!onDay && failed && <Problem onRetry={retry}>Couldn&apos;t load your sessions</Problem>}
         {!onDay && !isPending && !failed && sessions.length === 0 && <p className="py-8 text-muted">No sessions logged yet</p>}
 
         {listed.map((s) => (
@@ -159,7 +159,7 @@ export function HistoryTab({ onEditInLog, open = null }: {
         )}
         {!onDay && hasMore && (
           <Button type="button" variant="subtle" onClick={() => void loadMore()} disabled={isFetchingMore} className="-ml-2.5">
-            {isFetchingMore ? "Loading…" : "Load more"}
+            {isFetchingMore ? "Loading…" : moreFailed ? "Couldn't load more. Retry" : "Load more"}
           </Button>
         )}
       </div>

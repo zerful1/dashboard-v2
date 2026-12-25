@@ -3,6 +3,7 @@ import { markDay, markMonthDay, type HabitMonth, type HabitSummary } from "@dash
 import { useAuth } from "@/auth/AuthProvider";
 import { useToday } from "@/hooks/useToday";
 import { habitsApi, type HabitPatch } from "@/api/habits";
+import { loadState } from "@/lib/loadState";
 
 type Snapshot = { previous?: HabitSummary[] };
 
@@ -24,13 +25,12 @@ const monthKey = (userId: string | undefined, id: string, month: string, today: 
 /** One habit's month ('YYYY-MM'). Ticked through useHabits' setDone, which writes here too. */
 export function useHabitMonth(id: string, month: string, today: string, enabled = true) {
   const { user } = useAuth();
-  return useQuery({
+  const query = useQuery({
     queryKey: monthKey(user?.id, id, month, today),
     queryFn: () => habitsApi.month(id, month, today),
     enabled: !!user && enabled,
-    // The sheet renders its own failure, and a road shows the days it has.
-    meta: { errorToast: false },
   });
+  return { data: query.data, refetch: query.refetch, ...loadState(query) };
 }
 
 /** Habits for Home and the Habits page; `today` is in the key, so the screens roll over at midnight. */
@@ -44,8 +44,6 @@ export function useHabits() {
     queryKey: key,
     queryFn: () => habitsApi.list(today),
     enabled: !!user,
-    // Both screens render their own failure.
-    meta: { errorToast: false },
   });
 
   // The weekly review and the map diary count each day's habits, so they are stale too.
@@ -146,8 +144,7 @@ export function useHabits() {
   return {
     habits: query.data ?? [],
     today,
-    isPending: query.isPending,
-    isError: query.isError,
+    ...loadState(query),
     hasData: query.data !== undefined,
     refetch: query.refetch,
     setDone,

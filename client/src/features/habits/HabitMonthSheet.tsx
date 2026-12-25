@@ -54,7 +54,7 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
     const to = shiftMonth(month, by);
     setPicked(to >= latest ? null : to);
   };
-  const { data, isError, isPaused, refetch } = useHabitMonth(habit.id, month, today);
+  const { data, isError, refetch } = useHabitMonth(habit.id, month, today);
   const { blanks, days } = monthGrid(month);
   const monday = mondayOf(today);
   const label = monthLabel(`${month}-01`, today);
@@ -130,9 +130,8 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
             })}
           </div>
         </>
-      ) : isError || isPaused ? (
-        // Paused is offline with this month never opened: a spinner would never end.
-        <Problem onRetry={() => void refetch()}>Couldn&apos;t load this month.</Problem>
+      ) : isError ? (
+        <Problem onRetry={() => void refetch()}>Couldn&apos;t load this month</Problem>
       ) : (
         <Spinner label="Loading the month" />
       )}

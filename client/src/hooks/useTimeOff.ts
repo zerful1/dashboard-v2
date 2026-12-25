@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import type { TimeOff } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { timeOffApi, type TimeOffInput } from "@/api/timeOff";
+import { loadState } from "@/lib/loadState";
 import { offerUndo } from "@/lib/undoToast";
 
 const timeOffQueryOptions = (userId: string | undefined) =>
@@ -9,8 +10,6 @@ const timeOffQueryOptions = (userId: string | undefined) =>
     queryKey: ["timeOff", userId ?? "anon"],
     queryFn: timeOffApi.list,
     enabled: !!userId,
-    // It only adjusts other figures, which are right for anyone with none: no toast.
-    meta: { errorToast: false },
   });
 
 const NONE: TimeOff[] = [];
@@ -44,7 +43,7 @@ export function useTimeOff() {
     timeOff: query.data ?? NONE,
     // Not while it waits for a signal: a figure without it beats no figure. Nor once it has failed: a
     // later reader refetches, and pending again would take that reader off the screen, over and over.
-    isPending: query.isPending && query.fetchStatus !== "paused" && query.errorUpdateCount === 0,
+    isPending: loadState(query).isPending && query.errorUpdateCount === 0,
     save,
     remove,
   };

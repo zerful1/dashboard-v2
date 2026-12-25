@@ -193,6 +193,19 @@ describe("TargetsSheet", () => {
     expect(screen.getByText(/Estimated from your height, age \(30\), sex and activity at 80.0 kg/)).toBeInTheDocument();
   });
 
+  // "Estimating…" stayed for good.
+  it("says when the estimate couldn't be loaded, and still takes targets", async () => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/nutrition/tdee")) throw new ApiError(500, "boom");
+      if (path === "/api/profile") return PROFILE as never;
+      throw new Error(`unexpected ${path}`);
+    });
+    renderSheet();
+    expect(await screen.findByText("Couldn't load your maintenance estimate")).toBeInTheDocument();
+    expect(screen.queryByText("Estimating…")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save targets" })).toBeEnabled();
+  });
+
   it("always says it is an estimate", async () => {
     mockApi({ formula: null, adaptive: null, days_logged: 0 });
     renderSheet();

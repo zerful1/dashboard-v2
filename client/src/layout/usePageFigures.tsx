@@ -28,10 +28,11 @@ function Read({ children }: { children: ReactNode }) {
   const figures = useMemo<Figures>(() => {
     const out: Figures = {};
     const { workout, weight, food } = home;
-    if (!home.isPending) out["/"] = { value: { "weigh-in": "Weigh-in", workout: workout.label, food: "Food" }[home.top], word: "next" };
+    // Food is the top slot's last resort: with no food to show, nothing is known to be next.
+    if (!home.isPending && !(home.top === "food" && food.isError)) out["/"] = { value: { "weigh-in": "Weigh-in", workout: workout.label, food: "Food" }[home.top], word: "next" };
     if (!workout.isError && workout.progress && workout.progress.total > 0) {
       out["/gym"] = { value: `${workout.progress.done} / ${workout.progress.total}`, word: workout.label };
-    } else if (!home.isPending && workout.isRest) out["/gym"] = { value: "Rest", word: "day" };
+    } else if (!home.isPending && !workout.isError && workout.isRest) out["/gym"] = { value: "Rest", word: "day" };
     if (weight.summary.average7 !== null) out["/weight"] = { value: weight.summary.average7.toFixed(1), word: "kg" };
     if (!home.isPending && !food.isError) {
       const { left, kcal } = food.day;

@@ -19,8 +19,8 @@ interface Props {
   first: boolean;
   last: boolean;
   onMove: (by: -1 | 1) => void;
-  /** Last time is still loading: say nothing rather than "No history". */
-  lastPending?: boolean;
+  /** Last time is not in (loading or failed): say nothing rather than "No history". */
+  lastUnknown?: boolean;
   /** How far east the stop sits, in px: heavier lifts further. */
   x?: number;
   /** The next one to do. */
@@ -40,7 +40,7 @@ export function ExerciseRow({
   first,
   last,
   onMove,
-  lastPending = false,
+  lastUnknown = false,
   x = 18,
   next = false,
   selected,
@@ -57,7 +57,7 @@ export function ExerciseRow({
     ? `done, ${count}, top ${figure}`
     : top
       ? `last time ${figure}`
-      : lastPending
+      : lastUnknown
         ? ""
         : "No history";
 
@@ -100,7 +100,7 @@ export function ExerciseRow({
           </span>
         ) : (
           // The space keeps the stop's height while last time loads.
-          <span className="lbl mt-1 block leading-[27px]">{lastPending ? "\u00a0" : "No history"}</span>
+          <span className="lbl mt-1 block leading-[27px]">{lastUnknown ? "\u00a0" : "No history"}</span>
         )}
       </span>
     </button>

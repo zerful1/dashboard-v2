@@ -4,6 +4,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { DateSelector } from "@/components/ui/DateSelector";
+import { Problem } from "@/components/ui/Problem";
 import { isSaving, useDiary } from "@/hooks/useDiary";
 import { prettyDate } from "@/lib/dates";
 import { n0 } from "@/lib/number";
@@ -38,10 +39,11 @@ export function CopyDaySheet({
   const picked = meals.find((g) => g.meal === meal) ?? null;
   const n = picked ? picked.entries.length : source.entries.length;
   const same = from === to;
-  // A failed read is unknown, not empty: the global toast reports it, so claim nothing here.
-  const empty = !source.isPending && !source.isError && n === 0;
+  // A failed read is unknown, not empty.
+  const failed = source.isError && !source.hasData;
+  const empty = source.hasData && n === 0;
   // Disabled while pending: there is no optimistic write to hide a double tap behind.
-  const blocked = same || source.isPending || source.isError || n === 0 || copy.isPending;
+  const blocked = same || n === 0 || copy.isPending;
 
   // What the button would copy, listed so it can be checked before it is.
   const listed = same ? [] : picked ? picked.entries : source.entries;
@@ -79,6 +81,7 @@ export function CopyDaySheet({
           </div>
         )}
         {same && <p className="text-muted">Pick a different day.</p>}
+        {!same && failed && <Problem onRetry={() => void source.refetch()}>Couldn&apos;t load that day</Problem>}
         {!same && empty && <p className="text-muted">Nothing logged on {prettyDate(from)}.</p>}
         {listed.length > 0 && (
           <ul>

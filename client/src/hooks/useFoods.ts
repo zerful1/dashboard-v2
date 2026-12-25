@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { foodApi, nutritionApi } from "@/api/nutrition";
+import { loadState } from "@/lib/loadState";
 
 export function useFoodSearch(q: string) {
   const { user } = useAuth();
@@ -23,16 +24,16 @@ export function useLoggedFoods(q: string) {
     queryKey: ["recents", user?.id ?? "anon", term],
     queryFn: () => nutritionApi.logged(term),
     enabled: !!user && term.length >= 2,
-    // The search below still answers without them.
-    meta: { persist: false, errorToast: false },
+    meta: { persist: false },
   });
 }
 
-export function useRecents(enabled = true) {
+export function useRecents() {
   const { user } = useAuth();
-  return useQuery({
+  const query = useQuery({
     queryKey: ["recents", user?.id ?? "anon"],
     queryFn: nutritionApi.recents,
-    enabled: !!user && enabled,
+    enabled: !!user,
   });
+  return { data: query.data, isPending: loadState(query).isPending };
 }

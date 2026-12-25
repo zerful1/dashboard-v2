@@ -22,7 +22,7 @@ interface Props {
   /** The last time this exercise was done, on any day. */
   last: LastTime | null;
   /** Last time is still loading: claim nothing about it until it has. */
-  lastPending?: boolean;
+  lastUnknown?: boolean;
   /** Today's sets are still loading: the server upserts on the next set's number, so log nothing yet. */
   todayPending?: boolean;
   /** Today's sets failed to load: still unknown, and the sheet says why it waits. */
@@ -85,7 +85,7 @@ const NO_SETS: WorkoutSet[] = [];
 
 /** Logging one exercise: last time beside today, set by set, and the next set written huge under them. */
 export function ExerciseSheet({
-  exercise, todaySets, last, lastPending = false, todayPending = false, todayFailed = false, failedSet = null,
+  exercise, todaySets, last, lastUnknown = false, todayPending = false, todayFailed = false, failedSet = null,
   onClose, onLogSet, onDeleteSet, previous = null, next = null, panel = false, date = "",
 }: Props) {
   const open = exercise ? `${exercise.id} ${date}` : null;
@@ -131,7 +131,7 @@ export function ExerciseSheet({
   };
 
   // Until last time (and today's sets) load the sheet claims nothing: 'not loaded yet' is not 'never done'.
-  const first = !lastPending && !todayPending && !last && todaySets.length === 0;
+  const first = !lastUnknown && !todayPending && !last && todaySets.length === 0;
   // Rows share what the screen has left after the name, the advice and the fields.
   // A narrow panel stacks, so its rows stay short.
   const height = panel && view.w < 1280 ? 52 : Math.max(48, Math.min(108, Math.floor((view.h - (panel ? 540 : 520)) / table.rows.length)));
@@ -148,7 +148,7 @@ export function ExerciseSheet({
 
       <div className={cn(panel && "flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.06fr)] xl:gap-x-12")}>
         <div>
-          {todayFailed && <p className="pb-2 text-muted">Couldn't load today's sets.</p>}
+          {todayFailed && <p className="pb-2 text-muted">Couldn't load today's sets</p>}
           {first && <p className="text-muted">First time on this one. Nothing to compare yet.</p>}
           {(last || todaySets.length > 0) && <SetTable rows={table.rows} next={n} last={last} height={height} onDelete={remove} />}
         </div>
@@ -164,7 +164,7 @@ export function ExerciseSheet({
                 <>
                   Last time <span>{setCell(table.nextLast)}</span>
                 </>
-              ) : lastPending ? null : last ? (
+              ) : lastUnknown ? null : last ? (
                 `No set ${n} last time`
               ) : (
                 "No last time"

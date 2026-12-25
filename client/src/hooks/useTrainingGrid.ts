@@ -4,6 +4,7 @@ import { gridSince, trainingGrid, type SessionSummary, type TrainingGrid } from 
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
 import { useTimeOff } from "@/hooks/useTimeOff";
+import { loadState } from "@/lib/loadState";
 import { newestCached } from "@/lib/newestCached";
 
 /** History's 12-week grid: sessions in the 84 days ending today; 100 is the endpoint's cap. */
@@ -18,9 +19,8 @@ export function useTrainingGrid(today: string): { grid: TrainingGrid<SessionSumm
     enabled: !!user,
     // Keyed by the first day, which moves daily: offline, yesterday's sessions stand in.
     placeholderData: () => newestCached<SessionSummary[]>(qc, ["trainingGrid", userId]),
-    meta: { errorToast: false },
   });
   const { timeOff, isPending: offPending } = useTimeOff();
   const grid = useMemo(() => (query.data ? trainingGrid(query.data, today, timeOff) : null), [query.data, today, timeOff]);
-  return { grid, isPending: query.isPending || offPending };
+  return { grid, isPending: loadState(query).isPending || offPending };
 }

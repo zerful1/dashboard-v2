@@ -51,6 +51,22 @@ describe("CopyDaySheet", () => {
     expect(listed()).toEqual(["curry 1 serving100"]);
   });
 
+  // It sat there with nothing but a grey button: not empty, and no word of what was wrong.
+  it("says when that day couldn't be loaded, and tries again", async () => {
+    let down = true;
+    vi.spyOn(apiModule, "api").mockImplementation(async () => {
+      if (down) throw new Error("down");
+      return [row("a")] as never;
+    });
+    renderSheet();
+    expect(await screen.findByText("Couldn't load that day")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing logged/)).toBeNull();
+    down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: "Copy 1 food" })).toBeEnabled();
+    expect(screen.queryByText("Couldn't load that day")).toBeNull();
+  });
+
   const at = (h: number) => new Date(2026, 8, 22, h).toISOString();
   const meals = [
     { ...row("a"), logged_at: at(8) }, { ...row("b"), logged_at: at(12) }, { ...row("c"), logged_at: at(13) },

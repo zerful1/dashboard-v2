@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { NOTE_MAX } from "@dashboard/shared";
 import { Input } from "@/components/ui/Input";
 import type { useExerciseNotes } from "@/hooks/useExerciseNotes";
+import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { cn } from "@/lib/cn";
 
 const UNDERLINED = "underline decoration-1 underline-offset-[6px]";
@@ -13,6 +14,7 @@ export function MachineNote({ exercise, notes, isLoading, save }: { exercise: st
   const line = useRef<HTMLButtonElement>(null);
   const wrote = useRef(false);
   const id = useId();
+  const retry = useRetryFailed();
   const editing = text !== null;
 
   // Closing the field takes away what had focus, so it goes back to the line that opened it.
@@ -22,7 +24,15 @@ export function MachineNote({ exercise, notes, isLoading, save }: { exercise: st
   }, [editing]);
 
   // Not known is not none: saying "Add" over a note that didn't load would invite writing over it.
-  if (!notes) return isLoading ? <div className="min-h-11" /> : null;
+  if (!notes) {
+    return isLoading ? (
+      <div className="min-h-11" />
+    ) : (
+      <button type="button" onClick={retry} className={cn("flex min-h-11 items-center text-left text-muted decoration-dim", UNDERLINED)}>
+        Couldn&apos;t load your note. Retry
+      </button>
+    );
+  }
 
   if (!editing) {
     return (

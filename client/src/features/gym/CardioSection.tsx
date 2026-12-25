@@ -8,6 +8,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { useCardio } from "@/hooks/useCardio";
 import { numberIn, refusal } from "@/lib/number";
+import { ProblemStop } from "./ProblemStop";
 
 const FIELDS = [
   { key: "distance_miles", label: "Distance", unit: "mi", limit: LIMITS.cardioOther },
@@ -31,7 +32,7 @@ export function CardioSection({
   /** Every exercise is done, so this is the next stop. */
   here?: boolean;
 }) {
-  const { entries, addCardio, deleteCardio } = useCardio(sessionId, date, dayType);
+  const { entries, failed, refetch, addCardio, deleteCardio } = useCardio(sessionId, date, dayType);
   const [open, setOpen] = useState(false);
   // Held here, so closing the sheet keeps what was typed.
   const [exercise, setExercise] = useState("");
@@ -64,6 +65,7 @@ export function CardioSection({
 
   return (
     <>
+      {failed && <ProblemStop onRetry={() => void refetch()}>Couldn&apos;t load your cardio</ProblemStop>}
       {entries.map((e) => (
         <div key={e.id} className="relative flex min-h-[64px] items-center gap-2 pl-11">
           <svg data-node="passed" aria-hidden="true" width="15" height="15" className="absolute top-1/2 left-[10.5px] -translate-y-1/2 text-accent">

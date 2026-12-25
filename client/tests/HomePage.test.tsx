@@ -283,7 +283,7 @@ describe("HomePage, today at a glance", () => {
     mockApi({ weights: new ApiError(500, "boom") });
     renderPage();
     expect(await screen.findByRole("link", { name: /start workout/i })).toBeInTheDocument();
-    expect(screen.getByText("Couldn't load your weight.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load your weight")).toBeInTheDocument();
   });
 
   // Deferred from #31: the default split named today's workout when the real one failed.
@@ -291,7 +291,7 @@ describe("HomePage, today at a glance", () => {
     freeze(WED);
     mockApi({ splitFails: true, weights: [weighIn(WED)], sessions: [session("2026-08-24", 3, "Push")] });
     renderPage();
-    expect(await screen.findByText("Couldn't load your workout.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your workout")).toBeInTheDocument();
     // No target: the count stands alone, not "1 of N".
     expect(screen.getByRole("list", { name: "1 session this week" })).toBeInTheDocument();
     expect(screen.queryByText("Legs")).toBeNull();
@@ -301,7 +301,7 @@ describe("HomePage, today at a glance", () => {
     freeze(WED);
     mockApi({ weights: [weighIn(WED)], sessions: new ApiError(500, "boom") });
     renderPage();
-    expect(await screen.findByText("Couldn't load your week.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your week")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: /sessions? this week/ })).toBeNull();
   });
 

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { dayLifts, deriveHome, mondayOf, nextUp, plannedDays, shiftISO, todaysWorkout, workoutProgress, type HomeTop, type WorkoutProgress } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { useSplit } from "@/hooks/useSplit";
@@ -14,9 +14,13 @@ import { cardioQueryOptions } from "@/hooks/useCardio";
 import { deriveWeightSummary } from "@/features/weight/deriveWeight";
 import { deriveDay } from "@/features/nutrition/deriveDay";
 import { gymApi } from "@/api/gym";
+import { loadState } from "@/lib/loadState";
 
 /** One page-1 fetch answers the week line; its key must not match useWorkoutHistory's infinite query. */
 const RECENT_LIMIT = 20;
+
+/** A query as Home reads it: waiting for a signal with nothing saved is failed (lib/loadState.ts). */
+const read = <T,>(query: UseQueryResult<T>) => ({ data: query.data, ...loadState(query) });
 
 /** What Home shows for today; isPending spans every source, as a half-loaded day flashes the wrong hero. */
 export function useHomeDay(today: string) {
@@ -24,16 +28,17 @@ export function useHomeDay(today: string) {
   const userId = user?.id ?? "anon";
   const { split, isPending: splitPending, failed: splitFailed } = useSplit();
   const weights = useWeights();
-  // Home renders its own failure line for these, so no toast as well.
-  const diary = useDiary(today, { errorToast: false });
-  const targets = useTargets({ errorToast: false });
-  const goals = useQuery(goalsQueryOptions(user?.id));
+  const diary = useDiary(today);
+  const targets = useTargets();
+  const goals = read(useQuery(goalsQueryOptions(user?.id)));
   const { timeOff, isPending: offPending } = useTimeOff();
-  const sessions = useQuery({
-    queryKey: ["homeSessions", userId],
-    queryFn: () => gymApi.getSessions({ limit: RECENT_LIMIT }),
-    enabled: !!user,
-  });
+  const sessions = read(
+    useQuery({
+      queryKey: ["homeSessions", userId],
+      queryFn: () => gymApi.getSessions({ limit: RECENT_LIMIT }),
+      enabled: !!user,
+    }),
+  );
 
   const home = useMemo(() => deriveHome(split, sessions.data ?? [], today), [split, sessions.data, today]);
   // A session already logged today wins over the schedule; until sessions arrive it is the scheduled day.
@@ -49,12 +54,12 @@ export function useHomeDay(today: string) {
   const dayType = workoutToday?.dayType ?? null;
   // Only once the real split says what today is; a failed split's default would name a real but wrong day.
   const training = !!user && !splitPending && !splitFailed && dayType !== null;
-  const exercises = useQuery({ ...exercisesQueryOptions(userId, dayType ?? 0), enabled: training });
-  const sets = useQuery({ ...workoutDayQueryOptions(userId, dayType ?? 0, today), enabled: training });
+  const exercises = read(useQuery({ ...exercisesQueryOptions(userId, dayType ?? 0), enabled: training }));
+  const sets = read(useQuery({ ...workoutDayQueryOptions(userId, dayType ?? 0, today), enabled: training }));
   // Cardio decides a cardio-only day. It can exist only once today's session does.
   const sessionId = sets.data?.session?.id ?? null;
   const withCardio = training && sessionId !== null;
-  const cardio = useQuery({ ...cardioQueryOptions(userId, sessionId), enabled: withCardio });
+  const cardio = read(useQuery({ ...cardioQueryOptions(userId, sessionId), enabled: withCardio }));
 
   const isPending =
     splitPending || sessions.isPending || weights.isPending || diary.isPending || targets.isPending ||
@@ -83,16 +88,17 @@ export function useHomeDay(today: string) {
     workout: workoutError || !progress ? null : { finished: progress.finished },
   });
 
+  const logged = sets.data?.sets;
   const list = useMemo(
     () =>
-      progress && exercises.data && sets.data
-        ? dayLifts(exercises.data.map((e) => e.exercise_name), sets.data.sets.map((s) => s.exercise_name)).map((name) => ({
+      progress && exercises.data && logged
+        ? dayLifts(exercises.data.map((e) => e.exercise_name), logged.map((s) => s.exercise_name)).map((name) => ({
             name,
-            sets: sets.data.sets.filter((s) => s.exercise_name === name),
+            sets: logged.filter((s) => s.exercise_name === name),
           }))
         : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- progress is rebuilt every render; only its presence matters
-    [progress === null, exercises.data, sets.data],
+    [progress === null, exercises.data, logged],
   );
 
   const weight = useMemo(() => deriveWeightSummary(weights.entries, today), [weights.entries, today]);

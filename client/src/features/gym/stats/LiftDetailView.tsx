@@ -29,7 +29,7 @@ export function LiftDetailView({ name, today }: { name: string; today: string })
       ) : detail ? (
         <Trained detail={detail} today={today} />
       ) : isError ? (
-        <Problem onRetry={retry}>Couldn&apos;t load this lift.</Problem>
+        <Problem onRetry={retry}>Couldn&apos;t load this lift</Problem>
       ) : (
         <p className="text-muted">No sets for this lift yet.</p>
       )}

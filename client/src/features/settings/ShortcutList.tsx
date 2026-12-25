@@ -13,7 +13,7 @@ import { goalsText, habitsText, splitText, targetText } from "./shortcutText";
 export function ShortcutList({ today }: { today: string }) {
   const { user } = useAuth();
   const split = useSplit();
-  const targets = useTargets({ errorToast: false });
+  const targets = useTargets();
   const goals = useQuery({ ...goalsQueryOptions(user?.id) });
   const habits = useHabits();
 

@@ -289,7 +289,7 @@ describe("Weight page, when loading fails", () => {
   it("says so when there is nothing to show, and tries again", async () => {
     const { state } = mockApi({ weights: new ApiError(500, "boom") });
     renderPage();
-    expect(await screen.findByText("Couldn't load your weight history.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your weight history")).toBeInTheDocument();
     // Retry asks again, and what comes back is drawn.
     state.weights = HISTORY;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));

@@ -62,9 +62,9 @@ describe("ExerciseList suggestions", () => {
 });
 
 describe("ExerciseList, last time loading", () => {
-  const view = (lastPending: boolean) =>
+  const view = (lastUnknown: boolean) =>
     render(
-      <ExerciseList exercises={[ex("Lat Pulldown")]} sets={[]} lastSets={{}} lastPending={lastPending} editMode={false}
+      <ExerciseList exercises={[ex("Lat Pulldown")]} sets={[]} lastSets={{}} lastUnknown={lastUnknown} editMode={false}
         historyNames={[]} onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={vi.fn()} />,
     );
 

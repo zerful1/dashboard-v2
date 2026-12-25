@@ -162,7 +162,7 @@ export function YearScreen({ onClose, ...props }: Props & { onClose: () => void 
         <Spinner label="Loading your year" />
       ) : failed ? (
         <div className="px-5 pt-6 lg:px-(--m)">
-          <Problem onRetry={retry}>Couldn&apos;t load your year.</Problem>
+          <Problem onRetry={retry}>Couldn&apos;t load your year</Problem>
         </div>
       ) : map ? (
         <YearView key={String(wide)} {...props} map={map} year={year} today={today} editing={editing} onEdit={setEditing} onOpen={open} />

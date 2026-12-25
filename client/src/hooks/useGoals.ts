@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { insightsApi } from "@/api/insights";
+import { loadState } from "@/lib/loadState";
 
 /** The goals query, shared by useGoals, useHomeDay and the Weight page so all read one cache entry. */
 export function goalsQueryOptions(userId: string | undefined) {
@@ -8,8 +9,6 @@ export function goalsQueryOptions(userId: string | undefined) {
     queryKey: ["goals", userId ?? "anon"],
     queryFn: insightsApi.goals,
     enabled: !!userId,
-    // Insights and Weight render their own failure; on Home a missing goal needs no toast.
-    meta: { errorToast: false },
   });
 }
 
@@ -31,10 +30,7 @@ export function useGoals() {
   const remove = useMutation({ mutationFn: insightsApi.removeGoal, onSettled: settle });
   return {
     goals: query.data ?? [],
-    isPending: query.isPending,
-    /** Waiting for a signal: offline with nothing saved, so it may stay pending a long time. */
-    isPaused: query.isPaused,
-    isError: query.isError,
+    ...loadState(query),
     hasData: query.data !== undefined,
     refetch: query.refetch,
     setWeight,
@@ -45,10 +41,10 @@ export function useGoals() {
 
 export function useProjections(today: string) {
   const { user } = useAuth();
-  return useQuery({
+  const query = useQuery({
     queryKey: ["insightsProjections", user?.id ?? "anon", today],
     queryFn: () => insightsApi.projections(today),
     enabled: !!user,
-    meta: { errorToast: false },
   });
+  return { data: query.data, refetch: query.refetch, ...loadState(query) };
 }

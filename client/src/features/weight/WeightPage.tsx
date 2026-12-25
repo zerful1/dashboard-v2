@@ -10,6 +10,7 @@ import { useSent } from "@/hooks/useSent";
 import { useToday } from "@/hooks/useToday";
 import { useViewport } from "@/hooks/useViewport";
 import { useWide } from "@/hooks/useWide";
+import { loadState } from "@/lib/loadState";
 import { Band } from "@/components/ui/Band";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
@@ -57,9 +58,10 @@ export function WeightPage() {
   const start = rangeStart(spec, today, summary.points[0]?.date ?? today);
   const rows = useMemo(() => periodRows(summary.points, spec.period, start, today), [summary.points, spec.period, start, today]);
 
-  // Wait on isPending incl. goals (they colour the rate), not when paused offline or once drawn.
+  // Wait on isPending incl. goals (they colour the rate), but not once drawn.
+  const goalsState = loadState(goals);
   const [drawn, setDrawn] = useState(false);
-  const ready = !isPending && !(goals.isPending && goals.fetchStatus !== "paused" && !drawn);
+  const ready = !isPending && !(goalsState.isPending && !drawn);
   useEffect(() => {
     if (ready) setDrawn(true);
   }, [ready]);
@@ -78,13 +80,13 @@ export function WeightPage() {
     return (
       <>
         {title}
-        <Problem onRetry={retry}>Couldn&apos;t load your weight history.</Problem>
+        <Problem onRetry={retry}>Couldn&apos;t load your weight history</Problem>
       </>
     );
   }
 
   const goal = goals.data?.find((g) => g.kind === "weight") ?? null;
-  const goalsFailed = !goals.data && (goals.isError || goals.fetchStatus === "paused");
+  const goalsFailed = !goals.data && goalsState.isError;
   // No lifts while pending, failed or offline with nothing cached: no line and no error, as it's an extra.
   const composition = liftQuery.lifts
     ? compositionLine(summary.fit, liftQuery.lifts.map((l) => l.status), goal)

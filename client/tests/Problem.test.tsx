@@ -11,7 +11,7 @@ function Page({ children }: { children: ReactNode }) {
   return (
     <main>
       <button onClick={() => setLoaded(true)}>load</button>
-      <section aria-label="Sets">{loaded ? children : <Problem onRetry={() => setLoaded(true)}>Couldn&apos;t load your sets.</Problem>}</section>
+      <section aria-label="Sets">{loaded ? children : <Problem onRetry={() => setLoaded(true)}>Couldn&apos;t load your sets</Problem>}</section>
     </main>
   );
 }

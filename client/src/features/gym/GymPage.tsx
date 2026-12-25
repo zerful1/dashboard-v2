@@ -21,6 +21,7 @@ import { CardioSection } from "./CardioSection";
 import { StatsTab } from "./StatsTab";
 import { HistoryTab } from "./HistoryTab";
 import { PlatesTab } from "./PlatesTab";
+import { ProblemStop } from "./ProblemStop";
 import { MusclesTab } from "./muscles/MusclesTab";
 import { cn } from "@/lib/cn";
 import { KeepRoom } from "@/components/ui/KeepRoom";
@@ -75,7 +76,7 @@ export function GymPage() {
         .filter((name) => !exercises.some((e) => e.exercise_name === name))
         .map((name, i) => ({ id: extraId + name, user_id: "", day_type: dayType, exercise_name: name, sort_order: exercises.length + i }));
   const listed = [...exercises, ...extras];
-  const { byName: lastTimes, isPending: lastPending } = useLastTimes(listed.map((e) => e.exercise_name), date);
+  const { byName: lastTimes, unknown: lastUnknown, failed: lastFailed, refetch: refetchLast } = useLastTimes(listed.map((e) => e.exercise_name), date);
   // The list rows want the sets alone; the sheet wants the date as well.
   const lastSets = useMemo(
     () => Object.fromEntries(Object.entries(lastTimes).map(([name, t]) => [name, t.sets])),
@@ -128,7 +129,7 @@ export function GymPage() {
   // After every hook: an unloaded split looks like a default one and would name the wrong day.
   if (splitPending) return <Spinner label="Loading your split" />;
   // Not the default split in its place: that names the wrong day, and logs to it.
-  if (splitFailed) return <Problem onRetry={() => void refetchSplit()}>Couldn&apos;t load your split.</Problem>;
+  if (splitFailed) return <Problem onRetry={() => void refetchSplit()}>Couldn&apos;t load your split</Problem>;
 
   const splitName = getDayName(split, dayType);
   // A day already logged keeps the name it was logged under: day_type is reused across splits.
@@ -195,7 +196,7 @@ export function GymPage() {
         <div className={cn(showLog && "lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-[clamp(36px,4vw,72px)]")}>
           {tab === "log" &&
             (exercisesFailed && listed.length === 0 ? (
-              <Problem onRetry={() => void refetchExercises()}>Couldn&apos;t load this day&apos;s exercises.</Problem>
+              <Problem onRetry={() => void refetchExercises()}>Couldn&apos;t load this day&apos;s exercises</Problem>
             ) : (
               <KeepRoom waiting={exercisesPending} label="Loading the day">
                 <ExerciseList
@@ -203,7 +204,7 @@ export function GymPage() {
                   exercises={editMode ? exercises : listed}
                   sets={sets}
                   lastSets={lastSets}
-                  lastPending={lastPending}
+                  lastUnknown={lastUnknown}
                   todayUnknown={setsPending || setsFailed}
                   selectedId={active?.id}
                   editMode={editMode}
@@ -216,6 +217,7 @@ export function GymPage() {
                   onAdd={(name) => addExercise.mutateAsync(name)}
                   historyNames={historyNames.data ?? []}
                 >
+                  {lastFailed && <ProblemStop onRetry={() => void refetchLast()}>Couldn&apos;t load last time</ProblemStop>}
                   <CardioSection
                     sessionId={session?.id ?? null}
                     date={date}
@@ -236,7 +238,7 @@ export function GymPage() {
               todayPending={setsPending || setsFailed}
               todayFailed={setsFailed}
               last={active ? (lastTimes[active.exercise_name] ?? null) : null}
-              lastPending={lastPending}
+              lastUnknown={lastUnknown}
               failedSet={failedSet}
               onClose={() => setPicked(null)}
               previous={at > 0 ? step(listed[at - 1]) : null}

@@ -1,8 +1,8 @@
 /** The service worker's cache by name; must match `CACHE` in public/sw.js (tests/warmCache.test.ts). */
 export const OFFLINE_CACHE = "dashboard-v2";
 
-/** The build's scripts and styles: what a page needs to open. */
-const CODE = /^\/static\/(js|css)\/.+\.(js|css)$/;
+/** The build's scripts, styles and fonts: what a page needs to open and to look like itself. */
+const CODE = /^\/static\/(js|css|font)\/.+\.(js|css|woff2)$/;
 
 interface Deps {
   fetch: typeof fetch;
@@ -24,7 +24,7 @@ export async function warmOfflineCache({ fetch: fetchFn, caches: store }: Deps =
     for (const url of wanted) {
       if (await cache.match(url)) continue;
       const asset = await fetchFn(url);
-      // A real script or stylesheet only: a missing file answered with the app's HTML would be cached as the chunk.
+      // Never a missing file answered with the app's HTML, which would be cached as the chunk.
       const type = asset.headers.get("content-type") ?? "";
       if (asset.ok && !type.includes("text/html")) await cache.put(url, asset);
     }

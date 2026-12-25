@@ -53,12 +53,11 @@ export function NutritionPage() {
     choose({ end: next, open: next });
   };
 
-  // The page renders its own failure below, so these do not also toast.
-  const diary = useDiary(open, { errorToast: false });
-  const targets = useTargets({ errorToast: false });
+  const diary = useDiary(open);
+  const targets = useTargets();
   const week = useFoodDays(from, end, today);
-  const failed = (diary.isError && !diary.hasData) || (targets.isError && !targets.hasData);
-  const stale = !failed && (diary.isError || targets.isError);
+  const targetsFailed = targets.isError && !targets.hasData;
+  const failed = (diary.isError && !diary.hasData) || targetsFailed;
 
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<FoodLogEntry | null>(null);
@@ -100,7 +99,6 @@ export function NutritionPage() {
   ) : (
     // BOTH, not either: "2,402 left" from an unloaded diary would be a wrong, real-looking number (CLAUDE.md).
     <KeepRoom waiting={loading} label="Loading your day">
-      {stale && <p className="mb-3 text-muted">Couldn't refresh — showing saved data.</p>}
       <DayFigure
         summary={summary}
         wide={wide}
@@ -123,7 +121,7 @@ export function NutritionPage() {
       today={today}
       open={open}
       strip={strip}
-      failed={week.failed || (targets.isError && !targets.hasData)}
+      failed={week.failed || targetsFailed}
       todayUnknown={week.isPlaceholder}
       onOpen={(d) => choose({ end, open: d })}
       onPrev={() => moveWeek(-7)}
@@ -181,6 +179,7 @@ export function NutritionPage() {
         today={today}
         targets={targets.targets}
         addTarget={targets.addTarget}
+        onRetry={targetsFailed ? () => void targets.refetch() : undefined}
       />
     </div>
   );

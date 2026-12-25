@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import type { WorkoutSession, WorkoutSet } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi, type SetFields } from "@/api/gym";
+import { loadState } from "@/lib/loadState";
 import { offerUndo } from "@/lib/undoToast";
 import { invalidateSessionReaders } from "./invalidate";
 
@@ -100,13 +101,14 @@ export function useWorkoutDay(dayType: number, date: string) {
     onSettled: () => invalidateSessionReaders(qc),
   });
 
+  const { isPending, isError } = loadState(session);
   return {
     session: session.data?.session ?? null,
     sets: session.data?.sets ?? [],
     // isPending, not isLoading (CLAUDE.md): until sets are in, a guessed set number 1 overwrites set 1.
-    isPending: session.isPending,
+    isPending,
     // Failed with nothing to show is no better: `sets` is then [] as well.
-    failed: session.isError && session.data === undefined,
+    failed: isError && session.data === undefined,
     logSet,
     deleteSet,
   };

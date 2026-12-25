@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { Goal, Projection } from "@dashboard/shared";
 import { GoalsSection } from "../src/features/insights/GoalsSection";
@@ -108,10 +108,44 @@ describe("GoalsSection", () => {
     });
     renderSection();
     expect(await screen.findByText("Couldn't load projections")).toBeInTheDocument();
+    // The goal is there, with nothing still on its way.
+    expect(screen.getByText("Weight")).toBeInTheDocument();
+    expect(screen.queryByText("…")).toBeNull();
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Reached")).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load projections")).toBeNull();
+  });
+
+  describe("with no signal", () => {
+    afterEach(() => onlineManager.setOnline(true));
+
+    function offline(saved?: Goal[]) {
+      mockApi([], []);
+      onlineManager.setOnline(false);
+      const qc = new QueryClient();
+      if (saved) qc.setQueryData(["goals", "u1"], saved);
+      render(
+        <MemoryRouter>
+          <QueryClientProvider client={qc}>
+            <GoalsSection today="2026-09-30" historyNames={HISTORY} />
+          </QueryClientProvider>
+        </MemoryRouter>,
+      );
+    }
+
+    it("says the goals couldn't load when none are saved", () => {
+      offline();
+      expect(screen.getByText("Couldn't load goals")).toBeInTheDocument();
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("shows the saved goals, and says their projections couldn't load", () => {
+      offline([goal({})]);
+      expect(screen.getByText("Weight")).toBeInTheDocument();
+      expect(screen.getByText("Couldn't load projections")).toBeInTheDocument();
+      expect(screen.queryByText("…")).toBeNull();
+    });
   });
 
   it("saves a target weight", async () => {

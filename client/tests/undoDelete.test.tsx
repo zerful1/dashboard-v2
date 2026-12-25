@@ -160,7 +160,7 @@ describe("Undo after a delete", () => {
     mockApi({ remove: () => { throw new ApiError(500, "Could not delete"); } });
     renderWith(<SetRow />);
     await userEvent.click(await screen.findByText("bin set"));
-    expect(await screen.findByText("Could not delete")).toBeInTheDocument();
+    expect(await screen.findByText("Something went wrong — not saved")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
@@ -183,7 +183,7 @@ describe("Undo after a delete", () => {
     await waitFor(() => expect(screen.getByTestId("diary")).toHaveTextContent(/^Oats, Banana$/));
     await act(async () => fail());
     await waitFor(() => expect(screen.getByTestId("diary")).toHaveTextContent(/^Banana$/));
-    expect(await screen.findByText("boom")).toBeInTheDocument();
+    expect(await screen.findByText("Something went wrong — not saved")).toBeInTheDocument();
   });
 
   it("still works after leaving the page", async () => {

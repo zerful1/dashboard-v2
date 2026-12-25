@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AddFood } from "../src/features/nutrition/AddFood";
 import { AddFoodSheet } from "../src/features/nutrition/AddFoodSheet";
 import * as apiModule from "../src/lib/api";
+import { ApiError } from "../src/lib/api";
 import type { FoodSearchResult, RecentFood } from "@dashboard/shared";
 
 vi.mock("@/auth/AuthProvider", () => ({
@@ -60,6 +61,20 @@ afterEach(() => {
 });
 
 describe("AddFoodSheet", () => {
+  // "Try again" is the wrong advice to someone searching too fast.
+  it.each([
+    [new ApiError(429, "Too many searches. Try again in a few minutes."), "Too many searches. Try again in a few minutes."],
+    [new ApiError(500, "Something went wrong"), "Search failed. Try again."],
+  ])("says why a search failed (%#)", async (err, says) => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/food/search")) throw err;
+      return [] as never;
+    });
+    renderSheet();
+    await userEvent.type(await screen.findByLabelText("Search foods"), "oats");
+    expect(await screen.findByText(says)).toBeInTheDocument();
+  });
+
   it("searches, shows branded then generic hits with any warning, and logs the pick", async () => {
     mockApi();
     const addEntry = renderSheet();
@@ -337,6 +352,18 @@ describe("AddFoodSheet, after an add", () => {
     // Judge only once React has rendered the new list.
     await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
     expect(screen.getByRole("tab", { name: "Search" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("keeps the foods it had when a refresh fails", async () => {
+    let fail = false;
+    mockApi(async () => { if (fail) throw new Error("down"); return RECENT; });
+    renderSheet();
+    expect(await screen.findByText("Oats, rolled")).toBeInTheDocument();
+    fail = true;
+    await act(async () => lastClient.invalidateQueries({ queryKey: ["recents"] }));
+    await waitFor(() => expect(lastClient.getQueryState(["recents", "u1"])?.status).toBe("error"));
+    expect(screen.getByText("Oats, rolled")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load your recent foods")).toBeNull();
   });
 
   // The closing sheet can still be tapped, after its reset has run.

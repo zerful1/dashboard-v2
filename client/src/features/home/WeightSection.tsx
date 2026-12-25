@@ -14,7 +14,7 @@ export interface HomeWeight {
 
 /** The latest weigh-in and the Weight page's rate beside it, green only toward the goal. */
 export function WeightSection({ weight, wide = false, onRetry }: { weight: HomeWeight; wide?: boolean; onRetry?: () => void }) {
-  if (weight.isError) return <Problem onRetry={onRetry}>Couldn&apos;t load your weight.</Problem>;
+  if (weight.isError) return <Problem onRetry={onRetry}>Couldn&apos;t load your weight</Problem>;
   const { summary, goal } = weight;
   if (summary.latest === null) return null;
   const rate = rateLine(summary.fit, goal);
