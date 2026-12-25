@@ -31,12 +31,10 @@ const ROUTES: [string, unknown][] = [
   ["/api/workouts/session-detail", { sets: [], cardio: [] }],
   ["/api/workouts/sessions", []],
   ["/api/workouts/session", null],
-  ["/api/workouts/sets", []],
   ["/api/workouts/last-times", {}],
   ["/api/workouts/day-names", []],
   ["/api/workouts/exercise-names", []],
   ["/api/workouts/set-counts", { first: null, days: [] }],
-  ["/api/cardio", []],
   ["/api/time-off", []],
   ["/api/profile", { map_body: null }],
 ];
@@ -214,14 +212,13 @@ describe("Gym, opened from Settings", () => {
 });
 
 /** One part of the day down, the rest of ROUTES as they are. */
-function mockDown(part: string, up: unknown, session: unknown = null) {
+function mockDown(part: string, up: unknown) {
   const state = { down: true };
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
     if (path.startsWith(part)) {
       if (state.down) throw new ApiError(500, "boom");
       return up as never;
     }
-    if (path.startsWith("/api/workouts/session?")) return session as never;
     const hit = ROUTES.find(([p]) => path.startsWith(p));
     if (!hit) throw new Error(`unmocked path: ${path}`);
     return hit[1] as never;
@@ -247,17 +244,41 @@ describe("Gym, when part of the day fails to load", () => {
     expect(screen.queryByText("No history")).toBeNull();
   });
 
-  // The run logged an hour ago was missing, as if it had been deleted.
-  it("says the day's cardio didn't load, rather than leaving it out", async () => {
+  // The sets and the run logged an hour ago were missing, as if they had been deleted.
+  it("says that what was logged didn't load, rather than leaving it out", async () => {
     freeze();
     const run = { id: "c1", session_id: "s9", exercise: "Treadmill", distance_miles: 2, duration_minutes: 15, speed: null, incline: null, calories_burned: null, created_at: "" };
-    const state = mockDown("/api/cardio", [run], { id: "s9", user_id: "u1", date: TUE, day_type: 2, day_name: "Pull", notes: null, created_at: "" });
+    const state = mockDown("/api/workouts/session?", {
+      id: "s9", user_id: "u1", date: TUE, day_type: 2, day_name: "Pull", notes: null, created_at: "", sets: [], cardio: [run],
+    });
     renderPage();
-    expect(await screen.findByText("Couldn't load your cardio")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load what you logged")).toBeInTheDocument();
     state.down = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText(/Treadmill/)).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load your cardio")).toBeNull();
+    expect(screen.queryByText("Couldn't load what you logged")).toBeNull();
+  });
+
+  it("says one thing when both what was logged and last time failed, and asks for both again", async () => {
+    freeze();
+    const state = { down: true };
+    const asked: string[] = [];
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (/session\?|last-times/.test(path)) {
+        asked.push(path);
+        if (state.down) throw new ApiError(500, "boom");
+      }
+      return ROUTES.find(([p]) => path.startsWith(p))![1] as never;
+    });
+    renderPage();
+    await screen.findByText("Couldn't load what you logged");
+    expect(screen.getAllByRole("button", { name: "Retry" })).toHaveLength(1);
+    expect(screen.queryByText("Couldn't load last time")).toBeNull();
+    state.down = false;
+    asked.length = 0;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText("Couldn't load what you logged")).toBeNull());
+    expect(asked).toHaveLength(2);
   });
 });
 
@@ -371,8 +392,7 @@ describe("Gym's count and the next stop", () => {
   function mockDay(exercises: unknown = two) {
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
       if (path.startsWith("/api/exercises")) return (typeof exercises === "function" ? exercises() : exercises) as never;
-      if (path.startsWith("/api/workouts/session?")) return session as never;
-      if (path.startsWith("/api/workouts/sets")) return [logged] as never;
+      if (path.startsWith("/api/workouts/session?")) return { ...session, sets: [logged], cardio: [] } as never;
       if (path.startsWith("/api/workouts/coaching")) return null as never;
       const hit = ROUTES.find(([p]) => path.startsWith(p));
       if (!hit) throw new Error(`unmocked path: ${path}`);
@@ -478,8 +498,7 @@ describe("a date that already has a session", () => {
     let sets = initial;
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
       if (init?.method === "DELETE") return void (sets = []) as never;
-      if (path.startsWith("/api/workouts/session?")) return SESSION as never;
-      if (path.startsWith("/api/workouts/sets?")) return sets as never;
+      if (path.startsWith("/api/workouts/session?")) return { ...SESSION, sets, cardio: [] } as never;
       const hit = ROUTES.find(([p]) => path.startsWith(p));
       if (!hit) throw new Error(`unmocked path: ${path}`);
       return hit[1] as never;

@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { WorkoutSession, WorkoutSet } from "@dashboard/shared";
+import type { CardioEntry, WorkoutSession, WorkoutSet } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi, type SetFields } from "@/api/gym";
 import { loadState } from "@/lib/loadState";
@@ -9,13 +9,24 @@ import { invalidateSessionReaders } from "./invalidate";
 export const workoutDayKey = (userId: string, dayType: number, date: string) =>
   ["workoutDay", userId, dayType, date] as const;
 
-/** One (day, date)'s session and its sets, shared with Home; no session yet is a normal state. */
+/** What was logged on one (day, date); no session yet is a normal state. */
+export interface WorkoutDay {
+  session: WorkoutSession | null;
+  sets: WorkoutSet[];
+  cardio: CardioEntry[];
+}
+
+const NOTHING_YET: WorkoutDay = { session: null, sets: [], cardio: [] };
+
+/** One answer holds the whole day, so nothing waits for a second: shared by Home, useWorkoutDay and useCardio. */
 export function workoutDayQueryOptions(userId: string, dayType: number, date: string) {
   return queryOptions({
     queryKey: workoutDayKey(userId, dayType, date),
-    queryFn: async (): Promise<{ session: WorkoutSession | null; sets: WorkoutSet[] }> => {
-      const s = await gymApi.getSession(date, dayType);
-      return s ? { session: s, sets: await gymApi.listSets(s.id) } : { session: null, sets: [] };
+    queryFn: async (): Promise<WorkoutDay> => {
+      const logged = await gymApi.getSession(date, dayType);
+      if (!logged) return NOTHING_YET;
+      const { sets, cardio, ...session } = logged;
+      return { session, sets, cardio };
     },
   });
 }
@@ -33,7 +44,7 @@ export function useWorkoutDay(dayType: number, date: string) {
     mutationFn: (input: SetFields) => gymApi.logSet({ ...input, date, day_type: dayType }),
     onMutate: async (input) => {
       await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueryData<{ session: unknown; sets: WorkoutSet[] }>(key);
+      const previous = qc.getQueryData<WorkoutDay>(key);
       const sets = previous?.sets ?? [];
       const sided = "reps_left" in input;
 
@@ -52,8 +63,8 @@ export function useWorkoutDay(dayType: number, date: string) {
         is_bodyweight: input.is_bodyweight,
       } as WorkoutSet;
 
-      qc.setQueryData(key, {
-        session: previous?.session ?? null,
+      qc.setQueryData<WorkoutDay>(key, {
+        ...(previous ?? NOTHING_YET),
         sets: [
           ...sets.filter(
             (s) => !(s.exercise_name === input.exercise_name && s.set_number === input.set_number),
@@ -83,11 +94,8 @@ export function useWorkoutDay(dayType: number, date: string) {
     mutationFn: gymApi.deleteSet,
     onMutate: async (id: string) => {
       await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueryData<{ session: WorkoutSession | null; sets: WorkoutSet[] }>(key);
-      qc.setQueryData(key, {
-        session: previous?.session ?? null,
-        sets: (previous?.sets ?? []).filter((s) => s.id !== id),
-      });
+      const previous = qc.getQueryData<WorkoutDay>(key);
+      if (previous) qc.setQueryData<WorkoutDay>(key, { ...previous, sets: previous.sets.filter((s) => s.id !== id) });
       return { key, previous };
     },
     onSuccess: (_d, id, { previous }) => {

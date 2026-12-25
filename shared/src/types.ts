@@ -107,6 +107,13 @@ export interface CardioEntry {
   created_at?: string | null;
 }
 
+/** A day's session with all that is in it: one answer for Gym and Home to wait for. */
+export interface LoggedSession extends WorkoutSession {
+  /** By exercise, then set number. */
+  sets: WorkoutSet[];
+  cardio: CardioEntry[];
+}
+
 // Habits
 
 export interface Habit {

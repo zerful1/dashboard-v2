@@ -3,7 +3,7 @@ import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useWorkoutDay, workoutDayKey } from "../src/hooks/useWorkoutDay";
-import { cardioQueryOptions, useCardio } from "../src/hooks/useCardio";
+import { useCardio } from "../src/hooks/useCardio";
 import { exercisesKey, useExercises } from "../src/hooks/useExercises";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
@@ -19,8 +19,8 @@ const B = "2026-08-17";
 const aSet = (id: string, session: string) => ({
   id, user_id: "u1", session_id: session, exercise_name: "Squat", set_number: 1, weight_kg: 100, reps: 5, is_bodyweight: false,
 });
-const DAY_A = { session: { id: "sa" }, sets: [aSet("a1", "sa")] };
-const DAY_B = { session: { id: "sb" }, sets: [aSet("b1", "sb")] };
+const DAY_A = { session: { id: "sa" }, sets: [aSet("a1", "sa")], cardio: [{ id: "ca", exercise: "Run" }] };
+const DAY_B = { session: { id: "sb" }, sets: [aSet("b1", "sb")], cardio: [{ id: "cb", exercise: "Bike" }] };
 
 /** Writes hang until `fail()`; reads never answer, so only the seeded cache and the rollback move it. */
 function setup() {
@@ -59,27 +59,21 @@ describe("a failed gym write after the day has changed", () => {
     expect(qc.getQueryData(workoutDayKey("u1", 1, A))).toEqual(DAY_A);
   });
 
-  it("deleteCardio rolls back the session it deleted from", async () => {
+  it("deleteCardio rolls back the day it deleted from", async () => {
     const { qc, wrapper, fail } = setup();
-    const keyA = cardioQueryOptions("u1", "sa").queryKey;
-    const keyB = cardioQueryOptions("u1", "sb").queryKey;
-    const a = [{ id: "ca", exercise: "Run" }] as never[];
-    const b = [{ id: "cb", exercise: "Bike" }] as never[];
-    qc.setQueryData(keyA, a);
-    qc.setQueryData(keyB, b);
-    const { result, rerender } = renderHook(({ id, date }) => useCardio(id, date, 1), {
-      wrapper,
-      initialProps: { id: "sa", date: A },
-    });
+    qc.setQueryData(workoutDayKey("u1", 1, A), DAY_A);
+    qc.setQueryData(workoutDayKey("u1", 1, B), DAY_B);
+    const { result, rerender } = renderHook(({ date }) => useCardio(1, date), { wrapper, initialProps: { date: A } });
 
     act(() => result.current.deleteCardio.mutate("ca"));
-    await waitFor(() => expect(qc.getQueryData(keyA)).toEqual([]));
-    rerender({ id: "sb", date: B });
+    // The entry alone: the day's sets stay where they are.
+    await waitFor(() => expect(qc.getQueryData(workoutDayKey("u1", 1, A))).toEqual({ ...DAY_A, cardio: [] }));
+    rerender({ date: B });
     act(() => fail());
 
     await waitFor(() => expect(result.current.deleteCardio.isError).toBe(true));
-    expect(qc.getQueryData(keyB)).toEqual(b);
-    expect(qc.getQueryData(keyA)).toEqual(a);
+    expect(qc.getQueryData(workoutDayKey("u1", 1, B))).toEqual(DAY_B);
+    expect(qc.getQueryData(workoutDayKey("u1", 1, A))).toEqual(DAY_A);
   });
 
   it("deleteExercise rolls back and refetches the day it deleted from", async () => {

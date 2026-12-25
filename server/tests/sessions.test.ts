@@ -64,6 +64,21 @@ describe("sessions", () => {
     expect(await findSession(id, "2026-08-16", 1)).toBeNull();
   });
 
+  it("GET /session holds the day's sets and cardio, and nobody else's", async () => {
+    const { agent } = await idFor(alice);
+    const other = (await idFor(bob)).agent;
+    const day = { date: "2026-08-16", day_type: 1 };
+    for (const [who, kg] of [[agent, 100], [other, 60]] as const) {
+      await who.post("/api/workouts/sets").send({ ...day, exercise_name: "Squat", set_number: 2, weight_kg: kg, reps: 5 }).expect(201);
+      await who.post("/api/workouts/sets").send({ ...day, exercise_name: "Squat", set_number: 1, weight_kg: kg, reps: 8 }).expect(201);
+      await who.post("/api/cardio").send({ ...day, exercise: `Bike ${kg}`, duration_minutes: 20 }).expect(201);
+    }
+    const { body } = await agent.get("/api/workouts/session?date=2026-08-16&day_type=1").expect(200);
+    expect(body).toMatchObject({ date: "2026-08-16", day_name: "Legs" });
+    expect(body.sets.map((s: { set_number: number; weight_kg: number }) => [s.set_number, s.weight_kg])).toEqual([[1, 100], [2, 100]]);
+    expect(body.cardio.map((c: { exercise: string }) => c.exercise)).toEqual(["Bike 100"]);
+  });
+
   it("lists newest first and filters by the snapshotted day_name", async () => {
     const { agent, id } = await idFor(alice);
     await getOrCreateSession(id, "2026-08-10", 1, DEFAULT_SPLIT); // Legs

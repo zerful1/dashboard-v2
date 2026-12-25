@@ -84,10 +84,8 @@ function mockApi(o: Overrides = {}) {
       return o.splitNeverResolves ? new Promise(() => {}) : DEFAULT_SPLIT;
     }],
     ["GET /api/workouts/sessions", () => { if (o.sessions instanceof Error) throw o.sessions; return o.sessions ?? []; }],
-    ["GET /api/workouts/session?", () => session(WED, 1, "Legs", "s1")],
-    ["GET /api/workouts/sets", () => o.sets ?? []],
+    ["GET /api/workouts/session?", () => ({ ...session(WED, 1, "Legs", "s1"), sets: o.sets ?? [], cardio: o.cardio ?? [] })],
     ["GET /api/exercises", () => o.exercises ?? [exercise("Squat"), exercise("Lunge")]],
-    ["GET /api/cardio", () => o.cardio ?? []],
     ["POST /api/weight", (body) => {
       if (o.weighInResult) return o.weighInResult();
       const e = weighIn(body!.date, body!.weight_kg);

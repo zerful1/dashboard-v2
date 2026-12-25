@@ -2,6 +2,8 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
+import type { CardioEntry } from "@dashboard/shared";
+import { Announcer } from "../src/components/ui/Announcer";
 import { CardioSection } from "../src/features/gym/CardioSection";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
@@ -12,18 +14,21 @@ vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }),
 }));
 
-function open(post: () => Promise<unknown>) {
+/** `save` answers what is sent; `logged` is the day's cardio, read afresh each time. */
+function open(save: () => Promise<unknown>, logged: () => CardioEntry[] = () => []) {
   const spy = vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
-    if (init?.method === "POST" && path === "/api/cardio") return post() as never;
-    if (path.startsWith("/api/cardio")) return [] as never;
+    if (init?.method === "POST" && path === "/api/cardio") return save() as never;
+    if (init?.method === "PATCH" && path === "/api/cardio/c1") return save() as never;
+    if (path.startsWith("/api/workouts/session?")) return (logged().length ? { id: "ws1", sets: [], cardio: logged() } : null) as never;
     throw new Error(`unmocked path: ${path}`);
   });
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <CardioSection sessionId={null} date="2026-08-16" dayType={1} />
+      <CardioSection date="2026-08-16" dayType={1} />
+      <Announcer />
     </QueryClientProvider>,
   );
-  const body = () => JSON.parse(String(spy.mock.calls.find(([, o]) => o?.method === "POST")![1]!.body));
+  const body = () => JSON.parse(String(spy.mock.calls.find(([, o]) => o?.method)![1]!.body));
   return { body };
 }
 
@@ -54,6 +59,8 @@ describe("adding cardio", () => {
     await userEvent.click(sheet.getByRole("button", { name: "Log cardio" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cardio" })).toBeNull());
+    // Its row is behind the sheet as it closes, so it is said.
+    await waitFor(() => expect(document.querySelector("#announcer")).toHaveTextContent("Treadmill logged"));
     await userEvent.click(screen.getByRole("button", { name: "Add cardio" }));
     expect(await screen.findByLabelText("Cardio exercise")).toHaveValue("");
   });
@@ -88,5 +95,66 @@ describe("adding cardio", () => {
     expect(sheet.getByRole("button", { name: "Log cardio" })).toBeDisabled();
     await userEvent.type(sheet.getByLabelText("Calories (kcal)"), "{Backspace}");
     expect(sheet.getByRole("button", { name: "Log cardio" })).toBeEnabled();
+  });
+});
+
+// It could only be deleted and typed again.
+describe("putting a cardio entry right", () => {
+  const RUN: CardioEntry = {
+    id: "c1", user_id: "u1", session_id: "ws1", exercise: "Treadmill", distance_miles: 2.5, duration_minutes: 51,
+    speed: null, incline: null, calories_burned: 180,
+  };
+  const entry = () => screen.findByRole("button", { name: /^Treadmill/ });
+
+  it("opens on what was logged, and saves the whole of it", async () => {
+    let now = RUN;
+    const { body } = open(async () => (now = { ...RUN, duration_minutes: 15 }), () => [now]);
+    await userEvent.click(await entry());
+    const sheet = within(await screen.findByRole("dialog", { name: "Treadmill" }));
+    expect(sheet.getByLabelText("Distance (mi)")).toHaveValue("2.5");
+    expect(sheet.getByLabelText("Speed (mph)")).toHaveValue("");
+    await userEvent.clear(sheet.getByLabelText("Duration (min)"));
+    await userEvent.type(sheet.getByLabelText("Duration (min)"), "15");
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(body()).toEqual({ exercise: "Treadmill", distance_miles: 2.5, duration_minutes: 15, speed: null, incline: null, calories_burned: 180 });
+    expect(await screen.findByText("2.5 mi, 15 min, 180 kcal")).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector("#announcer")).toHaveTextContent("Treadmill saved"));
+  });
+
+  it("keeps what was typed when the save fails, and starts from the saved figures the next time", async () => {
+    open(() => Promise.reject(new ApiError(500, "boom")), () => [RUN]);
+    await userEvent.click(await entry());
+    let sheet = within(await screen.findByRole("dialog", { name: "Treadmill" }));
+    // A tap selects the figure, so typing replaces it.
+    await userEvent.type(sheet.getByLabelText("Duration (min)"), "5");
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sheet.getByRole("button", { name: "Save" })).toBeEnabled());
+    expect(sheet.getByLabelText("Duration (min)")).toHaveValue("5");
+    // And it can still be written in, which a sheet on its way out can't.
+    await userEvent.type(sheet.getByLabelText("Duration (min)"), "16");
+    expect(sheet.getByLabelText("Duration (min)")).toHaveValue("16");
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(await entry());
+    sheet = within(await screen.findByRole("dialog", { name: "Treadmill" }));
+    expect(sheet.getByLabelText("Duration (min)")).toHaveValue("51");
+  });
+
+  it("leaves a half-typed new entry alone", async () => {
+    open(async () => ({}), () => [RUN]);
+    await screen.findByText("2.5 mi, 51 min, 180 kcal");
+    await userEvent.click(screen.getByRole("button", { name: "Add another" }));
+    await userEvent.type(await screen.findByLabelText("Cardio exercise"), "Row");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(await entry());
+    expect(await screen.findByLabelText("Cardio exercise")).toHaveValue("Treadmill");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Add another" }));
+    expect(await screen.findByLabelText("Cardio exercise")).toHaveValue("Row");
   });
 });

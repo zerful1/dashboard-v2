@@ -6,6 +6,7 @@ import type {
   ExerciseNameRow,
   LiftProgress,
   LiftSetRow,
+  LoggedSession,
   SessionSummary,
   WorkoutSession,
   WorkoutSet,
@@ -86,7 +87,7 @@ export const gymApi = {
     ),
 
   getSession: (date: string, dayType: number) =>
-    api<WorkoutSession | null>(`/api/workouts/session?date=${date}&day_type=${dayType}`),
+    api<LoggedSession | null>(`/api/workouts/session?date=${date}&day_type=${dayType}`),
   getSessions: (opts: { limit?: number; offset?: number; day_name?: string; since?: string } = {}) => {
     const p = new URLSearchParams();
     if (opts.limit != null) p.set("limit", String(opts.limit));
@@ -95,7 +96,6 @@ export const gymApi = {
     if (opts.since) p.set("since", opts.since);
     return api<SessionSummary[]>(`/api/workouts/sessions?${p}`);
   },
-  listSets: (sessionId: string) => api<WorkoutSet[]>(`/api/workouts/sets?session_id=${sessionId}`),
   logSet: (input: SetInput) =>
     api<WorkoutSet>("/api/workouts/sets", { method: "POST", body: JSON.stringify(input) }),
   deleteSet: (id: string) => api<void>(`/api/workouts/sets/${id}`, { method: "DELETE" }),
@@ -128,7 +128,6 @@ export const gymApi = {
   historyExerciseNames: () => api<string[]>("/api/workouts/exercise-names"),
   dayNames: () => api<string[]>("/api/workouts/day-names"),
 
-  listCardio: (sessionId: string) => api<CardioEntry[]>(`/api/cardio?session_id=${sessionId}`),
   addCardio: (date: string, dayType: number, fields: CardioInput) =>
     api<CardioEntry>("/api/cardio", {
       method: "POST",

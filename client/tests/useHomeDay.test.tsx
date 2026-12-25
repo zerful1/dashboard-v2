@@ -31,10 +31,10 @@ const NEVER = () => new Promise(() => {});
 interface Data {
   split?: () => unknown;
   sessions?: unknown[];
-  cardio?: () => unknown;
+  cardio?: unknown[];
   weights?: () => unknown;
   exercises?: unknown[];
-  sets?: () => unknown;
+  sets?: unknown[];
   timeOff?: unknown[];
   /** A path prefix that never answers. */
   pending?: string;
@@ -43,7 +43,7 @@ interface Data {
 }
 
 /** The sources Home shows a failure for, which a flaky refetch can fail. */
-const REFETCHED = ["/api/weight", "/api/nutrition/diary", "/api/nutrition/targets", "/api/exercises", "/api/workouts/session?", "/api/workouts/sets"];
+const REFETCHED = ["/api/weight", "/api/nutrition/diary", "/api/nutrition/targets", "/api/exercises", "/api/workouts/session?"];
 
 /** By path, longest prefix first (CLAUDE.md). Returns every path asked for. */
 function mockApi(d: Data = {}) {
@@ -51,10 +51,10 @@ function mockApi(d: Data = {}) {
   const routes: [string, () => unknown][] = [
     ["/api/split", d.split ?? (() => DEFAULT_SPLIT)],
     ["/api/workouts/sessions", () => d.sessions ?? []],
-    ["/api/workouts/session?", () => ({ id: "s1", user_id: "u1", date: WED, day_type: 1, day_name: "Legs", notes: null, created_at: "" })],
-    ["/api/workouts/sets", d.sets ?? (() => [])],
+    ["/api/workouts/session?", () => ({
+      id: "s1", user_id: "u1", date: WED, day_type: 1, day_name: "Legs", notes: null, created_at: "", sets: d.sets ?? [], cardio: d.cardio ?? [],
+    })],
     ["/api/exercises", () => d.exercises ?? [exercise("Squat"), exercise("Lunge")]],
-    ["/api/cardio", d.cardio ?? (() => [])],
     ["/api/weight", d.weights ?? (() => [])],
     ["/api/nutrition/diary", () => []],
     ["/api/nutrition/targets", () => []],
@@ -107,7 +107,7 @@ describe("useHomeDay", () => {
 
   it("puts the workout on top once weighed in, with its progress", async () => {
     freeze(WED);
-    mockApi({ weights: () => [weighIn(WED)], sets: () => [set("Squat"), set("Squat")] });
+    mockApi({ weights: () => [weighIn(WED)], sets: [set("Squat"), set("Squat")] });
     const { result } = run(WED);
     await waitFor(() => expect(result.current.isPending).toBe(false));
     expect(result.current.top).toBe("workout");
@@ -116,7 +116,7 @@ describe("useHomeDay", () => {
 
   it("hands over to food once every exercise has a set", async () => {
     freeze(WED);
-    mockApi({ weights: () => [weighIn(WED)], sets: () => [set("Squat"), set("Lunge")] });
+    mockApi({ weights: () => [weighIn(WED)], sets: [set("Squat"), set("Lunge")] });
     const { result } = run(WED);
     await waitFor(() => expect(result.current.isPending).toBe(false));
     expect(result.current.top).toBe("food");
@@ -150,8 +150,7 @@ describe("useHomeDay", () => {
     ["the targets", "/api/nutrition/targets"],
     ["the goals", "/api/goals"],
     ["today's exercise list", "/api/exercises"],
-    ["today's sets", "/api/workouts/sets"],
-    ["today's cardio", "/api/cardio"],
+    ["what was logged today", "/api/workouts/session?"],
   ])("stays pending while waiting for %s on a training day", async (_source, path) => {
     freeze(WED);
     mockApi({ weights: () => [weighIn(WED)], pending: path });
@@ -200,7 +199,7 @@ describe("useHomeDay", () => {
 
   it("counts a cardio-only session as the workout done, and hands the slot to food", async () => {
     freeze(WED);
-    mockApi({ weights: () => [weighIn(WED)], cardio: () => [treadmill] });
+    mockApi({ weights: () => [weighIn(WED)], cardio: [treadmill] });
     const { result } = run(WED);
     await waitFor(() => expect(result.current.isPending).toBe(false));
     expect(result.current.workout.progress).toMatchObject({ sets: 0, cardio: 1, finished: true });

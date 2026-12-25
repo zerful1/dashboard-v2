@@ -53,9 +53,7 @@ function mockApi(over: { undo?: () => unknown; remove?: () => unknown } = {}) {
       return r;
     }],
     ["POST ", () => (over.undo ? over.undo() : {})],
-    ["GET /api/workouts/session?", () => (deleted ? null : SESSION)],
-    ["GET /api/workouts/sets?", () => (deleted ? [] : [SET])],
-    ["GET /api/cardio?", () => (deleted ? [] : [CARDIO])],
+    ["GET /api/workouts/session?", () => (deleted ? null : { ...SESSION, sets: [SET], cardio: [CARDIO] })],
     ["GET /api/exercises?", () => (deleted ? [] : [EXERCISE])],
     ["GET /api/weight", () => (deleted ? [] : [WEIGHT])],
     ["GET /api/nutrition/diary?", () => (deleted ? [LATER] : [FOOD, LATER])],
@@ -78,8 +76,7 @@ function SetRow() {
   return <Row name="set" ready={sets.length > 0} remove={() => deleteSet.mutate("s2")} />;
 }
 function CardioRow() {
-  const { session } = useWorkoutDay(1, DATE);
-  const { entries, deleteCardio } = useCardio(session?.id ?? null, DATE, 1);
+  const { entries, deleteCardio } = useCardio(1, DATE);
   return <Row name="cardio" ready={entries.length > 0} remove={() => deleteCardio.mutate("c1")} />;
 }
 function ExerciseBin() {

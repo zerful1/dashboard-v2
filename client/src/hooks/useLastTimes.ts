@@ -31,6 +31,5 @@ export function useLastTimes(names: string[], before: string) {
     byName: query.data ?? NONE,
     unknown: enabled && (query.data === undefined || query.isPlaceholderData),
     failed: query.data === undefined && loadState(query).isError,
-    refetch: query.refetch,
   };
 }

@@ -11,7 +11,8 @@ import {
 } from "../repositories/sessions";
 import { getSplit } from "../repositories/split";
 import { listSets, upsertSet, deleteSet, lastTimes, putBackSet } from "../repositories/sets";
-import { computeRecommendation, liftProgress, EXERCISE_NAME_MAX, LIMITS, MAX_DAY_EXERCISES, MAX_SETS } from "@dashboard/shared";
+import { listCardio } from "../repositories/cardio";
+import { computeRecommendation, liftProgress, EXERCISE_NAME_MAX, LIMITS, MAX_DAY_EXERCISES, MAX_SETS, type LoggedSession } from "@dashboard/shared";
 import { recentSessionGroups } from "../repositories/coaching";
 import { liftRows, sessionDetail, historyExerciseNames, setCounts } from "../repositories/stats";
 import { Conflict, NotFound } from "../errors";
@@ -36,7 +37,13 @@ workoutsRouter.get(
   route(async (req, res) => {
     const { date, day_type } = req.query as unknown as z.infer<typeof sessionQuery>;
     // Deliberately does NOT create: browsing a day you skip must leave no phantom session in history.
-    res.json(await findSession(req.userId, date, day_type));
+    const session = await findSession(req.userId, date, day_type);
+    if (!session) {
+      res.json(null);
+      return;
+    }
+    const [sets, cardio] = await Promise.all([listSets(req.userId, session.id), listCardio(req.userId, session.id)]);
+    res.json({ ...session, sets, cardio } satisfies LoggedSession);
   }),
 );
 
@@ -149,6 +156,7 @@ workoutsRouter.post("/sets/undo-delete", validate({ body: undoSetBody }), route(
   res.status(201).json(set);
 }));
 
+// This and GET /cardio are for an app left open since before /session held both.
 workoutsRouter.get(
   "/sets",
   validate({ query: sessionIdQuery }),

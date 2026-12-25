@@ -10,7 +10,6 @@ import { useTimeOff } from "@/hooks/useTimeOff";
 import { goalsQueryOptions } from "@/hooks/useGoals";
 import { exercisesQueryOptions } from "@/hooks/useExercises";
 import { workoutDayQueryOptions } from "@/hooks/useWorkoutDay";
-import { cardioQueryOptions } from "@/hooks/useCardio";
 import { deriveWeightSummary } from "@/features/weight/deriveWeight";
 import { deriveDay } from "@/features/nutrition/deriveDay";
 import { gymApi } from "@/api/gym";
@@ -55,30 +54,23 @@ export function useHomeDay(today: string) {
   // Only once the real split says what today is; a failed split's default would name a real but wrong day.
   const training = !!user && !splitPending && !splitFailed && dayType !== null;
   const exercises = read(useQuery({ ...exercisesQueryOptions(userId, dayType ?? 0), enabled: training }));
-  const sets = read(useQuery({ ...workoutDayQueryOptions(userId, dayType ?? 0, today), enabled: training }));
-  // Cardio decides a cardio-only day. It can exist only once today's session does.
-  const sessionId = sets.data?.session?.id ?? null;
-  const withCardio = training && sessionId !== null;
-  const cardio = read(useQuery({ ...cardioQueryOptions(userId, sessionId), enabled: withCardio }));
+  const logged = read(useQuery({ ...workoutDayQueryOptions(userId, dayType ?? 0, today), enabled: training }));
 
   const isPending =
     splitPending || sessions.isPending || weights.isPending || diary.isPending || targets.isPending ||
-    goals.isPending || offPending || (training && (exercises.isPending || sets.isPending)) || (withCardio && cardio.isPending);
+    goals.isPending || offPending || (training && (exercises.isPending || logged.isPending));
 
   // A source has failed only with nothing to show: a failed refetch keeps the last data and still sets isError.
   const weightsFailed = weights.isError && !weights.hasData;
   const workoutError =
-    splitFailed ||
-    (training &&
-      ((exercises.isError && !exercises.data) ||
-        (sets.isError && !sets.data) ||
-        (withCardio && cardio.isError && !cardio.data)));
+    splitFailed || (training && ((exercises.isError && !exercises.data) || (logged.isError && !logged.data)));
   const progress: WorkoutProgress | null =
-    training && exercises.data && sets.data && (!withCardio || cardio.data)
+    training && exercises.data && logged.data
       ? workoutProgress(
           exercises.data.map((e) => e.exercise_name),
-          sets.data.sets.map((s) => s.exercise_name),
-          cardio.data?.length ?? 0,
+          logged.data.sets.map((s) => s.exercise_name),
+          // Cardio decides a cardio-only day.
+          logged.data.cardio.length,
         )
       : null;
 
@@ -88,17 +80,17 @@ export function useHomeDay(today: string) {
     workout: workoutError || !progress ? null : { finished: progress.finished },
   });
 
-  const logged = sets.data?.sets;
+  const sets = logged.data?.sets;
   const list = useMemo(
     () =>
-      progress && exercises.data && logged
-        ? dayLifts(exercises.data.map((e) => e.exercise_name), logged.map((s) => s.exercise_name)).map((name) => ({
+      progress && exercises.data && sets
+        ? dayLifts(exercises.data.map((e) => e.exercise_name), sets.map((s) => s.exercise_name)).map((name) => ({
             name,
-            sets: logged.filter((s) => s.exercise_name === name),
+            sets: sets.filter((s) => s.exercise_name === name),
           }))
         : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- progress is rebuilt every render; only its presence matters
-    [progress === null, exercises.data, logged],
+    [progress === null, exercises.data, sets],
   );
 
   const weight = useMemo(() => deriveWeightSummary(weights.entries, today), [weights.entries, today]);

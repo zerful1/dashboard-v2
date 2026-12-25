@@ -30,7 +30,7 @@ const noop = () => {};
 describe("Gym's delete buttons are at least 44px", () => {
   it.each([
     ["Delete set 1", ["size-11"], <ExerciseSheet key="s" exercise={exercise} todaySets={[set]} last={null} onClose={noop} onLogSet={noop} onDeleteSet={noop} />],
-    ["Delete Treadmill", ["h-11", "w-11"], <CardioSection key="c" sessionId="ws1" date="2026-08-16" dayType={1} />],
+    ["Delete Treadmill", ["h-11", "w-11"], <CardioSection key="c" date="2026-08-16" dayType={1} />],
     ["Delete Squat", ["h-11", "w-11"], (
       <DndContext key="e"><SortableContext items={["e1"]}>
         <ExerciseRow exercise={exercise} lastSets={[]} todaySets={[]} editMode onOpen={noop} onDelete={noop} onRename={noop} first last={false} onMove={noop} />
@@ -38,7 +38,7 @@ describe("Gym's delete buttons are at least 44px", () => {
     )],
   ] as const)("%s", async (name, size, ui) => {
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
-      if (path.startsWith("/api/cardio")) return [cardio] as never;
+      if (path.startsWith("/api/workouts/session?")) return { id: "ws1", sets: [], cardio: [cardio] } as never;
       if (path.startsWith("/api/workouts/coaching")) return null as never;
       throw new Error(`unexpected ${path}`);
     });

@@ -5,6 +5,7 @@ import { useSplit } from "@/hooks/useSplit";
 import { useGymDay } from "@/hooks/useGymDay";
 import { useLastLogged } from "@/hooks/useLastLogged";
 import { useExercises } from "@/hooks/useExercises";
+import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useWorkoutDay } from "@/hooks/useWorkoutDay";
 import { useLastTimes } from "@/hooks/useLastTimes";
 import { useHistoryExerciseNames } from "@/hooks/useExerciseStats";
@@ -63,6 +64,7 @@ export function GymPage() {
   const { exercises, isPending: exercisesPending, isError: exercisesFailed, refetch: refetchExercises, addExercise, deleteExercise, reorder, renameExercise } =
     useExercises(dayType);
   const { session, sets, isPending: setsPending, failed: setsFailed, logSet, deleteSet } = useWorkoutDay(dayType, date);
+  const retry = useRetryFailed();
   // The panel's and the sheet's choice, by id, so a refetch or a resize keeps the same one open.
   const [picked, setPicked] = useState<string | null>(null);
   // The desktop's panel is always open: it starts on the next one to do, and stays there as sets are logged.
@@ -76,7 +78,7 @@ export function GymPage() {
         .filter((name) => !exercises.some((e) => e.exercise_name === name))
         .map((name, i) => ({ id: extraId + name, user_id: "", day_type: dayType, exercise_name: name, sort_order: exercises.length + i }));
   const listed = [...exercises, ...extras];
-  const { byName: lastTimes, unknown: lastUnknown, failed: lastFailed, refetch: refetchLast } = useLastTimes(listed.map((e) => e.exercise_name), date);
+  const { byName: lastTimes, unknown: lastUnknown, failed: lastFailed } = useLastTimes(listed.map((e) => e.exercise_name), date);
   // The list rows want the sets alone; the sheet wants the date as well.
   const lastSets = useMemo(
     () => Object.fromEntries(Object.entries(lastTimes).map(([name, t]) => [name, t.sets])),
@@ -217,13 +219,10 @@ export function GymPage() {
                   onAdd={(name) => addExercise.mutateAsync(name)}
                   historyNames={historyNames.data ?? []}
                 >
-                  {lastFailed && <ProblemStop onRetry={() => void refetchLast()}>Couldn&apos;t load last time</ProblemStop>}
-                  <CardioSection
-                    sessionId={session?.id ?? null}
-                    date={date}
-                    dayType={dayType}
-                    here={!setsPending && !setsFailed && exercises.length > 0 && !next}
-                  />
+                  {(setsFailed || lastFailed) && (
+                    <ProblemStop onRetry={retry}>{setsFailed ? "Couldn't load what you logged" : "Couldn't load last time"}</ProblemStop>
+                  )}
+                  <CardioSection dayType={dayType} date={date} here={!setsPending && !setsFailed && exercises.length > 0 && !next} />
                 </ExerciseList>
               </KeepRoom>
             ))}

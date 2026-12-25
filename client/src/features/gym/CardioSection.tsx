@@ -1,80 +1,41 @@
 import { useState } from "react";
-import { CARDIO_NAME_MAX, cardioFacts, LIMITS } from "@dashboard/shared";
+import { cardioFacts, type CardioEntry } from "@dashboard/shared";
 import { Arrow } from "@/components/ui/Arrow";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { NumberField } from "@/components/ui/NumberField";
-import { Sheet } from "@/components/ui/Sheet";
-import { SheetAction } from "@/components/ui/SheetAction";
 import { useCardio } from "@/hooks/useCardio";
-import { numberIn, refusal } from "@/lib/number";
-import { ProblemStop } from "./ProblemStop";
-
-const FIELDS = [
-  { key: "distance_miles", label: "Distance", unit: "mi", limit: LIMITS.cardioOther },
-  { key: "duration_minutes", label: "Duration", unit: "min", limit: LIMITS.cardioMinutes },
-  { key: "speed", label: "Speed", unit: "mph", limit: LIMITS.cardioOther },
-  { key: "incline", label: "Incline", unit: "%", limit: LIMITS.cardioOther },
-  { key: "calories_burned", label: "Calories", unit: "kcal", limit: LIMITS.cardioKcal },
-] as const;
-type Key = (typeof FIELDS)[number]["key"];
+import { cn } from "@/lib/cn";
+import { FOCUS } from "@/lib/focus";
+import { CardioSheet } from "./CardioSheet";
 
 /** The last stops on the day's road: what was done, then adding more. */
-export function CardioSection({
-  sessionId,
-  date,
-  dayType,
-  here = false,
-}: {
-  sessionId: string | null;
-  date: string;
+export function CardioSection({ dayType, date, here = false }: {
   dayType: number;
+  date: string;
   /** Every exercise is done, so this is the next stop. */
   here?: boolean;
 }) {
-  const { entries, failed, refetch, addCardio, deleteCardio } = useCardio(sessionId, date, dayType);
-  const [open, setOpen] = useState(false);
-  // Held here, so closing the sheet keeps what was typed.
-  const [exercise, setExercise] = useState("");
-  const [values, setValues] = useState<Partial<Record<Key, string>>>({});
-
-  const read = Object.fromEntries(FIELDS.map((f) => [f.key, numberIn(values[f.key] ?? "", f.limit)])) as Record<Key, number | null>;
-  // Minutes and calories are kept whole.
-  const whole = (n: number | null) => (n === null ? null : Math.round(n));
-  const valid = !!exercise.trim() && !FIELDS.some(({ key, limit }) => refusal(values[key] ?? "", limit));
-
-  const submit = () => {
-    if (!valid) return;
-    addCardio.mutate(
-      {
-        ...read,
-        exercise: exercise.trim(),
-        duration_minutes: whole(read.duration_minutes),
-        calories_burned: whole(read.calories_burned),
-      },
-      // Only once saved: a failure leaves the sheet as it was, to try again.
-      {
-        onSuccess: () => {
-          setExercise("");
-          setValues({});
-          setOpen(false);
-        },
-      },
-    );
-  };
+  const { entries, addCardio, updateCardio, deleteCardio } = useCardio(dayType, date);
+  const [adding, setAdding] = useState(false);
+  // Counted, so each opening starts from what is saved.
+  const [edit, setEdit] = useState<{ n: number; entry: CardioEntry; open: boolean } | null>(null);
 
   return (
     <>
-      {failed && <ProblemStop onRetry={() => void refetch()}>Couldn&apos;t load your cardio</ProblemStop>}
       {entries.map((e) => (
         <div key={e.id} className="relative flex min-h-[64px] items-center gap-2 pl-11">
           <svg data-node="passed" aria-hidden="true" width="15" height="15" className="absolute top-1/2 left-[10.5px] -translate-y-1/2 text-accent">
             <circle cx="7.5" cy="7.5" r="7.5" fill="currentColor" />
           </svg>
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-            <span className="block font-bold">{e.exercise}</span>
-            <span className="text-muted tnum">{cardioFacts(e)}</span>
-          </span>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setEdit((was) => ({ n: (was?.n ?? 0) + 1, entry: e, open: true }))}
+            className={cn("group relative min-h-[60px] min-w-0 flex-1 text-left [overflow-wrap:anywhere]", FOCUS)}
+          >
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -inset-x-2 lg:group-hover:bg-accent/5" />
+            <span className="relative block font-bold">{e.exercise} </span>
+            <span className="relative text-muted tnum">{cardioFacts(e)}</span>
+          </button>
           <button
             type="button"
             onClick={() => deleteCardio.mutate(e.id)}
@@ -94,42 +55,28 @@ export function CardioSection({
           aria-hidden="true"
           className="absolute top-1/2 left-[18px] h-[15px] w-[15px] -translate-1/2 rounded-full border-[1.5px] border-dim bg-bg"
         />
-        <Button variant="ghost" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Button variant="ghost" aria-haspopup="dialog" onClick={() => setAdding(true)}>
           {entries.length > 0 ? "Add another" : "Add cardio"}
           <Arrow />
         </Button>
       </div>
 
-      <Sheet open={open} onClose={() => setOpen(false)} title="Cardio">
-        <label htmlFor="cardio-exercise" className="lbl block">
-          Exercise
-        </label>
-        <Input
-          id="cardio-exercise"
-          placeholder="e.g. Treadmill"
-          maxLength={CARDIO_NAME_MAX}
-          value={exercise}
-          onChange={(e) => setExercise(e.target.value)}
-          aria-label="Cardio exercise"
+      <CardioSheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        saving={addCardio.isPending}
+        onSave={(fields, onSaved) => addCardio.mutate(fields, { onSuccess: onSaved })}
+      />
+      {edit && (
+        <CardioSheet
+          key={edit.n}
+          entry={edit.entry}
+          open={edit.open}
+          onClose={() => setEdit({ ...edit, open: false })}
+          saving={updateCardio.isPending}
+          onSave={(fields, onSaved) => updateCardio.mutate({ id: edit.entry.id, fields }, { onSuccess: onSaved })}
         />
-        <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
-          {FIELDS.map(({ key, ...field }) => (
-            <NumberField
-              key={key}
-              id={`cardio-${key}`}
-              {...field}
-              value={values[key] ?? ""}
-              onChange={(value) => setValues((was) => ({ ...was, [key]: value }))}
-            />
-          ))}
-        </div>
-        {/* POST /api/cardio creates the session itself, so no "log a set first" guard. */}
-        <SheetAction>
-          <Button className="w-full" onClick={submit} disabled={!valid} loading={addCardio.isPending}>
-            Log cardio
-          </Button>
-        </SheetAction>
-      </Sheet>
+      )}
     </>
   );
 }

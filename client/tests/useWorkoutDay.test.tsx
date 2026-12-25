@@ -43,9 +43,9 @@ const fresh = () =>
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 
-/** Mocks by PATH, not call order: the session query makes two sequential api calls. */
+/** Mocks by PATH, not call order. A day's session comes with its sets. */
 function mockApi(routes: {
-  session?: unknown;
+  session?: object | null;
   sets?: unknown;
   logSet?: () => Promise<unknown>;
   deleteSet?: () => Promise<unknown>;
@@ -54,8 +54,9 @@ function mockApi(routes: {
     .spyOn(apiModule, "api")
     .mockImplementation(async (path: string, options?: RequestInit) => {
       const method = options?.method ?? "GET";
-      if (path.startsWith("/api/workouts/session?")) return routes.session ?? null;
-      if (path.startsWith("/api/workouts/sets?")) return routes.sets ?? [];
+      if (path.startsWith("/api/workouts/session?")) {
+        return routes.session ? { ...routes.session, sets: routes.sets ?? [], cardio: [] } : null;
+      }
       if (path === "/api/workouts/sets" && method === "POST") {
         return routes.logSet ? routes.logSet() : {};
       }

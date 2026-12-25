@@ -25,7 +25,6 @@ const ROUTES: [string, unknown][] = [
   ["/api/workouts/day-names", ["Push"]],
   ["/api/workouts/exercise-names", []],
   ["/api/workouts/stats", []],
-  ["/api/cardio", []],
 ];
 
 function OLD_SESSION() {
