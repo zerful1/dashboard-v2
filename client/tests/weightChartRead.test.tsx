@@ -39,6 +39,9 @@ describe("reading the weight chart", () => {
     expect(slider()).toHaveAttribute("aria-valuetext", expect.stringMatching(/^82\.0 kg/));
     press("ArrowLeft");
     expect(slider()).toHaveAttribute("aria-valuenow", "1");
+    // Alt and Right is the browser's.
+    expect(fireEvent.keyDown(slider(), { key: "ArrowRight", altKey: true })).toBe(true);
+    expect(slider()).toHaveAttribute("aria-valuenow", "1");
   });
 
   it("lets go of the day when a mouse leaves, and keeps it when a finger lifts", () => {

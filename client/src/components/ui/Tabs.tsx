@@ -1,4 +1,6 @@
+import type { KeyboardEvent } from "react";
 import { cn } from "@/lib/cn";
+import { plainKey } from "@/lib/plainKey";
 
 interface Props<T extends string> {
   tabs: readonly { id: T; label: string }[];
@@ -8,11 +10,21 @@ interface Props<T extends string> {
   className?: string;
 }
 
-/** Views of one page; choices that are not views are Buttons with `selected` and `subtle`. */
+/** Along the row, as arrow keys move in any tab list. Enter opens: some tabs ask the server, and one takes off. */
+function onArrows(e: KeyboardEvent<HTMLElement>) {
+  const all = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")];
+  const at = all.indexOf(e.target as HTMLElement);
+  const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: -1 }[plainKey(e)];
+  if (to === undefined) return;
+  e.preventDefault();
+  all.at(to % all.length)?.focus();
+}
+
+/** Views of one page, whose block below is a `tabpanel`; choices that are not views are Buttons with `selected` and `subtle`. */
 export function Tabs<T extends string>({ tabs, value, onChange, className }: Props<T>) {
   return (
-    <div role="tablist" className={cn("-mx-[9px] flex gap-1", className)}>
-      {tabs.map((t) => {
+    <div role="tablist" onKeyDown={onArrows} className={cn("-mx-[9px] flex gap-1", className)}>
+      {tabs.map((t, i) => {
         const on = value === t.id;
         return (
           <button
@@ -20,6 +32,8 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: Pro
             type="button"
             role="tab"
             aria-selected={on}
+            // One stop for Tab: the open one.
+            tabIndex={on || (value === null && i === 0) ? 0 : -1}
             onClick={() => onChange(t.id)}
             className={cn(
               "relative min-h-11 min-w-[44px] px-[9px] transition-colors",

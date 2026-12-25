@@ -118,6 +118,9 @@ describe("the year on the map", () => {
     fireEvent.keyDown(map, { key: "ArrowDown" });
     expect(await heading()).toHaveTextContent("Tuesday 18 August");
     expect(screen.getByText("Rest")).toBeInTheDocument();
+    // Alt and Left goes back a page: the map leaves it alone.
+    expect(fireEvent.keyDown(map, { key: "ArrowLeft", altKey: true })).toBe(true);
+    expect(await heading()).toHaveTextContent("Tuesday 18 August");
   });
 
   it("says what a peak was, and what a day off was for", async () => {

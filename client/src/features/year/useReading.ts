@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { shiftISO } from "@dashboard/shared";
 import type { Zoom } from "@/layout/MapTabs";
+import { plainKey } from "@/lib/plainKey";
 import { GUTTER, type Maps } from "./useMaps";
 import { dayAt, within, type YearMap } from "./yearMap";
 
@@ -21,9 +22,10 @@ export function useReading(map: YearMap, picked: string, { far, sheet, size, fol
     onDay(next);
   };
   const onKeys = (e: KeyboardEvent) => {
-    if (e.key in STEPS) {
+    const key = plainKey(e);
+    if (key in STEPS) {
       e.preventDefault();
-      pick(shiftISO(picked, STEPS[e.key]!));
+      pick(shiftISO(picked, STEPS[key]!));
     } else if (e.key === "Enter" && e.currentTarget === far.current && !wide) onZoom("weeks");
   };
   /** The day under a finger. */

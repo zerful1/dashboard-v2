@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { plainKey } from "@/lib/plainKey";
 import { clamp } from "./ground";
 import { PER_WEEK, type Helm } from "./useHelm";
 
@@ -48,11 +49,12 @@ export function useHands({ scroller, scene, flying, auto, setAuto, at, placed, f
   const onWheel = () => flying && fly(at.current.week);
   const onKeys = (e: KeyboardEvent) => {
     if (landing) return;
-    if (e.key in KEYS) {
-      fly(at.current.aim + KEYS[e.key]!);
+    const key = plainKey(e);
+    if (key in KEYS) {
+      fly(at.current.aim + KEYS[key]!);
       follow(at.current.aim);
-    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") turn(e.key === "ArrowLeft" ? 0.3 : -0.3);
-    else if (e.key === " ") press();
+    } else if (key === "ArrowLeft" || key === "ArrowRight") turn(key === "ArrowLeft" ? 0.3 : -0.3);
+    else if (key === " ") press();
     else return;
     e.preventDefault();
   };

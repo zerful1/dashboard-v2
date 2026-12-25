@@ -173,7 +173,7 @@ export function GymPage() {
         className="mb-4 max-[359px]:gap-0 max-[359px]:*:px-[7px] lg:mb-8 lg:text-[17px] short:mb-4"
       />
 
-      <div className="fill-down">
+      <div role="tabpanel" aria-label={SUB_TABS.find((t) => t.id === tab)!.label} className="fill-down">
         {/* In a box of their own, where the focus stays when a second try takes Retry away. With the tabs in it, the next stop would be Log. */}
         <div>
           {tab === "stats" && <StatsTab initialLift={sentLift} />}

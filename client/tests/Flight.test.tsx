@@ -257,6 +257,10 @@ describe("the flight over the year", () => {
     /** Which way it looks, to the right of straight ahead, in radians. */
     const aside = () => Math.atan2(drawn.seen.told.uView![3]!, -drawn.seen.told.uView![11]!);
     const ahead = aside();
+    // Alt and Left goes back a page: the land leaves it alone.
+    expect(fireEvent.keyDown(it, { key: "ArrowLeft", altKey: true })).toBe(true);
+    pass(2000);
+    expect(aside()).toBeCloseTo(ahead, 1);
     fireEvent.keyDown(it, { key: "ArrowLeft" });
     pass(2000);
     expect(aside() - ahead).toBeCloseTo(-0.3, 1);

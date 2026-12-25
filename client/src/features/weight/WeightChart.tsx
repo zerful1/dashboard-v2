@@ -4,6 +4,7 @@ import { useSize, type Size } from "@/hooks/useSize";
 import { dayMonth, listDate, monthTick } from "@/lib/dates";
 import { axisDomain } from "@/lib/axisDomain";
 import { cn } from "@/lib/cn";
+import { plainKey } from "@/lib/plainKey";
 import { goalPlacement } from "./deriveWeight";
 
 /* Every line drawing in the app, by hand: ground seen from the side, a white line with its echoes fading below it. */
@@ -116,7 +117,7 @@ const WORDS = "text-[13px] font-medium";
 
 /** Left and Right (and Home and End) walk the days; anything else is left alone. */
 function stepBy(e: KeyboardEvent, at: number | null, last: number): number | null {
-  const to = { ArrowLeft: (at ?? last + 1) - 1, ArrowRight: (at ?? last) + 1, Home: 0, End: last }[e.key];
+  const to = { ArrowLeft: (at ?? last + 1) - 1, ArrowRight: (at ?? last) + 1, Home: 0, End: last }[plainKey(e)];
   if (to === undefined) return null;
   e.preventDefault();
   return Math.min(last, Math.max(0, to));

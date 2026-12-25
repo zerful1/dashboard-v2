@@ -186,7 +186,11 @@ export function AddFood({
         />
       )}
       {/* Keyed, so the amount step starts at its top, however far down the list its food was. */}
-      <div key={chosen ? "amount" : "list"} className={cn(!inSheet && "-mx-2 min-h-0 overflow-y-auto px-2")}>
+      <div
+        key={chosen ? "amount" : "list"}
+        {...(!chosen && shown && { role: "tabpanel", "aria-label": TABS.find((t) => t.id === shown)!.label })}
+        className={cn(!inSheet && "-mx-2 min-h-0 overflow-y-auto px-2")}
+      >
         {chosen && (
           <AmountStep
             choice={chosen.choice}
