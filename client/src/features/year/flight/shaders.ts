@@ -3,7 +3,7 @@ import { ACROSS, ALONG, type Ground } from "./ground";
 /** GLSL takes 2 for a whole number and refuses it where it wants 2.0. */
 const n = (v: number) => (Number.isInteger(v) ? `${v}.` : String(v));
 
-/** What the land and its dots are both told, and how they fade alike. */
+/** What the land and all that stands on it are told, and how they fade alike. */
 const SHARED = `#version 300 es
 precision highp float;
 uniform mat4 uView; uniform vec3 uEye; uniform vec2 uSize, uDot; uniform float uDpr, uFar, uTall, uSide;
@@ -13,12 +13,15 @@ float fogAt(vec3 at){ return exp(-pow(distance(at,uEye)/uFar,2.4)); }
 // As wide as the flat map to begin with. Then the weeks on either side come out of the dark.
 float sideAt(vec3 at){ return 1.-smoothstep(mix(${n(3.5 * ACROSS)},${n(4.35 * ACROSS)},uTall),mix(${n(3.55 * ACROSS)},${n(10.1 * ACROSS)},uTall),abs(at.x)); }
 float solidAt(float fog){ return smoothstep(.03,.22,fog); }
+vec3 placeAt(vec2 at, float high){ return vec3((at.x-3.)*${n(ACROSS)},high*uTall,-at.y*${n(ALONG)}); }
+// Something that stands there. A hill in front hides it, but not the card it is on nor the next step up, though both come nearer than its middle: so it stands a little nearer still.
+vec4 standing(vec3 at, float by){ return uView*vec4(mix(at,uEye,by+.5/distance(at,uEye)),1.); }
 `;
 
 type Halves = [vertex: string, fragment: string];
 
-/** The drawing of the land and of the dots on it, for a land of this many days and card this thick. */
-export function shaders({ first, last, step }: Pick<Ground, "first" | "last" | "step">, thick: number): { land: Halves; dots: Halves } {
+/** The drawing of the land, of the dots on it and of the poles under its names, for a land of this many days and card this thick. */
+export function shaders({ first, last, step }: Pick<Ground, "first" | "last" | "step">, thick: number): Record<"land" | "dots" | "poles", Halves> {
   const vertex = `${SHARED}
 layout(location=0) in vec4 aAt; layout(location=1) in vec4 aUp; layout(location=2) in vec3 aCard;
 out vec2 vAt, vUphill; out vec3 vPos, vCard; out float vKilos, vUp, vSun, vHigh;
@@ -26,7 +29,7 @@ void main(){
   vKilos=aAt.w; vUphill=aUp.xy; vUp=aUp.z; vSun=aUp.w*uTall; vCard=aCard;
   // The same land stands on either side, a week along. A cut face leans out by a hair, so nothing on it is quite upright.
   vAt=aAt.xy+uSide*vec2(7.,-1.)-max(aCard.z,0.)*.004*aUp.xy/max(length(aUp.xy),1e-6)*vec2(${n(1 / ACROSS)},${n(-1 / ALONG)});
-  vPos=vec3((vAt.x-3.)*${n(ACROSS)},aAt.z*uTall,-vAt.y*${n(ALONG)});
+  vPos=placeAt(vAt,aAt.z);
   gl_Position=uView*vec4(vPos,1.);
   // How high a face is on the screen, square to its lip. Known here and not measured there, where it would jump at every bend and leave the lip with teeth.
   vec2 lip=goes(vec3(-aUp.y,0.,aUp.x),gl_Position), face=goes(vec3(0.,${n(thick)}*uTall,0.),gl_Position);
@@ -94,10 +97,8 @@ void main(){
 layout(location=0) in vec3 aDay;
 out float vRound; out vec2 vInk;
 void main(){
-  vec2 at=aDay.xy+uSide*vec2(7.,-1.);
-  vec3 pos=vec3((at.x-3.)*${n(ACROSS)},aDay.z*uTall,-at.y*${n(ALONG)});
-  // A hill in front hides it, but not the card it lies on nor the next step up, though both come nearer than its middle: so it stands a little nearer still.
-  gl_Position=uView*vec4(mix(pos,uEye,.04+.5/distance(pos,uEye)),1.);
+  vec3 pos=placeAt(aDay.xy+uSide*vec2(7.,-1.),aDay.z);
+  gl_Position=standing(pos,.04);
   gl_Position.y-=uDot.y/uSize.y*2.*gl_Position.w;
   vRound=mix(uDot.x,clamp(24./distance(pos,uEye),.8,3.6),uTall);
   gl_PointSize=(vRound+3.)*2.*uDpr;
@@ -114,5 +115,19 @@ void main(){
   if(ink.y<.004) discard;
   oInk=vec4(vec3(ink.x),ink.y);
 }`;
-  return { land: [vertex, fragment], dots: [day, dot] };
+  // A pole goes up from its day to its name, as far away as the day is: so a hill in front hides its foot too, and it never seems to stand on that hill. How far aside and up are in CSS px.
+  const pole = `${SHARED}
+layout(location=0) in vec3 aDay; layout(location=1) in vec3 aPole;
+out float vInk;
+void main(){
+  gl_Position=standing(placeAt(aDay.xy,aDay.z),.05);
+  gl_Position.xy+=aPole.xy/uSize*2.*gl_Position.w;
+  // One that goes down, to a name that hangs under its day, is in front of the land.
+  if(aPole.y<0.) gl_Position.z=-gl_Position.w;
+  vInk=aPole.z*.75;
+}`;
+  const line = `${SHARED}
+in float vInk; out vec4 oInk;
+void main(){ oInk=vec4(vInk); }`;
+  return { land: [vertex, fragment], dots: [day, dot], poles: [pole, line] };
 }

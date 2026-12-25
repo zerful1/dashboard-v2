@@ -22,18 +22,18 @@ const [W, H] = [393, 600];
 
 /** A graphics chip that draws nothing and counts how often it was asked to. */
 function chip() {
-  const seen = { draws: 0, dots: 0, lost: 0, gone: false, view: [] as number[], points: [] as ArrayLike<number> };
+  const seen = { draws: 0, dots: 0, lost: 0, gone: false, view: [] as number[], points: [] as ArrayLike<number>, poles: [] as ArrayLike<number> };
   const does: Record<string, unknown> = {
     isContextLost: () => seen.gone,
     getExtension: () => ({ loseContext: () => seen.lost++ }),
     uniformMatrix4fv: (_: unknown, __: boolean, m: number[]) => (seen.view = m),
     drawElements: () => seen.draws++,
-    drawArrays: (_: unknown, __: unknown, points: number) => (seen.dots = points),
-    // The last it is handed are the dots: a weekday, a week and a height for each.
-    bufferData: (_: unknown, points: ArrayLike<number>) => (seen.points = points),
+    drawArrays: (what: string, _: unknown, many: number) => what === "POINTS" && (seen.dots = many),
+    // The dots are the last it is handed to keep: a weekday, a week and a height for each. The poles come anew with every view.
+    bufferData: (_: unknown, points: ArrayLike<number>, how: string) => points.length && (seen[how === "DYNAMIC_DRAW" ? "poles" : "points"] = points),
   };
-  // Every constant is a number and every other call gives back something true.
-  const gl = new Proxy(does, { get: (o, key: string) => o[key] ?? (/^[A-Z0-9_]+$/.test(key) ? 1 : () => ({})) });
+  // Every constant is its own name and every other call gives back something true.
+  const gl = new Proxy(does, { get: (o, key: string) => o[key] ?? (/^[A-Z0-9_]+$/.test(key) ? key : () => ({})) });
   return { seen, gl };
 }
 /** How far apart two weeks are on the screen, in px, by the last view drawn. */
@@ -321,7 +321,7 @@ describe("the flight over the year", () => {
         const mid = x + Number.parseFloat(el.style.getPropertyValue("--aside") || "0") * k;
         // Over its day, or hung under it.
         const top = el.hasAttribute("data-under") ? y + Number.parseFloat(el.style.getPropertyValue("--drop")) * k : y - 56 * k;
-        return { name: el.textContent, x, plain: el.style.visibility === "visible" ? Number(el.style.opacity) : 0, left: mid - 75 * k, right: mid + 75 * k, top, foot: top + 56 * k };
+        return { name: el.textContent, x, y, plain: el.style.visibility === "visible" ? Number(el.style.opacity) : 0, left: mid - 75 * k, right: mid + 75 * k, top, foot: top + 56 * k };
       });
     /** How far down the screen the figure stands. */
     const figure = () => {
@@ -347,18 +347,24 @@ describe("the flight over the year", () => {
       expect(records.filter((date) => (read.get(`72.5 kgLift ${date}`) ?? 0) < 10)).toEqual([]);
     });
 
-    it("stand straight over their day's dot, at the side of the screen too", async () => {
+    it("stand on a pole straight over their day's dot, at the side of the screen too", async () => {
       const monday = "2026-07-20";
       await show({ records: [monday], trained: [monday] });
       await fly();
-      const [weekday, week, up] = Array.from(drawn.seen.points) as [number, number, number];
+      const dot = Array.from(drawn.seen.points);
+      const [weekday, week, up] = dot as [number, number, number];
       let [read, off] = [0, 0];
       for (let i = 0; i < 300; i++) {
         pass(100);
-        const { plain, x } = names().find((n) => n.name!.includes(monday))!;
+        const { plain, x, y } = names().find((n) => n.name!.includes(monday))!;
         if (plain < 0.5) continue;
         read++;
-        off = Math.max(off, Math.abs(x - project({ matrix: drawn.seen.view } as unknown as View, [xOf(weekday), up, zOf(week)], W, H)[0]));
+        const [dotX, dotY] = project({ matrix: drawn.seen.view } as unknown as View, [xOf(weekday), up, zOf(week)], W, H);
+        // Its six corners are at the dot or so far up from there as the name is.
+        const pole = Array.from(drawn.seen.poles);
+        expect(pole).toHaveLength(36);
+        expect(pole.slice(0, 3)).toEqual(dot);
+        off = Math.max(off, Math.abs(x - dotX), Math.abs(dotY - pole.at(-2)! - y));
       }
       expect(read).toBeGreaterThan(10);
       expect(off).toBeLessThan(0.1);

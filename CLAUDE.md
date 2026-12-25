@@ -462,6 +462,13 @@ no library, and only while something moves. Its code is fetched when it is wante
   (`stack.ts`), so a sheet starts where that line runs. It is cut once, one week
   wide, and drawn three times: the land on either side is the same card, a week
   along.
+- **Judge the cutting by its first run in a fresh process.** It runs once, right
+  after the tap, before the browser has made any of it fast, so an array made
+  inside its loops costs far more than a repeated run shows.
+- **The dots and the names' poles are layers of their own**, a little nearer than
+  the land they stand on. Drawn as part of the land, a dot was cut up by any edge
+  that ran through it. Drawn on the page, a pole went down over the hill in front
+  and seemed to stand there.
 - **A weigh-in to a tenth of a kilo often lies right on a line**, and its hill
   would end in a thin chimney, or its hollow in a pinhole. `sheetsOf` leaves out
   any that small (`SCRAP`). Don't nudge the hilltops off the line instead: the

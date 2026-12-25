@@ -150,7 +150,7 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
       const canvas = document.createElement("canvas");
       canvas.className = "h-full w-full";
       host.current.replaceChildren(canvas);
-      const stands = [...names.current.children].map((el, i) => ({ ...marks[i]!, el: el as HTMLElement, name: el.firstElementChild as HTMLElement, pole: el.querySelector("i") }));
+      const stands = [...names.current.children].map((el, i) => ({ ...marks[i]!, el: el as HTMLElement, name: el.firstElementChild as HTMLElement, pole: !!marks[i]!.figure }));
       made = startScene({ canvas, ground, marks: stands, lie: () => lies.current(), sway: safe, start, onFrame, onArrive: () => setAuto(false) });
       if (!made) return onFail();
       scene.current = made;
@@ -269,7 +269,7 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
               {m.figure && <b className="figure mb-1 block text-[28px] font-[400] lg:text-[40px]">{m.figure}</b>}
               {m.name}
             </p>
-            {m.figure && <i className="absolute top-0 -left-[.5px] w-px bg-accent/75 before:absolute before:-top-[3px] before:-left-[2.5px] before:h-1.5 before:w-1.5 before:rounded-full before:bg-accent" />}
+            {m.figure && <i className="absolute -top-[3px] -left-[3px] h-1.5 w-1.5 rounded-full bg-accent" />}
           </li>
         ))}
       </ul>

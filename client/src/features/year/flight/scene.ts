@@ -11,7 +11,7 @@ const CLIMB = 1.5;
 /** No sharper than this, in pixels: a 4K screen would draw nine times a phone's. */
 const MOST_PIXELS = 4.5e6;
 
-/** Something standing on the land: a point that is moved over it, with a name above and perhaps a pole below. */
+/** Something standing on the land: a point that is moved over it, with a name above. */
 export interface Mark {
   weekday: number;
   week: number;
@@ -19,7 +19,8 @@ export interface Mark {
   tall: number;
   el: HTMLElement;
   name: HTMLElement;
-  pole: HTMLElement | null;
+  /** On a pole over its day, or right on the ground. */
+  pole: boolean;
 }
 
 export interface Frame {
@@ -76,8 +77,8 @@ export function sharpness(): (ms: number) => number {
 /** What the shaders ask to be told with each view. */
 const TOLD = ["uView", "uSize", "uEye", "uDot", "uDpr", "uFar", "uTall", "uSide"] as const;
 
-/** Hands some points to the graphics chip, each of so many numbers, with what draws them. Gives back what draws one view of them; throws where the chip can't. */
-function layer(gl: WebGL2RenderingContext, halves: readonly string[], points: Float32Array, numbers: readonly number[], draw: () => void) {
+/** Hands some points to the graphics chip, each of so many numbers, with what draws that many. Gives back what draws one view of them, or of others that take their place; throws where the chip can't. */
+function layer(gl: WebGL2RenderingContext, halves: readonly string[], numbers: readonly number[], points: Float32Array, draw: (many: number) => void) {
   const program = gl.createProgram();
   halves.forEach((source, i) => {
     const shader = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER)!;
@@ -90,7 +91,8 @@ function layer(gl: WebGL2RenderingContext, halves: readonly string[], points: Fl
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "No program");
   const shape = gl.createVertexArray();
   gl.bindVertexArray(shape);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
   const size = numbers.reduce((a, b) => a + b);
   numbers.forEach((many, i) => {
@@ -98,9 +100,13 @@ function layer(gl: WebGL2RenderingContext, halves: readonly string[], points: Fl
     gl.vertexAttribPointer(i, many, gl.FLOAT, false, size * 4, numbers.slice(0, i).reduce((a, b) => a + b, 0) * 4);
   });
   const [uView, uSize, uEye, uDot, uDpr, uFar, uTall, uSide] = TOLD.map((name) => gl.getUniformLocation(program, name));
-  return (view: View, w: number, h: number, dpr: number) => {
+  return (view: View, w: number, h: number, dpr: number, others?: Float32Array) => {
     gl.useProgram(program);
     gl.bindVertexArray(shape);
+    if (others) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, others, gl.DYNAMIC_DRAW);
+    }
     gl.uniformMatrix4fv(uView!, false, view.matrix);
     gl.uniform2f(uSize!, w / dpr, h / dpr);
     gl.uniform3fv(uEye!, view.eye);
@@ -108,34 +114,39 @@ function layer(gl: WebGL2RenderingContext, halves: readonly string[], points: Fl
     gl.uniform1f(uDpr!, dpr);
     gl.uniform1f(uFar!, mix(38, 90, view.above));
     gl.uniform1f(uTall!, view.tall);
-    // The week before and the week after stand on either side: the same land, a week along. While it is flat they are out of sight.
-    for (const side of view.tall ? [0, -1, 1] : [0]) {
+    // The week before and the week after stand on either side: the same land, a week along, but for its names. While it is flat they are out of sight.
+    for (const side of view.tall && !others ? [0, -1, 1] : [0]) {
       gl.uniform1f(uSide!, side);
-      draw();
+      draw((others ?? points).length / size);
     }
   };
 }
 
-/** The land and the dots on it. Gives back what draws one view of them. */
+/** The two triangles of a pole, by their corners: which side, and which end. */
+const POLE = [[-1, 0], [1, 0], [-1, 1], [-1, 1], [1, 0], [1, 1]] as const;
+
+/** The land, the dots on it and the poles that stand there. Gives back what draws one view of them. */
 function painter(gl: WebGL2RenderingContext, g: Ground, { thick, corners, order, top }: Stack) {
-  const { land, dots } = shaders(g, thick);
+  const { land, dots, poles } = shaders(g, thick);
   const trained = g.trained.flatMap((yes, i) => (yes && i >= g.first && i <= g.last ? [i % 7, Math.floor(i / 7), top(i % 7, Math.floor(i / 7))] : []));
-  const paintLand = layer(gl, land, corners, CORNER, () => gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_INT, 0));
+  const paintLand = layer(gl, land, CORNER, corners, () => gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_INT, 0));
   // Kept with the land's own points, as long as those are still the ones in hand.
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
-  const paintDots = layer(gl, dots, Float32Array.from(trained), [3], () => gl.drawArrays(gl.POINTS, 0, trained.length / 3));
+  const paintDots = layer(gl, dots, [3], Float32Array.from(trained), (many) => gl.drawArrays(gl.POINTS, 0, many));
+  const paintPoles = layer(gl, poles, [3, 3], new Float32Array(), (many) => gl.drawArrays(gl.TRIANGLES, 0, many));
   gl.enable(gl.DEPTH_TEST);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   // Nothing is drawn where there is sky, so the figure behind the canvas shows there and the hills stand in front of it.
   gl.clearColor(0, 0, 0, 0);
-  return (view: View, w: number, h: number, dpr: number) => {
+  return (view: View, w: number, h: number, dpr: number, standing: readonly number[]) => {
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.BLEND);
     paintLand(view, w, h, dpr);
     gl.enable(gl.BLEND);
     paintDots(view, w, h, dpr);
+    paintPoles(view, w, h, dpr, Float32Array.from(standing));
   };
 }
 
@@ -189,6 +200,8 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
   let cruising = false;
   let landed: (() => void) | undefined;
   let sky: { line: number; point: number } | null = null;
+  /** The corners of every pole there is now: its day and how high that lies, how far aside and up the corner is, and how plain. */
+  let poles: number[] = [];
   const stands = marks.map((m) => {
     const [x, z] = [xOf(m.weekday), zOf(m.week)];
     // The flight ends before it comes near a day of the last weeks, so the figure can stand right over it.
@@ -255,7 +268,7 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
       // Kept on the screen, while its pole stays where it is.
       const mid = w > 2 * half + 24 ? clamp(x, half + 12, w - half - 12) : w / 2;
       const over = Math.max(high, foot + tall + 8);
-      const under = m.late && !!m.pole && ground - over <= (m.under ? 20 : 8);
+      const under = m.late && m.pole && ground - over <= (m.under ? 20 : 8);
       // It changes sides only while it can't be seen.
       if (m.seen <= 0.01) m.under = under;
       // How far under its day the name begins, clear of the figure.
@@ -264,6 +277,7 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
       const [from, to] = m.under ? [ground, ground + drop + tall] : [over - tall, over];
       return { m, x, y: m.under ? ground : over, look: m.under ? base + 0.1 : top, from, to, drop, room: room && m.under === under, ground, depth, far, k, half, mid };
     });
+    poles = [];
     const read: typeof standing = [];
     // The nearest first: a name that would lie over a nearer one waits for it to go by. At the end none goes by any more, so there the last weeks' come first.
     const last = end - now.week < 3;
@@ -286,7 +300,8 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
       m.el.toggleAttribute("data-under", m.under);
       m.el.style.setProperty("--drop", `${(it.drop / k).toFixed(1)}px`);
       // No pole down to a name that hangs right under its dot: there is only room for a stump.
-      if (m.pole) m.pole.style.height = `${Math.max(0, (m.under ? Math.min(it.drop - 4, 2 * it.drop - 16) : it.ground - y) / k).toFixed(1)}px`;
+      const px = m.under ? -Math.max(0, Math.min(it.drop - 4, 2 * it.drop - 16)) : it.ground - y;
+      if (m.pole) for (const [side, end] of POLE) poles.push(m.weekday, m.week, m.foot, (side * k) / 2, end * px, m.seen);
     }
     return moving;
   };
@@ -323,11 +338,12 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
     if (!w || !h) return;
     const moving = step(dt);
     const view = viewFrom(g, now, w, h, lie, sway);
-    paint(view, canvas.width, canvas.height, dpr);
     const rising = horizon(view, dt);
     const day = clamp(Math.round(now.week * 7 + 3), g.first, g.last);
     words = onFrame({ week: now.week, day, gliding: pace > 0, still: !moving, above: view.above, sky: sky!.line, point: sky!.point, w, h });
-    if (place(view, dt) || moving || rising) wake();
+    const settling = place(view, dt);
+    paint(view, canvas.width, canvas.height, dpr, poles);
+    if (settling || moving || rising) wake();
   };
   /** Draws until everything is still. */
   const wake = () => {
