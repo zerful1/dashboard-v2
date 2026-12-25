@@ -269,7 +269,7 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
               {m.figure && <b className="figure mb-1 block text-[28px] font-[400] lg:text-[40px]">{m.figure}</b>}
               {m.name}
             </p>
-            {m.figure && <i className="absolute top-0 -left-px w-px bg-accent/75 before:absolute before:-top-[3px] before:-left-[2.5px] before:h-1.5 before:w-1.5 before:rounded-full before:bg-accent" />}
+            {m.figure && <i className="absolute top-0 -left-[.5px] w-px bg-accent/75 before:absolute before:-top-[3px] before:-left-[2.5px] before:h-1.5 before:w-1.5 before:rounded-full before:bg-accent" />}
           </li>
         ))}
       </ul>

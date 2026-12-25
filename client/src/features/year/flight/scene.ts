@@ -246,13 +246,14 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
     const standing = stands.map((m) => {
       const base = m.foot * view.tall;
       const top = base + m.tall * mix(1, 0.2, view.above);
-      const [x, high, depth] = project(view, [m.x, top, m.z], w, h);
+      const [, high, depth] = project(view, [m.x, top, m.z], w, h);
+      // Straight over its day's dot: seen from above, a pole near the side of the screen would lean away from it.
+      const [x, ground] = project(view, [m.x, base, m.z], w, h);
       const far = Math.hypot(m.x - view.eye[0], top - view.eye[1], m.z - view.eye[2]);
       const k = mix(clamp(10 / far, 0.78, 1.25), 0.85, view.above);
       const [half, tall] = [m.half * k, m.high * k];
       // Kept on the screen, while its pole stays where it is.
       const mid = w > 2 * half + 24 ? clamp(x, half + 12, w - half - 12) : w / 2;
-      const ground = project(view, [m.x, base, m.z], w, h)[1];
       const over = Math.max(high, foot + tall + 8);
       const under = m.late && !!m.pole && ground - over <= (m.under ? 20 : 8);
       // It changes sides only while it can't be seen.
@@ -284,7 +285,8 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
       m.el.style.setProperty("--aside", `${((mid - x) / k).toFixed(1)}px`);
       m.el.toggleAttribute("data-under", m.under);
       m.el.style.setProperty("--drop", `${(it.drop / k).toFixed(1)}px`);
-      if (m.pole) m.pole.style.height = `${Math.max(0, (m.under ? it.drop - 4 : it.ground - y) / k).toFixed(1)}px`;
+      // No pole down to a name that hangs right under its dot: there is only room for a stump.
+      if (m.pole) m.pole.style.height = `${Math.max(0, (m.under ? Math.min(it.drop - 4, 2 * it.drop - 16) : it.ground - y) / k).toFixed(1)}px`;
     }
     return moving;
   };

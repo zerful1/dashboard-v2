@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { shiftISO } from "@dashboard/shared";
 import { MapLayer } from "../src/layout/MapLayer";
+import { project, xOf, zOf, type View } from "../src/features/year/flight/camera";
 import { ALONG } from "../src/features/year/flight/ground";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
@@ -21,13 +22,15 @@ const [W, H] = [393, 600];
 
 /** A graphics chip that draws nothing and counts how often it was asked to. */
 function chip() {
-  const seen = { draws: 0, dots: 0, lost: 0, gone: false, view: [] as number[] };
+  const seen = { draws: 0, dots: 0, lost: 0, gone: false, view: [] as number[], points: [] as ArrayLike<number> };
   const does: Record<string, unknown> = {
     isContextLost: () => seen.gone,
     getExtension: () => ({ loseContext: () => seen.lost++ }),
     uniformMatrix4fv: (_: unknown, __: boolean, m: number[]) => (seen.view = m),
     drawElements: () => seen.draws++,
     drawArrays: (_: unknown, __: unknown, points: number) => (seen.dots = points),
+    // The last it is handed are the dots: a weekday, a week and a height for each.
+    bufferData: (_: unknown, points: ArrayLike<number>) => (seen.points = points),
   };
   // Every constant is a number and every other call gives back something true.
   const gl = new Proxy(does, { get: (o, key: string) => o[key] ?? (/^[A-Z0-9_]+$/.test(key) ? 1 : () => ({})) });
@@ -318,7 +321,7 @@ describe("the flight over the year", () => {
         const mid = x + Number.parseFloat(el.style.getPropertyValue("--aside") || "0") * k;
         // Over its day, or hung under it.
         const top = el.hasAttribute("data-under") ? y + Number.parseFloat(el.style.getPropertyValue("--drop")) * k : y - 56 * k;
-        return { name: el.textContent, plain: el.style.visibility === "visible" ? Number(el.style.opacity) : 0, left: mid - 75 * k, right: mid + 75 * k, top, foot: top + 56 * k };
+        return { name: el.textContent, x, plain: el.style.visibility === "visible" ? Number(el.style.opacity) : 0, left: mid - 75 * k, right: mid + 75 * k, top, foot: top + 56 * k };
       });
     /** How far down the screen the figure stands. */
     const figure = () => {
@@ -342,6 +345,23 @@ describe("the flight over the year", () => {
         }
       }
       expect(records.filter((date) => (read.get(`72.5 kgLift ${date}`) ?? 0) < 10)).toEqual([]);
+    });
+
+    it("stand straight over their day's dot, at the side of the screen too", async () => {
+      const monday = "2026-07-20";
+      await show({ records: [monday], trained: [monday] });
+      await fly();
+      const [weekday, week, up] = Array.from(drawn.seen.points) as [number, number, number];
+      let [read, off] = [0, 0];
+      for (let i = 0; i < 300; i++) {
+        pass(100);
+        const { plain, x } = names().find((n) => n.name!.includes(monday))!;
+        if (plain < 0.5) continue;
+        read++;
+        off = Math.max(off, Math.abs(x - project({ matrix: drawn.seen.view } as unknown as View, [xOf(weekday), up, zOf(week)], W, H)[0]));
+      }
+      expect(read).toBeGreaterThan(10);
+      expect(off).toBeLessThan(0.1);
     });
 
     it("are never written over each other", async () => {
