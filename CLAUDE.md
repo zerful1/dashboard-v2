@@ -376,16 +376,18 @@ Without it the device signs itself back in. The cookie is also shared by every t
 one that finds a different remembered user asks `/me` again, or it would write to
 the new account while showing the old one.
 
-**A start with no signal opens on the remembered user.** `/me` can't answer, so
-`AuthProvider` falls back to the identity `savedUser.ts` keeps in localStorage,
-and the saved cache has a name to be read under. Only when the server was not
-reached at all (fetch failed, or `api()` timed out): a 5xx is an answer, and
-still shows the retry card. The remembered user is not a credential and must
-never outlive the cache, so **it is forgotten wherever the cache is purged**,
-and on the way into a new sign-in, so a dropped signal can't open the app as
-the previous person. When the signal returns `/me` is asked again. The cost,
-accepted: a device signed out elsewhere shows its cached data until it next
-reaches the server.
+**Every start opens on the remembered user, and `/me` is asked behind the page.**
+With one person using the app its server is nearly always asleep, and the first
+answer takes about a second. `AuthProvider` starts from the identity
+`savedUser.ts` keeps in localStorage, so the saved cache has a name to be read
+under, and then `/me` decides: 401 signs out and purges, someone else's id clears
+the cache, and no answer at all (fetch failed, or `api()` timed out) leaves the
+saved data up until the signal returns and `/me` is asked again. A 5xx is an
+answer, and still shows the retry card. The remembered user is not a credential
+and must never outlive the cache, so **it is forgotten wherever the cache is
+purged**, and on the way into a new sign-in, so a dropped signal can't open the app
+as the previous person. The cost, accepted: a device signed out elsewhere shows its
+cached data, a day old at most, until the server has answered.
 
 **The page saves the other pages' code, not the worker.** Every page is its own
 chunk and `sw.js` saves a chunk only when asked for it, so after a deploy a page

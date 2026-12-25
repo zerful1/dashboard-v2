@@ -39,15 +39,20 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 /** Identity changes clear the whole query cache, memory and persisted, instead of scoping every key. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Whoever was signed in last is shown at once, from the saved cache, while /me is asked: a server that has been asleep
+  // takes a second to answer. Not if they signed out here and the server still has to be told.
+  const [remembered] = useState(() => (signOutOwed() ? null : readSavedUser()));
+  const [user, setUser] = useState<AuthUser | null>(remembered);
+  const [loading, setLoading] = useState(remembered === null);
   const [sessionError, setSessionError] = useState<Error | null>(null);
   // Readable by the cache listener without waiting a render: state still names the user one pass after a 401.
-  const signedIn = useRef(false);
-  // True while the user on screen is the remembered one, not server-confirmed (opened with no signal).
-  const unconfirmed = useRef(false);
+  const signedIn = useRef(remembered !== null);
+  // True while the user on screen is the remembered one, not yet confirmed by the server.
+  const unconfirmed = useRef(remembered !== null);
   // Whose data the cache holds, to notice another tab signing in as someone else.
-  const shownId = useRef<string | null>(null);
+  const shownId = useRef<string | null>(remembered?.id ?? null);
+  // One check at a time: a page's refused requests would each ask for another.
+  const checking = useRef(false);
 
   // Everything signing out needs, in one place so no caller does half of it.
   const endSession = useCallback(() => {
@@ -87,25 +92,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unconfirmed.current = false;
       // Remembered for a start with no signal (savedUser.ts).
       saveUser(me);
-      setUser(me);
+      // The same user again is no change, or the whole app would draw itself a second time.
+      setUser((was) => (was?.id === me.id && was.email === me.email && was.demo === me.demo ? was : me));
       setSessionError(null);
       return me;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         // 401 is the signed-out case, and how a session ended elsewhere is found out: purge both cache copies.
         endSession();
-      } else if (unreachable(err) && (signedIn.current || readSavedUser())) {
-        // No answer from the server: open on the remembered user's saved data until a request settles it.
-        if (!signedIn.current) {
-          signedIn.current = true;
-          unconfirmed.current = true;
-          const saved = readSavedUser();
-          shownId.current = saved?.id ?? null;
-          setUser(saved);
-        }
+      } else if (unreachable(err) && signedIn.current) {
+        // No answer from the server: stay on the saved data until a request settles it.
         setSessionError(null);
       } else {
-        // A 5xx or nobody remembered: can't tell if the session is gone, so keep the user and record the failure.
+        // A 5xx or nobody remembered: can't tell if the session is gone, so record the failure and forget nobody.
+        if (unconfirmed.current) {
+          signedIn.current = false;
+          unconfirmed.current = false;
+          shownId.current = null;
+          setUser(null);
+        }
         setSessionError(err instanceof Error ? err : new Error(String(err)));
       }
       return null;
@@ -115,7 +120,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [qc, endSession]);
 
   useEffect(() => {
-    void refreshAuth();
+    checking.current = true;
+    void refreshAuth().finally(() => {
+      checking.current = false;
+    });
   }, [refreshAuth]);
 
   // Signal is back: ask /me about a remembered user nobody has confirmed, or finish a sign-out that never arrived.
@@ -143,12 +151,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // A 401 while signed in may mean the session ended elsewhere: ask /me, one check at a time.
   useEffect(() => {
-    let checking = false;
     const onError = (err: unknown) => {
-      if (!(err instanceof ApiError) || err.status !== 401 || !signedIn.current || checking) return;
-      checking = true;
+      if (!(err instanceof ApiError) || err.status !== 401 || !signedIn.current || checking.current) return;
+      checking.current = true;
       void refreshAuth().finally(() => {
-        checking = false;
+        checking.current = false;
       });
     };
     const offQueries = qc.getQueryCache().subscribe((e) => {
