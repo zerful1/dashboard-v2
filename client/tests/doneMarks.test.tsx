@@ -69,7 +69,7 @@ describe("unticked done marks", () => {
         <MemoryRouter><TodayHabitsCard /></MemoryRouter>
       </QueryClientProvider>,
     );
-    const button = await screen.findByRole("button", { name: "Mark Skincare done" });
+    const button = await screen.findByRole("button", { name: "Skincare" });
     expect(button.querySelector('[data-part="mark"]')).toHaveClass("border-muted");
     expect(button.querySelector('[data-part="mark"]')).not.toHaveClass("border-dim");
     // A faint tick in the ring looked half done.

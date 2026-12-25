@@ -24,7 +24,7 @@ export function TodayHabitsCard({ wide = false }: { wide?: boolean }) {
   if (isError && !hasData) {
     return (
       <div data-item="habits" className="relative">
-        <Problem onRetry={() => void refetch()}>Couldn&apos;t load your habits.</Problem>
+        <Problem onRetry={() => void refetch()}>Couldn&apos;t load your habits</Problem>
       </div>
     );
   }
@@ -47,7 +47,7 @@ export function TodayHabitsCard({ wide = false }: { wide?: boolean }) {
             <li key={h.id}>
               <button
                 type="button"
-                aria-label={done ? `Mark ${h.name} not done` : `Mark ${h.name} done`}
+                aria-label={h.name}
                 aria-describedby={words ? `habit-note-${h.id}` : undefined}
                 aria-pressed={done}
                 disabled={isUnsaved(h)}
@@ -55,7 +55,7 @@ export function TodayHabitsCard({ wide = false }: { wide?: boolean }) {
                 className="group flex min-h-[50px] w-full items-center gap-3.5 text-left leading-tight disabled:opacity-40 lg:min-h-16 lg:gap-4"
               >
                 <Tick done={done} data-leaf className="group-hover:border-accent" />
-                <span className="min-w-0 flex-1 py-1.5">
+                <span className="min-w-0 flex-1 py-1.5 [overflow-wrap:anywhere]">
                   <span className="font-semibold">
                     {h.emoji && <span className="mr-1.5">{h.emoji}</span>}
                     {h.name}

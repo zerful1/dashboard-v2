@@ -1,9 +1,11 @@
 @import 'tailwindcss';
 
-/* Design tokens: each property yields Tailwind utilities; components name roles, never raw hexes. */
 /* A phone on its side: too low for one thing under another. */
 @custom-variant sideways (@media (width < 64rem) and (height < 500px) and (orientation: landscape));
+/* A desktop window with little height: a laptop's, less the browser's own bars. */
+@custom-variant short (@media (width >= 64rem) and (height <= 820px));
 
+/* Design tokens: each property yields Tailwind utilities; components name roles, never raw hexes. */
 @theme {
   /* Surfaces: pure black; `surface` is for things that float (sheets, inputs), never cards. */
   --color-bg: #000000; /* page */

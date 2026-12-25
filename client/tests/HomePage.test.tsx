@@ -320,7 +320,7 @@ describe("HomePage, today at a glance", () => {
       habits: [{ id: "h1", user_id: "1", name: "Skincare", emoji: null, per_week: null, sort_order: 1, created_at: "", streak: 0, recent: [] }],
     });
     renderPage();
-    expect(await screen.findByRole("button", { name: "Mark Skincare done" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Skincare" })).toBeInTheDocument();
   });
 
   // One filled white action in every state.

@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager, QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { mondayOf, shiftISO, toLocalISO, type HabitMonth, type HabitSummary, type TimeOff } from "@dashboard/shared";
 import { createQueryClient } from "../src/lib/queryClient";
 import { HabitsPage } from "../src/features/habits/HabitsPage";
+import { Announcer } from "../src/components/ui/Announcer";
+import { spokenDate } from "../src/lib/dates";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
 
@@ -14,6 +16,8 @@ vi.mock("@/auth/AuthProvider", () => ({
 }));
 
 const today = toLocalISO();
+/** What a day's button on the road is called. */
+const onDay = (date: string, name = "Skincare") => `${name}, ${spokenDate(date)}`;
 const habit = (over: Partial<HabitSummary>): HabitSummary => ({
   id: "h1", user_id: "u1", name: "Skincare", emoji: "🫧", per_week: null, sort_order: 1, created_at: "", streak: 0, recent: [], ...over,
 });
@@ -58,8 +62,8 @@ describe("HabitsPage", () => {
   it("joins neighbouring done days, and no others", async () => {
     mockApi(async () => [habit({ recent: [shiftISO(today, -3), shiftISO(today, -2), today] })]);
     renderPage();
-    const day = (ago: number) => screen.getByRole("button", { name: `Skincare on ${shiftISO(today, -ago)}` });
-    await screen.findByRole("button", { name: `Skincare on ${today}` });
+    const day = (ago: number) => screen.getByRole("button", { name: onDay(shiftISO(today, -ago)) });
+    await screen.findByRole("button", { name: onDay(today) });
     const joins = (ago: number) => [...day(ago).querySelectorAll("[data-road]")].map((s) => s.getAttribute("data-road"));
     expect(joins(3)).toEqual(["out"]);
     expect(joins(2)).toEqual(["in"]);
@@ -80,8 +84,8 @@ describe("HabitsPage", () => {
     const yesterday = shiftISO(today, -1);
     const calls = mockApi(async () => [habit({ recent: [yesterday] })]);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: `Skincare on ${today}` }));
-    await userEvent.click(screen.getByRole("button", { name: `Skincare on ${yesterday}` }));
+    await userEvent.click(await screen.findByRole("button", { name: onDay(today) }));
+    await userEvent.click(screen.getByRole("button", { name: onDay(yesterday) }));
     await waitFor(() => expect(keys(calls)).toContain(`PUT /api/habits/h1/days/${today}`));
     expect(keys(calls)).toContain(`DELETE /api/habits/h1/days/${yesterday}`);
   });
@@ -103,7 +107,7 @@ describe("HabitsPage", () => {
     const qc = client();
     qc.setQueryData(["insightsReview", "u1", "2026-09-21"], {});
     render(<QueryClientProvider client={qc}><HabitsPage /></QueryClientProvider>);
-    await userEvent.click(await screen.findByRole("button", { name: `Skincare on ${today}` }));
+    await userEvent.click(await screen.findByRole("button", { name: onDay(today) }));
     await waitFor(() => expect(qc.getQueryState(["insightsReview", "u1", "2026-09-21"])?.isInvalidated).toBe(true));
   });
 
@@ -192,6 +196,152 @@ describe("HabitsPage", () => {
     );
   });
 
+  it("says where a moved habit went, and leaves the end's button to the keyboard, doing nothing", async () => {
+    const calls = mockApi(async () => [habit({}), habit({ id: "h2", name: "Put on retainer", sort_order: 2 })]);
+    render(<QueryClientProvider client={client()}><HabitsPage /><Announcer /></QueryClientProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const up = screen.getByRole("button", { name: "Move Skincare up" });
+    expect(up).toHaveAttribute("aria-disabled", "true");
+    expect(up).toBeEnabled();
+    await userEvent.click(up);
+    expect(keys(calls)).not.toContain("POST /api/habits/reorder");
+    await userEvent.click(screen.getByRole("button", { name: "Move Skincare down" }));
+    await waitFor(() => expect(document.querySelector("#announcer")).toHaveTextContent("Skincare moved below Put on retainer"));
+  });
+
+  // The second tap lands on the row that took the first one's place, and would move it back.
+  it("moves a habit once for a double tap", async () => {
+    let saved = [habit({}), habit({ id: "h2", name: "Put on retainer", sort_order: 2 })];
+    const calls = mockApi(async () => saved);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    saved = [...saved].reverse();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(10_000);
+    fireEvent.click(screen.getByRole("button", { name: "Move Skincare down" }));
+    const risen = screen.getByRole("button", { name: "Move Put on retainer down" });
+    await waitFor(() => expect(risen).toHaveAttribute("aria-disabled", "false"));
+    const moves = () => calls.filter((c) => c.key === "POST /api/habits/reorder").map((c) => (c.body as { ids: string[] }).ids[0]);
+    fireEvent.click(risen);
+    clock.mockReturnValue(10_500);
+    fireEvent.click(risen);
+    await waitFor(() => expect(moves()).toEqual(["h2", "h1"]));
+  });
+
+  it("names each day by its habit and the date as it is said", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 25, 12));
+    try {
+      mockApi(async () => [habit({ name: "Read 20 pages" })]);
+      renderPage();
+      expect(await screen.findByRole("button", { name: "Read 20 pages, Saturday 19 December" })).toHaveAttribute("aria-pressed", "false");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  const nameBox = () => screen.getByRole("textbox", { name: "Habit name" });
+  const addOne = async () => {
+    await userEvent.type(await screen.findByRole("textbox", { name: "Habit name" }), "Read");
+    await userEvent.click(screen.getByRole("textbox", { name: "Emoji (optional)" }));
+    await userEvent.paste("📖");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "How often" }), "3 times a week");
+    await userEvent.click(screen.getByRole("button", { name: "Add habit" }));
+  };
+  /** An add that waits for `fail`. */
+  const slowAdd = () => {
+    const held = { fail: () => {} };
+    const add = () => new Promise((_, no) => { held.fail = () => no(new ApiError(500, "boom")); });
+    return { held, add };
+  };
+
+  // The first habit's form goes as the row appears, so what was typed has to outlive it.
+  it("brings back what was typed when adding the first habit fails", async () => {
+    const { held, add } = slowAdd();
+    mockApi(async () => [], add);
+    renderPage();
+    await addOne();
+    expect(await screen.findByRole("button", { name: "📖 Read" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Habit name" })).toBeNull();
+    await act(async () => held.fail());
+    await waitFor(() => expect(nameBox()).toHaveValue("Read"));
+    expect(screen.getByRole("textbox", { name: "Emoji (optional)" })).toHaveValue("📖");
+    expect(screen.getByRole("combobox", { name: "How often" })).toHaveDisplayValue("3 times a week");
+  });
+
+  it("empties the form as it sends it, and leaves it empty once saved", async () => {
+    const calls = mockApi(async () => [habit({})]);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await addOne();
+    await waitFor(() => expect(keys(calls)).toContain("POST /api/habits"));
+    expect(nameBox()).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "How often" })).toHaveDisplayValue("Every day");
+  });
+
+  it("keeps what has been typed since, when adding fails", async () => {
+    const { held, add } = slowAdd();
+    mockApi(async () => [habit({})], add);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await addOne();
+    await userEvent.type(nameBox(), "Walk");
+    await act(async () => held.fail());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Delete Read" })).toBeNull());
+    expect(nameBox()).toHaveValue("Walk");
+    expect(screen.getByRole("textbox", { name: "Emoji (optional)" })).toHaveValue("");
+  });
+
+  /** The edit list, with each rename held until answered. Only the first list answers, so the page's own writes decide what shows. */
+  async function editing() {
+    const held = { ok: () => {}, fail: () => {} };
+    let lists = 0;
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") {
+        return new Promise((ok, no) => Object.assign(held, { ok: () => ok(undefined), fail: () => no(new ApiError(500, "boom")) })) as never;
+      }
+      if (path.startsWith("/api/habits?")) return (lists++ ? new Promise(() => {}) : [habit({})]) as never;
+      if (path === "/api/time-off") return [] as never;
+      throw new Error(`unexpected ${path}`);
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    return held;
+  }
+  const retype = async (label: string, value: string) => {
+    const box = screen.getByRole("textbox", { name: label });
+    await userEvent.clear(box);
+    await userEvent.type(box, `${value}{Enter}`);
+  };
+
+  it("puts the habit's name and emoji back in their boxes when saving them fails", async () => {
+    const held = await editing();
+    await retype("Name for Skincare", "Skin care");
+    expect(await screen.findByRole("textbox", { name: "Name for Skin care" })).toHaveValue("Skin care");
+    await act(async () => held.fail());
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Name for Skincare" })).toHaveValue("Skincare"));
+    await retype("Emoji for Skincare", "x");
+    expect(screen.getByRole("textbox", { name: "Emoji for Skincare" })).toHaveValue("x");
+    await act(async () => held.fail());
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Emoji for Skincare" })).toHaveValue("🫧"));
+  });
+
+  it("keeps the new name in the box once a rename has saved", async () => {
+    const held = await editing();
+    await retype("Name for Skincare", "Skin care");
+    const box = await screen.findByRole("textbox", { name: "Name for Skin care" });
+    await act(async () => held.ok());
+    expect(box).toHaveValue("Skin care");
+  });
+
+  it("keeps what has been typed since, when saving a name fails", async () => {
+    const held = await editing();
+    await retype("Name for Skincare", "Skin care");
+    const box = await screen.findByRole("textbox", { name: "Name for Skin care" });
+    await userEvent.type(box, " daily");
+    await act(async () => held.fail());
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Name for Skincare" })).toHaveValue("Skin care daily"));
+  });
+
   // Done once unmounted the rows and dropped an unsaved rename.
   it("keeps a rename when Done is tapped", async () => {
     const calls = mockApi(async () => [habit({})]);
@@ -224,7 +374,7 @@ describe("HabitsPage", () => {
     renderPage();
     await userEvent.type(await screen.findByRole("textbox", { name: "Habit name" }), "Read");
     await userEvent.click(screen.getByRole("button", { name: "Add habit" }));
-    expect(await screen.findByRole("button", { name: `Read on ${today}` })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: onDay(today, "Read") })).toBeDisabled();
   });
 
   it("doesn't reorder while a new habit is still saving", async () => {
@@ -250,7 +400,7 @@ describe("HabitsPage", () => {
       throw new ApiError(500, "boom");
     });
     renderPage();
-    const said = await screen.findByText("Couldn't load your habits.");
+    const said = await screen.findByText("Couldn't load your habits");
     // Problem marks a failure with its red cross.
     expect(said.parentElement!.querySelector('[data-node="problem"]')).toHaveClass("text-negative");
     // A plain underlined word, as on Insights: retrying is not the screen's one white action.
@@ -343,7 +493,7 @@ describe("a habit's month", () => {
     await userEvent.click(await sheet.findByRole("button", { name: "Wednesday 14 October" }));
     await waitFor(() => expect(sheet.getByRole("button", { name: "Wednesday 14 October" })).toHaveAttribute("aria-pressed", "true"));
     expect(streaks()).toEqual(["2 day streak", "9 best streak"]);
-    expect(screen.getByRole("button", { name: "Skincare on 2026-10-14", hidden: true })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Skincare, Wednesday 14 October", hidden: true })).toHaveAttribute("aria-pressed", "true");
     // Older than the strip: the month alone shows it.
     await userEvent.click(sheet.getByRole("button", { name: "Friday 2 October" }));
     await waitFor(() => expect(sheet.getByRole("button", { name: "Friday 2 October" })).toHaveAttribute("aria-pressed", "true"));
@@ -360,7 +510,7 @@ describe("a habit's month", () => {
     await waitFor(() => expect(calls.filter((c) => c.startsWith("GET /api/habits/h1/days?"))).toHaveLength(2));
     expect(calls).toContain("DELETE /api/habits/h1/days/2026-10-13");
     expect(sheet.getByRole("button", { name: "Tuesday 13 October" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Skincare on 2026-10-13", hidden: true })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Skincare, Tuesday 13 October", hidden: true })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("says a weekly habit's week, and its streaks in weeks", async () => {
@@ -414,7 +564,7 @@ describe("a habit's month", () => {
       await new Promise((r) => setTimeout(r, 20));
     });
     expect(day("Tuesday 13 October")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Skincare on 2026-10-13", hidden: true })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Skincare, Tuesday 13 October", hidden: true })).toHaveAttribute("aria-pressed", "true");
     expect(reads).toBe(1);
     land[1]!();
     await waitFor(() => expect(reads).toBe(2));
@@ -504,7 +654,7 @@ describe("HabitsPage on a wide desktop", () => {
       throw new Error(`unexpected ${path}`);
     });
   }
-  const day = (d: string) => screen.queryByRole("button", { name: `Skincare on ${d}` });
+  const day = (d: string) => screen.queryByRole("button", { name: onDay(d) });
 
   it("runs the road down the whole month, with the best streak beside it", async () => {
     wide("2026-09-23");

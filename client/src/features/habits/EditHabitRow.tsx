@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import type { HabitSummary } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { MoveButtons } from "@/components/ui/MoveButtons";
 import type { HabitPatch } from "@/api/habits";
 import { PerWeekSelect } from "./PerWeekSelect";
 
@@ -17,12 +18,16 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
   locked: boolean;
   /** False while a habit is being added: the new order would carry its temporary id. */
   canMove: boolean;
-  onSave: (patch: HabitPatch) => void;
+  /** Resolves once the save is over, failed or not. */
+  onSave: (patch: HabitPatch) => Promise<unknown>;
   onMove: (by: -1 | 1) => void;
   onDelete: () => void;
 }) {
-  const [name, setName] = useState(habit.name);
-  const [emoji, setEmoji] = useState(habit.emoji ?? "");
+  // Null until typed in, and again once a save is over: the box then shows the habit, so a failed save puts it back.
+  const [typedName, setName] = useState<string | null>(null);
+  const [typedEmoji, setEmoji] = useState<string | null>(null);
+  const name = typedName ?? habit.name;
+  const emoji = typedEmoji ?? habit.emoji ?? "";
   const [asking, setAsking] = useState(false);
   const cross = useRef<HTMLButtonElement>(null);
 
@@ -30,11 +35,16 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
   function save() {
     const trimmed = name.trim();
     if (!trimmed) {
-      setName(habit.name);
+      setName(null);
       return;
     }
     const nextEmoji = emoji.trim() || null;
-    if (trimmed !== habit.name || nextEmoji !== habit.emoji) onSave({ name: trimmed, emoji: nextEmoji });
+    if (trimmed === habit.name && nextEmoji === habit.emoji) return;
+    void onSave({ name: trimmed, emoji: nextEmoji }).then(() => {
+      // What has been typed since stays.
+      setName((now) => (now === typedName ? null : now));
+      setEmoji((now) => (now === typedEmoji ? null : now));
+    });
   }
   // Enter, or a phone keyboard's Done, leaves the field, which saves it.
   const blurOnEnter = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -72,19 +82,8 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
           </div>
           <div className="mt-1 flex items-center">
             <PerWeekSelect label={`How often for ${habit.name}`} value={habit.per_week} disabled={locked}
-              onChange={(per_week) => onSave({ per_week })} bare className="mr-auto min-w-0 flex-1" />
-            <button type="button" aria-label={`Move ${habit.name} up`} disabled={locked || !canMove || first}
-              onClick={() => onMove(-1)} className={ICON}>
-              <svg width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <path d="M1 9l7-7 7 7" />
-              </svg>
-            </button>
-            <button type="button" aria-label={`Move ${habit.name} down`} disabled={locked || !canMove || last}
-              onClick={() => onMove(1)} className={ICON}>
-              <svg width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <path d="M1 1l7 7 7-7" />
-              </svg>
-            </button>
+              onChange={(per_week) => void onSave({ per_week })} bare className="mr-auto min-w-0" />
+            <MoveButtons name={habit.name} first={first} last={last} disabled={locked || !canMove} onMove={onMove} />
             <button ref={cross} type="button" aria-label={`Delete ${habit.name}`} disabled={locked} onClick={() => setAsking(true)} className={ICON}>
               <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                 <path d="M1 1l14 14M15 1L1 15" />

@@ -57,15 +57,23 @@ describe("TodayHabitsCard", () => {
     renderCard();
     expect(await screen.findByText("3-day streak")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Today's habits" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mark Skincare done" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Mark Put on retainer done" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Skincare" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Put on retainer" })).toBeInTheDocument();
+  });
+
+  // The name says which habit, and pressed says whether it is done: a name that flips as well says it twice.
+  it("names a button by its habit, ticked or not", async () => {
+    mockApi([async () => [habit({ recent: [today] }), habit({ id: "h2", name: "Read", sort_order: 2 })]]);
+    renderCard();
+    expect(await screen.findByRole("button", { name: "Skincare" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Read" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("ticks only a done habit", async () => {
     mockApi([async () => [habit({ recent: [today] }), habit({ id: "h2", name: "Read", sort_order: 2 })]]);
     renderCard();
-    expect((await screen.findByRole("button", { name: "Mark Skincare not done" })).querySelector("svg")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Mark Read done" }).querySelector("svg")).toBeNull();
+    expect((await screen.findByRole("button", { name: "Skincare" })).querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Read" }).querySelector("svg")).toBeNull();
   });
 
   // The visible heading and its link to Habits are gone on purpose (Habits is always in the menu).
@@ -74,7 +82,7 @@ describe("TodayHabitsCard", () => {
     mockApi([async () => [habit({})]]);
     renderCard();
     const section = await screen.findByRole("region", { name: "Today's habits" });
-    expect(within(section).getByRole("button", { name: "Mark Skincare done" })).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Skincare" })).toBeInTheDocument();
     expect(within(section).queryByRole("link")).toBeNull();
   });
 
@@ -83,7 +91,7 @@ describe("TodayHabitsCard", () => {
     renderCard();
     expect(await screen.findByText("0 of 1 this week")).toBeInTheDocument();
     expect(screen.queryByText(/streak/)).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Mark Skincare done" }));
+    await userEvent.click(screen.getByRole("button", { name: "Skincare" }));
     expect(await screen.findByText("3-week streak")).toBeInTheDocument();
     expect(screen.queryByText(/this week/)).toBeNull();
   });
@@ -91,8 +99,8 @@ describe("TodayHabitsCard", () => {
   it("marks today done at once, before the server answers", async () => {
     const calls = mockApi([async () => [habit({ streak: 2, recent: [shiftISO(today, -1)] })]], () => new Promise(() => {}));
     renderCard();
-    await userEvent.click(await screen.findByRole("button", { name: "Mark Skincare done" }));
-    expect(await screen.findByRole("button", { name: "Mark Skincare not done" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(await screen.findByRole("button", { name: "Skincare" }));
+    expect(await screen.findByRole("button", { name: "Skincare" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("3-day streak")).toBeInTheDocument();
     expect(calls).toContain(`PUT /api/habits/h1/days/${today}`);
   });
@@ -106,9 +114,9 @@ describe("TodayHabitsCard", () => {
       },
     );
     renderCard();
-    await userEvent.click(await screen.findByRole("button", { name: "Mark Skincare done" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Skincare" }));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Mark Skincare done" })).toHaveAttribute("aria-pressed", "false"),
+      expect(screen.getByRole("button", { name: "Skincare" })).toHaveAttribute("aria-pressed", "false"),
     );
   });
 
@@ -123,19 +131,19 @@ describe("TodayHabitsCard", () => {
         }),
     );
     const { qc } = renderCard();
-    await userEvent.click(await screen.findByRole("button", { name: "Mark Skincare done" }));
-    await userEvent.click(screen.getByRole("button", { name: "Mark Put on retainer done" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Skincare" }));
+    await userEvent.click(screen.getByRole("button", { name: "Put on retainer" }));
     await waitFor(() => expect(fail.a && fail.b).toBeTruthy());
     fail.a!();
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Mark Skincare done" })).toHaveAttribute("aria-pressed", "false"),
+      expect(screen.getByRole("button", { name: "Skincare" })).toHaveAttribute("aria-pressed", "false"),
     );
     // The first rollback leaves the second tick, still in flight, alone.
-    expect(screen.getByRole("button", { name: "Mark Put on retainer not done" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Put on retainer" })).toHaveAttribute("aria-pressed", "true");
     fail.b!();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
-    expect(screen.getByRole("button", { name: "Mark Skincare done" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Mark Put on retainer done" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Skincare" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Put on retainer" })).toHaveAttribute("aria-pressed", "false");
   });
 
   // The requests hang until both taps are in, as on wifi with no internet.
@@ -146,14 +154,14 @@ describe("TodayHabitsCard", () => {
       () => new Promise((_, reject) => fail.push(() => reject(new ApiError(500, "boom")))),
     );
     const { qc } = renderCard();
-    await userEvent.click(await screen.findByRole("button", { name: "Mark Skincare done" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Mark Skincare not done" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Skincare" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Skincare" }));
     await waitFor(() => expect(fail).toHaveLength(2));
     fail[0]!();
     await waitFor(() => expect(qc.isMutating()).toBe(1));
     fail[1]!();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
-    expect(await screen.findByRole("button", { name: "Mark Skincare done" })).toHaveAttribute("aria-pressed", "false");
+    expect(await screen.findByRole("button", { name: "Skincare" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByText(/streak/)?.textContent ?? "0-day streak").toBe("0-day streak");
   });
 
@@ -165,14 +173,14 @@ describe("TodayHabitsCard", () => {
       () => new Promise((ok, no) => answer.push({ ok: () => ok(undefined), no: () => no(new ApiError(500, "boom")) })),
     );
     const { qc } = renderCard();
-    await userEvent.click(await screen.findByRole("button", { name: "Mark Skincare done" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Mark Skincare not done" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Skincare" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Skincare" }));
     await waitFor(() => expect(answer).toHaveLength(2));
     answer[1]!.no();
     await waitFor(() => expect(qc.isMutating()).toBe(1));
     answer[0]!.ok();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
-    expect(await screen.findByRole("button", { name: "Mark Skincare not done" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("button", { name: "Skincare" })).toHaveAttribute("aria-pressed", "true");
   });
 
   const spell = (start_date: string, end_date: string): TimeOff => ({ id: "off1", user_id: "u1", start_date, end_date, reason: null, created_at: "" });
@@ -225,7 +233,7 @@ describe("TodayHabitsCard", () => {
       throw new ApiError(500, "boom");
     }]);
     renderCard();
-    expect(await screen.findByText(/Couldn't load your habits/)).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your habits")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 });

@@ -3,6 +3,7 @@ import { ScaleBar } from "@/components/ui/ScaleBar";
 import { Tick } from "@/components/ui/Tick";
 import { useHabitMonth } from "@/hooks/useHabits";
 import { cn } from "@/lib/cn";
+import { spokenDate } from "@/lib/dates";
 import { habitBest } from "./habitBest";
 
 /** A desktop row's two columns, shared with the dates above the roads. */
@@ -52,7 +53,9 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
       onClick={onOpen}
       className={cn(
         "group grid w-full items-end gap-x-3.5 text-left disabled:opacity-40",
-        wide ? "grid-cols-[minmax(clamp(96px,9.4vw,146px),auto)_minmax(0,1fr)] gap-x-[18px]" : "min-h-[78px] grid-cols-[minmax(74px,auto)_minmax(0,1fr)]",
+        wide
+          ? "grid-cols-[minmax(clamp(96px,9.4vw,146px),auto)_minmax(0,1fr)] gap-x-[18px] short:grid-cols-[minmax(96px,auto)_minmax(0,1fr)]"
+          : "min-h-[78px] grid-cols-[minmax(74px,auto)_minmax(0,1fr)]",
       )}
     >
       {/* Said by the words beside it. */}
@@ -60,18 +63,22 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
         aria-hidden="true"
         className={cn(
           "figure -ml-1.5 pr-[.05em] font-[250]",
-          !wide ? "text-[98px]" : habit.streak < 100 ? "text-[clamp(130px,12vw,184px)]" : "text-[clamp(84px,7.6vw,124px)]",
+          !wide
+            ? "text-[98px]"
+            : habit.streak < 100
+              ? "text-[clamp(130px,12vw,184px)] short:text-[clamp(104px,15vh,124px)]"
+              : "text-[clamp(84px,7.6vw,124px)] short:text-[clamp(72px,10.5vh,84px)]",
           habit.streak === 0 && "text-muted",
         )}
       >
         {habit.streak}
       </span>
-      <span className={cn("min-w-0 [overflow-wrap:anywhere]", wide && "pb-1.5")}>
+      <span className={cn("min-w-0 [overflow-wrap:anywhere]", wide && "pb-1.5 short:pb-1")}>
         <span className={cn("block leading-[1.18] group-hover:underline group-hover:underline-offset-4", wide ? "text-[21px] font-extrabold font-stretch-[115%]" : "text-lg font-bold font-stretch-[112%]")}>
           {name}
         </span>
         {streak && (
-          <span id={noteId} className={cn("block text-muted", wide && "mt-1.5")}>
+          <span id={noteId} className={cn("block text-muted", wide && "mt-1.5 short:mt-0.5")}>
             {streak}
           </span>
         )}
@@ -95,15 +102,15 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
         const now = d === today;
         const before = done && i > 0 && isDone(days[i - 1]!);
         const after = done && i < days.length - 1 && isDone(days[i + 1]!);
-        const line = wide ? "top-1/2 -mt-0.5 h-1" : "top-[19.5px] h-[3px]";
+        const line = wide ? "top-1/2 -mt-[2px] h-[4px]" : "top-[19.5px] h-[3px]";
         const under = (
           <span aria-hidden="true" className={cn("absolute h-px bg-dim", wide ? "top-1/2" : "top-[21px]", i === 0 ? "left-1/2" : "left-0", i === days.length - 1 ? "right-1/2" : "right-0")} />
         );
         if (!known(d)) {
           return (
-            <span key={d} aria-hidden="true" className="relative grid h-16 place-items-center">
+            <span key={d} aria-hidden="true" className="relative grid h-[64px] place-items-center">
               {under}
-              <span className="relative size-1 rounded-full bg-dim" />
+              <span className="relative size-[4px] rounded-full bg-dim" />
             </span>
           );
         }
@@ -111,11 +118,11 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
           <button
             key={d}
             type="button"
-            aria-label={`${habit.name} on ${d}`}
+            aria-label={`${habit.name}, ${spokenDate(d)}`}
             aria-pressed={done}
             disabled={locked}
             onClick={() => onToggle(d, !done)}
-            className={cn("group relative flex flex-col items-center disabled:opacity-40", wide ? "h-16 justify-center" : "h-[60px] pt-[9px]")}
+            className={cn("group relative flex flex-col items-center disabled:opacity-40", wide ? "h-[64px] justify-center" : "h-[60px] pt-[9px]")}
           >
             {under}
             {before && <span data-road="in" aria-hidden="true" className={cn("absolute right-1/2 left-0 bg-accent", line)} />}
@@ -123,7 +130,8 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
             <Tick
               done={done}
               className={cn(
-                long && "size-5",
+                // In px like the rest of the road, or a larger text size runs the circles together.
+                long ? "size-[20px]" : "size-[24px]",
                 "z-[1] transition-[color,background-color,transform] group-hover:border-accent group-active:scale-75",
                 now && "border-accent outline-1 outline-offset-[3px] outline-dim outline-solid",
               )}
@@ -141,12 +149,19 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
 
   if (wide) {
     return (
-      <div role="listitem" className={cn(DESK, "min-h-[clamp(140px,21vh,190px)] items-center py-2")}>
+      // Lower on a short window. The scroll margin keeps a focused day or name clear of the dates stuck above.
+      <div
+        role="listitem"
+        className={cn(DESK, "min-h-[clamp(140px,21vh,190px)] items-center py-2 [&_button]:scroll-mt-[56px]", "short:min-h-0 short:py-1")}
+      >
         <div>
           {open}
           {week && (
-            <div className="mt-2 ml-[calc(clamp(96px,9.4vw,146px)+18px)]">
-              <p className="tnum mb-2">{week}</p>
+            <div className={cn(
+              "mt-2 ml-[calc(clamp(96px,9.4vw,146px)+18px)] short:mt-1 short:ml-[114px]",
+              "short:grid short:grid-cols-[auto_minmax(0,1fr)] short:items-center short:gap-3.5",
+            )}>
+              <p className="tnum mb-2 short:mb-0">{week}</p>
               {bar}
             </div>
           )}
