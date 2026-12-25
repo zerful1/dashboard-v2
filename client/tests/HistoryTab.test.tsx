@@ -223,14 +223,6 @@ describe("History, the grid's labels", () => {
 });
 
 describe("History, the session sheet", () => {
-  it("opens with a derived number of set columns", async () => {
-    mockByPath({ list: [session("a", "2026-08-16", "Legs")], detail: { sets: [1, 2, 3, 4, 5, 6].map((n) => aSet(n)), cardio: [] } });
-    renderTab();
-    await userEvent.click(await screen.findByText(prettyDate("2026-08-16")));
-    // Six sets means six columns; v1's fixed four would have hidden two.
-    expect(await screen.findByRole("columnheader", { name: "6" })).toBeInTheDocument();
-  });
-
   it("hands the session back for editing and closes", async () => {
     mockByPath({ list: [session("a", "2026-08-16", "Legs")] });
     const onEdit = renderTab();
@@ -241,51 +233,38 @@ describe("History, the session sheet", () => {
     );
   });
 
-  // "100 × 8" broke onto two lines in narrow columns; a long session scrolls sideways inside the sheet instead.
-  it("keeps every set cell on one line", async () => {
-    mockByPath({ list: [session("a", "2026-08-16", "Legs")], detail: { sets: [1, 2, 3, 4, 5, 6].map((n) => aSet(n)), cardio: [] } });
-    renderTab();
-    await userEvent.click(await screen.findByText(prettyDate("2026-08-16")));
-    // Set cells only: an exercise's name may wrap.
-    const cells = (await screen.findAllByRole("cell")).filter((c) => c.closest("tbody") && c.textContent !== "Squat");
-    expect(cells).toHaveLength(6);
-    for (const c of cells) expect(c).toHaveClass("whitespace-nowrap");
-  });
-
-  it("leaves a gap where a set number is missing rather than shifting later sets left", async () => {
-    // Set 2 was deleted so the row is 1, —, 3; rendering by position, not set_number, would relabel set 3.
-    mockByPath({ list: [session("a", "2026-08-16", "Legs")], detail: { sets: [aSet(1, 1), aSet(3, 3)], cardio: [] } });
-    renderTab();
-    await userEvent.click(await screen.findByText(prettyDate("2026-08-16")));
-    const row = (await screen.findByText("Squat")).closest("tr")!;
-    expect([...row.querySelectorAll("td")].map((c) => c.textContent)).toEqual(["Squat", "100 × 1", "—", "100 × 3"]);
-  });
 });
 
-describe("History, the session on a phone", () => {
+describe("History, a session's sets", () => {
   const set = (exercise_name: string, n: number, more: object = {}) => ({ ...aSet(n), id: `${exercise_name}${n}`, exercise_name, ...more });
   const open = async (sets: object[]) => {
     mockByPath({ list: [session("a", "2026-08-16", "Legs")], detail: { sets, cardio: [] } });
     renderTab();
     await userEvent.click(await screen.findByText(prettyDate("2026-08-16")));
-    await screen.findByRole("table");
-    return (name: string) => screen.getByRole("cell", { name }).closest("tr")!;
+    await screen.findByText((sets[0] as { exercise_name: string }).exercise_name);
+    return (name: string) => screen.getByText(name).closest("li")!;
   };
+  const shown = (row: HTMLElement) => within(row).getAllByRole("listitem").map((c) => c.textContent);
 
-  // jsdom lays nothing out, so the class that keeps a cell off a phone stands for it.
-  it("gives a lift no cells past its last set, and keeps a gap in the middle", async () => {
-    const row = await open([set("Squat", 1), set("Squat", 2), set("Squat", 3), set("Curl", 1), set("Row", 2)]);
-    const shown = (name: string) =>
-      [...row(name).querySelectorAll("td")].slice(1).filter((c) => !c.classList.contains("max-lg:hidden")).map((c) => c.textContent);
-    expect(shown("Squat")).toEqual(["100 × 5", "100 × 5", "100 × 5"]);
-    expect(shown("Curl")).toEqual(["100 × 5"]);
-    expect(shown("Row")).toEqual(["—", "100 × 5"]);
-    // The desktop's table keeps every column.
-    expect(row("Curl").querySelectorAll("td")).toHaveLength(4);
+  // v1 showed four, whatever there was.
+  it("shows every set there is, each on one line", async () => {
+    const row = await open([1, 2, 3, 4, 5, 6].map((n) => set("Squat", n)));
+    const sets = within(row("Squat")).getAllByRole("listitem");
+    expect(sets).toHaveLength(6);
+    // "100 × 8" broke onto two lines.
+    for (const s of sets) expect(s).toHaveClass("whitespace-nowrap");
+  });
+
+  // Set 2 was deleted: shown by position, set 3 would pass for it.
+  it("gives a lift nothing past its last set, and keeps a gap where one was deleted", async () => {
+    const row = await open([set("Squat", 1), set("Squat", 2), set("Squat", 3), set("Curl", 1), set("Row", 1), set("Row", 3, { reps: 6 })]);
+    expect(shown(row("Squat"))).toEqual(["100 × 5", "100 × 5", "100 × 5"]);
+    expect(shown(row("Curl"))).toEqual(["100 × 5"]);
+    expect(shown(row("Row"))).toEqual(["100 × 5", "—", "100 × 6"]);
   });
 
   // Beside the widths, in ems, of Mona Sans at 75%, as a browser draws them.
-  it("sizes each lift's cells by its longest set", async () => {
+  it("sizes each lift's sets by its longest", async () => {
     const row = await open([
       set("Curl", 1, { weight_kg: 20, reps: 10 }),
       set("Dips", 1, { is_bodyweight: true, weight_kg: 102.5, reps: 12 }),
@@ -295,7 +274,7 @@ describe("History, the session on a phone", () => {
     const near = (name: string, drawn: number) => Math.abs(Number(row(name).style.getPropertyValue("--em")) / drawn - 1) < 0.05;
     // Two sides stand on two smaller lines, so they are no wider than a short set.
     expect([near("Curl", 2.83), near("Dips", 5.43), near("Lunge", 2.14)]).toEqual([true, true, true]);
-    expect(screen.getAllByRole("cell", { name: "BW+102.5 × 12" })[0]!.className).toContain("var(--em)");
+    expect(screen.getByText("BW+102.5 × 12").className).toContain("var(--em)");
   });
 });
 
@@ -327,7 +306,7 @@ describe("History, a session in full", () => {
     await userEvent.click(await rowOf("2026-08-16"));
     expect(await screen.findByText("Treadmill")).toBeInTheDocument();
     expect(screen.getByText("3 mi, 30 min")).toBeInTheDocument();
-    expect(screen.getByText("L9 R8").closest("td")).toHaveTextContent("100 ×L9 R8");
+    expect(screen.getByText("L9 R8").closest("li")).toHaveTextContent("100 ×L9 R8");
   });
 });
 

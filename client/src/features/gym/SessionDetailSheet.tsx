@@ -3,7 +3,6 @@ import { bodyweightLabel, cardioFacts, setCell, type WorkoutSession, type Workou
 import { listDate } from "@/lib/dates";
 import { useToday } from "@/hooks/useToday";
 import { useSessionDetail } from "@/hooks/useSessionDetail";
-import { cn } from "@/lib/cn";
 import { Arrow } from "@/components/ui/Arrow";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
@@ -17,7 +16,7 @@ function widthOf(set: WorkoutSet): number {
   return 0.42 * 0.75 * Math.max(weight.length, `L${set.reps_left} R${set.reps_right}`.length);
 }
 
-/** A set in the table; with both sides, the reps go on a second line so the column stays narrow. */
+/** A set; with both sides, the reps go on a second line so that it stays narrow. */
 function SetFigure({ set }: { set: WorkoutSet }) {
   if (set.reps_left == null || set.reps_right == null) return setCell(set);
   return (
@@ -38,9 +37,6 @@ export function SessionDetail({ session, onEditInLog }: { session: WorkoutSessio
   const cardio = data?.cardio ?? [];
 
   const names = [...new Set(sets.map((s) => s.exercise_name))];
-  // Derived, not hardcoded: sessions reach 22 sets, so a fixed column count would truncate history.
-  const maxSet = sets.reduce((m, s) => Math.max(m, s.set_number), 0);
-  const columns = Array.from({ length: maxSet }, (_, i) => i + 1);
 
   return (
     <>
@@ -52,52 +48,33 @@ export function SessionDetail({ session, onEditInLog }: { session: WorkoutSessio
       {data && names.length === 0 && cardio.length === 0 && <p className="py-4 text-muted">No data for this session</p>}
 
       {names.length > 0 && (
-        // A phone stacks each exercise over its sets, three across; a desktop has room for the table.
-        <div className="@container lg:overflow-x-auto">
-          <table className="block w-full text-left lg:table lg:border-collapse">
-            <thead className="sr-only lg:not-sr-only lg:table-header-group">
-              <tr>
-                <th className="lbl py-1.5 pr-3 font-normal">Exercise</th>
-                {columns.map((n) => (
-                  <th key={n} className="lbl px-2 py-1.5 font-normal">
-                    {n}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="block lg:table-row-group">
-              {names.map((name) => {
-                const mine = sets.filter((x) => x.exercise_name === name);
-                const last = Math.max(...mine.map((x) => x.set_number));
-                return (
-                  <tr
-                    key={name}
-                    style={{ "--em": Math.max(...mine.map(widthOf)).toFixed(2) } as CSSProperties}
-                    className="grid grid-cols-3 items-center gap-x-1 gap-y-1.5 border-t border-raised py-2.5 lg:table-row"
-                  >
-                    <td className="col-span-3 font-bold [overflow-wrap:anywhere] lg:py-3.5 lg:pr-3">{name}</td>
-                    {columns.map((n) => {
-                      const s = mine.find((x) => x.set_number === n);
-                      return (
-                        // nowrap: "100 × 8" must not break. A phone shrinks long ones, so that three stand apart.
-                        <td
-                          key={n}
-                          className={cn(
-                            "tnum text-[length:min(clamp(22px,7.4vw,30px),calc((100cqw-48px)/var(--em)/3))] whitespace-nowrap font-stretch-75%",
-                            "lg:px-2 lg:text-[22px]",
-                            n > last && "max-lg:hidden",
-                          )}
-                        >
-                          {s ? <SetFigure set={s} /> : <span className="text-muted">—</span>}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        // Each lift over its sets, as many across as there is room for: three on a phone. In a table the names were squeezed until they broke inside words.
+        <ul className="@container">
+          {names.map((name) => {
+            const mine = sets.filter((x) => x.exercise_name === name);
+            const last = Math.max(...mine.map((x) => x.set_number));
+            return (
+              <li key={name} style={{ "--em": Math.max(...mine.map(widthOf)).toFixed(2) } as CSSProperties} className="border-t border-raised py-2.5">
+                <p className="font-bold [overflow-wrap:anywhere]">{name}</p>
+                <ol className="mt-1.5 grid grid-cols-[repeat(auto-fill,minmax(min(104px,30%),1fr))] items-center gap-x-1 gap-y-1.5">
+                  {Array.from({ length: last }, (_, i) => {
+                    // By its number: with set 2 deleted, set 3 stays third.
+                    const set = mine.find((x) => x.set_number === i + 1);
+                    return (
+                      // nowrap: "100 × 8" must not break. A long one is drawn smaller, so that they stand apart.
+                      <li
+                        key={i}
+                        className="tnum text-[length:min(clamp(22px,7.4vw,30px),calc((100cqw-48px)/var(--em)/3))] whitespace-nowrap font-stretch-75% @min-[428px]:text-[length:min(24px,calc(92px/var(--em)))]"
+                      >
+                        {set ? <SetFigure set={set} /> : <span className="text-muted">—</span>}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       {cardio.map((e) => (
