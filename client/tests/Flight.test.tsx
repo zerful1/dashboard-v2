@@ -81,10 +81,11 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(H);
 });
 afterEach(() => {
+  // Before the clock is given back, or a stubbed frame would put the fake one in its place again.
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.clearAllMocks();
-  vi.unstubAllGlobals();
 });
 
 function Screen({ wide }: { wide: boolean }) {
@@ -119,6 +120,11 @@ const pass = (ms: number) => {
     vi.advanceTimersByTime(ms);
   });
 };
+/** A frame a tenth of a second, the longest step the scene takes: the same flight in a sixth of the frames, for a test that sits through all of it. */
+const slowFrames = () => {
+  vi.stubGlobal("requestAnimationFrame", (draw: FrameRequestCallback) => setTimeout(() => draw(performance.now()), 100));
+  vi.stubGlobal("cancelAnimationFrame", clearTimeout);
+};
 const flight = () => screen.findByRole("slider");
 /** The flight on the screen. Asked for by what it is and not by its role, which takes a while and is done hundreds of times here. */
 const sky = () => document.querySelector<HTMLElement>("[role=slider]")!.parentElement!;
@@ -134,10 +140,11 @@ async function fly() {
 
 describe("the flight over the year", () => {
   it("goes from the first day up to today by itself, and can go again", async () => {
+    slowFrames();
     await show();
-    await fly();
+    const it = await fly();
     expect(at()).toMatch(/^8 April, 8\d\.\d kg$/);
-    expect(await flight()).toHaveFocus();
+    expect(it).toHaveFocus();
     expect(screen.getByText("Lift 2026-06-05")).toHaveTextContent("72.5 kg");
     expect(screen.getAllByText("Time off")).toHaveLength(1);
     pass(40_000);
@@ -572,7 +579,8 @@ describe("the flight over the year", () => {
     fireEvent.scroll(it);
     pass(4000);
     expect(at()).toMatch(/^24 June, 8\d\.\d kg$/);
-    expect(screen.getByText("Weight, 7-day average")).toBeInTheDocument();
+    // White like the date: grey is lost on the black and white of the hills.
+    expect(screen.getByText("Weight, 7-day average")).not.toHaveClass("text-muted");
     fireEvent.keyDown(it, { key: "ArrowUp" });
     pass(2000);
     expect(at()).toBe("1 July, no weigh-in in 7 days");

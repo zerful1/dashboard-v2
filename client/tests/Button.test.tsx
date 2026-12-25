@@ -2,6 +2,14 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Button } from "../src/components/ui/Button";
 
+describe("Button, under the mouse", () => {
+  // Thickened rather than recoloured: the line is white at rest, and nothing moves.
+  it("thickens the line under a plain word", () => {
+    render(<Button variant="ghost">Edit</Button>);
+    expect(screen.getByRole("button", { name: "Edit" })).toHaveClass("decoration-1", "hover:decoration-2");
+  });
+});
+
 describe("Button, disabled", () => {
   // A disabled `subtle` choice took the disabled grey fill and looked like a second selection beside the selected pill.
   it("draws a disabled unchosen choice without a fill, so it can't pass for the selected one", () => {

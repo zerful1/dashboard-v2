@@ -53,13 +53,14 @@ function Where() {
   const { pathname, state } = useLocation();
   return <p data-testid="where">{JSON.stringify([pathname, state])}</p>;
 }
-function Screen({ onClose, first }: { onClose: () => void; first: string | null }) {
+function Screen({ onClose, first, wide }: { onClose: () => void; first: string | null; wide: boolean }) {
   const [zoom, setZoom] = useState<Zoom>("year");
   const [flying, setFlying] = useState(false);
   const [day, setDay] = useState<string | null>(first);
-  return <YearScreen view={{ w: 390, h: 844 }} wide={false} zoom={zoom} onZoom={setZoom} flying={flying} onFly={setFlying} day={day} onDay={setDay} onClose={onClose} />;
+  const view = wide ? { w: 1920, h: 1080 } : { w: 390, h: 844 };
+  return <YearScreen view={view} wide={wide} zoom={zoom} onZoom={setZoom} flying={flying} onFly={setFlying} day={day} onDay={setDay} onClose={onClose} />;
 }
-function show(first: string | null = null) {
+function show(first: string | null = null, wide = false) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 7, 25, 12)); // Tue 2026-08-25
   const onClose = vi.fn();
@@ -69,7 +70,7 @@ function show(first: string | null = null) {
         <Routes>
           <Route path="*" element={<Where />} />
         </Routes>
-        <Screen onClose={onClose} first={first} />
+        <Screen onClose={onClose} first={first} wide={wide} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -96,6 +97,13 @@ describe("the year on the map", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("2026");
     expect(screen.getByText("workout").parentElement).toHaveTextContent("1 workout");
     expect(screen.getByText("−8.4")).toBeInTheDocument();
+  });
+
+  // A long weekday beside the two arrows is wider than the panel.
+  it("shortens the weekday on a desktop, however wide", async () => {
+    mockApi();
+    show(null, true);
+    expect(await heading()).toHaveTextContent(/^Mon 24 August$/);
   });
 
   it("moves by a day or a week with the arrow keys, and stops at today", async () => {
@@ -176,6 +184,18 @@ describe("time off", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Time off saved"));
     expect(calls).toContainEqual(["/api/time-off", "POST", { start_date: "2026-08-22", end_date: "2026-08-24", reason: "Flu" }]);
     expect(await screen.findByRole("button", { name: "Edit time off" })).toBeInTheDocument();
+  });
+
+  it("takes To along when From is moved past it, and leaves it when From is moved back", async () => {
+    mockApi();
+    show();
+    await heading();
+    await userEvent.click(screen.getByRole("button", { name: "Add time off" }));
+    const move = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    move("From", "2026-08-28");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-08-28");
+    move("From", "2026-08-26");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-08-28");
   });
 
   it("keeps the form open, with what was typed, when it is refused", async () => {

@@ -29,13 +29,12 @@ function bestSets(sets: readonly WorkoutSet[]): WorkoutSet[] {
 }
 
 /** One day of the year: the weigh-in, the workout, the food and the habits, each a way to its page. */
-export function DayPanel({ date, today, map, year, wide, narrow, editing, onEdit, onDay, onOpen }: {
+export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay, onOpen }: {
   date: string;
   today: string;
   map: YearMap;
   year: Pick<ReturnType<typeof useYear>, "days" | "weights" | "timeOff">;
   wide: boolean;
-  narrow: boolean;
   /** The time off form is open in the panel's place. */
   editing: boolean;
   onEdit: (editing: boolean) => void;
@@ -65,17 +64,17 @@ export function DayPanel({ date, today, map, year, wide, narrow, editing, onEdit
   }
 
   const spoken = spokenDate(date);
-  const heading = date === today ? "Today" : wide && narrow ? spoken.replace(/^(...)\w+/, "$1") : spoken;
+  const heading = date === today ? "Today" : wide ? spoken.replace(/^(...)\w+/, "$1") : spoken;
   const volume = session ? Math.round(session.volume_kg) : 0;
   const nothing = <span className="text-dim">—</span>;
   const unit = "ml-1 text-lg font-[450] tracking-normal text-muted";
   return (
     <div className={panel}>
       <div className="flex items-center justify-between lg:gap-1.5">
-        <h2 aria-live="polite" className="place text-[19px] tracking-[-0.02em] lg:text-[clamp(20px,1.5vw,27px)] lg:whitespace-nowrap">
+        <h2 aria-live="polite" className="place min-w-0 text-[19px] tracking-[-0.02em] lg:text-[clamp(20px,1.5vw,27px)]">
           {heading}
         </h2>
-        <div className="-mr-3.5 flex">
+        <div className="-mr-3.5 flex shrink-0 lg:mr-0">
           <button type="button" aria-label="Day before" disabled={date <= map.first} onClick={() => onDay(shiftISO(date, -1))} className="grid h-11 w-11 place-items-center disabled:text-dim">
             <Chevron back />
           </button>

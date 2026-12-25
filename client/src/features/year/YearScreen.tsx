@@ -116,7 +116,6 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, flying, onFly, d
           map={map}
           year={year}
           wide={wide}
-          narrow={view.w < 1300}
           editing={editing}
           onEdit={onEdit}
           onDay={reading.pick}

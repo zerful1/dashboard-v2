@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { shiftISO } from "@dashboard/shared";
+import { drawYear } from "../src/features/year/drawYear";
 import { dayAt, monthStarts, spot, yearMap, yearStart } from "../src/features/year/yearMap";
 
 // A Wednesday; its week starts on 21 December.
@@ -45,5 +46,50 @@ describe("the year as land", () => {
 
   it("names every month that starts on it", () => {
     expect(monthStarts(mapOf()!).map((m) => m.date.slice(0, 7))).toEqual(Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`));
+  });
+});
+
+/** Draws with a stand-in canvas, 7 px to a letter, and gives where each name starts and ends, and how high it stands. */
+function names(width: number, peaks: [date: string, exercise_name: string][]): Record<string, [from: number, to: number, y: number]> {
+  const said: Record<string, [number, number, number]> = {};
+  const drawn: Record<string | symbol, unknown> = {
+    measureText: (t: string) => ({ width: t.length * 7 }),
+    fillText: (t: string, x: number, y: number) => /[a-z]/i.test(t) && (said[t] = [Math.round(x), Math.round(x) + t.length * 7, Math.round(y)]),
+  };
+  // Anything else it asks of the canvas does nothing.
+  const ctx = new Proxy(drawn, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
+  drawYear(mapOf({ peaks: peaks.map(([date, exercise_name]) => ({ date, exercise_name, weightKg: 50, reps: 8, biggest: true })) })!, width, 600, false);
+  return said;
+}
+
+describe("the names on the whole year", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("writes a record's name whole: beside its peak, under it where neither side has the room, or not at all", () => {
+    // A Friday, with 157 px to its left and 83 to its right.
+    const [from, to, y] = names(260, [["2026-09-11", "Leg Press"]])["Leg Press 50"]!;
+    expect([from, to]).toEqual([73, 157]);
+    expect(names(260, [["2026-09-11", "Machine Shoulder Press"]])).toEqual({ "Machine Shoulder Press 50": [80, 255, y + 15] });
+    expect(names(260, [["2026-09-11", "A name of nearly forty letters, too long"]])).toEqual({});
+  });
+
+  it("goes to the other side of the peak when the near one is taken", () => {
+    // The Sunday's name is placed first and reaches back over the Thursday's right-hand side.
+    const said = names(260, [["2026-09-10", "Curl"], ["2026-09-13", "Pull Down"]]);
+    const [from, to, y] = said["Curl 50"]!;
+    expect([from >= 0, to < 130, y]).toEqual([true, true, said["Pull Down 50"]![2]]);
+  });
+
+  it("never lies over another record's peak", () => {
+    // Under the newer peak is where the older one stands, a week further down.
+    const said = names(260, [["2026-09-04", "Curl"], ["2026-09-11", "Machine Shoulder Press"]]);
+    expect(said["Curl 50"]).toBeDefined();
+    expect(said["Machine Shoulder Press 50"]![2]).toBeLessThan(said["Curl 50"]![2] - 15);
+  });
+
+  it("goes over the peak when the day beside it has taken the room under both", () => {
+    const said = names(260, [["2026-09-10", "Machine Shoulder Press"], ["2026-09-11", "Machine Preacher Curl"]]);
+    expect(said["Machine Preacher Curl 50"]![2] - said["Machine Shoulder Press 50"]![2]).toBe(30);
   });
 });

@@ -58,7 +58,12 @@ export const PagePanel = memo(function PagePanel({ index, near, open, address, v
     <Activity mode={near ? "visible" : "hidden"}>
       {/* No transform and no z-index at rest: a sheet opened inside a page is fixed to the screen and rises above the trail. */}
       <div data-panel={to} inert={!open} className="absolute inset-0">
-        {!wide && <PhoneLand index={index} view={view} />}
+        {/* High contrast has no halo round words, so its lines would run through them. */}
+        {!wide && (
+          <div className="contents forced-colors:hidden">
+            <PhoneLand index={index} view={view} />
+          </div>
+        )}
         <div ref={scroller} className="relative h-full overflow-x-hidden overflow-y-auto">
           <div className="relative lg:min-h-full">
             {wide && <DeskLand box={boxOf(index, { ...view, wide })} />}

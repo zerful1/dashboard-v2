@@ -28,6 +28,11 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
   const span = (o: TimeOff) => (o.start_date === o.end_date ? shortDate(o.start_date, today) : rangeLabel(o.start_date, o.end_date, today));
   const [start, end] = from <= to ? [from, to] : [to, from];
   const clash = save.isError ? others.find((o) => o.start_date <= end && o.end_date >= start) : undefined;
+  // Left behind, To would book every day between.
+  const moveFrom = (day: string) => {
+    setFrom(day);
+    if (day > to) setTo(day);
+  };
   const open = (o: TimeOff) => {
     save.reset();
     setOff(o);
@@ -58,7 +63,7 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
       </h2>
       <div className="grid grid-cols-2 gap-5">
         <Field label="From" htmlFor="off-from">
-          <Input ref={first} id="off-from" type="date" required value={from} onChange={(e) => setFrom(e.target.value)} className="min-w-0 appearance-none text-[17px] font-semibold" />
+          <Input ref={first} id="off-from" type="date" required value={from} onChange={(e) => moveFrom(e.target.value)} className="min-w-0 appearance-none text-[17px] font-semibold" />
         </Field>
         <Field label="To" htmlFor="off-to">
           <Input id="off-to" type="date" required value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 appearance-none text-[17px] font-semibold" />

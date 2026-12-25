@@ -18,7 +18,7 @@ export function FlightBar({ readout: { bar, date, said, there }, flying, landing
       {/* Large text sends the buttons to a line of their own. */}
       <div className="min-w-0 flex-1 basis-40">
         <h2 ref={date} className="place text-2xl leading-tight lg:text-[40px]" />
-        <p ref={said} className="text-sm text-muted lg:text-base" />
+        <p ref={said} className="text-sm lg:text-base" />
       </div>
       <div className="pointer-events-auto ml-auto flex shrink-0 gap-8">
         {onLand && (

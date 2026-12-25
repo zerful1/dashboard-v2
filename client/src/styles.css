@@ -70,6 +70,20 @@
     outline-offset: 2px;
   }
 
+  /* The hand on whatever can be pressed; :where() so utilities still win. */
+  :where(
+      button,
+      select,
+      summary,
+      [role="button"],
+      [role="tab"],
+      label:has([type="file"], [type="checkbox"]),
+      label:has(+ :is([type="file"], [type="checkbox"]):not(:disabled)),
+      :is([type="file"], [type="checkbox"]):not(:disabled) + label
+    ):where(:not(:disabled, [aria-disabled="true"])) {
+    cursor: pointer;
+  }
+
   /* No double-tap zoom (a zoomed page pans), but pinch stays (WCAG 1.4.4); :where() so utilities still win. */
   :where(*) {
     touch-action: manipulation;

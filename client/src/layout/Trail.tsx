@@ -30,7 +30,8 @@ const ROAD = (() => {
 export function Trail({ mapOpen, onMap, onGo, at }: { mapOpen: boolean; onMap: () => void; onGo: (e: MouseEvent, to: string) => void; at: string | null }) {
   const up = isUp(NAV_ITEMS.findIndex((n) => n.to === at));
   return (
-    <nav aria-label="Pages" className="relative z-20 shrink-0 border-t border-raised bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden">
+    // Its places are in px, so its spacing is too: sizes that grow with large text would run the names together.
+    <nav aria-label="Pages" className="relative z-20 shrink-0 border-t border-raised bg-bg pb-[env(safe-area-inset-bottom)] [--spacing:4px] lg:hidden">
       <div className="relative h-[63px]">
         <svg aria-hidden="true" viewBox={`0 0 ${WIDTH} 63`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
           <path d={ROAD} fill="none" className="stroke-dim" strokeDasharray="7 4" vectorEffect="non-scaling-stroke" />
