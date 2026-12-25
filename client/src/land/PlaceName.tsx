@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NAV_ITEMS } from "@/layout/navItems";
+import { useMotionSafe } from "@/lib/motion";
 import { useLand } from "./LandProvider";
 import { boxOf, type Box } from "./places";
 import { drawLetters, type NameLines } from "./draw";
@@ -26,10 +27,24 @@ function linesFor(land: Land, name: string, size: number, track: number, box: Bo
   kept.set(key, lines);
   if (kept.size > MOST) {
     const [oldest, old] = kept.entries().next().value!;
-    if (old) URL.revokeObjectURL(old.url);
+    void old?.made.then(() => old.url && URL.revokeObjectURL(old.url));
     kept.delete(oldest);
   }
   return lines;
+}
+
+/** Draws again once a name's picture is made, and gives the lines it came for. A name drawn ahead has its picture already. */
+function useLate(lines: NameLines | null): NameLines | null {
+  const [late, setLate] = useState<NameLines | null>(null);
+  useEffect(() => {
+    if (!lines || lines.url) return;
+    let here = true;
+    void lines.made.then(() => here && setLate(lines));
+    return () => {
+      here = false;
+    };
+  }, [lines]);
+  return late;
 }
 
 /** Where a name's box starts, from where the name itself starts and stands. */
@@ -52,6 +67,13 @@ export function CutName({ name, land, box, size, track, x, base }: {
     () => (land ? linesFor(land, name, size, track, box, left, top) : null),
     [land, name, size, track, box, left, top],
   );
+  const late = useLate(lines);
+  const safe = useMotionSafe();
+  const filled = useRef<HTMLSpanElement>(null);
+  // It comes a moment after its page, so it fades in as the land does.
+  useLayoutEffect(() => {
+    if (late && safe) filled.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], 200);
+  }, [late, safe]);
   return (
     <div
       aria-hidden="true"
@@ -63,21 +85,24 @@ export function CutName({ name, land, box, size, track, x, base }: {
           {c}
         </span>
       ))}
-      {lines &&
-        set.letters.map((c, i) => (
-          <span
-            key={i}
-            className="absolute top-0 bg-clip-text bg-no-repeat text-transparent forced-colors:hidden"
-            style={{
-              left: set.xs[i],
-              backgroundImage: `url(${lines.url})`,
-              backgroundSize: `${set.width + 8}px ${lines.h}px`,
-              backgroundPosition: `${-set.xs[i]!}px ${lines.top}px`,
-            }}
-          >
-            {c}
-          </span>
-        ))}
+      {lines?.url && (
+        <span ref={filled}>
+          {set.letters.map((c, i) => (
+            <span
+              key={i}
+              className="absolute top-0 bg-clip-text bg-no-repeat text-transparent forced-colors:hidden"
+              style={{
+                left: set.xs[i],
+                backgroundImage: `url(${lines.url})`,
+                backgroundSize: `${set.width + 8}px ${lines.h}px`,
+                backgroundPosition: `${-set.xs[i]!}px ${lines.top}px`,
+              }}
+            >
+              {c}
+            </span>
+          ))}
+        </span>
+      )}
     </div>
   );
 }

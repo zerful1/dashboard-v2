@@ -8,12 +8,13 @@ import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 import { StandInLand } from "../src/land/LandProvider";
 import { PlaceName } from "../src/land/PlaceName";
-import { drawLetters } from "../src/land/draw";
+import { drawLetters, type NameLines } from "../src/land/draw";
 
 vi.mock("../src/land/draw", async (real) => ({
   ...(await real<typeof import("../src/land/draw")>()),
-  drawLetters: vi.fn(() => ({ url: "blob:name", h: 10, top: 0, picture: new Image() })),
+  drawLetters: vi.fn(() => drawn()),
 }));
+const drawn = (over: Partial<NameLines> = {}): NameLines => ({ url: "blob:name", h: 10, top: 0, picture: new Image(), made: Promise.resolve(), ...over });
 
 vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", email: "a@b.com", demo: false }, loading: false, logout: vi.fn() }),
@@ -125,7 +126,7 @@ describe("a page change", () => {
   });
 
   describe("the page's name", () => {
-    beforeEach(() => vi.mocked(drawLetters).mockReset().mockReturnValue({ url: "blob:name", h: 10, top: 0, picture: new Image() }));
+    beforeEach(() => vi.mocked(drawLetters).mockReset().mockReturnValue(drawn()));
 
     it("is drawn once, and the other names are drawn ahead", () => {
       vi.useFakeTimers();
@@ -146,6 +147,23 @@ describe("a page change", () => {
       rerender(name(0, "Home"));
       expect(drawLetters).toHaveBeenCalledTimes(7);
       vi.useRealTimers();
+    });
+
+    it("stands in outline until its picture is made, and is filled in then", async () => {
+      let done = () => {};
+      const lines = drawn({ url: null, made: new Promise((yes) => (done = yes)) });
+      vi.mocked(drawLetters).mockReturnValue(lines);
+      const { container } = render(
+        <StandInLand>
+          <PlaceName name="Home" index={0} view={{ w: 391, h: 780 }} wide={false} />
+        </StandInLand>,
+      );
+      expect(container.querySelectorAll(".cut-edge")).toHaveLength(4);
+      expect(container.querySelector(".bg-clip-text")).toBeNull();
+      lines.url = "blob:late";
+      await act(async () => done());
+      expect(container.querySelectorAll(".bg-clip-text")).toHaveLength(4);
+      expect(container.innerHTML).toContain("blob:late");
     });
   });
 });
