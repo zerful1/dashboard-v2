@@ -84,7 +84,6 @@ export function useWeights() {
 
   return {
     entries: query.data ?? [],
-    isLoading: query.isLoading,
     // For derived values: a disabled query reports isLoading false, so gate on isPending. See useHomeDay.
     isPending: query.isPending,
     isError: query.isError,

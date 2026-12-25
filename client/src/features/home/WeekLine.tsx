@@ -1,5 +1,4 @@
-import { mondayOf, shiftISO, type HomeWeek } from "@dashboard/shared";
-import { weekdayInitial } from "@/lib/dates";
+import { mondayOf, shiftISO, weekdayInitial, type HomeWeek } from "@dashboard/shared";
 import { cn } from "@/lib/cn";
 
 /** The week: the count carries it, the dots say which days. */

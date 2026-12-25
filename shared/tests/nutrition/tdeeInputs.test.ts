@@ -55,7 +55,7 @@ describe('wholeDays', () => {
 describe('tdeeFromLog', () => {
   const flat = Array.from({ length: 28 }, (_, n) => ({ date: day(n), weight_kg: 80 }))
 
-  // The trap: dividing by EVERY day gives 1000 here.
+  // The trap: dividing by every day in the window, not the days with food, gives 1000 here.
   it('divides intake by days with food, not by the window', () => {
     const entries = Array.from({ length: 14 }, (_, k) => ({ date: day(k * 2), calories: 2000 }))
     expect(tdeeFromLog({ entries, weights: flat, windowStart: START, windowEnd: day(27) }))

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { daysBetweenISO, shiftISO, type BodyWeightEntry } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
-import { dayMonth } from "@/lib/dates";
+import { dayMonthLong } from "@/lib/dates";
 import { useMotionSafe } from "@/lib/motion";
 import type { YearMap } from "../yearMap";
 import type { Lie } from "./camera";
@@ -105,7 +105,7 @@ export function Flight({ map: latest, weights, day, lie, landing, onDay, onLand,
     const kg = kilos[over] ?? null;
     if (over !== at.current.day) {
       at.current.day = over;
-      date.current.textContent = over === ground.last ? "Today" : dayMonth(shiftISO(map.start, over), map.today);
+      date.current.textContent = over === ground.last ? "Today" : dayMonthLong(shiftISO(map.start, over), map.today);
       // It fades out where nothing was weighed, so it goes on saying what it said.
       if (kg !== null) number.textContent = kg.toFixed(1);
       setThere(over === ground.last);

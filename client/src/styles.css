@@ -27,7 +27,6 @@
 
   /* Mona Sans is bundled so it works offline; never a font CDN. Its width axis is the design: wide names, narrow figures. */
   --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Media only (the barcode camera). Grouping is hairlines, not rounded boxes. */
   --radius-card: 11px;

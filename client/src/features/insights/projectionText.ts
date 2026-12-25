@@ -1,5 +1,6 @@
 import type { Goal, Projection } from "@dashboard/shared";
-import { dayMonth, signed } from "./format";
+import { dayMonth } from "@/lib/dates";
+import { signed } from "./format";
 
 /** One honest sentence per projection status; a projected one also has the rate that gives its date. */
 export function projectionText(p: Projection, kind: Goal["kind"], today: string): { text: string; rate?: string } {

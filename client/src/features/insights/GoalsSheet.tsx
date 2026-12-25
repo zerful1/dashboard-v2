@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
+import { MAX_LIFT_GOALS } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -7,8 +8,6 @@ import { Input } from "@/components/ui/Input";
 import { useGoals } from "@/hooks/useGoals";
 import { canonicalName, suggestNames } from "@/lib/exerciseNames";
 import { parseDecimal } from "@/lib/number";
-
-const MAX_LIFTS = 5;
 
 /** The unit after a field's line; the field's own name says it already. */
 const Unit = () => (
@@ -82,9 +81,9 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
               </button>
             </div>
           ))}
-          {lifts.length >= MAX_LIFTS ? (
+          {lifts.length >= MAX_LIFT_GOALS ? (
             <p className="mt-3 text-muted">
-              {MAX_LIFTS} of {MAX_LIFTS} lift goals
+              {MAX_LIFT_GOALS} of {MAX_LIFT_GOALS} lift goals
             </p>
           ) : (
             <div className="mt-3">

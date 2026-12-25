@@ -1,5 +1,5 @@
-import type { ReviewDay } from "@dashboard/shared";
-import { spokenDate, weekdayInitial } from "@/lib/dates";
+import { weekdayInitial, type ReviewDay } from "@dashboard/shared";
+import { spokenDate } from "@/lib/dates";
 import { EchoLine } from "@/features/weight/WeightChart";
 
 /** The Monday-to-Sunday drawings of the week: seven equal columns, so they line up down the page. */

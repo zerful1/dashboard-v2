@@ -1,5 +1,6 @@
 import { isFlatRate, projectGoal, rateTone, shiftISO, type Goal, type Projection, type TrendFit } from "@dashboard/shared";
-import { dayMonth, signed } from "@/features/insights/format";
+import { signed } from "@/features/insights/format";
+import { dayMonth } from "@/lib/dates";
 
 export type RateLine =
   | { kind: "rate"; arrow: "▼" | "▲"; text: string; tone: "good" | "neutral" }

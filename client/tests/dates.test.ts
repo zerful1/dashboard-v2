@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayMonth, dayMonthYear, monthLabel, monthRangeLabel, monthTick, rangeLabel, spokenDate, weekdayInitial } from "../src/lib/dates";
+import { dayMonth, dayMonthLong, dayMonthYear, monthLabel, monthRangeLabel, monthTick, rangeLabel, spokenDate } from "../src/lib/dates";
 
 describe("dayMonthYear", () => {
   it("reads 24 Jun 2026", () => {
@@ -7,10 +7,14 @@ describe("dayMonthYear", () => {
   });
 });
 
-describe("dayMonth", () => {
-  it("names the day in full, with the year only outside today's", () => {
-    expect(dayMonth("2026-06-14", "2026-12-24")).toBe("14 June");
-    expect(dayMonth("2025-12-25", "2026-12-24")).toBe("25 December 2025");
+describe("dayMonth and dayMonthLong", () => {
+  it("names the day with a short month, and the year only outside today's", () => {
+    expect(dayMonth("2026-11-09", "2026-10-03")).toBe("9 Nov");
+    expect(dayMonth("2025-09-30", "2026-10-03")).toBe("30 Sep 2025");
+  });
+  it("names the day with a full month, and the year only outside today's", () => {
+    expect(dayMonthLong("2026-06-14", "2026-12-24")).toBe("14 June");
+    expect(dayMonthLong("2025-12-25", "2026-12-24")).toBe("25 December 2025");
   });
 });
 
@@ -30,12 +34,9 @@ describe("rangeLabel", () => {
   });
 });
 
-describe("spokenDate and weekdayInitial", () => {
+describe("spokenDate", () => {
   it("reads a date in full, in English, whatever the locale", () => {
     expect(spokenDate("2026-10-06")).toBe("Tuesday 6 October");
-  });
-  it("gives the weekday's initial", () => {
-    expect(["2026-10-05", "2026-10-06", "2026-10-11"].map(weekdayInitial)).toEqual(["M", "T", "S"]);
   });
 });
 

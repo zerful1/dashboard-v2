@@ -1,6 +1,6 @@
 import { Fragment } from "react";
-import type { GridDay, SessionSummary, TrainingGrid as Grid } from "@dashboard/shared";
-import { listDate, monthShort, weekdayInitial } from "@/lib/dates";
+import { weekdayInitial, type GridDay, type SessionSummary, type TrainingGrid as Grid } from "@dashboard/shared";
+import { listDate, monthShort } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 
 const LABEL = "text-[13px] leading-none whitespace-nowrap text-muted";

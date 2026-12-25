@@ -10,8 +10,9 @@ import { useToday } from "@/hooks/useToday";
 import { useGoals } from "@/hooks/useGoals";
 import { useRecords, useWeeklyReview } from "@/hooks/useInsights";
 import { useHistoryExerciseNames } from "@/hooks/useExerciseStats";
+import { rangeLabel } from "@/lib/dates";
 import { loadState } from "@/lib/loadState";
-import { lastFullWeek, weekLabel } from "./format";
+import { lastFullWeek } from "./format";
 import { WeekRows } from "./WeekRows";
 import { WeekHabits } from "./WeekHabits";
 import { RecordList } from "./RecordList";
@@ -67,7 +68,7 @@ export function InsightsPage() {
     </div>
   );
   const name = <h2 className="lbl">{week === latest ? "Last week" : "Week"}</h2>;
-  const dates = <p className="place tnum text-[26px] lg:text-[28px] xl:text-4xl">{weekLabel(week, today)}</p>;
+  const dates = <p className="place tnum text-[26px] lg:text-[28px] xl:text-4xl">{rangeLabel(week, shiftISO(week, 6), today)}</p>;
 
   const weekBlock = (
     <section key="week" aria-label="The week" className="min-w-0 lg:col-span-4">

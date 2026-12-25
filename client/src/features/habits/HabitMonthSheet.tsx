@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { doneThisWeek, lastSevenDays, mondayOf, monthGrid, shiftISO, shiftMonth, weekTarget, weekText, type HabitSummary, type TimeOff } from "@dashboard/shared";
+import { doneThisWeek, lastSevenDays, mondayOf, monthGrid, shiftISO, shiftMonth, weekdayInitial, weekTarget, weekText, type HabitSummary, type TimeOff } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
 import { ScaleBar } from "@/components/ui/ScaleBar";
@@ -8,7 +8,7 @@ import { SheetAction } from "@/components/ui/SheetAction";
 import { Spinner } from "@/components/ui/Spinner";
 import { useHabitMonth } from "@/hooks/useHabits";
 import { cn } from "@/lib/cn";
-import { monthLabel, spokenDate, weekdayInitial } from "@/lib/dates";
+import { monthLabel, spokenDate } from "@/lib/dates";
 import { habitBest } from "./habitBest";
 
 interface Props {

@@ -46,7 +46,7 @@ describe("TDEE hint", () => {
       .toEqual({ kcal: 2759, weight_kg: 80, age: 30 });
   });
 
-  // Break-check: swap averageDailyIntake into tdeeFromLog and this reads 1000.
+  // Break-check: divide by all 28 days in tdeeFromLog, not the 14 logged, and this reads 1000.
   it("estimates from logged days only, over the 28 days ending yesterday", async () => {
     const { agent, id } = await signedIn(alice);
     await seedFlatMonth(id);

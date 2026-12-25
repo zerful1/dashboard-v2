@@ -36,7 +36,7 @@ export function shortDate(iso: string, today: string): string {
   return new Date(y!, m! - 1, d!).toLocaleDateString(undefined, opts);
 }
 
-// Fixed English names, not the locale's: a screen reader's label should not change with the device.
+// Fixed English names, not the locale's: a label must not change with the device, and the short September differs between ICU versions.
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = [
   "January", "February", "March", "April", "May", "June",
@@ -67,15 +67,20 @@ export function spokenDate(iso: string): string {
   return `${weekday(iso)} ${d} ${MONTHS_LONG[m! - 1]}`;
 }
 
-/** "14 June", or "25 December 2025" outside today's year: the day flown over. */
-export function dayMonth(iso: string, today: string): string {
+/** A date's day and month from the given names, with the year only outside today's. */
+function dayOf(iso: string, today: string, months: string[]): string {
   const [y, m, d] = iso.split("-").map(Number);
-  return `${d} ${MONTHS_LONG[m! - 1]}${iso.slice(0, 4) === today.slice(0, 4) ? "" : ` ${y}`}`;
+  return `${d} ${months[m! - 1]}${iso.slice(0, 4) === today.slice(0, 4) ? "" : ` ${y}`}`;
 }
 
-/** "T": a weekday's initial, over a column. */
-export function weekdayInitial(iso: string): string {
-  return weekday(iso)[0]!;
+/** "9 Nov", or "30 Sep 2025" outside today's year. */
+export function dayMonth(iso: string, today: string): string {
+  return dayOf(iso, today, MONTHS);
+}
+
+/** "14 June", or "25 December 2025" outside today's year: the day flown over. */
+export function dayMonthLong(iso: string, today: string): string {
+  return dayOf(iso, today, MONTHS_LONG);
 }
 
 /** "October", or "Sep 2025" outside today's year: a month in Weight's list. */

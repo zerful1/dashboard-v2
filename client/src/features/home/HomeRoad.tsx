@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { svgPath, type Point } from "@/lib/svgPath";
 
-type Point = [number, number];
 interface Drawn {
   w: number;
   h: number;
@@ -10,7 +10,6 @@ interface Drawn {
   fan: string;
 }
 
-const path = (p: Point[]) => (p.length > 1 ? "M" + p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L") : "");
 const centre = (el: Element, at: DOMRect): Point => {
   const r = el.getBoundingClientRect();
   return [r.left + r.width / 2 - at.left, r.top + r.height / 2 - at.top];
@@ -73,9 +72,9 @@ export function HomeRoad({ wide }: { wide: boolean }) {
       const next: Drawn = {
         w: at.width,
         h: at.height,
-        done: path(points.slice(0, cut + 1)),
-        ahead: path(points.slice(cut)),
-        fan: j ? leaves.map((l) => path([j, [j[0] + 14, l[1]], l])).join("") : "",
+        done: svgPath(points.slice(0, cut + 1)),
+        ahead: svgPath(points.slice(cut)),
+        fan: j ? leaves.map((l) => svgPath([j, [j[0] + 14, l[1]], l])).join("") : "",
       };
       setDrawn((was) => (was && JSON.stringify(was) === JSON.stringify(next) ? was : next));
     };

@@ -9,10 +9,6 @@ function repsText(s: ShownSet) {
   return s.reps_left != null && s.reps_right != null ? `L${s.reps_left} R${s.reps_right}` : `${s.reps}`
 }
 
-export function setLong(s: ShownSet) {
-  return s.is_bodyweight ? `${bodyweightLabel(s.weight_kg)} × ${repsText(s)}` : `${s.weight_kg}kg × ${repsText(s)}`
-}
-
 /** "80 × 8", "BW × 10", "BW+10 × 8", "30 × L10 R10": a set in a table whose column already says kg. */
 export function setCell(s: ShownSet) {
   return s.is_bodyweight ? `${bodyweightLabel(s.weight_kg)} × ${repsText(s)}` : `${s.weight_kg} × ${repsText(s)}`

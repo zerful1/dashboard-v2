@@ -1,11 +1,5 @@
 // Identity
 
-export interface User {
-  id: string;
-  email: string;
-  created_at: string;
-}
-
 export type Sex = "male" | "female";
 export type ActivityLevel = "sedentary" | "light" | "moderate" | "very" | "extra";
 

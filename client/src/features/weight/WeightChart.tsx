@@ -1,8 +1,7 @@
 import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { daysBetweenISO, nextMonthStart, setCell, shiftISO, type AveragePoint, type LiftChartPoint, type LiftProgress } from "@dashboard/shared";
 import { useSize, type Size } from "@/hooks/useSize";
-import { listDate, monthTick } from "@/lib/dates";
-import { dayMonth } from "@/features/insights/format";
+import { dayMonth, listDate, monthTick } from "@/lib/dates";
 import { axisDomain } from "@/lib/axisDomain";
 import { cn } from "@/lib/cn";
 import { goalPlacement } from "./deriveWeight";
