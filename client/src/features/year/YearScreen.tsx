@@ -274,8 +274,8 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, flying, onFly, d
 
   return (
     <>
-      <div ref={root} inert={up} className="mx-auto flex h-full max-w-[1680px] flex-col lg:grid lg:grid-cols-[clamp(210px,20vw,320px)_minmax(0,1fr)_clamp(270px,25vw,400px)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[clamp(30px,3.6vw,68px)] lg:px-(--m) lg:pt-[30px]">
-        <div className={cn("flex items-end justify-between gap-4 px-5 pt-1.5 pb-2.5 lg:block lg:p-0 lg:pb-8", editing && "max-lg:hidden")}>
+      <div ref={root} inert={up} className="mx-auto flex h-full max-w-[1680px] flex-col sideways:grid sideways:grid-cols-[minmax(0,1fr)_minmax(290px,40%)] sideways:grid-rows-[auto_minmax(0,1fr)] lg:grid lg:grid-cols-[clamp(210px,20vw,320px)_minmax(0,1fr)_clamp(270px,25vw,400px)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[clamp(30px,3.6vw,68px)] lg:px-(--m) lg:pt-[30px]">
+        <div className={cn("flex items-end justify-between gap-4 px-5 pt-1.5 pb-2.5 sideways:col-start-2 lg:block lg:p-0 lg:pb-8", editing && "max-lg:hidden")}>
           <h1 className="sr-only">{name}</h1>
           <div ref={column} className="min-w-0 flex-1">
             <CutTitle rows={[name]} box={GATE_BOX} width={columnSize.w} most={wide ? 150 : view.h < 720 ? 58 : 78} />
@@ -302,7 +302,7 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, flying, onFly, d
           )}
         </div>
 
-        <div ref={land} className="relative min-h-0 flex-1 lg:static lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div ref={land} className="relative min-h-0 flex-1 sideways:col-start-1 sideways:row-span-2 sideways:row-start-1 lg:static lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div className="relative h-full">
             <div aria-hidden="true" className="absolute top-0 grid h-6 grid-cols-7 text-center text-[13px] leading-[22px] text-muted" style={{ left: GUTTER, width: Math.max(0, size.nearW) }}>
               {[..."MTWTFSS"].map((d, i) => (
