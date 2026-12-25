@@ -269,7 +269,7 @@ describe("NutritionPage, the last 7 days", () => {
     const client = createQueryClient();
     client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } });
     renderPage(client);
-    expect(await screen.findByText("Couldn't load the week.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load the week")).toBeInTheDocument();
     await findFigure("762 kcal left");
     expect(toast.error).not.toHaveBeenCalled();
   });
@@ -373,7 +373,7 @@ describe("NutritionPage errors", () => {
     });
     renderPage(realClient());
 
-    expect(await screen.findByText("Could not load")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your food")).toBeInTheDocument();
     // The card is the message; a toast as well would report one failure twice.
     expect(toast.error).not.toHaveBeenCalled();
 
@@ -400,6 +400,6 @@ describe("NutritionPage errors", () => {
     await act(() => client.refetchQueries({ queryKey: ["diary"] }));
     expect(await screen.findByText(/Couldn't refresh/)).toBeInTheDocument();
     await findFigure("762 kcal left");
-    expect(screen.queryByText("Could not load")).not.toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load your food")).not.toBeInTheDocument();
   });
 });

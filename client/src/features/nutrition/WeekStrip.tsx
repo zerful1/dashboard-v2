@@ -3,6 +3,7 @@ import { stripDates, type StripDay, type WeekStrip as Strip } from "@dashboard/s
 import { prettyDate, rangeLabel, spokenDate } from "@/lib/dates";
 import { FOCUS } from "@/lib/focus";
 import { cn } from "@/lib/cn";
+import { n0 } from "@/lib/number";
 
 /** "2.3k" from 1,000 up, whole numbers below: the number under a bar. */
 export function shortKcal(kcal: number): string {
@@ -14,8 +15,8 @@ function spoken(date: string, d: StripDay | undefined, known: boolean): string {
   const when = spokenDate(date);
   if (!d || !known) return when;
   if (d.kcal === null) return `${when}: nothing logged`;
-  const parts = [`${d.kcal.toLocaleString("en-GB")} kcal`];
-  if (d.over && d.target) parts.push(`${(d.kcal - d.target.calories).toLocaleString("en-GB")} over target`);
+  const parts = [`${n0(d.kcal)} kcal`];
+  if (d.over && d.target) parts.push(`${n0(d.kcal - d.target.calories)} over target`);
   if (d.protein !== null) parts.push(d.target ? `protein ${d.protein} of ${d.target.protein_g} g` : `protein ${d.protein} g`);
   return `${when}: ${parts.join(", ")}`;
 }
@@ -48,7 +49,7 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
   return (
     <section>
       {failed ? (
-        <p className="py-6 text-muted">Couldn't load the week.</p>
+        <p className="py-6 text-muted">Couldn&apos;t load the week</p>
       ) : (
         <div role="group" aria-labelledby={labelId} className="no-halo -mx-1.5 grid grid-cols-7">
           {dates.map((date, i) => {
@@ -135,7 +136,7 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
         <p className="tnum flex flex-wrap gap-x-4 text-muted">
           <span id={labelId}>{label}</span>{" "}
           {strip && !failed && strip.over !== null && <span>{strip.over === 0 ? "none over" : `${strip.over} over`}</span>}{" "}
-          {strip && !failed && strip.avg !== null && <span>avg {strip.avg.toLocaleString("en-GB")}</span>}
+          {strip && !failed && strip.avg !== null && <span>avg {n0(strip.avg)}</span>}
         </p>
         <div className="-mr-3 flex shrink-0">
           <Week label="Previous week" d="M9 1L1 9l8 8" onClick={onPrev} />

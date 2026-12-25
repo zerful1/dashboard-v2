@@ -104,7 +104,7 @@ describe("WeekStrip", () => {
 
   it("says when the week fails, and still moves by week", async () => {
     const props = renderStrip({ strip: null, failed: true });
-    expect(screen.getByText("Couldn't load the week.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load the week")).toBeInTheDocument();
     expect(screen.queryByRole("group")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Previous week" }));
     expect(props.onPrev).toHaveBeenCalled();

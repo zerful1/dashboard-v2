@@ -3,6 +3,7 @@ import type { FoodLogEntry } from "@dashboard/shared";
 import { Node } from "@/features/home/Node";
 import { FOCUS } from "@/lib/focus";
 import { cn } from "@/lib/cn";
+import { n0 } from "@/lib/number";
 import { groupByMeal, type Meal } from "./meals";
 
 /** logged_at is an INSTANT (timestamptz), so parsing it into a Date is right; the string rule is for `date` columns. */
@@ -36,7 +37,7 @@ export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSe
           <div className="flex min-h-11 items-center justify-between gap-3">
             <h2 className="place text-base">{g.meal}</h2>
             <span className="figure text-2xl font-normal tracking-normal whitespace-nowrap">
-              {g.kcal.toLocaleString("en-GB")} kcal
+              {n0(g.kcal)} kcal
             </span>
           </div>
           {g.entries.map((e) => (
@@ -56,7 +57,7 @@ export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSe
                   <span>{macrosOf(e)}</span>
                 </span>
               </span>
-              <span className="figure text-[19px] font-normal tracking-normal">{Math.round(e.calories)}</span>
+              <span className="figure text-[19px] font-normal tracking-normal">{n0(e.calories)}</span>
             </button>
           ))}
         </section>

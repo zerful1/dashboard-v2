@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { BarcodeResult, FoodHit, FoodItem } from "@dashboard/shared";
+import type { BarcodeResult, FoodHit, FoodItem, RecentFood } from "@dashboard/shared";
 import { AddFoodSheet } from "../src/features/nutrition/AddFoodSheet";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
@@ -47,12 +47,12 @@ function stubCamera(codes: string[] | "denied") {
 }
 
 /** Mocked by PATH (CLAUDE.md). */
-function mockApi(barcode: (code: string) => Promise<BarcodeResult>) {
+function mockApi(barcode: (code: string) => Promise<BarcodeResult>, recents: RecentFood[] = []) {
   const calls: string[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
     calls.push(path);
     if (path.startsWith("/api/food/barcode/")) return (await barcode(path.split("/").pop()!)) as never;
-    if (path.startsWith("/api/nutrition/recents")) return [] as never;
+    if (path.startsWith("/api/nutrition/recents")) return recents as never;
     throw new Error(`unexpected ${path}`);
   });
   return calls;
@@ -102,6 +102,53 @@ describe("Scan tab", () => {
     const sent = addEntry.mutate.mock.calls[0]![0];
     expect(sent).toMatchObject({ name: "Homemade flapjack", food_item_id: "i9" });
     expect(sent.food).toBeUndefined();
+  });
+
+  // It opened on 1 serving, whatever had been eaten the day before.
+  it("opens a food eaten before at the amount it had last", async () => {
+    stubCamera(["5012345678900"]);
+    const entry = {
+      id: "e1", user_id: "u1", date: "2026-10-04", logged_at: "", food_item_id: "i9", name: "Homemade flapjack", quantity: 90, unit: "g" as const,
+      calories: 375, protein_g: 6, fat_g: 16.5, carbs_g: 49.5, fibre_g: null, sugar_g: null, sat_fat_g: null, salt_g: null,
+    };
+    mockApi(async () => ({ source: "library", item: FLAPJACK }), [{ entry, item: FLAPJACK }]);
+    renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Scan" }));
+    expect(await screen.findByLabelText("Amount (g)")).toHaveValue("90");
+  });
+
+  // A packet's figures are typed in by strangers, and a wrong one came back at every scan.
+  it("puts a wrong label right, under the same barcode and with the packet's serving", async () => {
+    stubCamera([CODE]);
+    mockApi(async () => ({ source: "off", hit: COKE }));
+    const { addEntry } = renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Scan" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Fix the label" }));
+    expect(screen.getByRole("tab", { name: "Custom" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText("Name")).toHaveValue("Coca-Cola Light");
+    const kcal = screen.getByLabelText("Calories (kcal)");
+    expect(kcal).toHaveValue("0.2");
+    await userEvent.clear(kcal);
+    await userEvent.type(kcal, "4");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(addEntry.mutate.mock.calls[0]![0].food).toMatchObject({
+      source: "manual", barcode: CODE, name: "Coca-Cola Light", kcal_per_100g: 4,
+      serving_description: "1 serving (250ml)", serving_grams: 250, kcal_per_serving: 10,
+    });
+  });
+
+  it("offers it for a scanned food only", async () => {
+    stubCamera([]);
+    const entry = {
+      id: "e1", user_id: "u1", date: "2026-10-04", logged_at: "", food_item_id: "i9", name: "Homemade flapjack", quantity: 1, unit: "serving" as const,
+      calories: 250, protein_g: 4, fat_g: 11, carbs_g: 33, fibre_g: null, sugar_g: null, sat_fat_g: null, salt_g: null,
+    };
+    mockApi(async () => ({ source: "library", item: FLAPJACK }), [{ entry, item: FLAPJACK }]);
+    renderSheet();
+    await userEvent.click(await screen.findByText("Homemade flapjack"));
+    expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Fix the label" })).not.toBeInTheDocument();
   });
 
   // The camera starts again after an add, still pointed at the packet: that opened the same food as if nothing had been added.

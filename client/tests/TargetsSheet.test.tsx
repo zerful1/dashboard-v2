@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TargetsSheet } from "../src/features/nutrition/TargetsSheet";
+import { useTargets } from "../src/hooks/useTargets";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
 import type { NutritionTarget, Profile, TdeeHint } from "@dashboard/shared";
@@ -56,9 +57,57 @@ describe("TargetsSheet", () => {
     await userEvent.clear(screen.getByLabelText("Calories (kcal)"));
     await userEvent.type(screen.getByLabelText("Calories (kcal)"), "2300");
     await userEvent.click(screen.getByRole("button", { name: "Save targets" }));
-    expect(addTarget.mutate).toHaveBeenCalledWith({
-      effective_from: "2026-09-23", goal_mode: "cut", calories: 2300, protein_g: 180, fat_g: 93, carbs_g: 210,
+    expect(addTarget.mutate).toHaveBeenCalledWith(
+      { effective_from: "2026-09-23", goal_mode: "cut", calories: 2300, protein_g: 180, fat_g: 93, carbs_g: 210 },
+      { onSuccess: expect.any(Function) },
+    );
+  });
+
+  // Saving closed the sheet at once, so a save that failed took what had been typed with it.
+  it.each([["fails", true], ["works", false]])("when the save %s, stays open with what was typed: %s", async (_how, fails) => {
+    let answer!: () => void;
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/nutrition/tdee")) return { formula: null, adaptive: null, days_logged: 0, short_days: 0 } as never;
+      if (path === "/api/nutrition/targets" && init?.method === "POST") {
+        await new Promise<void>((resolve) => (answer = resolve));
+        if (fails) throw new ApiError(0, "Offline");
+        return { ...cut, id: "t2", ...JSON.parse(String(init.body)) } as never;
+      }
+      if (path === "/api/nutrition/targets") return [cut] as never;
+      if (path === "/api/profile") return PROFILE as never;
+      throw new Error(`unexpected ${path}`);
     });
+    const onClose = vi.fn();
+    function Page() {
+      const { targets, addTarget } = useTargets();
+      return <TargetsSheet open onClose={onClose} today="2026-09-23" targets={targets} addTarget={addTarget} />;
+    }
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Page />
+      </QueryClientProvider>,
+    );
+    const kcal = screen.getByLabelText("Calories (kcal)");
+    await waitFor(() => expect(kcal).toHaveValue("2402"));
+    await type("Calories (kcal)", "2300");
+    await userEvent.click(screen.getByRole("button", { name: "Save targets" }));
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => answer());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save targets" })).toBeEnabled());
+    expect(kcal).toHaveValue("2300");
+    expect(onClose).toHaveBeenCalledTimes(fails ? 0 : 1);
+  });
+
+  it("says why a figure can't be saved", async () => {
+    mockApi({ formula: null, adaptive: null, days_logged: 0 });
+    renderSheet();
+    await type("Calories (kcal)", "24020");
+    expect(screen.getByLabelText("Calories (kcal)")).toHaveAccessibleDescription("Up to 10,000 kcal");
+    expect(screen.getByRole("button", { name: "Save targets" })).toBeDisabled();
+    await type("Calories (kcal)", "2402");
+    await type("Protein (g)", "180.5");
+    expect(screen.getByLabelText("Protein (g)")).toHaveAccessibleDescription("Whole numbers only");
+    expect(screen.getByRole("button", { name: "Save targets" })).toBeDisabled();
   });
 
   const type = async (label: string, value: string) => {
@@ -82,7 +131,7 @@ describe("TargetsSheet", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cut" }));
     expect(screen.getByText("Cut is set to 2,650 kcal, but maintenance is about 2,650 kcal.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save targets" }));
-    expect(addTarget.mutate).toHaveBeenCalledWith(expect.objectContaining({ goal_mode: "cut", calories: 2650 }));
+    expect(addTarget.mutate).toHaveBeenCalledWith(expect.objectContaining({ goal_mode: "cut", calories: 2650 }), expect.anything());
   });
 
   it("claims no mismatch without an estimate", async () => {

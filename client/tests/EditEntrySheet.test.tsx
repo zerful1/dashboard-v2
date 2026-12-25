@@ -56,6 +56,20 @@ describe("EditEntrySheet", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
+  it("says why an amount can't be saved", async () => {
+    renderSheet();
+    const box = screen.getByLabelText("Amount (g)");
+    await userEvent.clear(box);
+    await userEvent.type(box, "8o");
+    expect(box).toHaveAccessibleDescription(/Numbers only$/);
+    await userEvent.clear(box);
+    // 3.8 kcal a gram.
+    await userEvent.type(box, "8000");
+    expect(box).toHaveAccessibleDescription(/Too much for one entry$/);
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
   it("deletes", async () => {
     const { remove } = renderSheet();
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));

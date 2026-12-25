@@ -7,7 +7,7 @@ import { isRealDate, LIMITS } from "@dashboard/shared";
 import { listTargets, insertTarget } from "../repositories/nutritionTargets";
 import { NotFound } from "../errors";
 import {
-  addEntry, copyDay, dayTotals, deleteEntry, listDiary, listEntryCalories, listRecents, updateEntry,
+  addEntry, copyDay, dayTotals, deleteEntries, deleteEntry, listDiary, listEntryCalories, listRecents, updateEntry,
 } from "../repositories/foodLog";
 import {
   mifflinStJeor, plausibleAdaptive, shiftISO, tdeeFromLog, TDEE_WINDOW_DAYS, wholeDays,
@@ -90,9 +90,9 @@ const entryBody = z
     salt_g: label,
     food_item_id: z.string().uuid().optional(),
     food: foodBody.optional(),
-    // Sent by Undo only: a deleted entry goes back at the time it was eaten.
+    // When it was eaten: a past day's food, or one that Undo puts back. Now, if absent.
     logged_at: isoInstant.optional(),
-    // Undo's as well: a restore knows an entry by its id, and would add one with a new id again.
+    // Sent by Undo only: a restore knows an entry by its id, and would add one with a new id again.
     id: z.string().uuid().optional(),
   })
   .refine((b) => !(b.food_item_id && b.food), { message: "Send food_item_id or food, not both" });
@@ -137,6 +137,14 @@ nutritionRouter.post("/diary/copy", validate({ body: copyBody }), route(async (r
   res.status(201).json(await copyDay(req.userId, from, to, ids));
 }));
 
+const undoCopyBody = z.object({ ids: z.array(z.string().uuid()).min(1).max(500) });
+
+nutritionRouter.post("/diary/undo-copy", validate({ body: undoCopyBody }), route(async (req, res) => {
+  const { ids } = req.body as z.infer<typeof undoCopyBody>;
+  if ((await deleteEntries(req.userId, ids)) === 0) throw new NotFound("Entries not found");
+  res.sendStatus(204);
+}));
+
 nutritionRouter.patch(
   "/diary/:id",
   validate({ params: idParam, body: entryPatch }),
@@ -152,8 +160,12 @@ nutritionRouter.delete("/diary/:id", validate({ params: idParam }), route(async 
   res.sendStatus(204);
 }));
 
-nutritionRouter.get("/recents", route(async (req, res) => {
-  res.json(await listRecents(req.userId));
+// With `q`, the few that match it, for the top of a search.
+const recentsQuery = z.object({ q: z.string().trim().min(2).max(100).optional() });
+
+nutritionRouter.get("/recents", validate({ query: recentsQuery }), route(async (req, res) => {
+  const { q } = req.query as z.infer<typeof recentsQuery>;
+  res.json(await (q ? listRecents(req.userId, 5, q) : listRecents(req.userId)));
 }));
 
 /** The formula hint, or null until all four body details and a weigh-in exist. */

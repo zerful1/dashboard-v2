@@ -18,7 +18,10 @@ export const nutritionApi = {
   removeEntry: (id: string) => api<void>(`/api/nutrition/diary/${id}`, { method: "DELETE" }),
   copyDay: (input: { from: string; to: string; ids?: string[] }) =>
     api<FoodLogEntry[]>("/api/nutrition/diary/copy", json("POST", input)),
+  undoCopy: (ids: string[]) => api<void>("/api/nutrition/diary/undo-copy", json("POST", { ids })),
   recents: () => api<RecentFood[]>("/api/nutrition/recents"),
+  /** The few foods logged before that match, newest first. */
+  logged: (q: string) => api<RecentFood[]>(`/api/nutrition/recents?q=${encodeURIComponent(q)}`),
   tdee: (today: string) => api<TdeeHint>(`/api/nutrition/tdee?today=${today}`),
   barcode: (code: string) => api<BarcodeResult>(`/api/food/barcode/${code}`),
 };

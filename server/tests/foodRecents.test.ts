@@ -57,6 +57,56 @@ describe("recent foods", () => {
   });
 });
 
+// The top of a search: what has been eaten before, however long ago.
+describe("recent foods that match a search", () => {
+  const found = async (agent: ReturnType<typeof request.agent>, q: string) =>
+    (await agent.get(`/api/nutrition/recents?q=${encodeURIComponent(q)}`).expect(200)).body.map((r: { entry: { name: string } }) => r.entry.name);
+
+  it("finds every word at the start of a word, in the name or the brand", async () => {
+    const { agent, id } = await signedIn(alice);
+    await addEntry(id, entry("Greek yoghurt", 100, { food: { ...food("1", "Greek yoghurt"), brand: "Aldi" } }) as never);
+    await addEntry(id, entry("Oat bar", 40, { food: food("2", "Oat bar") }) as never);
+    await addEntry(id, entry("Coated peanuts", 30, { food: food("3", "Coated peanuts") }) as never);
+    await addEntry(id, entry("Porridge oats", 80) as never);
+
+    expect(await found(agent, "oat")).toEqual(["Porridge oats", "Oat bar"]);
+    expect(await found(agent, "aldi yog")).toEqual(["Greek yoghurt"]);
+    expect(await found(agent, "aldi oat")).toEqual([]);
+  });
+
+  it("reaches past the thirty newest, and lists a food once, at its last amount", async () => {
+    const { agent, id } = await signedIn(alice);
+    await addEntry(id, entry("Oats", 80) as never);
+    await addEntry(id, entry("Oats", 50) as never);
+    for (let i = 0; i < 31; i++) await addEntry(id, entry(`Food ${i}`, 10) as never);
+    expect(await found(agent, "oats")).toEqual(["Oats"]);
+    expect((await agent.get("/api/nutrition/recents?q=oats")).body[0].entry.quantity).toBe(50);
+    expect((await agent.get("/api/nutrition/recents")).body.map((r: { entry: { name: string } }) => r.entry.name)).not.toContain("Oats");
+  });
+
+  it("gives at most five", async () => {
+    const { agent, id } = await signedIn(alice);
+    for (let i = 0; i < 7; i++) await addEntry(id, entry(`Oat bar ${i}`, 10) as never);
+    expect(await found(agent, "oat")).toEqual(["Oat bar 6", "Oat bar 5", "Oat bar 4", "Oat bar 3", "Oat bar 2"]);
+  });
+
+  // The words go into a regular expression.
+  it("takes what is typed as text, not as a pattern", async () => {
+    const { agent, id } = await signedIn(alice);
+    await addEntry(id, entry("Milk (2% fat)", 200) as never);
+    await addEntry(id, entry("Milk", 200) as never);
+    expect(await found(agent, "milk .*")).toEqual([]);
+    expect(await found(agent, "mil[k")).toEqual([]);
+    expect(await found(agent, "2%")).toEqual(["Milk (2% fat)"]);
+  });
+
+  it("refuses one letter, as the search does", async () => {
+    const { agent } = await signedIn(alice);
+    await agent.get("/api/nutrition/recents?q=o").expect(400);
+    await agent.get(`/api/nutrition/recents?q=${"o".repeat(101)}`).expect(400);
+  });
+});
+
 describe("recent foods ownership scoping", () => {
   it("never shows another user's foods", async () => {
     const { id: aliceId } = await signedIn(alice);
@@ -65,6 +115,9 @@ describe("recent foods ownership scoping", () => {
 
     expect((await bobAgent.get("/api/nutrition/recents").expect(200)).body).toEqual([]);
     expect(await listRecents(bobId)).toEqual([]);
+    expect((await bobAgent.get("/api/nutrition/recents?q=oats").expect(200)).body).toEqual([]);
+    expect(await listRecents(bobId, 5, "oats")).toEqual([]);
+    expect(await listRecents(aliceId, 5, "oats")).toHaveLength(1);
   });
 });
 

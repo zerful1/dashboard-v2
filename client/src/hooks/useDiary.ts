@@ -152,10 +152,16 @@ export function useDiary(
     onSettled: settled,
   });
 
+  const undoCopy = useMutation({ mutationKey: DIARY_WRITE, mutationFn: nutritionApi.undoCopy, onSettled: settled });
+
   // Not optimistic: the copy's contents come from the server; the sheet disables its button while pending.
   const copyDay = useMutation({
     mutationKey: DIARY_WRITE,
     mutationFn: nutritionApi.copyDay,
+    onSuccess: (copied) => {
+      const n = copied.length;
+      if (n > 0) offerUndo(`${n} ${n === 1 ? "food" : "foods"}`, () => undoCopy.mutate(copied.map((e) => e.id)), "copied");
+    },
     onSettled: settled,
   });
 

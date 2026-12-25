@@ -6,6 +6,7 @@ import { SheetAction } from "@/components/ui/SheetAction";
 import { DateSelector } from "@/components/ui/DateSelector";
 import { isSaving, useDiary } from "@/hooks/useDiary";
 import { prettyDate } from "@/lib/dates";
+import { n0 } from "@/lib/number";
 import { amountOf } from "./DiaryList";
 import { groupByMeal, type Meal } from "./meals";
 
@@ -59,9 +60,9 @@ export function CopyDaySheet({
           />
         </div>
         {!same && meals.length > 0 && (
-          // Wraps: five choices don't fit across a phone.
-          <div role="group" aria-label="What to copy" className="-mx-2.5 flex flex-wrap">
-            <Button variant={picked ? "subtle" : "selected"} aria-pressed={!picked} onClick={() => setMeal(null)}>
+          // Close together, so all five fit on a line of a phone; a narrower one wraps.
+          <div role="group" aria-label="What to copy" className="-mx-1.5 flex flex-wrap">
+            <Button variant={picked ? "subtle" : "selected"} aria-pressed={!picked} onClick={() => setMeal(null)} className="px-1.5">
               Whole day
             </Button>
             {meals.map((g) => (
@@ -70,6 +71,7 @@ export function CopyDaySheet({
                 variant={picked === g ? "selected" : "subtle"}
                 aria-pressed={picked === g}
                 onClick={() => setMeal(g.meal)}
+                className="px-1.5"
               >
                 {g.meal}
               </Button>
@@ -85,7 +87,7 @@ export function CopyDaySheet({
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   {e.name} <span className="text-muted">{amountOf(e)}</span>
                 </span>
-                <span className="figure text-xl font-normal tracking-normal">{Math.round(e.calories)}</span>
+                <span className="figure text-xl font-normal tracking-normal">{n0(e.calories)}</span>
               </li>
             ))}
           </ul>
@@ -98,7 +100,7 @@ export function CopyDaySheet({
               copy.mutate({ from, to, ...(picked && { ids: picked.entries.map((e) => e.id) }) }, { onSuccess: onClose })
             }
           >
-            {n > 0 && !same ? `Copy ${n} ${n === 1 ? "food" : "foods"} from ${prettyDate(from)}` : "Copy"}
+            {n > 0 && !same ? `Copy ${n} ${n === 1 ? "food" : "foods"}` : "Copy"}
           </Button>
         </SheetAction>
       </div>

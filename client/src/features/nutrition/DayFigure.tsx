@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
+import { n0 } from "@/lib/number";
 import { Macros } from "./Macros";
 import type { DaySummary } from "./deriveDay";
 
@@ -33,7 +34,7 @@ export function DayFigure({
           over && "text-caution",
         )}
       >
-        {figure.toLocaleString("en-GB")}
+        {n0(figure)}
       </p>
       <div className="mt-4 flex items-start justify-between gap-3">
         <div className="relative min-w-0 pl-[34px]">
@@ -43,7 +44,7 @@ export function DayFigure({
           <p className="text-lg">{unit}</p>
           {target ? (
             <p className="tnum text-muted">
-              {kcal.toLocaleString("en-GB")} eaten of {target.calories.toLocaleString("en-GB")}
+              {n0(kcal)} eaten of {n0(target.calories)}
             </p>
           ) : (
             <Button variant="ghost" className="text-muted decoration-dim hover:text-text" onClick={onSetTargets}>

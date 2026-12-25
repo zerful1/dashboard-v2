@@ -3,7 +3,7 @@ import request from "supertest";
 import { createApp } from "../src/app";
 import { pool } from "../src/db/pool";
 import { T } from "../src/config";
-import { addEntry, copyDay, dayTotals, listDiary, updateEntry, deleteEntry } from "../src/repositories/foodLog";
+import { addEntry, copyDay, dayTotals, deleteEntries, listDiary, updateEntry, deleteEntry } from "../src/repositories/foodLog";
 import { findUserByEmail } from "../src/repositories/users";
 
 const app = createApp();
@@ -231,6 +231,24 @@ describe("food diary", () => {
     expect(res.body).toEqual([]);
   });
 
+  it("takes a copied day back out, and nothing else", async () => {
+    const { agent, id } = await signedIn(alice);
+    await addEntry(id, entry({ name: "Oats" }) as never);
+    await addEntry(id, entry({ name: "Eggs" }) as never);
+    const kept = await addEntry(id, entry({ date: "2026-09-22", name: "Wrap" }) as never);
+    const copied = (await agent.post("/api/nutrition/diary/copy").send({ from: "2026-09-21", to: "2026-09-22" }).expect(201)).body;
+    const ids = copied.map((e: { id: string }) => e.id);
+    expect(ids).toHaveLength(2);
+
+    await agent.post("/api/nutrition/diary/undo-copy").send({ ids }).expect(204);
+    expect(await listDiary(id, "2026-09-22")).toEqual([kept]);
+    expect(await listDiary(id, "2026-09-21")).toHaveLength(2);
+    // Already gone: said, not passed off as done.
+    await agent.post("/api/nutrition/diary/undo-copy").send({ ids }).expect(404);
+    await agent.post("/api/nutrition/diary/undo-copy").send({ ids: [] }).expect(400);
+    await agent.post("/api/nutrition/diary/undo-copy").send({ ids: ["lunch"] }).expect(400);
+  });
+
   it("deletes its own entry", async () => {
     const { agent } = await signedIn(alice);
     const created = await agent.post("/api/nutrition/diary").send(entry()).expect(201);
@@ -309,6 +327,18 @@ describe("food diary ownership scoping", () => {
     // Beside one of their own, only their own is copied.
     expect((await copyDay(bobId, "2026-09-21", "2026-09-22", [theirs!.id, own!.id])).map((e) => e.name)).toEqual(["Eggs"]);
     expect(await listDiary(aliceId, "2026-09-22")).toEqual([]);
+  });
+
+  it("takes out only one's own rows, whatever ids are sent", async () => {
+    const { id: aliceId } = await signedIn(alice);
+    const { agent: bobAgent, id: bobId } = await signedIn(bob);
+    const theirs = await addEntry(aliceId, entry() as never);
+    const own = await addEntry(bobId, entry({ name: "Eggs" }) as never);
+
+    await bobAgent.post("/api/nutrition/diary/undo-copy").send({ ids: [theirs!.id] }).expect(404);
+    expect(await deleteEntries(bobId, [theirs!.id, own!.id])).toBe(1);
+    expect(await listDiary(aliceId, "2026-09-21")).toEqual([theirs]);
+    expect(await listDiary(bobId, "2026-09-21")).toEqual([]);
   });
 
   // Linking to someone else's food would leak it back out through Recent.

@@ -15,6 +15,19 @@ export function useFoodSearch(q: string) {
   });
 }
 
+/** Foods logged before that match, for the top of Search. Its own request, so they don't wait for Open Food Facts. */
+export function useLoggedFoods(q: string) {
+  const { user } = useAuth();
+  const term = q.trim();
+  return useQuery({
+    queryKey: ["recents", user?.id ?? "anon", term],
+    queryFn: () => nutritionApi.logged(term),
+    enabled: !!user && term.length >= 2,
+    // The search below still answers without them.
+    meta: { persist: false, errorToast: false },
+  });
+}
+
 export function useRecents(enabled = true) {
   const { user } = useAuth();
   return useQuery({

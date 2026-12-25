@@ -37,7 +37,7 @@ describe("CopyDaySheet", () => {
   it("offers yesterday's foods, and copies them", async () => {
     mockDiary({ "2026-09-22": [row("a"), row("b")] });
     const copy = renderSheet();
-    const button = await screen.findByRole("button", { name: `Copy 2 foods from ${prettyDate("2026-09-22")}` });
+    const button = await screen.findByRole("button", { name: "Copy 2 foods" });
     await userEvent.click(button);
     expect(copy.mutate).toHaveBeenCalledWith({ from: "2026-09-22", to: "2026-09-23" }, expect.anything());
   });
@@ -89,12 +89,13 @@ describe("CopyDaySheet", () => {
     const { rerender } = render(ui(true));
     await userEvent.click(await screen.findByRole("button", { name: "Lunch" }));
     fireEvent.change(screen.getByLabelText(/^Change date/), { target: { value: "2026-09-21" } });
-    expect(await screen.findByRole("button", { name: `Copy 3 foods from ${prettyDate("2026-09-21")}` })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Copy 3 foods" })).toBeEnabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Lunch" }));
     rerender(ui(false));
     rerender(ui(true));
-    expect(await screen.findByRole("button", { name: `Copy 3 foods from ${prettyDate("2026-09-22")}` })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Copy 3 foods" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Whole day" })).toHaveAttribute("aria-pressed", "true");
   });
 
   // The server has no such id, and would refuse the lot.

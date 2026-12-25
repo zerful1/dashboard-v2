@@ -1,15 +1,18 @@
-import { useRef, useState } from "react";
-import { buildEntryInput, resolveLabelNutrients, resolveMacros, type FoodChoice } from "@dashboard/shared";
+import { useEffect, useRef, useState } from "react";
+import { buildEntryInput, LIMITS, type FoodChoice } from "@dashboard/shared";
 import type { DiaryEntryInput, FoodLogUnit } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { SheetAction } from "@/components/ui/SheetAction";
-import { parseDecimal } from "@/lib/number";
+import { useWide } from "@/hooks/useWide";
+import { n0, numberIn, refusal } from "@/lib/number";
 import { brandLabel } from "./brandLabel";
 import { LABEL_ROWS } from "./LabelStrip";
+import { macrosOf } from "./DiaryList";
+import { instantOn } from "./meals";
+import { tooMuch } from "./tooMuch";
 
-const MAX_AMOUNT = 100000;
 /** One tap instead of typing: the usual amounts of each unit. */
 const QUICK = {
   g: [50, 100, 150, 200].map((n) => ({ n, text: `${n}`, name: `${n} g` })),
@@ -20,16 +23,28 @@ export function AmountStep({
   choice,
   date,
   initial,
+  startTime,
   onAdd,
   onBack,
+  onFixLabel,
 }: {
   choice: FoodChoice;
   date: string;
-  /** The amount last logged, when the food came from Recent, and the serving it was of. */
+  /** The amount last logged, when the food has been eaten before, and the serving it was of. */
   initial?: { quantity: number; unit: FoodLogUnit; serving?: number };
+  /** "HH:MM", for a past day's food only. It asks when it was eaten, or it would go under whichever meal it is now. */
+  startTime?: string;
   onAdd: (input: DiaryEntryInput) => void;
   onBack: () => void;
+  /** For a scanned food: types the packet's own figures over the ones found. */
+  onFixLabel?: () => void;
 }) {
+  const wide = useWide();
+  const name = useRef<HTMLHeadingElement>(null);
+  const box = useRef<HTMLInputElement>(null);
+  // The list the food was picked from has gone. On a phone the box would bring the keyboard up over the usual amounts.
+  useEffect(() => (wide ? box : name).current?.focus({ preventScroll: true }), [wide]);
+
   const [servingIdx, setServingIdx] = useState(initial?.serving ?? 0);
   const picked = choice.servings[servingIdx] ?? choice.servings[0]!;
   // Grams need either per-100 g values or the serving's weight.
@@ -39,13 +54,17 @@ export function AmountStep({
   const effectiveUnit: FoodLogUnit = unit === "g" && !canWeigh ? "serving" : unit;
   const [raw, setRaw] = useState(() => String(initial?.quantity ?? (effectiveUnit === "g" ? 100 : 1)));
 
+  // The clock's until it is touched, and not asked at all if the day open changes to today.
+  const [typedTime, setTypedTime] = useState<string | null>(null);
+  const time = startTime === undefined ? undefined : (typedTime ?? startTime);
+
   // One add per step: the exit animation keeps this clickable, so a double tap would log twice.
   const added = useRef(false);
 
-  const parsed = parseDecimal(raw);
-  const quantity = parsed !== null && parsed > 0 && parsed <= MAX_AMOUNT ? parsed : null;
-  const m = quantity === null ? null : resolveMacros(choice, picked, quantity, effectiveUnit);
-  const labels = quantity === null ? null : resolveLabelNutrients(choice, picked, quantity, effectiveUnit);
+  const quantity = numberIn(raw, LIMITS.foodAmount);
+  const input = quantity === null ? null : buildEntryInput(choice, picked, quantity, effectiveUnit, date);
+  const why = refusal(raw, LIMITS.foodAmount, effectiveUnit === "g" ? "g" : "servings") ?? (input ? tooMuch(input) : undefined);
+  const ready = why ? null : input;
 
   const switchUnit = (next: FoodLogUnit) => {
     setUnit(next);
@@ -56,16 +75,18 @@ export function AmountStep({
     <div className="space-y-3 pt-2">
       <div className="flex items-baseline justify-between gap-3">
         <div className="min-w-0 [overflow-wrap:anywhere]">
-          <p className="text-lg leading-tight font-bold">{choice.name}</p>
+          <h3 ref={name} tabIndex={-1} className="text-lg leading-tight font-bold outline-hidden">
+            {choice.name}
+          </h3>
           {choice.brand && <p className="text-[13px] text-muted">{brandLabel(choice.brand)}</p>}
         </div>
-        <Button variant="ghost" onClick={onBack}>
+        <Button variant="ghost" className="justify-end" onClick={onBack}>
           Back
         </Button>
       </div>
 
       <div className="-mx-2.5 flex gap-1">
-        <Button variant={effectiveUnit === "g" ? "selected" : "subtle"} aria-pressed={effectiveUnit === "g"} disabled={!canWeigh} onClick={() => switchUnit("g")}>
+        <Button variant={effectiveUnit === "g" ? "selected" : "subtle"} aria-pressed={effectiveUnit === "g"} disabled={!canWeigh} onClick={() => switchUnit("g")} className="justify-start">
           g
         </Button>
         <Button variant={effectiveUnit === "serving" ? "selected" : "subtle"} aria-pressed={effectiveUnit === "serving"} onClick={() => switchUnit("serving")}>
@@ -88,13 +109,15 @@ export function AmountStep({
         </select>
       )}
 
-      <Field label={effectiveUnit === "g" ? "Amount (g)" : "Servings"} htmlFor="amount">
+      <Field label={effectiveUnit === "g" ? "Amount (g)" : "Servings"} htmlFor="amount" error={why}>
         <Input
+          ref={box}
           id="amount"
           inputMode="decimal"
+          autoComplete="off"
           value={raw}
           onChange={(e) => setRaw(e.target.value)}
-          className="figure h-[72px] text-[64px]"
+          className="figure h-[72px] text-[64px] font-[275]"
         />
       </Field>
 
@@ -106,39 +129,52 @@ export function AmountStep({
             aria-label={a.name}
             aria-pressed={quantity === a.n}
             onClick={() => setRaw(String(a.n))}
-            className="tnum min-w-14"
+            className="tnum min-w-14 justify-start"
           >
             {a.text}
           </Button>
         ))}
       </div>
 
-      {m ? (
-        <div>
-          <p className="figure text-[34px]">{`${Math.round(m.kcal)} kcal`}</p>
-          <p className="tnum mt-2 text-[15px]">{`${Math.round(m.p)} g protein, ${Math.round(m.c)} g carbs, ${Math.round(m.f)} g fat`}</p>
-        </div>
+      {ready ? (
+        <>
+          <div>
+            <p className="figure text-[34px]">{`${n0(ready.calories)} kcal`}</p>
+            <p className="tnum mt-2 text-[15px]">{macrosOf(ready)}</p>
+          </div>
+          {/* The label nutrients, unknown as "—", never as 0. */}
+          <p className="tnum text-sm text-muted">
+            {LABEL_ROWS.map((r, i) => {
+              const v = ready[r.key];
+              return `${i ? r.label.toLowerCase() : r.label} ${v === null ? "—" : `${v.toFixed(r.dp)} g`}`;
+            }).join(", ")}
+          </p>
+        </>
       ) : (
-        <p className="text-muted">Enter an amount</p>
+        !why && <p className="text-muted">Enter an amount</p>
       )}
-      {labels && (
-        // The label nutrients, unknown as "—", never as 0.
-        <p className="tnum text-sm text-muted">
-          {LABEL_ROWS.map((r, i) => {
-            const v = labels[r.key];
-            return `${i ? r.label.toLowerCase() : r.label} ${v === null ? "—" : `${v.toFixed(r.dp)} g`}`;
-          }).join(", ")}
-        </p>
+
+      {onFixLabel && (
+        <Button variant="ghost" className="text-muted decoration-dim hover:text-text" onClick={onFixLabel}>
+          Fix the label
+        </Button>
+      )}
+
+      {time !== undefined && (
+        <Field label="Time" htmlFor="amount-time">
+          {/* No native look: iOS gives a time field its own width, past the sheet's edge. */}
+          <Input id="amount-time" type="time" value={time} onChange={(e) => setTypedTime(e.target.value)} className="min-w-0 appearance-none" />
+        </Field>
       )}
 
       <SheetAction>
         <Button
           className="w-full"
-          disabled={quantity === null}
+          disabled={!ready || time === ""}
           onClick={() => {
-            if (quantity === null || added.current) return;
+            if (!ready || time === "" || added.current) return;
             added.current = true;
-            onAdd(buildEntryInput(choice, picked, quantity, effectiveUnit, date));
+            onAdd(time === undefined ? ready : { ...ready, logged_at: instantOn(date, time) });
           }}
         >
           Add

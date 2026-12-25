@@ -309,7 +309,7 @@ export interface DiaryEntryInput extends LabelTotals {
   protein_g: number;
   fat_g: number;
   carbs_g: number;
-  /** Set only by Undo: when it was first logged. Otherwise the server says now. */
+  /** When it was eaten: a past day's food, or one that Undo puts back. Otherwise the server says now. */
   logged_at?: string;
   /** Set only by Undo: the id it had, so restoring an older download doesn't add it a second time. */
   id?: string;

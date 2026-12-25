@@ -3,7 +3,7 @@ import { T } from "../config";
 import { dedupRecents } from "@dashboard/shared";
 import type { DayTotal, DiaryEntryInput, DiaryEntryPatch, FoodLogEntry, RecentFood } from "@dashboard/shared";
 import { listFoodItemsByIds, ownsFoodItem, upsertFoodItem } from "./foodItems";
-import { isoText } from "./sql";
+import { isoText, wordStarts } from "./sql";
 
 const NUMERIC = ["quantity", "calories", "protein_g", "fat_g", "carbs_g", "fibre_g", "sugar_g", "sat_fat_g", "salt_g"] as const;
 const SNAPSHOT = ["calories", "protein_g", "fat_g", "carbs_g", "fibre_g", "sugar_g", "sat_fat_g", "salt_g"] as const;
@@ -78,6 +78,12 @@ export async function deleteEntry(userId: string, id: string): Promise<boolean> 
   return (res.rowCount ?? 0) > 0;
 }
 
+/** Takes a copied day back out: how many of `ids` were theirs, and have gone. */
+export async function deleteEntries(userId: string, ids: string[]): Promise<number> {
+  const res = await pool.query(`DELETE FROM ${T.foodLogEntries} WHERE user_id = $1 AND id = ANY($2::uuid[])`, [userId, ids]);
+  return res.rowCount ?? 0;
+}
+
 /** Copies `from`'s entries (only `ids`, when given) to `to`, shifting logged_at by whole local days to keep times and order. */
 export async function copyDay(userId: string, from: string, to: string, ids?: string[]): Promise<FoodLogEntry[]> {
   const { rows } = await pool.query<FoodLogEntry>(
@@ -103,14 +109,17 @@ export async function copyDay(userId: string, from: string, to: string, ids?: st
   return rows;
 }
 
-/** Distinct recent foods with their latest entry; two scoped queries, not a join, so items are the user's. */
-export async function listRecents(userId: string, limit = 30): Promise<RecentFood[]> {
+/** Distinct recent foods with their latest entry, those that match `q` if given; two scoped queries, not a join, so items are the user's. */
+export async function listRecents(userId: string, limit = 30, q = ""): Promise<RecentFood[]> {
+  const words = wordStarts(q);
+  // Its brand counts too: "aldi yoghurt" is a yoghurt by Aldi.
+  const named = `concat_ws(' ', name, (SELECT brand FROM ${T.foodItems} i WHERE i.user_id = $1 AND i.id = e.food_item_id))`;
   const { rows } = await pool.query<FoodLogEntry>(
     `SELECT ${ENTRY_COLS} FROM ${T.foodLogEntries} e
-      WHERE user_id = $1
+      WHERE user_id = $1${words.map((_, i) => ` AND ${named} ~* $${i + 2}`).join("")}
       ORDER BY e.logged_at DESC, id DESC
       LIMIT 200`,
-    [userId],
+    [userId, ...words],
   );
   const recents = dedupRecents(rows, limit);
   const ids = [...new Set(recents.map((e) => e.food_item_id).filter((v): v is string => v !== null))];

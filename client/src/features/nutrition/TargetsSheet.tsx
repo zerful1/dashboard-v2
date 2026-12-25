@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { latestActiveTarget } from "@dashboard/shared";
+import { latestActiveTarget, LIMITS } from "@dashboard/shared";
 import type { ActivityLevel, GoalMode, NutritionTarget, Profile, Sex, TdeeHint } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { NumberField } from "@/components/ui/NumberField";
 import { FormError } from "@/components/ui/FormError";
 import { cn } from "@/lib/cn";
 import { api, ApiError } from "@/lib/api";
 import { profileQuery } from "@/lib/profileQuery";
-import { parseDecimal } from "@/lib/number";
+import { n0, numberIn, refusal } from "@/lib/number";
 import { useTdeeHint } from "@/hooks/useTdeeHint";
 import type { useTargets } from "@/hooks/useTargets";
 
@@ -28,10 +29,15 @@ const ACTIVITY: { id: ActivityLevel; label: string }[] = [
   { id: "extra", label: "Extra - physical job plus training" },
 ];
 
-const int = (raw: string) => {
-  const n = parseDecimal(raw);
-  return n !== null && Number.isInteger(n) ? n : null;
-};
+/** The form's boxes, as typed. */
+type Draft = { goal: GoalMode; kcal: string; protein: string; fat: string; carbs: string };
+
+const draftOf = (t: NutritionTarget | null): Draft =>
+  t
+    ? { goal: t.goal_mode, kcal: String(t.calories), protein: String(t.protein_g), fat: String(t.fat_g), carbs: String(t.carbs_g) }
+    : { goal: "cut", kcal: "", protein: "", fat: "", carbs: "" };
+
+const MACRO = { className: "figure h-14 pr-4 text-[40px] font-light", unitClassName: "bottom-2" };
 
 /** The estimate the hint shows: the user's own data first, then the formula. */
 const maintenanceOf = (hint: TdeeHint | undefined) => hint?.adaptive?.kcal ?? hint?.formula?.kcal ?? null;
@@ -42,7 +48,7 @@ function goalMismatch(goal: GoalMode, kcal: number | null, maintenance: number |
   const off = (goal === "cut" && kcal >= maintenance) || (goal === "bulk" && kcal <= maintenance);
   if (!off) return null;
   const name = goal === "cut" ? "Cut" : "Bulk";
-  return `${name} is set to ${kcal.toLocaleString()} kcal, but maintenance is about ${maintenance.toLocaleString()} kcal.`;
+  return `${name} is set to ${n0(kcal)} kcal, but maintenance is about ${n0(maintenance)} kcal.`;
 }
 
 export function TargetsSheet({
@@ -59,29 +65,23 @@ export function TargetsSheet({
   addTarget: ReturnType<typeof useTargets>["addTarget"];
 }) {
   const hint = useTdeeHint(today, open);
-  const [goal, setGoal] = useState<GoalMode>("cut");
-  const [kcal, setKcal] = useState("");
-  const [protein, setProtein] = useState("");
-  const [fat, setFat] = useState("");
-  const [carbs, setCarbs] = useState("");
-
-  // Keyed on the latest target's identity, not the array: a fresh [] each render wiped what had been typed.
-  const latestId = latestActiveTarget(targets, today)?.id ?? null;
+  // The target now, until something is typed. That then stays until the sheet is next opened, whatever the
+  // targets do: our own save changes them too, there and back again if it fails.
+  const [typed, setTyped] = useState<Draft | null>(null);
   useEffect(() => {
-    if (!open) return;
-    const t = latestActiveTarget(targets, today);
-    setGoal(t?.goal_mode ?? "cut");
-    setKcal(t ? String(t.calories) : "");
-    setProtein(t ? String(t.protein_g) : "");
-    setFat(t ? String(t.fat_g) : "");
-    setCarbs(t ? String(t.carbs_g) : "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on latestId, as above
-  }, [open, latestId, today]);
+    if (open) setTyped(null);
+  }, [open]);
+  const draft = typed ?? draftOf(latestActiveTarget(targets, today));
+  const change = (patch: Partial<Draft>) => setTyped({ ...draft, ...patch });
+  const { goal, kcal, protein, fat, carbs } = draft;
 
-  const values = { calories: int(kcal), protein_g: int(protein), fat_g: int(fat), carbs_g: int(carbs) };
-  const valid =
-    values.calories !== null && values.calories > 0 &&
-    [values.protein_g, values.fat_g, values.carbs_g].every((v) => v !== null && v >= 0);
+  const values = {
+    calories: numberIn(kcal, LIMITS.targetKcal),
+    protein_g: numberIn(protein, LIMITS.targetProtein),
+    fat_g: numberIn(fat, LIMITS.targetFat),
+    carbs_g: numberIn(carbs, LIMITS.targetCarbs),
+  };
+  const valid = Object.values(values).every((v) => v !== null);
   const fromMacros = 4 * (values.protein_g ?? 0) + 4 * (values.carbs_g ?? 0) + 9 * (values.fat_g ?? 0);
   // Whole numbers, so exactly 10% away is not "more than". Judged once every box is filled, not while typing.
   const macrosOff = valid && Math.abs(fromMacros - values.calories!) * 10 > values.calories!;
@@ -94,35 +94,40 @@ export function TargetsSheet({
 
         <div role="group" aria-label="Goal" className="-mx-2.5 flex flex-wrap">
           {GOALS.map((g) => (
-            <Button key={g.id} variant={goal === g.id ? "selected" : "subtle"} aria-pressed={goal === g.id} onClick={() => setGoal(g.id)}>
+            <Button key={g.id} variant={goal === g.id ? "selected" : "subtle"} aria-pressed={goal === g.id} onClick={() => change({ goal: g.id })}>
               {g.label}
             </Button>
           ))}
         </div>
         {mismatch && <p className="tnum text-caution">{mismatch}</p>}
-        <Amount id="t-kcal" label="Calories" unit="kcal" value={kcal} onChange={setKcal} big />
+        <NumberField id="t-kcal" label="Calories" unit="kcal" value={kcal} onChange={(v) => change({ kcal: v })} limit={LIMITS.targetKcal}
+          className="figure h-[104px] pr-14 text-[112px] font-[250] tracking-[-0.045em]" unitClassName="text-xl" />
         <div className="grid grid-cols-3 gap-4">
-          <Amount id="t-protein" label="Protein" unit="g" value={protein} onChange={setProtein} />
-          <Amount id="t-carbs" label="Carbs" unit="g" value={carbs} onChange={setCarbs} />
-          <Amount id="t-fat" label="Fat" unit="g" value={fat} onChange={setFat} />
+          <NumberField id="t-protein" label="Protein" unit="g" value={protein} onChange={(v) => change({ protein: v })} limit={LIMITS.targetProtein} {...MACRO} />
+          <NumberField id="t-carbs" label="Carbs" unit="g" value={carbs} onChange={(v) => change({ carbs: v })} limit={LIMITS.targetCarbs} {...MACRO} />
+          <NumberField id="t-fat" label="Fat" unit="g" value={fat} onChange={(v) => change({ fat: v })} limit={LIMITS.targetFat} {...MACRO} />
         </div>
         <p className={cn("tnum", macrosOff ? "text-caution" : "text-muted")}>
-          Macros add up to {fromMacros.toLocaleString()} kcal
+          Macros add up to {n0(fromMacros)} kcal
         </p>
         <SheetAction>
           <Button
             disabled={!valid}
+            loading={addTarget.isPending}
             onClick={() => {
               if (!valid) return;
-              addTarget.mutate({
-                effective_from: today,
-                goal_mode: goal,
-                calories: values.calories!,
-                protein_g: values.protein_g!,
-                fat_g: values.fat_g!,
-                carbs_g: values.carbs_g!,
-              });
-              onClose();
+              addTarget.mutate(
+                {
+                  effective_from: today,
+                  goal_mode: goal,
+                  calories: values.calories!,
+                  protein_g: values.protein_g!,
+                  fat_g: values.fat_g!,
+                  carbs_g: values.carbs_g!,
+                },
+                // Only once saved: a failure leaves the sheet as it was, to try again.
+                { onSuccess: onClose },
+              );
             }}
           >
             Save targets
@@ -132,37 +137,6 @@ export function TargetsSheet({
         <BodyDetails />
       </div>
     </Sheet>
-  );
-}
-
-/** A number to write on, its unit beside it and in its spoken name. */
-function Amount({ id, label, unit, value, onChange, big = false }: {
-  id: string;
-  label: string;
-  unit: string;
-  value: string;
-  onChange: (v: string) => void;
-  big?: boolean;
-}) {
-  return (
-    <div className="min-w-0">
-      <label htmlFor={id} className="lbl block">
-        {label}
-      </label>
-      <div className="relative">
-        <Input
-          id={id}
-          aria-label={`${label} (${unit})`}
-          inputMode="numeric"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className={cn("figure", big ? "h-[104px] pr-14 text-[112px] font-[250] tracking-[-0.045em]" : "h-14 pr-4 text-[40px] font-light")}
-        />
-        <span aria-hidden="true" className={cn("absolute right-0 text-muted", big ? "bottom-3 text-xl" : "bottom-2")}>
-          {unit}
-        </span>
-      </div>
-    </div>
   );
 }
 
@@ -182,10 +156,10 @@ function HintCard({ hint }: { hint: TdeeHint | undefined }) {
   if (!hint) {
     detail = "Estimating…";
   } else if (hint.adaptive) {
-    headline = `≈ ${hint.adaptive.kcal.toLocaleString()} kcal maintenance`;
+    headline = `≈ ${n0(hint.adaptive.kcal)} kcal maintenance`;
     detail = `From your last ${hint.adaptive.days_logged} logged days and ${hint.adaptive.weigh_ins} weigh-ins.`;
   } else if (hint.formula) {
-    headline = `≈ ${hint.formula.kcal.toLocaleString()} kcal maintenance`;
+    headline = `≈ ${n0(hint.formula.kcal)} kcal maintenance`;
     detail =
       `Estimated from your height, age (${hint.formula.age}), sex and activity at ${hint.formula.weight_kg.toFixed(1)} kg. ` +
       (pastFourteen
@@ -234,16 +208,12 @@ function BodyDetails() {
     },
   });
 
-  const h = parseDecimal(height);
-  const y = int(birthYear);
   // A typed value that can't be saved says so rather than being dropped; a blank field clears its detail.
-  const heightError =
-    height.trim() !== "" && (h === null || h < 100 || h > 250) ? "Enter a height between 100 and 250 cm" : undefined;
-  const yearError =
-    birthYear.trim() !== "" && (y === null || y < 1900 || y > 2100) ? "Enter a year between 1900 and 2100" : undefined;
+  const heightError = refusal(height, LIMITS.heightCm) && "Enter a height between 100 and 250 cm";
+  const yearError = refusal(birthYear, LIMITS.birthYear) && "Enter a year between 1900 and 2100";
   const patch = {
-    height_cm: height.trim() === "" ? null : h,
-    birth_year: birthYear.trim() === "" ? null : y,
+    height_cm: numberIn(height, LIMITS.heightCm),
+    birth_year: numberIn(birthYear, LIMITS.birthYear),
     sex,
     activity_level: activity || null,
   };

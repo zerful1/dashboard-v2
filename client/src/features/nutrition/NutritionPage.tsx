@@ -95,10 +95,7 @@ export function NutritionPage() {
         if (targets.isError) void targets.refetch();
       }}
     >
-      Could not load
-      <span className="mt-1 block text-[15px] font-normal font-stretch-normal text-muted">
-        Your diary could not be fetched. Check your connection and retry.
-      </span>
+      Couldn&apos;t load your food
     </Problem>
   ) : (
     // BOTH, not either: "2,402 left" from an unloaded diary would be a wrong, real-looking number (CLAUDE.md).
@@ -155,9 +152,9 @@ export function NutritionPage() {
               {weekStripView}
             </div>
             <div>{meals}</div>
-            {/* Scrolls inside itself, so a long list of recent foods doesn't run the page on. */}
-            <div className="sticky top-14 -mx-2 max-h-[max(440px,calc(100dvh-180px))] min-w-0 overflow-y-auto px-2">
-              <AddFood date={open} addEntry={diary.addEntry} />
+            {/* The rest of the screen from where it starts, so a long list of foods doesn't run the page on. */}
+            <div className="sticky top-14 flex max-h-[max(400px,calc(100dvh-var(--ts)*0.73-189px))] min-w-0 flex-col">
+              <AddFood date={open} past={open < today} addEntry={diary.addEntry} />
             </div>
           </div>
         </>
@@ -170,7 +167,7 @@ export function NutritionPage() {
         </div>
       )}
 
-      <AddFoodSheet open={adding && !wide} onClose={() => setAdding(false)} date={open} addEntry={diary.addEntry} />
+      <AddFoodSheet open={adding && !wide} onClose={() => setAdding(false)} date={open} past={open < today} addEntry={diary.addEntry} />
       <EditEntrySheet
         entry={editing}
         onClose={() => setEditing(null)}

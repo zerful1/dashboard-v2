@@ -7,11 +7,13 @@ export function AddFoodSheet({
   open,
   onClose,
   date,
+  past,
   addEntry,
 }: {
   open: boolean;
   onClose: () => void;
   date: string;
+  past?: boolean;
   addEntry: ReturnType<typeof useDiary>["addEntry"];
 }) {
   // Each opening is a fresh form, even one that starts before the last has finished leaving.
@@ -23,7 +25,7 @@ export function AddFoodSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title="Add food">
-      <AddFood key={seen.count} date={date} addEntry={addEntry} onClose={onClose} isOpen={() => openRef.current} />
+      <AddFood key={seen.count} date={date} past={past} addEntry={addEntry} onClose={onClose} isOpen={() => openRef.current} />
     </Sheet>
   );
 }
