@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import request from "supertest";
+import { MAX_DAY_EXERCISES } from "@dashboard/shared";
 import { createApp } from "../src/app";
 import { pool } from "../src/db/pool";
 import { T } from "../src/config";
@@ -153,9 +154,10 @@ describe("sets", () => {
     await agent.get("/api/workouts/last-times?before=2026-08-16").expect(400);
     await lastTimes(agent, "16-08-2026", "Squat").expect(400);
     await lastTimes(agent, "2026-08-16", "x".repeat(81)).expect(400);
-    await lastTimes(agent, "2026-08-16", ...Array.from({ length: 51 }, (_, i) => `Lift ${i}`)).expect(400);
-    // The positive complement: fifty names is fine.
-    await lastTimes(agent, "2026-08-16", ...Array.from({ length: 50 }, (_, i) => `Lift ${i}`)).expect(200);
+    // As many as a day can hold, or Gym's last times would fail on a full day.
+    const names = Array.from({ length: MAX_DAY_EXERCISES + 1 }, (_, i) => `Lift ${i}`);
+    await lastTimes(agent, "2026-08-16", ...names).expect(400);
+    await lastTimes(agent, "2026-08-16", ...names.slice(1)).expect(200);
   });
 
   it("last-times answers at once for an account the database hasn't counted yet, as after a restore", async () => {
