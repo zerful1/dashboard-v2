@@ -1,7 +1,6 @@
 import type { ActivityLevel, Sex } from '../../types'
 import { linearTrend } from '../trend'
 import { daysBetweenISO } from '../date'
-import { distinctLoggedDates } from './adherence'
 import { estimateTDEE } from './tdee'
 
 export const TDEE_WINDOW_DAYS = 28
@@ -40,7 +39,21 @@ export function trendWeightChange(
   return slope * windowDays
 }
 
-/** The your-data TDEE estimate over [windowStart, windowEnd]: total kcal / DAYS WITH FOOD. */
+/** A day under this share of the usual one was only partly logged: breakfast went in, and nothing after it. */
+export const SHORT_DAY_SHARE = 0.5
+
+/** Each whole day's kcal, and how many days were too short to count. Four breakfasts taken for days pull a month's average down by 350 kcal. */
+export function wholeDays(entries: { date: string; calories: number }[]): { kcal: number[]; short: number } {
+  const byDay = new Map<string, number>()
+  for (const e of entries) byDay.set(e.date, (byDay.get(e.date) ?? 0) + Number(e.calories))
+  const totals = [...byDay.values()].sort((a, b) => a - b)
+  // The middle day, the higher of the two when there are two: the short ones may be half of the first few.
+  const usual = totals[Math.floor(totals.length / 2)] ?? 0
+  const kcal = totals.filter((t) => t >= usual * SHORT_DAY_SHARE)
+  return { kcal, short: totals.length - kcal.length }
+}
+
+/** The your-data TDEE estimate over [windowStart, windowEnd]: the average of the WHOLE days logged. */
 export function tdeeFromLog(i: {
   entries: { date: string; calories: number }[]
   weights: { date: string; weight_kg: number }[]
@@ -51,14 +64,15 @@ export function tdeeFromLog(i: {
   const entries = i.entries.filter((e) => inWindow(e.date))
   const weights = i.weights.filter((w) => inWindow(w.date))
 
-  const daysLogged = distinctLoggedDates(entries).length
+  const { kcal: whole } = wholeDays(entries)
+  const daysLogged = whole.length
   if (daysLogged === 0) return null
 
   const days = daysBetweenISO(i.windowStart, i.windowEnd) + 1
   const change = trendWeightChange(weights, i.windowStart, days)
   if (change === null) return null
 
-  const total = entries.reduce((s, e) => s + Number(e.calories), 0)
+  const total = whole.reduce((s, k) => s + k, 0)
   const kcal = estimateTDEE({
     avgDailyIntake: total / daysLogged,
     weightChangeKg: change,

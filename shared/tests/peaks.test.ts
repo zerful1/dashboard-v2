@@ -8,8 +8,8 @@ describe('monthPeaks', () => {
   it("takes each month's biggest step up, measured against the weight before it", () => {
     const peaks = monthPeaks([record('2026-03-20', 'Squat', 105, 100), record('2026-03-04', 'Curl', 12, 10), record('2026-02-01', 'Row', 50, 45)])
     expect(peaks).toEqual([
-      { date: '2026-02-01', exercise_name: 'Row', weightKg: 50, reps: 8 },
-      { date: '2026-03-04', exercise_name: 'Curl', weightKg: 12, reps: 8 },
+      { date: '2026-02-01', exercise_name: 'Row', weightKg: 50, reps: 8, biggest: true },
+      { date: '2026-03-04', exercise_name: 'Curl', weightKg: 12, reps: 8, biggest: true },
     ])
   })
 
@@ -19,6 +19,8 @@ describe('monthPeaks', () => {
       record('2026-03-05', 'Curl', 16, 15), record('2027-01-05', 'Curl', 20, 16), record('2027-01-06', 'Row', 51, 50),
     ])
     expect(peaks.map((p) => p.exercise_name)).toEqual(['Curl', 'Squat', 'Curl', 'Curl'])
+    // February's curl went up by a quarter and the squat by a twentieth, so the squat isn't called the biggest.
+    expect(peaks.map((p) => p.biggest)).toEqual([true, false, true, true])
   })
 
   it('counts only a heavier set', () => {

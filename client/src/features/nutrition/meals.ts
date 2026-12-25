@@ -1,4 +1,4 @@
-import type { FoodLogEntry } from "@dashboard/shared";
+import { rowSum, type FoodLogEntry } from "@dashboard/shared";
 
 export type Meal = "Breakfast" | "Lunch" | "Snacks" | "Dinner";
 
@@ -13,7 +13,6 @@ const STARTS: { meal: Meal; from: number }[] = [
 export interface MealGroup {
   meal: Meal;
   entries: FoodLogEntry[];
-  /** Unrounded: round it once, where it is shown. */
   kcal: number;
 }
 
@@ -34,7 +33,7 @@ export function groupByMeal(entries: FoodLogEntry[]): MealGroup[] {
   const sorted = [...entries].sort((a, b) => clockMs(a.logged_at) - clockMs(b.logged_at));
   return STARTS.map(({ meal }) => {
     const own = sorted.filter((e) => mealAt(e.logged_at) === meal);
-    return { meal, entries: own, kcal: own.reduce((s, e) => s + e.calories, 0) };
+    return { meal, entries: own, kcal: rowSum(own.map((e) => e.calories)) };
   }).filter((g) => g.entries.length > 0);
 }
 

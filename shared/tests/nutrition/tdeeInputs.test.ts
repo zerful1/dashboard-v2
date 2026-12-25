@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mifflinStJeor, trendWeightChange, tdeeFromLog } from '../../src/domain/nutrition/tdeeInputs'
+import { mifflinStJeor, trendWeightChange, tdeeFromLog, wholeDays } from '../../src/domain/nutrition/tdeeInputs'
 import { shiftISO } from '../../src/domain/date'
 
 const START = '2026-09-01'
@@ -31,14 +31,47 @@ describe('trendWeightChange', () => {
   })
 })
 
+describe('wholeDays', () => {
+  const days = (...kcal: number[]) => kcal.map((calories, n) => ({ date: day(n), calories }))
+
+  it("adds a day's entries up before judging it", () => {
+    const meals = [600, 900, 700].map((calories) => ({ date: day(5), calories }))
+    expect(wholeDays([...days(2000, 2100, 2200), ...meals])).toEqual({ kcal: [2000, 2100, 2200, 2200], short: 0 })
+  })
+
+  it('counts a light day, down to half the usual one', () => {
+    expect(wholeDays(days(2000, 2000, 2000, 1000))).toEqual({ kcal: [1000, 2000, 2000, 2000], short: 0 })
+    expect(wholeDays(days(2000, 2000, 2000, 999))).toEqual({ kcal: [2000, 2000, 2000], short: 1 })
+  })
+
+  it('has something to go by from the first days, and with none', () => {
+    expect(wholeDays(days(450, 2600))).toEqual({ kcal: [2600], short: 1 })
+    expect(wholeDays(days(450))).toEqual({ kcal: [450], short: 0 })
+    expect(wholeDays([])).toEqual({ kcal: [], short: 0 })
+    expect(wholeDays(days(0, 0))).toEqual({ kcal: [0, 0], short: 0 })
+  })
+})
+
 describe('tdeeFromLog', () => {
   const flat = Array.from({ length: 28 }, (_, n) => ({ date: day(n), weight_kg: 80 }))
 
-  // The trap: averageDailyIntake divides by EVERY day, so swapped in here it gives 1000 and this test fails.
+  // The trap: dividing by EVERY day gives 1000 here.
   it('divides intake by days with food, not by the window', () => {
     const entries = Array.from({ length: 14 }, (_, k) => ({ date: day(k * 2), calories: 2000 }))
     expect(tdeeFromLog({ entries, weights: flat, windowStart: START, windowEnd: day(27) }))
       .toEqual({ kcal: 2000, daysLogged: 14, weighIns: 28 })
+  })
+
+  // Four breakfasts of 450 counted as days read 2,242 for someone eating 2,600.
+  it('leaves out the days with only breakfast in them', () => {
+    const entries = Array.from({ length: 24 }, (_, n) => ({ date: day(n), calories: n % 6 === 0 ? 450 : 2600 }))
+    expect(tdeeFromLog({ entries, weights: flat, windowStart: START, windowEnd: day(27) }))
+      .toEqual({ kcal: 2600, daysLogged: 20, weighIns: 28 })
+  })
+
+  it('needs fourteen whole days, whatever else was logged', () => {
+    const entries = Array.from({ length: 16 }, (_, n) => ({ date: day(n), calories: n < 3 ? 400 : 2000 }))
+    expect(tdeeFromLog({ entries, weights: flat, windowStart: START, windowEnd: day(27) })).toBeNull()
   })
 
   it('adds back the deficit a falling trend implies', () => {

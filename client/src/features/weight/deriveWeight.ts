@@ -1,4 +1,4 @@
-import { rollingAverage, shiftISO, trendFit, windowMean } from "@dashboard/shared";
+import { rollingAverage, shiftISO, trendFit, weightAverage } from "@dashboard/shared";
 import type { AveragePoint, BodyWeightEntry, PeriodKind, TrendFit } from "@dashboard/shared";
 import type { ChartPoint } from "./WeightChart";
 import { axisDomain } from "@/lib/axisDomain";
@@ -26,7 +26,7 @@ export function deriveWeightSummary(entries: BodyWeightEntry[], today: string): 
   return {
     latest: latest?.kg ?? null,
     latestDate: latest?.date ?? null,
-    average7: windowMean(points, shiftISO(today, -6), today),
+    average7: weightAverage(points, shiftISO(today, -6), today),
     fit: trendFit("weight", points.map((p) => ({ date: p.date, value: p.kg })), today),
     points,
     line: rollingAverage(points),

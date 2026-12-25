@@ -137,10 +137,10 @@ export async function listEntryCalories(
   return rows;
 }
 
-/** Each day's kcal and protein between two dates inclusive, days with entries only: Food's 7-day strip. */
+/** Each day's kcal and protein between two dates inclusive, days with entries only. Rounded entry by entry, as rowSum does in shared. */
 export async function dayTotals(userId: string, from: string, to: string): Promise<DayTotal[]> {
   const { rows } = await pool.query<DayTotal>(
-    `SELECT date::text AS date, sum(calories)::float8 AS calories, sum(protein_g)::float8 AS protein_g
+    `SELECT date::text AS date, sum(round(calories))::float8 AS calories, sum(round(protein_g))::float8 AS protein_g
        FROM ${T.foodLogEntries}
       WHERE user_id = $1 AND date BETWEEN $2 AND $3
       GROUP BY date

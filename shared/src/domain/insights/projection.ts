@@ -78,7 +78,7 @@ export function goalProgress(goal: Pick<Goal, 'target_kg' | 'start_kg'>, p: Proj
   if (p.status === 'reached') return 1
   if (p.status === 'not-enough-data' || goal.start_kg === goal.target_kg) return null
   const share = (p.current - goal.start_kg) / (goal.target_kg - goal.start_kg)
-  // A lift's trend can sit past a target nobody has lifted yet.
+  // However close: 99.6% must not read as the whole way.
   return Math.min(Math.max(share, 0), 0.99)
 }
 
@@ -98,7 +98,9 @@ export function projectGoal(
     return { goalId: goal.id, status: 'not-enough-data', have: fit.have, need: fit.need }
   }
 
-  const { ratePerWeek, current, slope } = fit
+  const { ratePerWeek, slope } = fit
+  // A lift has come as far as its heaviest set. Its trend can sit above anything lifted yet, so a goal set today would already show progress.
+  const current = goal.kind === 'lift' ? Math.max(...window.map((p) => p.value)) : fit.current
   const target = goal.target_kg
 
   // A weight goal points from its start to the target; with no start yet, from where the trend is now.
@@ -109,7 +111,7 @@ export function projectGoal(
   if (Math.sign(ratePerWeek) !== direction) return { goalId: goal.id, status: 'away', ratePerWeek, current }
 
   // A lift's trend can sit above a target nobody has lifted yet: that reads as "this week", not the past.
-  const days = Math.max(0, Math.ceil((target - current) / slope))
+  const days = Math.max(0, Math.ceil((target - fit.current) / slope))
   if (days > 365) return { goalId: goal.id, status: 'over-a-year', ratePerWeek, current }
   return { goalId: goal.id, status: 'projected', date: mondayOf(shiftISO(today, days)), ratePerWeek, current }
 }

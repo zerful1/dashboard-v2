@@ -33,9 +33,9 @@ describe("groupByMeal", () => {
     expect(groupByMeal([])).toEqual([]);
   });
 
-  it("adds the unrounded calories", () => {
-    const [g] = groupByMeal([entry({ calories: 100.4 }), entry({ id: "e2", calories: 100.4 })]);
-    expect(Math.round(g!.kcal)).toBe(201);
+  it("adds the calories its rows show", () => {
+    const [g] = groupByMeal([entry({ calories: 100.4 }), entry({ id: "e2", calories: 100.4 }), entry({ id: "e3", calories: 100.4 })]);
+    expect(g!.kcal).toBe(300);
   });
 
   // Food added to a past day keeps the instant it was typed in, on a later date.

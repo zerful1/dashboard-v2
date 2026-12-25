@@ -20,11 +20,11 @@ const cut: NutritionTarget = {
   calories: 2402, protein_g: 180, fat_g: 93, carbs_g: 210, created_at: "",
 };
 
-function mockApi(hint: TdeeHint, profile: Profile = PROFILE, patchFails = false) {
+function mockApi(hint: Omit<TdeeHint, "short_days"> & { short_days?: number }, profile: Profile = PROFILE, patchFails = false) {
   const calls: { path: string; init?: RequestInit }[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
     calls.push({ path, init });
-    if (path.startsWith("/api/nutrition/tdee")) return hint as never;
+    if (path.startsWith("/api/nutrition/tdee")) return { short_days: 0, ...hint } as never;
     if (path === "/api/profile" && init?.method === "PATCH") {
       if (patchFails) throw new ApiError(400, "Validation failed");
       return { ...profile, ...JSON.parse(String(init.body)) } as never;
@@ -128,6 +128,13 @@ describe("TargetsSheet", () => {
     await waitFor(() => expect(screen.getByText("≈ 2,650 kcal maintenance")).toBeInTheDocument());
     expect(screen.getByText(/last 21 logged days and 18 weigh-ins/)).toBeInTheDocument();
     expect(screen.queryByText(/Estimated from your height/)).not.toBeInTheDocument();
+  });
+
+  it("says which days the estimate leaves out", async () => {
+    mockApi({ formula: null, adaptive: { kcal: 2597, days_logged: 20, weigh_ins: 22 }, days_logged: 20, short_days: 4 });
+    renderSheet();
+    expect(await screen.findByText(/^From your last 20 logged days and 22 weigh-ins\. 4 days with under half your usual calories are left out\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/as a full day/)).toBeNull();
   });
 
   it("falls back to the formula, then to asking for details", async () => {

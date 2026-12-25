@@ -38,7 +38,7 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
 
   const change = percentChange(c.training.volume, p.training.volume);
   const trained = review.days.filter((d) => d.trained).map((d) => d.date);
-  const over = t ? review.days.filter((d) => d.kcal !== null && d.kcal > t.calories).map((d) => d.date) : [];
+  const over = review.days.filter((d) => d.kcal !== null && d.target !== null && d.kcal > d.target).map((d) => d.date);
   const weighed = review.days.filter((d) => d.weightKg !== null).map((d) => d.date);
   const avgOver = t !== null && c.food.avgKcal !== null && c.food.avgKcal > t.calories;
   const now = c.weight.average;
@@ -102,7 +102,7 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
             )
           }
           spoken={over.length ? `Over target on ${days(over)}` : t && c.food.daysLogged ? "No day over target" : ""}
-          strip={<FoodBars days={review.days} target={t?.calories ?? null} />}
+          strip={<FoodBars days={review.days} />}
         />
         <Row
           label="Weight"

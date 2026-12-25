@@ -346,8 +346,10 @@ export interface RecentFood {
 export interface TdeeHint {
   formula: { kcal: number; weight_kg: number; age: number } | null;
   adaptive: { kcal: number; days_logged: number; weigh_ins: number } | null;
-  /** Days with any food in the 28-day window, for "N of 14" while adaptive is null. */
+  /** Whole days of food in the 28-day window, for "N of 14" while adaptive is null. */
   days_logged: number;
+  /** Days in it with too little logged to be a whole one, left out of both. */
+  short_days: number;
 }
 
 /** GET /api/nutrition/days: one day's totals, for a day with entries. */

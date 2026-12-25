@@ -1,6 +1,7 @@
 import type { NutritionTarget } from '../../types'
 import { shiftISO } from '../date'
-import { round1, windowMean } from '../weight'
+import { rowSum } from '../nutrition/rowSum'
+import { weightAverage } from '../weight'
 import { latestActiveTarget } from '../nutrition/queries'
 import type { SplitConfig } from '../splitRotation'
 import { emptyDaysOff, plannedDays, type OffSpan } from '../timeOff'
@@ -39,6 +40,8 @@ export interface ReviewDay {
   trained: boolean
   /** The day's summed calories; null when nothing was logged, never 0. */
   kcal: number | null
+  /** The calorie target in force that day, as Food judges it; null when there was none. */
+  target: number | null
   /** The day's weigh-in; null when none. */
   weightKg: number | null
 }
@@ -54,7 +57,7 @@ export interface WeeklyReview {
   habits: ReviewHabit[]
   /** Non-rest slots in the split, less days off not trained on. */
   trainingTarget: number
-  /** In force on the week's Sunday; null when there was none. */
+  /** What the week's averages are held against: the mean target of the days logged, so the target itself unless it changed. Null when there was none. */
   foodTarget: { calories: number; proteinG: number } | null
 }
 
@@ -67,9 +70,8 @@ export function weekNumbers(inputs: ReviewInputs, monday: string): WeekNumbers {
   const sets = inputs.sets.filter((s) => inside(s.date))
   const food = inputs.food.filter((f) => inside(f.date))
   const weights = inputs.weights.filter((w) => inside(w.date))
-  // As the Weight page's week rows: summed in date order, then to one decimal, so the two agree.
+  // In date order, as the Weight page's week rows are summed, so the two agree to the last decimal.
   const points = weights.map((w) => ({ date: w.date, kg: w.weight_kg })).sort((a, b) => a.date.localeCompare(b.date))
-  const mean = windowMean(points, monday, sunday)
   const foodDays = new Set(food.map((f) => f.date)).size
   return {
     training: {
@@ -81,18 +83,18 @@ export function weekNumbers(inputs: ReviewInputs, monday: string): WeekNumbers {
     food: {
       daysLogged: foodDays,
       // Over the days logged; null, not 0, when none: an empty week is 'nothing logged', not 'ate nothing'.
-      avgKcal: foodDays ? sum(food.map((f) => f.calories)) / foodDays : null,
-      avgProteinG: foodDays ? sum(food.map((f) => f.protein_g)) / foodDays : null,
+      avgKcal: foodDays ? rowSum(food.map((f) => f.calories)) / foodDays : null,
+      avgProteinG: foodDays ? rowSum(food.map((f) => f.protein_g)) / foodDays : null,
     },
     weight: {
-      average: mean === null ? null : round1(mean),
+      average: weightAverage(points, monday, sunday),
       weighIns: weights.length,
     },
   }
 }
 
 /** The seven days from `monday`, out of rows that may span more. */
-export function reviewDays(inputs: ReviewInputs, monday: string): ReviewDay[] {
+export function reviewDays(inputs: ReviewInputs, monday: string, targets: NutritionTarget[]): ReviewDay[] {
   return Array.from({ length: 7 }, (_, i) => {
     const date = shiftISO(monday, i)
     const food = inputs.food.filter((f) => f.date === date)
@@ -100,7 +102,8 @@ export function reviewDays(inputs: ReviewInputs, monday: string): ReviewDay[] {
     return {
       date,
       trained: inputs.sessionDates.includes(date),
-      kcal: food.length ? sum(food.map((f) => f.calories)) : null,
+      kcal: food.length ? rowSum(food.map((f) => f.calories)) : null,
+      target: latestActiveTarget(targets, date)?.calories ?? null,
       weightKg: weight ? weight.weight_kg : null,
     }
   })
@@ -118,20 +121,28 @@ export function reviewHabits(inputs: ReviewInputs, monday: string): ReviewHabit[
   })
 }
 
+function weekTarget(days: ReviewDay[], targets: NutritionTarget[]): WeeklyReview['foodTarget'] {
+  const logged = days.filter((d) => d.kcal !== null)
+  const inForce = (logged.length ? logged : days).flatMap((d) => latestActiveTarget(targets, d.date) ?? [])
+  if (inForce.length === 0) return null
+  const mean = (of: 'calories' | 'protein_g') => Math.round(sum(inForce.map((t) => t[of])) / inForce.length)
+  return { calories: mean('calories'), proteinG: mean('protein_g') }
+}
+
 export function weeklyReview(
   inputs: ReviewInputs,
   monday: string,
   split: SplitConfig,
   targets: NutritionTarget[],
 ): WeeklyReview {
-  const target = latestActiveTarget(targets, shiftISO(monday, 6))
+  const days = reviewDays(inputs, monday, targets)
   return {
     week: monday,
     current: weekNumbers(inputs, monday),
     previous: weekNumbers(inputs, shiftISO(monday, -7)),
-    days: reviewDays(inputs, monday),
+    days,
     habits: reviewHabits(inputs, monday),
     trainingTarget: plannedDays(split, monday, inputs.timeOff, new Set(inputs.sessionDates)).filter(Boolean).length,
-    foodTarget: target ? { calories: target.calories, proteinG: target.protein_g } : null,
+    foodTarget: weekTarget(days, targets),
   }
 }

@@ -59,6 +59,14 @@ describe('weekNumbers', () => {
   })
 })
 
+describe('the figures other screens show too', () => {
+  it("adds food up from the figures Food's rows show", () => {
+    const food = Array.from({ length: 3 }, () => ({ date: '2026-09-22', calories: 100.4, protein_g: 7.4 }))
+    expect(weekNumbers({ ...empty, food }, '2026-09-21').food).toEqual({ daysLogged: 1, avgKcal: 300, avgProteinG: 21 })
+    expect(weeklyReview({ ...empty, food }, '2026-09-21', DEFAULT_SPLIT, []).days[1]!.kcal).toBe(300)
+  })
+})
+
 describe('weeklyReview', () => {
   it('pairs the week with the one before it, across a month end', () => {
     const r = weeklyReview({ ...empty, sessionDates: ['2026-09-23', '2026-09-30', '2026-10-02'] }, '2026-09-28', DEFAULT_SPLIT, [])
@@ -67,11 +75,27 @@ describe('weeklyReview', () => {
     expect(r.previous.training.days).toBe(1)
   })
 
-  it('takes the training target from the split and the food target in force on the Sunday', () => {
-    const r = weeklyReview(empty, '2026-09-21', DEFAULT_SPLIT, [target('2026-06-09', 2402, 180), target('2026-09-25', 2600, 190)])
+  it('takes the training target from the split and the food target from the week', () => {
+    const r = weeklyReview(empty, '2026-09-21', DEFAULT_SPLIT, [target('2026-06-09', 2402, 180)])
     expect(r.trainingTarget).toBe(5)
-    expect(r.foodTarget).toEqual({ calories: 2600, proteinG: 190 })
+    expect(r.foodTarget).toEqual({ calories: 2402, proteinG: 180 })
     expect(weeklyReview(empty, '2026-09-21', DEFAULT_SPLIT, []).foodTarget).toBeNull()
+  })
+
+  // Food judges each day by the target it had, so a week judged by Sunday's named other days as over.
+  it('judges each day by its own target when it changed, and the average by theirs', () => {
+    const targets = [target('2026-06-09', 2200, 180), target('2026-09-24', 2550, 170)]
+    const food = (date: string, calories: number) => ({ date, calories, protein_g: 150 })
+    const r = weeklyReview({ ...empty, food: [food('2026-09-21', 2395), food('2026-09-25', 2500)] }, '2026-09-21', DEFAULT_SPLIT, targets)
+    expect(r.days.map((d) => d.target)).toEqual([2200, 2200, 2200, 2550, 2550, 2550, 2550])
+    // One logged day under each.
+    expect(r.foodTarget).toEqual({ calories: 2375, proteinG: 175 })
+  })
+
+  it('leaves the days before the first target without one', () => {
+    const r = weeklyReview(empty, '2026-09-21', DEFAULT_SPLIT, [target('2026-09-26', 2550, 170)])
+    expect(r.days.map((d) => d.target)).toEqual([null, null, null, null, null, 2550, 2550])
+    expect(r.foodTarget).toEqual({ calories: 2550, proteinG: 170 })
   })
 })
 
@@ -92,19 +116,19 @@ describe('reviewDays', () => {
   }
 
   it('gives the seven days from the Monday, each with its training, calories and weigh-in', () => {
-    expect(reviewDays(inputs, '2026-09-21')).toEqual([
-      { date: '2026-09-21', trained: true, kcal: null, weightKg: 80.4 },
-      { date: '2026-09-22', trained: false, kcal: 2400, weightKg: null },
-      { date: '2026-09-23', trained: true, kcal: null, weightKg: null },
-      { date: '2026-09-24', trained: false, kcal: null, weightKg: null },
-      { date: '2026-09-25', trained: false, kcal: null, weightKg: null },
-      { date: '2026-09-26', trained: false, kcal: null, weightKg: null },
-      { date: '2026-09-27', trained: false, kcal: null, weightKg: 79.9 },
+    expect(reviewDays(inputs, '2026-09-21', [target('2026-09-22', 2402, 180)])).toEqual([
+      { date: '2026-09-21', trained: true, kcal: null, target: null, weightKg: 80.4 },
+      { date: '2026-09-22', trained: false, kcal: 2400, target: 2402, weightKg: null },
+      { date: '2026-09-23', trained: true, kcal: null, target: 2402, weightKg: null },
+      { date: '2026-09-24', trained: false, kcal: null, target: 2402, weightKg: null },
+      { date: '2026-09-25', trained: false, kcal: null, target: 2402, weightKg: null },
+      { date: '2026-09-26', trained: false, kcal: null, target: 2402, weightKg: null },
+      { date: '2026-09-27', trained: false, kcal: null, target: 2402, weightKg: 79.9 },
     ])
   })
 
   it('is what the weekly review returns as its days', () => {
-    expect(weeklyReview(inputs, '2026-09-21', DEFAULT_SPLIT, []).days).toEqual(reviewDays(inputs, '2026-09-21'))
+    expect(weeklyReview(inputs, '2026-09-21', DEFAULT_SPLIT, []).days).toEqual(reviewDays(inputs, '2026-09-21', []))
   })
 })
 

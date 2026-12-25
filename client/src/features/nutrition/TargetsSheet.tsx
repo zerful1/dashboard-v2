@@ -170,6 +170,10 @@ function Amount({ id, label, unit, value, onChange, big = false }: {
 const NOT_BELIEVABLE =
   "Your logged days don't give a believable estimate yet: log whole days, and weigh in at least once a week.";
 
+/** What the estimate leaves out, or nothing. */
+const leftOut = (n: number) =>
+  n === 0 ? "" : ` ${n === 1 ? "1 day with under half your usual calories is" : `${n} days with under half your usual calories are`} left out.`;
+
 function HintCard({ hint }: { hint: TdeeHint | undefined }) {
   let headline: string | null = null;
   let detail: string;
@@ -196,7 +200,7 @@ function HintCard({ hint }: { hint: TdeeHint | undefined }) {
     <div>
       {headline && <p className="tnum font-semibold">{headline}</p>}
       <p className="text-muted">
-        <span>{detail}</span> <span>Counts every day you logged anything as a full day. An estimate, not medical advice.</span>
+        <span>{detail + leftOut(hint?.short_days ?? 0)}</span> <span>An estimate, not medical advice.</span>
       </p>
     </div>
   );

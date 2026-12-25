@@ -1,4 +1,4 @@
-import { daysBetweenISO, shiftISO, windowMean, type BodyWeightEntry } from "@dashboard/shared";
+import { daysBetweenISO, shiftISO, weightAverage, type BodyWeightEntry } from "@dashboard/shared";
 import { spline } from "@/land/field";
 import type { YearMap } from "../yearMap";
 
@@ -106,5 +106,5 @@ export const weekOf = (day: number) => (day - 3) / 7;
 /** The mean of the 7 days ending on each day of the map, as Weight gives it: null where none of them was weighed. */
 export function averages(map: YearMap, weights: readonly Pick<BodyWeightEntry, "date" | "weight_kg">[]): (number | null)[] {
   const points = weights.map((w) => ({ date: w.date, kg: w.weight_kg }));
-  return Array.from({ length: map.weeks * 7 }, (_, i) => windowMean(points, shiftISO(map.start, i - 6), shiftISO(map.start, i)));
+  return Array.from({ length: map.weeks * 7 }, (_, i) => weightAverage(points, shiftISO(map.start, i - 6), shiftISO(map.start, i)));
 }

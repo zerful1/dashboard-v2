@@ -11,7 +11,7 @@ import {
 } from "../repositories/foodLog";
 import type { DiaryEntryInput, DiaryEntryPatch } from "@dashboard/shared";
 import {
-  distinctLoggedDates, mifflinStJeor, plausibleAdaptive, shiftISO, tdeeFromLog, TDEE_WINDOW_DAYS,
+  mifflinStJeor, plausibleAdaptive, shiftISO, tdeeFromLog, TDEE_WINDOW_DAYS, wholeDays,
 } from "@dashboard/shared";
 import type { BodyWeightEntry, Profile, TdeeHint } from "@dashboard/shared";
 import { getProfile } from "../repositories/profiles";
@@ -227,13 +227,15 @@ nutritionRouter.get("/tdee", validate({ query: z.object({ today: isoDate }) }), 
     const latest = weightsNewestFirst.find((w) => w.date <= today) ?? null;
     const adaptive = tdeeFromLog({ entries, weights: [...weightsNewestFirst].reverse(), windowStart, windowEnd });
     const formula = formulaHint(profile, latest, today);
+    const { kcal: whole, short } = wholeDays(entries);
     const body: TdeeHint = {
       formula,
       adaptive:
         adaptive && plausibleAdaptive(adaptive.kcal, formula?.kcal ?? null)
           ? { kcal: adaptive.kcal, days_logged: adaptive.daysLogged, weigh_ins: adaptive.weighIns }
           : null,
-      days_logged: distinctLoggedDates(entries).length,
+      days_logged: whole.length,
+      short_days: short,
     };
     res.json(body);
   } catch (err) {

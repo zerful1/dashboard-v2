@@ -258,7 +258,8 @@ describe("food diary, day totals", () => {
     const res = await agent.get("/api/nutrition/days?from=2026-09-15&to=2026-09-21").expect(200);
     expect(res.body).toEqual([
       { date: "2026-09-15", calories: 100, protein_g: 5 },
-      { date: "2026-09-21", calories: 500.5, protein_g: 30.5 },
+      // Halves up, as Math.round takes them.
+      { date: "2026-09-21", calories: 501, protein_g: 31 },
     ]);
   });
 
@@ -318,6 +319,12 @@ describe("food diary ownership scoping", () => {
 
     await bobAgent.post("/api/nutrition/diary").send(entry({ food_item_id: aliceFood })).expect(404);
     expect(await count(T.foodLogEntries)).toBe(1);
+  });
+
+  it("adds a day up from the figures its rows show", async () => {
+    const { id } = await signedIn(alice);
+    for (let i = 0; i < 3; i++) await addEntry(id, entry({ calories: 100.4, protein_g: 7.4 }) as never);
+    expect(await dayTotals(id, "2026-09-15", "2026-09-21")).toEqual([{ date: "2026-09-21", calories: 300, protein_g: 21 }]);
   });
 
   it("never counts another user's entries in the day totals", async () => {

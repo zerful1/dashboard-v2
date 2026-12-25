@@ -36,7 +36,7 @@ export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSe
           <div className="flex min-h-11 items-center justify-between gap-3">
             <h2 className="place text-base">{g.meal}</h2>
             <span className="figure text-2xl font-normal tracking-normal whitespace-nowrap">
-              {Math.round(g.kcal).toLocaleString("en-GB")} kcal
+              {g.kcal.toLocaleString("en-GB")} kcal
             </span>
           </div>
           {g.entries.map((e) => (

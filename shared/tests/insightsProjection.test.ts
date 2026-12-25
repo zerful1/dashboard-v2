@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   goalProgress, isFlatRate, projectGoal, rateTone, trendFit, weightGoalReached, type Projection, type ProjectionPoint,
 } from '../src/domain/insights/projection'
-import { shiftISO } from '../src/domain/date'
+import { mondayOf, shiftISO } from '../src/domain/date'
 
 const TODAY = '2026-09-30' // a Wednesday: +14 and +15 days fall in the same week
 
@@ -153,6 +153,24 @@ describe('isFlatRate', () => {
     expect(isFlatRate('weight', 0.05)).toBe(false)
     expect(isFlatRate('lift', 0.099)).toBe(true)
     expect(isFlatRate('lift', 0.1)).toBe(false)
+  })
+})
+
+describe("a lift goal's progress", () => {
+  // Six sessions at 80 to 85: the trend stands at 86 by now, which nobody has lifted.
+  const lifted = [80, 81, 82, 83, 84, 85].map((value, i) => ({ date: shiftISO(TODAY, -42 + i * 7), value }))
+
+  it('counts from the heaviest set, so a goal set today has come nowhere yet', () => {
+    const p = projectGoal({ id: 'l', kind: 'lift', target_kg: 95, start_kg: 85 }, lifted, TODAY)
+    expect(p).toMatchObject({ status: 'projected', current: 85 })
+    expect(goalProgress({ start_kg: 85, target_kg: 95 }, p)).toBe(0)
+    expect(goalProgress({ start_kg: 80, target_kg: 95 }, p)).toBeCloseTo(1 / 3)
+  })
+
+  it('still dates the target from the trend', () => {
+    // A kilo a week, 86 now: 95 is nine weeks off, not ten.
+    const p = projectGoal({ id: 'l', kind: 'lift', target_kg: 95, start_kg: 85 }, lifted, TODAY)
+    expect(p).toMatchObject({ date: mondayOf(shiftISO(TODAY, 63)) })
   })
 })
 

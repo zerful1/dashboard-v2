@@ -44,6 +44,12 @@ export function windowMean(points: WeighInPoint[], from: string, to: string): nu
   return inside.length ? inside.reduce((sum, p) => sum + p.kg, 0) / inside.length : null
 }
 
+/** windowMean to one decimal, as every screen gives an average. Rounded in one place: toFixed alone gives 80.35 as 80.3 and round1 as 80.4. */
+export function weightAverage(points: WeighInPoint[], from: string, to: string): number | null {
+  const mean = windowMean(points, from, to)
+  return mean === null ? null : round1(mean)
+}
+
 /** At each weigh-in, the mean of the 7 days ending on it, oldest first; each window summed afresh. */
 export function rollingAverage(points: WeighInPoint[]): AveragePoint[] {
   const asc = [...points].sort((a, b) => a.date.localeCompare(b.date))
@@ -90,11 +96,10 @@ export function periodRows(points: WeighInPoint[], kind: PeriodKind, from: strin
       continue
     }
 
-    const mean = windowMean(inside, start, end)
-    const average = mean === null ? null : round1(mean)
+    const average = weightAverage(inside, start, end)
     // The period before, from every weigh-in: the oldest listed row still compares.
-    const before = windowMean(points, periodStart(kind, shiftISO(start, -1)), shiftISO(start, -1))
-    const change = current || average === null || before === null ? null : round1(average - round1(before))
+    const before = weightAverage(points, periodStart(kind, shiftISO(start, -1)), shiftISO(start, -1))
+    const change = current || average === null || before === null ? null : round1(average - before)
     const days: DayMark[] | null =
       kind === 'week'
         ? Array.from({ length: 7 }, (_, i) => {

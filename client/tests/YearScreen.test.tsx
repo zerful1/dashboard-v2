@@ -19,10 +19,11 @@ vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", emai
 const weighIn = (date: string, weight_kg: number) => ({ id: `w-${date}`, user_id: "u1", date, weight_kg, notes: null, created_at: "" });
 const session = { id: "s1", user_id: "u1", date: "2026-08-24", day_type: 2, day_name: "Pull", notes: null, created_at: "", lifts: 5, sets: 15, volume_kg: 7173.4 };
 const holiday: TimeOff = { id: "off1", user_id: "u1", start_date: "2026-08-08", end_date: "2026-08-16", reason: "Holiday", created_at: "" };
+const record = (date: string, exercise_name: string, weightKg: number, previousKg: number) => ({ date, exercise_name, heaviest: { weightKg, reps: 10, previousKg } });
 type Call = [path: string, method: string, body: unknown];
 
 /** By path, longest prefix first. Time off is kept, so a save shows in the refetch. */
-function mockApi({ empty = false, down = "", refuse = false, spells = [holiday] } = {}) {
+function mockApi({ empty = false, down = "", refuse = false, spells = [holiday], records = [record("2026-08-21", "Lat Pulldown", 72.5, 70)] } = {}) {
   let off = spells;
   const calls: Call[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
@@ -39,7 +40,7 @@ function mockApi({ empty = false, down = "", refuse = false, spells = [holiday] 
       off = [...off.filter((o) => o.id !== id), saved];
       return saved as never;
     }
-    if (path.startsWith("/api/insights/records")) return (empty ? [] : [{ date: "2026-08-21", exercise_name: "Lat Pulldown", heaviest: { weightKg: 72.5, reps: 10, previousKg: 70 } }]) as never;
+    if (path.startsWith("/api/insights/records")) return (empty ? [] : records) as never;
     if (path.startsWith("/api/year")) return (empty ? { sessions: [], food: [], habits: [] } : { sessions: [session], food: [{ date: "2026-08-24", calories: 2034.4 }], habits: [{ date: "2026-08-24", done: 2 }] }) as never;
     if (path.startsWith("/api/habits")) return Array.from({ length: 3 }, (_, i) => ({ id: `h${i}`, created_at: "2026-01-01T00:00:00Z", recent: [], streak: 0, per_week: null })) as never;
     if (path.startsWith("/api/weight")) return (empty ? [] : [weighIn("2026-08-24", 80.3), weighIn("2026-08-10", 81), weighIn("2026-01-05", 88.7)]) as never;
@@ -122,6 +123,15 @@ describe("the year on the map", () => {
     expect(await heading()).toHaveTextContent("Saturday 8 August");
     expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Holiday");
     expect(screen.getByRole("button", { name: "Edit time off" })).toBeInTheDocument();
+  });
+
+  // A lift named in July makes way in August for one that went up by less.
+  it("calls a record the month's biggest only when it is", async () => {
+    mockApi({ records: [record("2026-07-20", "Lat Pulldown", 70, 65), record("2026-08-21", "Lat Pulldown", 77.5, 70), record("2026-08-21", "Squat", 101, 100)] });
+    show("2026-08-21");
+    expect(await screen.findByText("Squat 101 × 10")).toBeInTheDocument();
+    expect(screen.getByText("a new record")).toBeInTheDocument();
+    expect(screen.queryByText(/biggest/)).toBeNull();
   });
 
   it("opens a day's own page from what it shows", async () => {
