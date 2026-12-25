@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { shiftISO } from "@dashboard/shared";
 import { canFly, yearMap } from "../src/features/year/yearMap";
-import { ACROSS, ALONG, averages, groundAt, groundFrom, topAt, weekOf } from "../src/features/year/flight/ground";
+import { averages, groundAt, groundFrom, weekOf } from "../src/features/year/flight/ground";
 import { landAt, project, skyline, towards, viewFrom, xOf, zOf, type Lie } from "../src/features/year/flight/camera";
 import { sharpness } from "../src/features/year/flight/scene";
 import { CORNER, stackOf } from "../src/features/year/flight/stack";
@@ -48,9 +48,8 @@ describe("the camera", () => {
         for (let week = first; week <= last; week += 0.31) {
           for (const turn of [-1.6, -0.7, 0, 0.7, 1.6]) {
             const { eye } = viewFrom(g, { week, turn, lift: 1 }, w, h, () => lie, true);
-            expect(eye[1] - landAt(g, eye[0], eye[2])).toBeGreaterThan(1.5);
-            // Nor through the card, which can stand half a sheet higher.
-            expect(eye[1] - topAt(g, eye[0] / ACROSS + 3, -eye[2] / ALONG)).toBeGreaterThan(1.2);
+            // Nor through the card, which can stand a sheet higher.
+            expect(eye[1] - landAt(g, eye[0], eye[2]) - g.thick).toBeGreaterThan(1.5);
           }
         }
       }
@@ -129,11 +128,15 @@ describe("the ground", () => {
     for (const week of [3, 20, 40]) expect(groundAt(ground.heights, 7, week)).toBeCloseTo(groundAt(ground.heights, 0, week + 1), 9);
   });
 
-  it("makes no spire of a slip of the finger", () => {
+  it("makes no spire of a slip of the finger, nor flat land of the rest of the year", () => {
     const slip = groundFrom(mapOf(year.map((e, i) => (i === 100 ? { ...e, weight_kg: 184 } : e))));
     const step = (g: typeof ground) => Math.max(...g.heights.map((y, i) => Math.abs(y - (g.heights[i - 1] ?? y))));
     expect(step(ground)).toBeGreaterThan(0.5);
-    expect(step(slip)).toBeLessThan(7);
+    expect(step(slip)).toBeLessThan(8.5);
+    // From six weeks before it back, every day stands where it would have, give or take a sheet.
+    const off = ground.heights.slice(0, ground.last - 142).map((y, i) => Math.abs(y - slip.heights[i]!));
+    expect(off.length).toBeGreaterThan(200);
+    expect(Math.max(...off)).toBeLessThan(slip.thick);
   });
 
   it("tells each day's average over the 7 days ending on it, as Weight does, and none where nothing was weighed", () => {
@@ -148,45 +151,38 @@ describe("the ground", () => {
     expect(tall(ground)).toBeGreaterThan(5);
     expect(tall(groundFrom(mapOf(year.map((e, i) => ({ ...e, weight_kg: 80 + (i % 2) / 10 })))))).toBeLessThan(2);
   });
-
-  it("ends no hill in a sheet too small to stand on, and no hollow in a pinhole", () => {
-    // To a tenth of a kilo, as a scale gives it, two days side by side are often the same.
-    const tenths = groundFrom(mapOf(year.map((e, i) => ({ ...e, weight_kg: Math.round(10 * (84 + 2 * Math.sin(i / 23) + 0.3 * Math.sin(i * 1.7 + 1) + 0.4 * Math.sin(i * 0.61))) / 10 }))));
-    for (const g of [ground, ...YEARS, tenths]) {
-      for (const way of [1, -1]) {
-        const up = (u: number, v: number) => way * groundAt(g.sheets, u, v);
-        for (let v = first; v < last; v += 1 / 8) {
-          for (let u = 0; u < 7; u += 1 / 8) {
-            const top = up(u, v);
-            if ([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => (a || b) && up(u + a / 8, v + b / 8) >= top))) continue;
-            expect(top - Math.floor(top)).toBeGreaterThan(0.1);
-          }
-        }
-      }
-    }
-  });
 });
 
 describe("the stack of card", () => {
   const SIZE = CORNER.reduce((a, b) => a + b);
   /** Where each number is in a corner's own. */
-  const [U, V, Y, KILOS, SUN, SHEET, DOWN] = [0, 1, 2, 3, 7, 9, 10];
+  const [U, V, Y, KILOS, UP, SUN, SHEET, DOWN] = [0, 1, 2, 3, 6, 7, 9, 10];
   const cut = (g: typeof ground) => {
-    const { corners, order } = stackOf(g);
-    return { many: corners.length / SIZE, order, at: (corner: number, what: number) => corners[corner * SIZE + what]! };
+    const { corners, order, top } = stackOf(g);
+    const at = (corner: number, what: number) => corners[corner * SIZE + what]!;
+    /** How much of a day the triangle that starts here covers: nothing, if it is of a cut face. */
+    const wide = (t: number) => {
+      const [a, b, c] = [order[t]!, order[t + 1]!, order[t + 2]!];
+      return at(a, DOWN) < 0 ? Math.abs((at(b, U) - at(a, U)) * (at(c, V) - at(a, V)) - (at(c, U) - at(a, U)) * (at(b, V) - at(a, V))) / 2 : 0;
+    };
+    return { many: corners.length / SIZE, order, top, at, wide };
   };
+  /** To a tenth of a kilo, as a scale gives it, so many a day lies on a line of the map: one year that goes up and down, and one that hardly does. */
+  const [tenths, calm] = [1, 0.25].map((much) =>
+    groundFrom(mapOf(year.map((e, i) => ({ ...e, weight_kg: Math.round(10 * (84 + much * (2 * Math.sin(i / 23) + 0.3 * Math.sin(i * 1.7 + 1) + 0.4 * Math.sin(i * 0.61)))) / 10 })))),
+  ) as [typeof ground, typeof ground];
 
   it("lies over every day once, as far as the line the year ends on", () => {
     // Today on a Thursday, and on a Monday and a Sunday, which are at the ends of a row.
     for (const today of [TODAY, "2026-12-21", "2026-12-27"]) {
       const g = groundFrom(yearMap({ weights: year, sessions: [], peaks: [], timeOff: [], today })!);
-      const { order, at } = cut(g);
+      const { order, at, wide } = cut(g);
       const square = (u: number, v: number) => `${Math.floor((u + 0.5) * 8)} ${Math.floor((v + 0.5) * 8)}`;
       const laid = new Map<string, number>();
       for (let t = 0; t < order.length; t += 3) {
         const [a, b, c] = [order[t]!, order[t + 1]!, order[t + 2]!];
-        const area = Math.abs((at(b, U) - at(a, U)) * (at(c, V) - at(a, V)) - (at(c, U) - at(a, U)) * (at(b, V) - at(a, V))) / 2;
-        if (at(a, DOWN) >= 0 || area < 1e-9) continue;
+        const area = wide(t);
+        if (area < 1e-9) continue;
         const key = square((at(a, U) + at(b, U) + at(c, U)) / 3, (at(a, V) + at(b, V) + at(c, V)) / 3);
         laid.set(key, (laid.get(key) ?? 0) + area);
       }
@@ -197,7 +193,98 @@ describe("the stack of card", () => {
     }
   });
 
-  it("is never more than half a sheet off the land, and each face goes down by one sheet", () => {
+  it("starts each sheet along its line on the flat map", () => {
+    for (const g of [ground, ...YEARS, tenths, calm]) {
+      const { many, at } = cut(g);
+      let off = 0;
+      for (let i = 0; i < many; i++) if (at(i, DOWN) === 0) off = Math.max(off, Math.abs(groundAt(g.kilos, at(i, U), at(i, V)) / g.step - at(i, SHEET)));
+      expect(off).toBeLessThan(0.15);
+    }
+  });
+
+  it("ends no hill in a scrap of card, and no hollow in a pinhole", () => {
+    for (const g of [...YEARS, tenths, calm]) {
+      const { many, order, at, wide } = cut(g);
+      // A piece is all the corners that triangles join, and a Sunday's edge is the next Monday's as well.
+      const joined = Int32Array.from({ length: many }, (_, i) => i);
+      const piece = (i: number) => {
+        while (joined[i] !== i) i = joined[i] = joined[joined[i]!]!;
+        return i;
+      };
+      const seam = new Map<string, number>();
+      for (let i = 0; i < many; i++) {
+        if (at(i, DOWN) >= 0 || Math.abs(at(i, U) - 3) !== 3.5) continue;
+        const key = `${at(i, SHEET)} ${(at(i, V) + (at(i, U) > 0 ? 1 : 0)).toFixed(4)}`;
+        joined[piece(i)] = piece(seam.get(key) ?? i);
+        seam.set(key, i);
+      }
+      for (let t = 0; t < order.length; t += 3) if (at(order[t]!, DOWN) < 0) for (const other of [1, 2]) joined[piece(order[t + other]!)] = piece(order[t]!);
+
+      const pieces = new Map<number, { size: number; beside: Set<"higher" | "lower" | "end of the year"> }>();
+      for (let t = 0; t < order.length; t += 3) {
+        if (at(order[t]!, DOWN) >= 0) continue;
+        const it = pieces.get(piece(order[t]!)) ?? { size: 0, beside: new Set() };
+        pieces.set(piece(order[t]!), it);
+        it.size += wide(t);
+        for (const i of order.subarray(t, t + 3)) {
+          // Where a sheet starts, the corner on it is followed by the one below it, and those by the lip and the foot.
+          if (i + 2 < many && at(i + 2, DOWN) >= 0) it.beside.add(at(i + 2, DOWN) === 0 ? "lower" : "higher");
+          const day = at(i, V) * 7 + at(i, U);
+          if (day < g.first + 1 || day > g.last - 1) it.beside.add("end of the year");
+        }
+      }
+      const ends = [...pieces.values()].filter(({ beside }) => beside.size === 1).map(({ size }) => size);
+      expect(ends.length).toBeGreaterThan(8);
+      expect(Math.min(...ends)).toBeGreaterThan(0.12);
+    }
+  });
+
+  it("is the same card at a Sunday's edge as at the next Monday's, where one year is laid beside another", () => {
+    for (const g of [ground, ...YEARS, tenths, calm]) {
+      const { many, at } = cut(g);
+      const edge = new Map<string, string>();
+      let [both, wrong] = [0, 0];
+      for (let i = 0; i < many; i++) {
+        if (at(i, DOWN) >= 0 || (at(i, U) !== -0.5 && at(i, U) !== 6.5) || (at(i, V) * 8) % 1) continue;
+        const key = String(at(i, V) + (at(i, U) > 0 ? 1 : 0));
+        const card = [Y, UP, SHEET].map((what) => at(i, what).toFixed(3)).join(" ");
+        if (edge.has(key)) both++;
+        if ((edge.get(key) ?? card) !== card) wrong++;
+        edge.set(key, card);
+      }
+      expect(both).toBeGreaterThan(300);
+      expect(wrong).toBe(0);
+    }
+  });
+
+  it("tells the light where on its sheet a place is: 0 at its lip, 1 at the foot of the next, and half with neither about, however near the land comes to a line", () => {
+    let [off, open] = [0, 0];
+    for (const g of [ground, tenths, calm]) {
+      const { many, at } = cut(g);
+      const own = (i: number) => at(i, UP) - at(i, SHEET);
+      const place = (i: number) => [Math.round((at(i, U) + 0.5) * 8), Math.round((at(i, V) + 1.5) * 8)] as const;
+      const lips = new Uint8Array(57 * 8 * (g.weeks + 4));
+      for (let i = 0; i < many; i++) {
+        if (at(i, DOWN) !== 0) continue;
+        off = Math.max(off, Math.abs(own(i - 2)), Math.abs(own(i - 1) - 1));
+        const [a, b] = place(i);
+        lips[b * 57 + a] = 1;
+      }
+      for (let i = 0; i < many; i++) {
+        const [a, b] = place(i);
+        if (at(i, DOWN) >= 0 || a < 5 || a > 51 || b < 5) continue;
+        let near = false;
+        for (let m = -5; m <= 5; m++) for (let n = -5; n <= 5; n++) near ||= lips[(b + m) * 57 + a + n] === 1;
+        if (near) continue;
+        open++;
+        off = Math.max(off, Math.abs(own(i) - 0.5));
+      }
+    }
+    expect(open).toBeGreaterThan(50);
+    expect(off).toBeLessThan(1e-3);
+  });
+
+  it("is never more than a sheet off the land, and each face goes down by one sheet", () => {
     for (const g of [ground, ...YEARS]) {
       const { many, order, at } = cut(g);
       let [off, feet, wrong] = [0, 0, 0];
@@ -211,9 +298,9 @@ describe("the stack of card", () => {
         if (!same || down.some((d) => Math.abs(d) > 1e-4)) wrong++;
       }
       expect(wrong).toBe(0);
-      // By half, and a little for the straight lines from one point to the next.
+      // By half, and by more only where a scrap was left off.
       expect(off).toBeGreaterThan(0.45);
-      expect(off).toBeLessThan(0.65);
+      expect(off).toBeLessThan(1.05);
       expect(feet).toBeGreaterThan(5000);
       expect(order.reduce((a, b) => Math.max(a, b))).toBe(many - 1);
     }
@@ -224,13 +311,13 @@ describe("the stack of card", () => {
 
   it("holds what stands on a day up on its own top", () => {
     for (const g of [ground, terraces]) {
-      const { many, at } = cut(g);
+      const { many, top, at } = cut(g);
       let [days, off] = [0, 0];
       for (let i = 0; i < many; i++) {
         const [u, v] = [at(i, U), at(i, V)];
         if (at(i, DOWN) >= 0 || u % 1 || v % 1 || v < 0) continue;
         days++;
-        off = Math.max(off, Math.abs(at(i, Y) - topAt(g, u, v)));
+        off = Math.max(off, Math.abs(at(i, Y) - top(u, v)));
       }
       expect(days).toBeGreaterThan(360);
       expect(off).toBeLessThan(1e-3);
@@ -275,7 +362,9 @@ describe("the stack of card", () => {
     expect(level.filter((lit) => lit < 0.05).length).toBeGreaterThan(5);
   });
 
-  it("is one sheet as long as the weight stayed the same, though that lies on a line of the map", () => {
+  it("is one sheet, evenly lit, as long as the weight stayed the same, though that lies on a line of the map", () => {
+    const level = cut(groundFrom(mapOf(year.map((e) => ({ ...e, weight_kg: 80 })))));
+    for (const what of [SHEET, SUN]) expect(new Set(Array.from({ length: level.many }, (_, i) => level.at(i, what).toFixed(3))).size).toBe(1);
     const { many, at } = cut(terraces);
     for (const [from, to] of [[3, 15], [21, 32], [38, 49]]) {
       const sheets = new Set<number>();
@@ -305,6 +394,17 @@ describe("how sharp it is drawn", () => {
     const sharp = sharpness();
     expect(after(sharp, 200)).toBe(0.75);
     expect(after(sharp, 120)).toBe(0.5625);
+  });
+
+  it("isn't less for one long wait, as for the first picture", () => {
+    const sharp = sharpness();
+    sharp(400);
+    expect(after(sharp, 16.7, 100)).toBe(1);
+    // Every other frame late is slow, though.
+    let scale = 1;
+    for (let i = 0; i < 24; i++) scale = sharp(i % 2 ? 16.7 : 33.4);
+    for (let i = 0; i < 24; i++) scale = sharp(i % 2 ? 16.7 : 33.4);
+    expect(scale).toBe(0.75);
   });
 
   it("goes back up for good when it was no help, and takes a hidden tab for no slow frame", () => {

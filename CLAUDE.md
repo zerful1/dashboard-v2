@@ -463,8 +463,9 @@ no library, and only while something moves. Its code is fetched when it is wante
   wide, and drawn three times: the land on either side is the same card, a week
   along.
 - **A weigh-in to a tenth of a kilo often lies right on a line**, and its hill
-  would end in a thin chimney. `settled` moves each hilltop and hollow, by less
-  than half a sheet, towards the middle of its sheet. The flat map stays exact.
+  would end in a thin chimney, or its hollow in a pinhole. `sheetsOf` leaves out
+  any that small (`SCRAP`). Don't nudge the hilltops off the line instead: the
+  steps then no longer start where the map's lines run.
 - **The figure stands behind the hills, but its decimal point never does**, or
   84.2 would read as 842. The camera looks up where the year climbs, to leave it
   room.

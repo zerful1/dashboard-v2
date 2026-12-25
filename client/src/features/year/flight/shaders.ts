@@ -3,34 +3,46 @@ import { ACROSS, ALONG, type Ground } from "./ground";
 /** GLSL takes 2 for a whole number and refuses it where it wants 2.0. */
 const n = (v: number) => (Number.isInteger(v) ? `${v}.` : String(v));
 
-/** The two halves of the drawing, for a land of this many days. */
-export function shaders({ first, last, step }: Pick<Ground, "first" | "last" | "step">): [vertex: string, fragment: string] {
+/** The two halves of the drawing, for a land of this many days and card this thick. */
+export function shaders({ first, last, step }: Pick<Ground, "first" | "last" | "step">, thick: number): [vertex: string, fragment: string] {
   const vertex = `#version 300 es
 layout(location=0) in vec4 aAt; layout(location=1) in vec4 aUp; layout(location=2) in vec3 aCard;
-uniform mat4 uView; uniform float uTall, uSide;
-out vec2 vAt, vUphill; out vec3 vPos, vCard; out float vKilos, vUp, vSun;
+uniform mat4 uView; uniform vec2 uSize; uniform float uTall, uSide;
+out vec2 vAt, vUphill; out vec3 vPos, vCard; out float vKilos, vUp, vSun, vHigh;
+// How far a step over the land goes on the screen, in CSS px.
+vec2 goes(vec3 by){ vec4 to=uView*vec4(by,0.), at=gl_Position; return (to.xy*at.w-at.xy*to.w)/(at.w*at.w)*uSize*.5; }
 void main(){
   vKilos=aAt.w; vUphill=aUp.xy; vUp=aUp.z; vSun=aUp.w*uTall; vCard=aCard;
   // The same land stands on either side, a week along. A cut face leans out by a hair, so nothing on it is quite upright.
   vAt=aAt.xy+uSide*vec2(7.,-1.)-max(aCard.z,0.)*.004*aUp.xy/max(length(aUp.xy),1e-6)*vec2(${n(1 / ACROSS)},${n(-1 / ALONG)});
   vPos=vec3((vAt.x-3.)*${n(ACROSS)},aAt.z*uTall,-vAt.y*${n(ALONG)});
   gl_Position=uView*vec4(vPos,1.);
+  // How high a face is on the screen, square to its lip. Known here and not measured there, where it would jump at every bend and leave the lip with teeth.
+  vec2 lip=goes(vec3(-aUp.y,0.,aUp.x)), face=goes(vec3(0.,${n(thick)}*uTall,0.));
+  vHigh=abs(lip.x*face.y-lip.y*face.x)/max(length(lip),1e-6);
 }`;
   const fragment = `#version 300 es
 precision highp float; precision highp sampler2D;
-in vec2 vAt, vUphill; in vec3 vPos, vCard; in float vKilos, vUp, vSun; out vec4 oInk;
+in vec2 vAt, vUphill; in vec3 vPos, vCard; in float vKilos, vUp, vSun, vHigh; out vec4 oInk;
 uniform sampler2D uTrained; uniform vec3 uEye; uniform vec2 uDot; uniform float uDpr, uFar, uTall;
 // A line at every \`every\`, w CSS px wide, gone where they would stand closer than \`least\` CSS px: so there are as many near as far. None on level land, where nobody has weighed in for a while: it would be all line, or specks.
 float lines(float v, float every, float w, float least){
   v/=every; float f=fwidth(v), d=max(f,1e-5);
   return (1.-smoothstep(w*uDpr*.5-.5,w*uDpr*.5+.5,abs(fract(v-.5)-.5)/d))*smoothstep(least,least*2.1,1./(d*uDpr))*smoothstep(1e-5,4e-5,f*every);
 }
+// Time off, from close by as still water. Where its lines would run together, or be cut short by one lip after another, it is as grey as they are on the whole: black would look like a hole.
+float water(float apart){
+  float v=(vPos.z+sin(vPos.x*1.3+vPos.z*2.)*.05)/.22, d=max(fwidth(v),1e-5);
+  return mix(.055,(1.-smoothstep(.5*uDpr-.5,.5*uDpr+.5,abs(fract(v-.5)-.5)/d))*.34,smoothstep(3.,6.3,1./(d*uDpr))*smoothstep(28.,70.,apart));
+}
 // How white the card is here, under a low sun from the left. \`J\` is how the place on the land changes over the screen.
 float card(float dist, mat2 J){
   float sheet=floor(vCard.y+.5), down=vCard.z, steep=max(length(vUphill),1e-6), odd=mod(sheet,2.);
-  // How high a face is on the screen, and how far it is from one lip to the next, in CSS px. That one is worked out from the lie of the land: measured on the screen it would jump at every triangle, and leave the lips ragged.
+  // How far it is from one lip to the next, in CSS px, by the lie of the land: this too would jump, at every triangle.
   vec2 climb=vUphill*vec2(${n(ACROSS)},${n(-ALONG)})*J;
-  float high=1./max(fwidth(down),1e-5)/uDpr, apart=1./max(abs(climb.x)+abs(climb.y),1e-6)/uDpr;
+  float apart=1./max(abs(climb.x)+abs(climb.y),1e-6)/uDpr;
+  // Where a lip turns on nearly level land its direction isn't known, and the face would seem to have no height: never less than half of what it measures.
+  float high=max(vHigh,.5/max(fwidth(down),1e-5)/uDpr);
   // A face is bright, soft grey or black as it turns to the sun.
   float facing=dot(vUphill/steep,vec2(.93,-.37)), lit=smoothstep(-.35,-.15,facing)*.18+smoothstep(.38,.58,facing)*.74;
   // Time off is cut like any other land, but its faces stay dark: only the lips show, as still as water.
@@ -41,13 +53,14 @@ float card(float dist, mat2 J){
     float ink=lit*mix(.55,1.,smoothstep(0.,.45,vSun))*(1.-.45*smoothstep(.55,1.,down))*mix(1.,.1,away);
     ink=max(ink,(1.-smoothstep(thick-.7,thick+.7,down*high))*shine*smoothstep(2.,4.,high));
     // Far off, where a face is finer than the eye, the sheets run together.
-    return mix(lit*.15,ink,smoothstep(1.,4.5,high)*mix(1.,smoothstep(2.5,6.,high),odd))*mix(1.,.6,away);
+    float clear=smoothstep(1.,4.5,high)*mix(1.,smoothstep(2.5,6.,high),odd);
+    return mix(lit*.15,ink,mix(1.,clear,smoothstep(6.,14.,dist)))*mix(1.,.6,away);
   }
   float lip=(1.-smoothstep(thick-.75,thick+.75,(vUp-sheet)*apart))*shine*smoothstep(4.,13.,apart*mix(1.7,1.,odd));
   // The shadow where the next sheet up stands on this one, longer on the side away from the sun. Measured on the land: on the screen it would show every triangle.
   float under=smoothstep(0.,mix(.6,.25,lit),(sheet+1.-vUp)/steep);
   float top=(.085+.1*vSun)*mix(under,.7,smoothstep(14.,30.,dist));
-  return max(mix(top,lines(vPos.z+sin(vPos.x*1.3+vPos.z*2.)*.05,.22,1.,3.)*.34,away),lip);
+  return max(mix(top,water(apart),away),lip);
 }
 void main(){
   vec2 cell=floor(vAt+.5); float day=vAt.y*7.+vAt.x, whole=cell.y*7.+cell.x;
@@ -75,7 +88,9 @@ void main(){
   float solid=smoothstep(.03,.22,fog)*side*here;
   // Last of all: how fast anything changes over the screen can't be known beside a pixel that has already gone.
   if(solid<.004) discard;
-  oInk=vec4(vec3(min(max(ink*fog,edge*uTall*.95)*side*here,solid)),solid);
+  // Today's edge comes up as it comes near. From months away only bits of it would show.
+  float rim=edge*uTall*.95*(1.-smoothstep(13.,30.,dist));
+  oInk=vec4(vec3(min(max(ink*fog,rim)*side*here,solid)),solid);
 }`;
   return [vertex, fragment];
 }

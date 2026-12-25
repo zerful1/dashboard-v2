@@ -1,5 +1,5 @@
 import { landAt, project, skyline, towards, viewFrom, xOf, zOf, type Lie, type Place, type View } from "./camera";
-import { clamp, mix, topAt, weekOf, type Ground } from "./ground";
+import { clamp, mix, weekOf, type Ground } from "./ground";
 import { shaders } from "./shaders";
 import { CORNER, stackOf, type Stack } from "./stack";
 
@@ -50,15 +50,17 @@ export interface Words {
 
 /** How sharp to draw so that a slow phone keeps up: give it each frame's time in ms. */
 export function sharpness(): (ms: number) => number {
-  let [scale, sum, frames, before] = [1, 0, 0, 0];
+  let [scale, before] = [1, 0];
+  let times: number[] = [];
   let settled = false;
   return (ms) => {
     // Over a second is a tab that was hidden, not a slow frame.
     if (settled || ms > 1000) return scale;
-    sum += ms;
-    if (++frames < 24) return scale;
-    const mean = sum / frames;
-    sum = frames = 0;
+    times.push(ms);
+    if (times.length < 24) return scale;
+    // Without the slowest few: the wait for the first picture is no sign of a slow phone.
+    const mean = times.sort((a, b) => a - b).slice(0, 20).reduce((a, b) => a + b) / 20;
+    times = [];
     if (before && mean > before * 0.85) {
       // It was no help: a phone that is saving its battery is slow at any size.
       scale /= 0.75;
@@ -72,9 +74,9 @@ export function sharpness(): (ms: number) => number {
 }
 
 /** Hands the land to the graphics chip. Gives back what draws one view of it; throws where the chip can't. */
-function painter(gl: WebGL2RenderingContext, g: Ground, { corners, order }: Stack) {
+function painter(gl: WebGL2RenderingContext, g: Ground, { thick, corners, order }: Stack) {
   const program = gl.createProgram();
-  shaders(g).forEach((source, i) => {
+  shaders(g, thick).forEach((source, i) => {
     const shader = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER)!;
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
@@ -100,11 +102,12 @@ function painter(gl: WebGL2RenderingContext, g: Ground, { corners, order }: Stac
   gl.enable(gl.DEPTH_TEST);
   // Nothing is drawn where there is sky, so the figure behind the canvas shows there and the hills stand in front of it.
   gl.clearColor(0, 0, 0, 0);
-  const [uView, uEye, uDot, uDpr, uFar, uTall, uSide] = ["uView", "uEye", "uDot", "uDpr", "uFar", "uTall", "uSide"].map((name) => gl.getUniformLocation(program, name));
+  const [uView, uSize, uEye, uDot, uDpr, uFar, uTall, uSide] = ["uView", "uSize", "uEye", "uDot", "uDpr", "uFar", "uTall", "uSide"].map((name) => gl.getUniformLocation(program, name));
   return (view: View, w: number, h: number, dpr: number) => {
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(uView!, false, view.matrix);
+    gl.uniform2f(uSize!, w / dpr, h / dpr);
     gl.uniform3fv(uEye!, view.eye);
     gl.uniform2fv(uDot!, view.dot);
     gl.uniform1f(uDpr!, dpr);
@@ -171,7 +174,7 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
   const stands = marks.map((m) => {
     const [x, z] = [xOf(m.weekday), zOf(m.week)];
     // The flight ends before it comes near a day of the last weeks, so the figure can stand right over it.
-    return { ...m, x, z, foot: topAt(g, m.weekday, m.week), late: g.last - (m.week * 7 + m.weekday) < 28, under: false, seen: 0, half: 0, high: 0 };
+    return { ...m, x, z, foot: land.top(m.weekday, m.week), late: g.last - (m.week * 7 + m.weekday) < 28, under: false, seen: 0, half: 0, high: 0 };
   });
 
   const size = () => {
@@ -338,6 +341,8 @@ export function startScene({ canvas, ground: g, marks, lie, sway, start, onFrame
   redraw();
   // Waits for the picture itself: a phone's first one takes a moment, and the map would fade into black.
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  // The dive begins now: with the wait in its first frame it would begin with a jump.
+  last = performance.now();
 
   return {
     go: (week, atOnce) => {
