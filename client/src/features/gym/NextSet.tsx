@@ -68,11 +68,16 @@ function Big({ id, label, unit, box, room, inputRef, decimal = false, last = fal
 }
 
 /** The next set, written as large as the room allows. */
-export function NextSet({ fields: f, height, onSubmit }: { fields: ReturnType<typeof useSetFields>; height: number; onSubmit: () => void }) {
+export function NextSet({ fields: f, most, onSubmit }: {
+  fields: ReturnType<typeof useSetFields>;
+  /** The largest the numbers may be, in px. */
+  most: number;
+  onSubmit: () => void;
+}) {
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const parts = f.sides ? SIDES : BOTH;
   const total = parts.reduce((a, p, i) => a + ems(shown(f.reps[i]!, p.room)), ems(shown(f.kg, "00")));
-  const cap = Math.round(Math.min(f.sides ? 128 : 168, height * 0.19));
+  const cap = Math.round(Math.min(f.sides ? 128 : 168, most));
   // The room the cross and the gaps take, in px.
   const gaps = f.sides ? 72 : 54;
 

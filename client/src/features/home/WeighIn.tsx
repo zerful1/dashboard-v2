@@ -40,7 +40,7 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
         onChange={(e) => onKg(e.target.value)}
         placeholder={weighInHint(latest)}
         data-glide="kg"
-        className="figure block border-transparent font-[250] tracking-[-0.045em] placeholder:text-muted -indent-[0.064em] text-[min(188px,48vw)] h-[0.8em] leading-[0.8em] lg:h-[0.86em] lg:w-[2.05em] lg:text-[min(270px,35vh,19vw)] lg:leading-[0.86em]"
+        className="figure block border-transparent font-[250] tracking-[-0.045em] placeholder:text-muted -indent-[0.064em] text-[min(188px,48vw)] h-[0.8em] leading-[0.8em] lg:h-[0.86em] lg:w-[2.05em] lg:text-[min(270px,35vh,19vw)] lg:leading-[0.86em] short:text-[min(33vh,19vw)]"
         {...refusedBy("weigh-in-why", why)}
       />
       <Refused id="weigh-in-why">{why}</Refused>

@@ -54,16 +54,17 @@ export function FoodSection({ food, prominent = false, wide = false, onAdd, onRe
     return (
       <>
         {prominent && <h2 className="place text-xl xl:text-[22px]">Food</h2>}
-        <div className={prominent ? "mt-[18px] mb-6" : "mt-1 mb-3.5"}>
-          {number(prominent ? "-ml-[0.055em] text-[min(250px,32vh,18vw)] font-[250] tracking-[-0.05em]" : "-ml-[0.055em] text-[76px] xl:text-[92px]")}
+        <div className={prominent ? "mt-[18px] mb-6 short:mt-3 short:mb-4" : "mt-1 mb-3.5"}>
+          {number(prominent ? "-ml-[0.055em] text-[min(250px,32vh,18vw)] font-[250] tracking-[-0.05em] short:text-[min(22vh,18vw)]" : "-ml-[0.055em] text-[76px] xl:text-[92px]")}
         </div>
-        <div data-glide="food">
-          <div className="mb-4 flex flex-wrap items-center gap-x-[26px]">
+        {/* A laptop's window has no height left for the button under the bars. */}
+        <div data-glide="food" className={cn(prominent && "short:grid short:grid-cols-[max-content_1fr] short:items-center short:gap-x-[26px] short:gap-y-4")}>
+          <div className={cn("mb-4 flex flex-wrap items-center gap-x-[26px]", prominent && "short:mb-0")}>
             <span aria-hidden="true">{unit}</span>
             {!prominent && add}
           </div>
-          <div className="max-w-[560px]">{bars.length > 0 ? <Macros bars={bars} /> : setTargets}</div>
-          {prominent && <div className="mt-[26px]">{add}</div>}
+          <div className={cn("max-w-[560px]", prominent && "short:col-span-2 short:row-start-2")}>{bars.length > 0 ? <Macros bars={bars} /> : setTargets}</div>
+          {prominent && <div className="mt-[26px] short:mt-0">{add}</div>}
         </div>
       </>
     );

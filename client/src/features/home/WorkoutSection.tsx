@@ -30,12 +30,12 @@ function detail(p: WorkoutProgress): string {
 }
 
 /** Today's workout: huge with the white action in the top slot, smaller below it. A desktop lists the exercises too. */
-export function WorkoutSection({ workout, prominent = false, wide = false, width = 350, today, onRetry }: {
+export function WorkoutSection({ workout, prominent = false, wide = false, room, today, onRetry }: {
   workout: HomeWorkout;
   prominent?: boolean;
   wide?: boolean;
-  /** The room for the day's name, in px. */
-  width?: number;
+  /** The room for the day's name and the largest it may be, in px. */
+  room: { width: number; most: number };
   today: string;
   onRetry?: () => void;
 }) {
@@ -47,12 +47,11 @@ export function WorkoutSection({ workout, prominent = false, wide = false, width
   const verb = p.started ? "Continue" : "Start";
   // Open Gym on the day named here: on a swapped day the scheduled one would show nothing ticked.
   const toDay = workout.dayType === null ? undefined : { gymDay: workout.dayType };
-  const size = prominent ? fitWord(workout.label, width, wide ? 136 : 88) : fitWord(workout.label, width, wide ? 44 : 31);
   const name = (
     <h2
       data-glide="day"
       className={cn("place w-max max-w-full", prominent ? "-ml-[0.055em] font-black tracking-[-0.045em] leading-[0.88]" : "tracking-[-0.02em]")}
-      style={{ fontSize: size }}
+      style={{ fontSize: fitWord(workout.label, room.width, room.most) }}
     >
       {workout.label}
     </h2>
@@ -69,7 +68,7 @@ export function WorkoutSection({ workout, prominent = false, wide = false, width
     return (
       <>
         {name}
-        <div data-glide="workout" className="mt-4 flex flex-col items-start gap-[18px] lg:mt-10 lg:mb-5 lg:flex-row lg:items-center lg:gap-[26px]">
+        <div data-glide="workout" className="mt-4 flex flex-col items-start gap-[18px] lg:mt-10 lg:mb-5 lg:flex-row lg:items-center lg:gap-[26px] short:mt-4 short:mb-2">
           <p className="text-lg lg:order-1 lg:text-base lg:text-muted">{detail(p)}</p>
           {start}
         </div>
@@ -94,13 +93,13 @@ export function WorkoutSection({ workout, prominent = false, wide = false, width
 function Exercises({ list, today, big, toDay }: { list: HomeWorkout["list"]; today: string; big: boolean; toDay?: { gymDay: number } }) {
   const { byName } = useLastTimes(list.map((e) => e.name), today);
   return (
-    <ul className={cn("mb-2", big ? "text-lg" : "text-base")}>
+    <ul className={cn("mb-2 text-base", big && "text-lg short:text-[16px]")}>
       {list.map((e) => {
         const done = e.sets.length > 0;
         const top = topSet(done ? e.sets : (byName[e.name]?.sets ?? []));
         return (
           <li key={e.name}>
-            <Link to="/gym" state={toDay} className="flex min-h-[34px] items-baseline gap-3 py-1.5 leading-tight pointer-coarse:min-h-11 pointer-coarse:py-3 hover:underline hover:decoration-1 hover:underline-offset-4">
+            <Link to="/gym" state={toDay} className="flex min-h-[34px] items-baseline gap-3 py-1.5 leading-tight pointer-coarse:min-h-11 pointer-coarse:py-3 short:pointer-fine:min-h-8 short:pointer-fine:py-[5px] hover:underline hover:decoration-1 hover:underline-offset-4">
               <span
                 aria-hidden="true"
                 data-part="mark"
@@ -110,7 +109,7 @@ function Exercises({ list, today, big, toDay }: { list: HomeWorkout["list"]; tod
                 {e.name}
                 {done && <span className="sr-only">, done</span>}
               </span>
-              {top && <span className={cn("figure font-normal whitespace-nowrap", big ? "text-2xl" : "text-xl", !done && "text-muted")}>{setCell(top)}</span>}
+              {top && <span className={cn("figure text-xl font-normal whitespace-nowrap", big && "text-2xl short:text-[20px]", !done && "text-muted")}>{setCell(top)}</span>}
             </Link>
           </li>
         );

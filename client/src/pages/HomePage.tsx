@@ -73,8 +73,10 @@ export function HomePage() {
       );
     }
     if (k === "workout") {
-      const room = wide ? Math.min(view.w, 1680) * (prominent ? 0.4 : 0.24) : view.w - (prominent ? 40 : 128);
-      return <WorkoutSection workout={workout} prominent={prominent} wide={wide} width={room} today={today} onRetry={retry} />;
+      const width = wide ? Math.min(view.w, 1680) * (prominent ? 0.4 : 0.24) : view.w - (prominent ? 40 : 128);
+      // On a desktop no taller than the window can spare, as the other two figures are.
+      const most = prominent ? (wide ? Math.min(136, view.h * 0.144) : 88) : wide ? 44 : 31;
+      return <WorkoutSection workout={workout} prominent={prominent} wide={wide} room={{ width, most }} today={today} onRetry={retry} />;
     }
     return <FoodSection food={food} prominent={prominent} wide={wide} onAdd={openAdd} onRetry={retry} />;
   };
@@ -112,7 +114,7 @@ export function HomePage() {
               </section>
             ))}
           </div>
-          <div className="mt-[38px] flex items-center gap-[clamp(24px,3vw,52px)]">
+          <div className="mt-[38px] flex items-center gap-[clamp(24px,3vw,52px)] short:mt-4">
             <TodayHabitsCard wide />
             <div className="w-[270px] shrink-0 xl:w-[330px]">
               {weekLine}

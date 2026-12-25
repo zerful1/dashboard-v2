@@ -39,6 +39,14 @@
     /* The desktop page's side margin, and its name's size (land/PlaceName.tsx does the same sum). */
     --m: clamp(40px, 4.4vw, 88px);
     --ts: min(10.4vw, 17.2vh, 172px);
+    /* Where the page starts under its name. */
+    --top: calc(var(--ts) * 0.73 + 80px);
+  }
+  /* `short`, which can't be used here. */
+  @media (width >= 64rem) and (height <= 820px) {
+    :root {
+      --top: calc(var(--ts) * 0.73 + 56px);
+    }
   }
 
   html {

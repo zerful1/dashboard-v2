@@ -21,7 +21,7 @@ interface Props {
   todaySets: WorkoutSet[];
   /** The last time this exercise was done, on any day. */
   last: LastTime | null;
-  /** Last time is still loading: claim nothing about it until it has. */
+  /** Last time isn't in, still loading or failed: claim nothing about it. */
   lastUnknown?: boolean;
   /** Today's sets are still loading: the server upserts on the next set's number, so log nothing yet. */
   todayPending?: boolean;
@@ -132,71 +132,73 @@ export function ExerciseSheet({
 
   // Until last time (and today's sets) load the sheet claims nothing: 'not loaded yet' is not 'never done'.
   const first = !lastUnknown && !todayPending && !last && todaySets.length === 0;
+  // A narrow panel has the next set over the table, so both stay low.
+  const stacked = panel && view.w < 1280;
   // Rows share what the screen has left after the name, the advice and the fields.
-  // A narrow panel stacks, so its rows stay short.
-  const height = panel && view.w < 1280 ? 52 : Math.max(48, Math.min(108, Math.floor((view.h - (panel ? 540 : 520)) / table.rows.length)));
+  const height = stacked ? 52 : Math.max(48, Math.min(108, Math.floor((view.h - (panel ? 540 : 520)) / table.rows.length)));
 
   const body = (
-    <div className="space-y-4">
-      {/* Close under the name: it belongs to the machine, not to today. */}
-      {exercise && (
-        <div className="-mt-2 mb-1.5">
-          <MachineNote key={exercise.exercise_name} exercise={exercise.exercise_name} {...notes} />
-        </div>
-      )}
-      <CoachingCard data={coaching} isLoading={isLoading} />
-
-      <div className={cn(panel && "flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.06fr)] xl:gap-x-12")}>
-        <div>
-          {todayFailed && <p className="pb-2 text-muted">Couldn't load today's sets</p>}
-          {first && <p className="text-muted">First time on this one. Nothing to compare yet.</p>}
-          {(last || todaySets.length > 0) && <SetTable rows={table.rows} next={n} last={last} height={height} onDelete={remove} />}
-        </div>
-
-        {/* Stacked, what you write and press comes first: under the table it fell off a short screen. */}
-        <div className={cn("pt-4", panel && "order-first pt-0 pb-6 xl:order-none xl:pt-6 xl:pb-0")}>
-          <div ref={nextBlock} role="group" tabIndex={-1} aria-labelledby={nextId} className="outline-hidden [container-type:inline-size]">
-            <span id={nextId} className="sr-only">
-              {todayPending ? "Next set" : `Set ${n}`}
-            </span>
-            <p className="sr-only">
-              {todayPending ? null : table.nextLast ? (
-                <>
-                  Last time <span>{setCell(table.nextLast)}</span>
-                </>
-              ) : lastUnknown ? null : last ? (
-                `No set ${n} last time`
-              ) : (
-                "No last time"
-              )}
-            </p>
-            <NextSet fields={fields} height={view.h} onSubmit={submit} />
+    // Side by side, the next set starts at the top, or a laptop's window ends above Add set.
+    <div className={cn("flex flex-col gap-4", panel && "xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.06fr)] xl:grid-rows-[auto_1fr] xl:gap-x-12")}>
+      <div className={cn("space-y-4", panel && "order-first")}>
+        {/* Close under the name: it belongs to the machine, not to today. */}
+        {exercise && (
+          <div className="-mt-2 mb-1.5">
+            <MachineNote key={exercise.exercise_name} exercise={exercise.exercise_name} {...notes} />
           </div>
-          <p role="status" className="sr-only">
-            {said}
+        )}
+        <CoachingCard data={coaching} isLoading={isLoading} />
+      </div>
+
+      <div className={cn(panel && "xl:col-start-1")}>
+        {todayFailed && <p className="pb-2 text-muted">Couldn't load today's sets</p>}
+        {first && <p className="text-muted">First time on this one. Nothing to compare yet.</p>}
+        {(last || todaySets.length > 0) && <SetTable rows={table.rows} next={n} last={last} height={height} onDelete={remove} />}
+      </div>
+
+      {/* Stacked, what you write and press comes first: under the table it fell off a short screen. */}
+      <div className={cn(panel && "-order-1 pb-2 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:pb-0")}>
+        <div ref={nextBlock} role="group" tabIndex={-1} aria-labelledby={nextId} className="outline-hidden [container-type:inline-size]">
+          <span id={nextId} className="sr-only">
+            {todayPending ? "Next set" : `Set ${n}`}
+          </span>
+          <p className="sr-only">
+            {todayPending ? null : table.nextLast ? (
+              <>
+                Last time <span>{setCell(table.nextLast)}</span>
+              </>
+            ) : lastUnknown ? null : last ? (
+              `No set ${n} last time`
+            ) : (
+              "No last time"
+            )}
           </p>
-          <div className="mt-2 flex flex-wrap gap-x-7">
-            <Switch on={fields.isBodyweight} onClick={fields.flipBodyweight}>
-              Bodyweight
-            </Switch>
-            <Switch on={fields.sides} onClick={fields.flipSides}>
-              Left / right
-            </Switch>
-          </div>
-          {full && <p className="mt-2 text-muted">{MAX_SETS} sets is the most for one exercise.</p>}
-          <SheetAction>
-            {/* No box of its own: in a sheet these stand in the bottom bar, in the page they need a row. */}
-            <div className={panel ? "mt-4 flex gap-2.5" : "contents"}>
-              {!panel && <Step to={previous} label="Previous" d="M8 1L1 8l7 7" />}
-              {/* The one white action here. */}
-              <Button onClick={submit} disabled={!canLog} className={cn("min-w-0 flex-1 px-2", !panel && "min-h-16")}>
-                {`${fields.isBodyweight ? "Add BW set" : "Add set"}${todayPending || full ? "" : ` ${n}`}`}
-              </Button>
-              {panel && <Step to={previous} label="Previous" d="M8 1L1 8l7 7" />}
-              <Step to={next} label="Next" d="M1 1l7 7-7 7" />
-            </div>
-          </SheetAction>
+          <NextSet fields={fields} most={view.h * (stacked ? 0.14 : 0.19)} onSubmit={submit} />
         </div>
+        <p role="status" className="sr-only">
+          {said}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-x-7">
+          <Switch on={fields.isBodyweight} onClick={fields.flipBodyweight}>
+            Bodyweight
+          </Switch>
+          <Switch on={fields.sides} onClick={fields.flipSides}>
+            Left / right
+          </Switch>
+        </div>
+        {full && <p className="mt-2 text-muted">{MAX_SETS} sets is the most for one exercise.</p>}
+        <SheetAction>
+          {/* No box of its own: in a sheet these stand in the bottom bar, in the page they need a row. */}
+          <div className={panel ? "mt-4 flex gap-2.5" : "contents"}>
+            {!panel && <Step to={previous} label="Previous" d="M8 1L1 8l7 7" />}
+            {/* The one white action here. */}
+            <Button onClick={submit} disabled={!canLog} className={cn("min-w-0 flex-1 px-2 max-[359px]:px-1 max-[359px]:text-[15px]", !panel && "min-h-16")}>
+              {`${fields.isBodyweight ? "Add BW set" : "Add set"}${todayPending || full ? "" : ` ${n}`}`}
+            </Button>
+            {panel && <Step to={previous} label="Previous" d="M8 1L1 8l7 7" />}
+            <Step to={next} label="Next" d="M1 1l7 7-7 7" />
+          </div>
+        </SheetAction>
       </div>
     </div>
   );
@@ -205,7 +207,7 @@ export function ExerciseSheet({
     if (!exercise) return null;
     return (
       <section aria-label={exercise.exercise_name}>
-        <h2 className={cn("place mb-3 leading-none text-balance [overflow-wrap:anywhere]", exercise.exercise_name.length > 26 ? "text-[30px] xl:text-[36px]" : "text-[40px] xl:text-[56px]")}>
+        <h2 className={cn("place mb-3 leading-none text-balance [overflow-wrap:anywhere]", exercise.exercise_name.length > 26 ? "text-[30px] xl:text-[36px]" : "text-[40px] xl:text-[56px] short:text-[30px] xl:short:text-[40px]")}>
           {exercise.exercise_name}
         </h2>
         {body}

@@ -69,7 +69,7 @@ export const PagePanel = memo(function PagePanel({ index, near, open, address, v
             {wide && <DeskLand box={boxOf(index, { ...view, wide })} />}
             <div
               data-page
-              className="land-words relative mx-auto w-full max-w-[1680px] px-5 pt-28 pb-10 lg:px-(--m) lg:pt-[calc(var(--ts)*0.73+80px)] lg:pb-[72px]"
+              className="land-words relative mx-auto w-full max-w-[1680px] px-5 pt-28 pb-10 lg:px-(--m) lg:pt-(--top) lg:pb-[72px] short:pb-6"
             >
               {named && (
                 <div className="absolute inset-x-0 top-0 lg:inset-x-(--m)">

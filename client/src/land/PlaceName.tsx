@@ -11,6 +11,8 @@ import type { Viewport } from "@/hooks/useViewport";
 const MARGIN = 20;
 /** The size of a desktop page's name; --ts in styles.css is the same sum. */
 export const deskNameSize = (view: Viewport) => Math.min(view.w * 0.104, view.h * 0.172, 172);
+/** Whether a desktop window has as little height as the `short` styles in styles.css are for. */
+export const isShort = (view: Viewport) => view.h <= 820;
 
 /** The seven names at two screen sizes; past it the oldest goes. */
 const MOST = 16;

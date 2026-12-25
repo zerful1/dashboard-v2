@@ -168,7 +168,7 @@ export function GymPage() {
           setTab(t);
         }}
         // Five only just fit a 375 px phone.
-        className="mb-4 max-[359px]:gap-0 max-[359px]:*:px-[7px] lg:mb-8 lg:text-[17px]"
+        className="mb-4 max-[359px]:gap-0 max-[359px]:*:px-[7px] lg:mb-8 lg:text-[17px] short:mb-4"
       />
 
       <div className="fill-down">
