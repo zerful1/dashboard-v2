@@ -1,8 +1,10 @@
 import { useRef, type FormEvent } from "react";
 import { shiftISO } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Refused, refusedBy } from "@/components/ui/Refused";
 import { prettyDate } from "@/lib/dates";
-import { parseWeighIn } from "@/features/weight/weighIn";
+import { parseWeighIn, weighInHint, weighInRefusal } from "@/features/weight/weighIn";
 import type { useWeights } from "@/hooks/useWeights";
 
 /** Home's top slot before today's weigh-in: one huge field, and the screen's one white action. */
@@ -17,6 +19,7 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
   wide: boolean;
 }) {
   const parsed = parseWeighIn(kg);
+  const why = weighInRefusal(kg);
   const input = useRef<HTMLInputElement>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -27,17 +30,21 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
   const when = latestDate === shiftISO(today, -1) ? "yesterday" : latestDate ? `on ${prettyDate(latestDate)}` : "";
   const last = latest === null ? "No weigh-ins yet" : `${latest.toFixed(1)} kg ${when}`;
   const field = (
-    <input
-      ref={input}
-      aria-label="Today's weight (kg)"
-      inputMode="decimal"
-      autoComplete="off"
-      value={kg}
-      onChange={(e) => onKg(e.target.value)}
-      placeholder={latest?.toFixed(1) ?? "kg"}
-      data-glide="kg"
-      className="figure block w-full font-[250] tracking-[-0.045em] outline-offset-0 placeholder:text-muted -ml-[0.064em] text-[min(188px,48vw)] h-[0.8em] leading-[0.8em] lg:h-[0.86em] lg:w-[2.05em] lg:text-[min(270px,35vh,19vw)] lg:leading-[0.86em]"
-    />
+    <>
+      <Input
+        ref={input}
+        aria-label="Today's weight (kg)"
+        inputMode="decimal"
+        autoComplete="off"
+        value={kg}
+        onChange={(e) => onKg(e.target.value)}
+        placeholder={weighInHint(latest)}
+        data-glide="kg"
+        className="figure block border-transparent font-[250] tracking-[-0.045em] placeholder:text-muted -indent-[0.064em] text-[min(188px,48vw)] h-[0.8em] leading-[0.8em] lg:h-[0.86em] lg:w-[2.05em] lg:text-[min(270px,35vh,19vw)] lg:leading-[0.86em]"
+        {...refusedBy("weigh-in-why", why)}
+      />
+      <Refused id="weigh-in-why">{why}</Refused>
+    </>
   );
   const log = (
     <Button type="submit" disabled={kg.trim() !== "" && parsed === null} className="min-w-[116px] lg:min-w-[150px]">

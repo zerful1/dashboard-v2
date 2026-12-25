@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { BodyWeightEntry } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
+import { Refused, refusedBy } from "@/components/ui/Refused";
 import type { useWeights } from "@/hooks/useWeights";
-import { parseWeighIn } from "./weighIn";
+import { parseWeighIn, weighInHint, weighInRefusal } from "./weighIn";
 
 /** A desktop's weigh-in for today, in the page itself. A failed save keeps what was typed. */
 export function QuickWeighIn({ today, latest, existing, save }: {
@@ -15,6 +16,7 @@ export function QuickWeighIn({ today, latest, existing, save }: {
   const [kg, setKg] = useState("");
   const field = useRef<HTMLInputElement>(null);
   const parsed = parseWeighIn(kg);
+  const why = weighInRefusal(kg);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!kg.trim()) field.current?.focus();
@@ -22,7 +24,7 @@ export function QuickWeighIn({ today, latest, existing, save }: {
     save.mutate({ date: today, weight_kg: parsed, notes: existing?.notes ?? null }, { onSuccess: () => setKg("") });
   };
   return (
-    <form onSubmit={submit} className="flex items-end gap-3.5">
+    <form onSubmit={submit} className="relative flex items-end gap-3.5">
       <label className="flex min-w-0 flex-1 items-baseline gap-2 border-b border-muted focus-within:border-accent focus-within:shadow-[0_1px_0_var(--color-accent)]">
         <input
           ref={field}
@@ -31,7 +33,8 @@ export function QuickWeighIn({ today, latest, existing, save }: {
           autoComplete="off"
           value={kg}
           onChange={(e) => setKg(e.target.value)}
-          placeholder={latest?.toFixed(1) ?? "82.4"}
+          placeholder={weighInHint(latest)}
+          {...refusedBy("quick-weigh-in-why", why)}
           className="figure h-[70px] w-full text-[64px] leading-[70px] tracking-[-0.03em] outline-hidden placeholder:text-muted"
         />
         <span aria-hidden="true" className="text-muted">kg</span>
@@ -39,6 +42,10 @@ export function QuickWeighIn({ today, latest, existing, save }: {
       <Button type="submit" disabled={kg.trim() !== "" && parsed === null}>
         {existing ? "Update" : "Log"}
       </Button>
+      {/* Out of the row, which stands on the line. */}
+      <div className="absolute top-full mt-1">
+        <Refused id="quick-weigh-in-why">{why}</Refused>
+      </div>
     </form>
   );
 }

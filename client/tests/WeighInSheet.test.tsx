@@ -48,9 +48,10 @@ describe("WeighInSheet, opened by Log", () => {
     expect(kg()).toHaveAttribute("placeholder", "79.6");
   });
 
-  it("falls back to 82.4 as the placeholder with no weigh-ins", () => {
+  // It was 82.4, which reads as somebody's weight.
+  it("suggests nobody's weight before the first weigh-in", () => {
     renderSheet(LOG);
-    expect(kg()).toHaveAttribute("placeholder", "82.4");
+    expect(kg()).toHaveAttribute("placeholder", "0.0");
   });
 
   it("saves on Enter", async () => {
@@ -101,6 +102,12 @@ describe("WeighInSheet, opened by Log", () => {
     const { save } = renderSheet(LOG);
     expect(screen.getByRole("button", { name: "Log" })).toBeDisabled();
     await userEvent.type(kg(), "0");
+    expect(screen.getByRole("button", { name: "Log" })).toBeDisabled();
+    // It may be the start of 0.5, so nothing is said yet.
+    expect(kg()).not.toHaveAttribute("aria-invalid");
+    await userEvent.clear(kg());
+    await userEvent.type(kg(), "788");
+    expect(kg()).toHaveAccessibleDescription("Up to 500 kg");
     expect(screen.getByRole("button", { name: "Log" })).toBeDisabled();
     expect(save).not.toHaveBeenCalled();
   });

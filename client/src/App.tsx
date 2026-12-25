@@ -3,6 +3,7 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import { RouterProvider } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/auth/AuthProvider";
+import { Announcer } from "@/components/ui/Announcer";
 import { router } from "@/router";
 import { keepFocus } from "@/lib/keepFocus";
 import { MAX_AGE, persister } from "@/lib/persister";
@@ -29,6 +30,7 @@ export function App() {
     >
       <AuthProvider>
         <RouterProvider router={router} />
+        <Announcer />
         <Toaster
           theme="dark"
           position="top-center"

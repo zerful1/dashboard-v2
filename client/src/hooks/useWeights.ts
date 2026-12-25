@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { weightApi, type WeightInput } from "@/api/weight";
+import { announce } from "@/lib/announce";
 import { offerUndo } from "@/lib/undoToast";
 import { invalidateInsightsReaders } from "./invalidate";
 import type { BodyWeightEntry } from "@dashboard/shared";
@@ -52,6 +53,8 @@ export function useWeights() {
 
       return { previous };
     },
+    // The box it was typed in goes, and the figure that takes its place is silent.
+    onSuccess: (entry) => announce(`Logged ${entry.weight_kg} kg`),
     // Roll back only: the global MutationCache handler owns the message, so one failure gives one message.
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous);
