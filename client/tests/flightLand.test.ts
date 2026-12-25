@@ -4,6 +4,7 @@ import { canFly, yearMap } from "../src/features/year/yearMap";
 import { ACROSS, ALONG, averages, groundAt, groundFrom, weekOf } from "../src/features/year/flight/ground";
 import { landAt, project, skyline, towards, viewFrom, xOf, zOf, type Lie } from "../src/features/year/flight/camera";
 import { sharpness } from "../src/features/year/flight/scene";
+import { shaders } from "../src/features/year/flight/shaders";
 import { CORNER, stackOf } from "../src/features/year/flight/stack";
 
 const TODAY = "2026-12-24";
@@ -16,6 +17,8 @@ const [first, last] = [weekOf(ground.first), weekOf(ground.last)];
 const YEARS = [(ago: number) => 84 + 2 * Math.sin(ago / 23), (ago: number) => 90 - ago / 40, (ago: number) => 80 + ago / 40, (ago: number) => 78 + Math.max(0, 90 - ago) / 13].map((kilos) =>
   groundFrom(mapOf(year.map((e, ago) => ({ ...e, weight_kg: kilos(ago) + 0.5 * Math.sin(ago * 1.7) + 0.4 * Math.sin(ago * 0.61) })))),
 );
+/** A record a month, on a Monday and a Sunday by turns: the most the way through can go from side to side. */
+const peaks = Array.from({ length: 12 }, (_, i) => (4 * i + 2) * 7 + (i % 2) * 6);
 /** A screen, and where the flat map lies on it: a phone's whole year, and a desktop's weeks, longer than the screen. */
 const SCREENS: [w: number, h: number, lie: Lie][] = [
   [393, 685, { x: 38, y: 116, w: 343, h: 390, dot: [1.6, 0] }],
@@ -43,7 +46,7 @@ describe("the camera", () => {
   it("never goes into a hill, turned any way", () => {
     // Harder land than a year of weigh-ins makes: the most a day can stand off the trend, one after the other.
     const rough = groundFrom(mapOf(year.map((e, i) => ({ ...e, weight_kg: 84 + (i % 3 ? -1 : 4) * (i % 7 > 3 ? 1 : 0.3) }))));
-    for (const g of [ground, rough]) {
+    for (const g of [ground, { ...rough, peaks }]) {
       for (const [w, h, lie] of SCREENS) {
         for (let week = first; week <= last; week += 0.31) {
           for (const turn of [-1.6, -0.7, 0, 0.7, 1.6]) {
@@ -71,7 +74,7 @@ describe("the camera", () => {
       for (const [w, h, lie] of SCREENS) {
         for (const turn of [0, 0.8]) {
           const far = (week: number) => {
-            const view = viewFrom(g, { week, turn, lift: 1 }, w, h, () => lie, true);
+            const view = viewFrom({ ...g, peaks }, { week, turn, lift: 1 }, w, h, () => lie, true);
             return project(view, [view.eye[0] - Math.sin(view.heading) * 40, 0, view.eye[2] - Math.cos(view.heading) * 40], w, h)[1];
           };
           let [a, b] = [far(first), far(first + frame)];
@@ -97,6 +100,24 @@ describe("the camera", () => {
         expect(Math.abs(x - w / 2 - px)).toBeLessThan(6);
       }
     }
+  });
+});
+
+describe("the way through", () => {
+  it("goes out towards a record, so that a phone has one on a Monday or a Sunday in view as it comes near", () => {
+    const [w, h, lie] = SCREENS[0]!;
+    for (const day of [20 * 7, 20 * 7 + 6]) {
+      const at = [xOf(day % 7), groundAt(ground.heights, day % 7, 20), zOf(20)] as const;
+      /** How many weeks of the way there it is in view for. */
+      const seen = (g: typeof ground) => Array.from({ length: 40 }, (_, i) => project(viewFrom(g, { week: 10 + i / 4, turn: 0, lift: 1 }, w, h, () => lie, true), at, w, h)).filter(([x, , depth]) => depth < 18 && x > 0 && x < w).length / 4;
+      expect(seen({ ...ground, peaks: [day] })).toBeGreaterThan(5);
+    }
+  });
+
+  it("turns no faster than a slow bend, however the records lie", () => {
+    const [w, h, lie] = SCREENS[0]!;
+    const heading = (week: number) => viewFrom({ ...ground, peaks }, { week, turn: 0, lift: 1 }, w, h, () => lie, true).heading;
+    for (let week = first; week < last; week += 0.2) expect(Math.abs(heading(week + 0.1) - heading(week)) / 0.1).toBeLessThan(0.25);
   });
 });
 
@@ -416,6 +437,25 @@ describe("the stack of card", () => {
   it("stays small enough for a phone, whatever was typed", () => {
     const wild = groundFrom(mapOf(year.map((e, i) => ({ ...e, weight_kg: 200 + 180 * Math.sin(i * i) }))));
     expect(cut(wild).many).toBeLessThan(6e5);
+  });
+});
+
+describe("the shaders", () => {
+  // Nothing here can compile them, and with one slip there would be no flight at all.
+  it("have every number the way GLSL takes it, and hand on what they are asked for", () => {
+    for (const thick of [ground.thick, 1]) {
+      for (const [vertex, fragment] of Object.values(shaders(ground, thick))) {
+        for (const source of [vertex, fragment]) {
+          const code = source.replace(/\/\/.*|^#.*|layout\(.*?\)/gm, "").replace(/\de-\d+/g, "1.");
+          expect(code).not.toMatch(/undefined|NaN|Infinity|object/);
+          // 2 is a whole number there, and refused where it wants 2.0.
+          expect(code.match(/(?<![\w.])\d+(?![\w.])/g)).toBeNull();
+          for (const [open, close] of ["()", "{}", "[]"]) expect(code.split(open!)).toHaveLength(code.split(close!).length);
+        }
+        const names = (source: string, way: string) => [...source.matchAll(new RegExp(`\\b${way} (\\w+) ([^;(]+);`, "g"))].flatMap(([, kind, list]) => list!.split(", ").map((name) => `${kind} ${name}`));
+        expect(names(fragment, "in")).toEqual(names(vertex, "out"));
+      }
+    }
   });
 });
 

@@ -85,8 +85,17 @@ function calmAt({ calm, weeks }: Ground, week: number): number {
 /** The larger of two, with no corner where one takes over from the other: the view would jerk there. */
 const larger = (a: number, b: number) => (a + b + Math.hypot(a - b, 0.6)) / 2;
 
-/** The way through: from side to side a little, as a valley goes. */
-const winding = (week: number) => 1.5 * Math.sin(week * 0.33) + 0.7 * Math.sin(week * 0.71 + 1);
+/** The way through: from side to side a little, as a valley goes, and out towards each record as it comes near. A phone sees so little from side to side that one set on a Monday would be gone in half a second. */
+function winding({ peaks }: Ground, week: number): number {
+  let by = 0.15;
+  let aside = by * (1.5 * Math.sin(week * 0.33) + 0.7 * Math.sin(week * 0.71 + 1));
+  for (const day of peaks) {
+    const near = Math.exp(-(((week - Math.floor(day / 7)) / 3) ** 2));
+    aside += near * 0.6 * xOf(day % 7);
+    by += near;
+  }
+  return aside / by;
+}
 
 /** What the camera sees on a screen of `w` by `h`. At lift 0 the land lies exactly in `lie()`, where the flat drawing of it is. */
 export function viewFrom(g: Ground, { week, turn, lift }: Place, w: number, h: number, lie: () => Lie, sway: boolean): View {
@@ -101,7 +110,7 @@ export function viewFrom(g: Ground, { week, turn, lift }: Place, w: number, h: n
   // The day it is over lies ahead, low on the screen. At the end it draws back and up, or there would be nothing left to see.
   const end = eased(week, last - 6, last + 1);
   // A phone sees less from side to side, so it goes further back, and straight, for the whole of the last week.
-  const way = (over: number) => (sway ? winding(over) * (upright ? 1 - end : 1) : 0);
+  const way = (over: number) => (sway ? winding(g, over) * (upright ? 1 - end : 1) : 0);
   const back = upright ? 6 + 8 * end : 5.6 + 5 * end;
   const up = upright ? 4.7 + 2.8 * end : 3.7 + 1.6 * end;
   const ahead = (upright ? 6.5 : 8) - 7.5 * end;

@@ -31,6 +31,8 @@ export interface Ground {
   step: number;
   off: readonly boolean[];
   trained: readonly boolean[];
+  /** The days with a record, for the flight to pass by. */
+  peaks: readonly number[];
 }
 
 /** Each number averaged with those up to `reach` either side, nearer ones counting for more. */
@@ -83,6 +85,7 @@ export function groundFrom(map: YearMap): Ground {
     step,
     off: days.map((i) => map.off.some((o) => i >= o.from && i <= o.to)),
     trained: days.map((i) => map.trained.has(i)),
+    peaks: map.peaks.map((p) => p.i),
   };
 }
 
