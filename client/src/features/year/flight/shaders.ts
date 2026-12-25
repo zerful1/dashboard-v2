@@ -3,14 +3,25 @@ import { ACROSS, ALONG, type Ground } from "./ground";
 /** GLSL takes 2 for a whole number and refuses it where it wants 2.0. */
 const n = (v: number) => (Number.isInteger(v) ? `${v}.` : String(v));
 
-/** The two halves of the drawing, for a land of this many days and card this thick. */
-export function shaders({ first, last, step }: Pick<Ground, "first" | "last" | "step">, thick: number): [vertex: string, fragment: string] {
-  const vertex = `#version 300 es
+/** What the land and its dots are both told, and how they fade alike. */
+const SHARED = `#version 300 es
+precision highp float;
+uniform mat4 uView; uniform vec3 uEye; uniform vec2 uSize, uDot; uniform float uDpr, uFar, uTall, uSide;
+// How far a step over the land goes on the screen from a place there, in CSS px.
+vec2 goes(vec3 by, vec4 at){ vec4 to=uView*vec4(by,0.); return (to.xy*at.w-at.xy*to.w)/(at.w*at.w)*uSize*.5; }
+float fogAt(vec3 at){ return exp(-pow(distance(at,uEye)/uFar,2.4)); }
+// As wide as the flat map to begin with. Then the weeks on either side come out of the dark.
+float sideAt(vec3 at){ return 1.-smoothstep(mix(${n(3.5 * ACROSS)},${n(4.35 * ACROSS)},uTall),mix(${n(3.55 * ACROSS)},${n(10.1 * ACROSS)},uTall),abs(at.x)); }
+float solidAt(float fog){ return smoothstep(.03,.22,fog); }
+`;
+
+type Halves = [vertex: string, fragment: string];
+
+/** The drawing of the land and of the dots on it, for a land of this many days and card this thick. */
+export function shaders({ first, last, step }: Pick<Ground, "first" | "last" | "step">, thick: number): { land: Halves; dots: Halves } {
+  const vertex = `${SHARED}
 layout(location=0) in vec4 aAt; layout(location=1) in vec4 aUp; layout(location=2) in vec3 aCard;
-uniform mat4 uView; uniform vec2 uSize; uniform float uTall, uSide;
 out vec2 vAt, vUphill; out vec3 vPos, vCard; out float vKilos, vUp, vSun, vHigh;
-// How far a step over the land goes on the screen, in CSS px.
-vec2 goes(vec3 by){ vec4 to=uView*vec4(by,0.), at=gl_Position; return (to.xy*at.w-at.xy*to.w)/(at.w*at.w)*uSize*.5; }
 void main(){
   vKilos=aAt.w; vUphill=aUp.xy; vUp=aUp.z; vSun=aUp.w*uTall; vCard=aCard;
   // The same land stands on either side, a week along. A cut face leans out by a hair, so nothing on it is quite upright.
@@ -18,13 +29,11 @@ void main(){
   vPos=vec3((vAt.x-3.)*${n(ACROSS)},aAt.z*uTall,-vAt.y*${n(ALONG)});
   gl_Position=uView*vec4(vPos,1.);
   // How high a face is on the screen, square to its lip. Known here and not measured there, where it would jump at every bend and leave the lip with teeth.
-  vec2 lip=goes(vec3(-aUp.y,0.,aUp.x)), face=goes(vec3(0.,${n(thick)}*uTall,0.));
+  vec2 lip=goes(vec3(-aUp.y,0.,aUp.x),gl_Position), face=goes(vec3(0.,${n(thick)}*uTall,0.),gl_Position);
   vHigh=abs(lip.x*face.y-lip.y*face.x)/max(length(lip),1e-6);
 }`;
-  const fragment = `#version 300 es
-precision highp float; precision highp sampler2D;
+  const fragment = `${SHARED}
 in vec2 vAt, vUphill; in vec3 vPos, vCard; in float vKilos, vUp, vSun, vHigh; out vec4 oInk;
-uniform sampler2D uTrained; uniform vec3 uEye; uniform vec2 uDot; uniform float uDpr, uFar, uTall;
 // A line at every \`every\`, w CSS px wide, gone where they would stand closer than \`least\` CSS px: so there are as many near as far. None on level land, where nobody has weighed in for a while: it would be all line, or specks.
 float lines(float v, float every, float w, float least){
   v/=every; float f=fwidth(v), d=max(f,1e-5);
@@ -67,30 +76,43 @@ void main(){
   // The year ends with whole days while it is flat, as the map does, and along one soft line once there are hills: today, \`left\` CSS px on from here. At its other end it comes out of the dark.
   float left=(${n(last)}+.5-day)/max(fwidth(day),1e-5)/uDpr, edge=1.-smoothstep(.5,1.5,abs(left));
   float here=mix(whole>${n(last)}+.5||whole<${n(first)}-.5?0.:1.,smoothstep(0.,9.,day-${n(first)}+.5)*(left<0.?edge:1.),uTall);
-  float dist=distance(vPos,uEye), fog=exp(-pow(dist/uFar,2.4));
-  // As wide as the flat map to begin with. Then the weeks on either side come out of the dark.
-  float side=1.-smoothstep(mix(${n(3.5 * ACROSS)},${n(4.35 * ACROSS)},uTall),mix(${n(3.55 * ACROSS)},${n(10.1 * ACROSS)},uTall),abs(vPos.x));
+  float dist=distance(vPos,uEye), fog=fogAt(vPos), side=sideAt(vPos);
 
-  mat2 J=mat2(dFdx(vAt),dFdy(vAt));
-  float ink=card(dist,J);
+  float ink=card(dist,mat2(dFdx(vAt),dFdy(vAt)));
   // While it is flat, the greys and the spacing of the drawings it rises from: \`drawYear\`, far and near.
   if(uTall<1.) ink=mix(max(max(lines(vKilos,${n(step * 20)},1.2,3.)*.54,lines(vKilos,${n(step * 10)},1.2,22.)*.43),max(lines(vKilos,${n(step * 2)},1.,1.4)*.185,lines(vKilos,${n(step)},1.,4.)*.185)),ink,uTall);
 
-  // A dot for a day trained, as on the flat map, with a little dark round it. None on a cut face, which stands on no day.
-  if(vCard.z<-.5){
-    J=inverse(J);
-    float apart=length(J*(vAt-cell)+vec2(0.,uDot.y*uDpr))/uDpr, r=mix(uDot.x,clamp(24./dist,.8,3.6),uTall);
-    float trained=texelFetch(uTrained,ivec2(whole,0),0).r*mix(1.,smoothstep(3.,7.,min(length(J[0]),length(J[1]))/uDpr),uTall);
-    ink*=1.-trained*(1.-smoothstep(r+1.2,r+3.,apart));
-    ink=max(ink,trained*(1.-smoothstep(r-.6,r+.6,apart)));
-  }
-
-  float solid=smoothstep(.03,.22,fog)*side*here;
+  float solid=solidAt(fog)*side*here;
   // Last of all: how fast anything changes over the screen can't be known beside a pixel that has already gone.
   if(solid<.004) discard;
   // Today's edge comes up as it comes near. From months away only bits of it would show.
   float rim=edge*uTall*.95*(1.-smoothstep(13.,30.,dist));
   oInk=vec4(vec3(min(max(ink*fog,rim)*side*here,solid)),solid);
 }`;
-  return [vertex, fragment];
+  // A dot for each day trained, as on the flat map, with a little dark round it. Drawn over the land, so it stays whole where a lip runs through it.
+  const day = `${SHARED}
+layout(location=0) in vec3 aDay;
+out float vRound; out vec2 vInk;
+void main(){
+  vec2 at=aDay.xy+uSide*vec2(7.,-1.);
+  vec3 pos=vec3((at.x-3.)*${n(ACROSS)},aDay.z*uTall,-at.y*${n(ALONG)});
+  // A hill in front hides it, but not the card it lies on nor the next step up, though both come nearer than its middle: so it stands a little nearer still.
+  gl_Position=uView*vec4(mix(pos,uEye,.04+.5/distance(pos,uEye)),1.);
+  gl_Position.y-=uDot.y/uSize.y*2.*gl_Position.w;
+  vRound=mix(uDot.x,clamp(24./distance(pos,uEye),.8,3.6),uTall);
+  gl_PointSize=(vRound+3.)*2.*uDpr;
+  // Gone where they would run together, and where the land itself is.
+  vec4 there=uView*vec4(pos,1.);
+  float clear=smoothstep(3.,7.,min(length(goes(vec3(${n(ACROSS)},0.,0.),there)),length(goes(vec3(0.,0.,${n(ALONG)}),there)))), fog=fogAt(pos), solid=solidAt(fog);
+  vInk=vec2(min(fog,solid),solid)*sideAt(pos)*mix(1.,clear*smoothstep(0.,9.,aDay.y*7.+aDay.x-${n(first)}+.5),uTall);
+}`;
+  const dot = `${SHARED}
+in float vRound; in vec2 vInk; out vec4 oInk;
+void main(){
+  float apart=length(gl_PointCoord-.5)*(vRound+3.)*2.;
+  vec2 ink=vInk*(1.-smoothstep(vRound+vec2(-.6,1.2),vRound+vec2(.6,3.),vec2(apart)));
+  if(ink.y<.004) discard;
+  oInk=vec4(vec3(ink.x),ink.y);
+}`;
+  return { land: [vertex, fragment], dots: [day, dot] };
 }

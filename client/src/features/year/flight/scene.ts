@@ -73,10 +73,13 @@ export function sharpness(): (ms: number) => number {
   };
 }
 
-/** Hands the land to the graphics chip. Gives back what draws one view of it; throws where the chip can't. */
-function painter(gl: WebGL2RenderingContext, g: Ground, { thick, corners, order }: Stack) {
+/** What the shaders ask to be told with each view. */
+const TOLD = ["uView", "uSize", "uEye", "uDot", "uDpr", "uFar", "uTall", "uSide"] as const;
+
+/** Hands some points to the graphics chip, each of so many numbers, with what draws them. Gives back what draws one view of them; throws where the chip can't. */
+function layer(gl: WebGL2RenderingContext, halves: readonly string[], points: Float32Array, numbers: readonly number[], draw: () => void) {
   const program = gl.createProgram();
-  shaders(g, thick).forEach((source, i) => {
+  halves.forEach((source, i) => {
     const shader = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER)!;
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
@@ -85,27 +88,19 @@ function painter(gl: WebGL2RenderingContext, g: Ground, { thick, corners, order 
   });
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "No program");
-  gl.useProgram(program);
+  const shape = gl.createVertexArray();
+  gl.bindVertexArray(shape);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
-  const size = CORNER.reduce((a, b) => a + b) * 4;
-  CORNER.forEach((many, i) => {
+  gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
+  const size = numbers.reduce((a, b) => a + b);
+  numbers.forEach((many, i) => {
     gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i, many, gl.FLOAT, false, size, i * 16);
+    gl.vertexAttribPointer(i, many, gl.FLOAT, false, size * 4, numbers.slice(0, i).reduce((a, b) => a + b, 0) * 4);
   });
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, g.trained.length, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(g.trained.map((t) => (t ? 255 : 0))));
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  gl.enable(gl.DEPTH_TEST);
-  // Nothing is drawn where there is sky, so the figure behind the canvas shows there and the hills stand in front of it.
-  gl.clearColor(0, 0, 0, 0);
-  const [uView, uSize, uEye, uDot, uDpr, uFar, uTall, uSide] = ["uView", "uSize", "uEye", "uDot", "uDpr", "uFar", "uTall", "uSide"].map((name) => gl.getUniformLocation(program, name));
+  const [uView, uSize, uEye, uDot, uDpr, uFar, uTall, uSide] = TOLD.map((name) => gl.getUniformLocation(program, name));
   return (view: View, w: number, h: number, dpr: number) => {
-    gl.viewport(0, 0, w, h);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(program);
+    gl.bindVertexArray(shape);
     gl.uniformMatrix4fv(uView!, false, view.matrix);
     gl.uniform2f(uSize!, w / dpr, h / dpr);
     gl.uniform3fv(uEye!, view.eye);
@@ -116,8 +111,31 @@ function painter(gl: WebGL2RenderingContext, g: Ground, { thick, corners, order 
     // The week before and the week after stand on either side: the same land, a week along. While it is flat they are out of sight.
     for (const side of view.tall ? [0, -1, 1] : [0]) {
       gl.uniform1f(uSide!, side);
-      gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_INT, 0);
+      draw();
     }
+  };
+}
+
+/** The land and the dots on it. Gives back what draws one view of them. */
+function painter(gl: WebGL2RenderingContext, g: Ground, { thick, corners, order, top }: Stack) {
+  const { land, dots } = shaders(g, thick);
+  const trained = g.trained.flatMap((yes, i) => (yes && i >= g.first && i <= g.last ? [i % 7, Math.floor(i / 7), top(i % 7, Math.floor(i / 7))] : []));
+  const paintLand = layer(gl, land, corners, CORNER, () => gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_INT, 0));
+  // Kept with the land's own points, as long as those are still the ones in hand.
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
+  const paintDots = layer(gl, dots, Float32Array.from(trained), [3], () => gl.drawArrays(gl.POINTS, 0, trained.length / 3));
+  gl.enable(gl.DEPTH_TEST);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  // Nothing is drawn where there is sky, so the figure behind the canvas shows there and the hills stand in front of it.
+  gl.clearColor(0, 0, 0, 0);
+  return (view: View, w: number, h: number, dpr: number) => {
+    gl.viewport(0, 0, w, h);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.BLEND);
+    paintLand(view, w, h, dpr);
+    gl.enable(gl.BLEND);
+    paintDots(view, w, h, dpr);
   };
 }
 

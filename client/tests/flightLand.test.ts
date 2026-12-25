@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { shiftISO } from "@dashboard/shared";
 import { canFly, yearMap } from "../src/features/year/yearMap";
-import { averages, groundAt, groundFrom, weekOf } from "../src/features/year/flight/ground";
+import { ACROSS, ALONG, averages, groundAt, groundFrom, weekOf } from "../src/features/year/flight/ground";
 import { landAt, project, skyline, towards, viewFrom, xOf, zOf, type Lie } from "../src/features/year/flight/camera";
 import { sharpness } from "../src/features/year/flight/scene";
 import { CORNER, stackOf } from "../src/features/year/flight/stack";
@@ -157,7 +157,13 @@ describe("the stack of card", () => {
   const SIZE = CORNER.reduce((a, b) => a + b);
   /** Where each number is in a corner's own. */
   const [U, V, Y, KILOS, UP, SUN, SHEET, DOWN] = [0, 1, 2, 3, 6, 7, 9, 10];
+  const cuts = new Map<typeof ground, ReturnType<typeof laid>>();
+  /** Each year is cut once, for all the tests: it takes a while. */
   const cut = (g: typeof ground) => {
+    if (!cuts.has(g)) cuts.set(g, laid(g));
+    return cuts.get(g)!;
+  };
+  const laid = (g: typeof ground) => {
     const { corners, order, top } = stackOf(g);
     const at = (corner: number, what: number) => corners[corner * SIZE + what]!;
     /** How much of a day the triangle that starts here covers: nothing, if it is of a cut face. */
@@ -171,6 +177,7 @@ describe("the stack of card", () => {
   const [tenths, calm] = [1, 0.25].map((much) =>
     groundFrom(mapOf(year.map((e, i) => ({ ...e, weight_kg: Math.round(10 * (84 + much * (2 * Math.sin(i / 23) + 0.3 * Math.sin(i * 1.7 + 1) + 0.4 * Math.sin(i * 0.61)))) / 10 })))),
   ) as [typeof ground, typeof ground];
+  beforeAll(() => [ground, ...YEARS, tenths, calm].forEach(cut), 60_000);
 
   it("lies over every day once, as far as the line the year ends on", () => {
     // Today on a Thursday, and on a Monday and a Sunday, which are at the ends of a row.
@@ -196,9 +203,39 @@ describe("the stack of card", () => {
   it("starts each sheet along its line on the flat map", () => {
     for (const g of [ground, ...YEARS, tenths, calm]) {
       const { many, at } = cut(g);
-      let off = 0;
-      for (let i = 0; i < many; i++) if (at(i, DOWN) === 0) off = Math.max(off, Math.abs(groundAt(g.kilos, at(i, U), at(i, V)) / g.step - at(i, SHEET)));
-      expect(off).toBeLessThan(0.15);
+      const off: number[] = [];
+      for (let i = 0; i < many; i++) if (at(i, DOWN) === 0) off.push(Math.abs(groundAt(g.kilos, at(i, U), at(i, V)) / g.step - at(i, SHEET)));
+      off.sort((a, b) => a - b);
+      // In shares of the way to the next line.
+      expect(off[Math.floor(off.length * 0.99)]).toBeLessThan(0.01);
+      expect(off.at(-1)).toBeLessThan(0.15);
+    }
+  });
+
+  it("bends the edge of a sheet without a corner that shows", () => {
+    for (const g of [ground, ...YEARS, tenths, calm]) {
+      const { many, order, at } = cut(g);
+      /** The two corners a lip goes on to from each of its own. */
+      const beside = new Int32Array(2 * many).fill(-1);
+      for (let t = 0; t < order.length; t += 3) {
+        // The first of a face's two triangles has both ends of its lip.
+        const [a, b] = [order[t]!, order[t + 1]!];
+        if (at(a, DOWN) !== 0 || at(b, DOWN) !== 0) continue;
+        beside[2 * a + Number(beside[2 * a]! >= 0)] = b;
+        beside[2 * b + Number(beside[2 * b]! >= 0)] = a;
+      }
+      let [corners, sharp] = [0, 0];
+      for (let i = 0; i < many; i++) {
+        const [a, b] = [beside[2 * i]!, beside[2 * i + 1]!];
+        if (b < 0) continue;
+        corners++;
+        // How far it stands out from the straight way between the two beside it.
+        const [x, z] = [(at(a, U) - at(i, U)) * ACROSS, (at(a, V) - at(i, V)) * ALONG];
+        const [xx, zz] = [(at(b, U) - at(i, U)) * ACROSS, (at(b, V) - at(i, V)) * ALONG];
+        if (Math.abs(x * zz - z * xx) / Math.hypot(x - xx, z - zz) > 0.01 * ACROSS) sharp++;
+      }
+      expect(corners).toBeGreaterThan(5000);
+      expect(sharp / corners).toBeLessThan(0.001);
     }
   });
 
@@ -363,7 +400,10 @@ describe("the stack of card", () => {
   });
 
   it("is one sheet, evenly lit, as long as the weight stayed the same, though that lies on a line of the map", () => {
-    const level = cut(groundFrom(mapOf(year.map((e) => ({ ...e, weight_kg: 80 })))));
+    const held = groundFrom(mapOf(year.map((e) => ({ ...e, weight_kg: 80 }))));
+    // Clear of the line, or rounding could put one day on the sheet above it and the next on the one below.
+    expect(Math.min(...held.sheets.map((up) => up - Math.floor(up)))).toBeGreaterThan(1e-4);
+    const level = cut(held);
     for (const what of [SHEET, SUN]) expect(new Set(Array.from({ length: level.many }, (_, i) => level.at(i, what).toFixed(3))).size).toBe(1);
     const { many, at } = cut(terraces);
     for (const [from, to] of [[3, 15], [21, 32], [38, 49]]) {
@@ -375,7 +415,7 @@ describe("the stack of card", () => {
 
   it("stays small enough for a phone, whatever was typed", () => {
     const wild = groundFrom(mapOf(year.map((e, i) => ({ ...e, weight_kg: 200 + 180 * Math.sin(i * i) }))));
-    expect(cut(wild).many).toBeLessThan(9e5);
+    expect(cut(wild).many).toBeLessThan(6e5);
   });
 });
 

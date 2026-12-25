@@ -21,12 +21,13 @@ const [W, H] = [393, 600];
 
 /** A graphics chip that draws nothing and counts how often it was asked to. */
 function chip() {
-  const seen = { draws: 0, lost: 0, gone: false, view: [] as number[] };
+  const seen = { draws: 0, dots: 0, lost: 0, gone: false, view: [] as number[] };
   const does: Record<string, unknown> = {
     isContextLost: () => seen.gone,
     getExtension: () => ({ loseContext: () => seen.lost++ }),
     uniformMatrix4fv: (_: unknown, __: boolean, m: number[]) => (seen.view = m),
     drawElements: () => seen.draws++,
+    drawArrays: (_: unknown, __: unknown, points: number) => (seen.dots = points),
   };
   // Every constant is a number and every other call gives back something true.
   const gl = new Proxy(does, { get: (o, key: string) => o[key] ?? (/^[A-Z0-9_]+$/.test(key) ? 1 : () => ({})) });
@@ -62,11 +63,11 @@ function Screen({ wide }: { wide: boolean }) {
   return <MapLayer index={0} view={{ w: wide ? 1440 : W, h: 844 }} wide={wide} day={day} onDay={setDay} onClose={() => {}} />;
 }
 /** Opens the map on the days. Gives back what makes the screen wide or narrow. */
-async function show({ days = 140, wide = false, records = ["2026-06-05"], unweighed = [] as string[] } = {}) {
+async function show({ days = 140, wide = false, records = ["2026-06-05"], unweighed = [] as string[], trained = [] as string[] } = {}) {
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
     if (path.startsWith("/api/time-off")) return [{ id: "o1", user_id: "u1", start_date: "2026-07-04", end_date: "2026-07-12", reason: null, created_at: "" }] as never;
     if (path.startsWith("/api/insights/records")) return records.map((date) => ({ date, exercise_name: `Lift ${date}`, heaviest: { weightKg: 72.5, reps: 10, previousKg: 70 } })) as never;
-    if (path.startsWith("/api/year")) return { sessions: [], food: [], habits: [] } as never;
+    if (path.startsWith("/api/year")) return { sessions: trained.map((date) => ({ id: date, date, day_name: "Legs", minutes: null, sets: 9 })), food: [], habits: [] } as never;
     if (path.startsWith("/api/habits")) return [] as never;
     if (path.startsWith("/api/weight")) return weighIns(days).filter((w) => !(w.date >= unweighed[0]! && w.date <= unweighed[1]!)) as never;
     throw new Error(`unmocked path: ${path}`);
@@ -115,6 +116,12 @@ describe("the flight over the year", () => {
     pass(2500);
     expect(date()).toBe("8 April");
     expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  });
+
+  it("puts one dot on the land for each day trained", async () => {
+    await show({ trained: ["2026-05-01", "2026-05-03", "2026-05-03", "2026-08-25"] });
+    await fly();
+    expect(drawn.seen.dots).toBe(3);
   });
 
   it("begins at the day the map is on, once that is a month back", async () => {
