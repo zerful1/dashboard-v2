@@ -35,27 +35,13 @@ export function WorksLine({ exercise }: { exercise: string }) {
     }
     edited.current = editing;
   }, [editing]);
-  // Nor is it left on nothing when a second try answers: the word pressed for it gives way to the line.
-  const retried = useRef(false);
-  useEffect(() => {
-    if (retried.current && !isLoading && document.activeElement === document.body) line.current?.focus({ preventScroll: true });
-    if (!isLoading) retried.current = false;
-  }, [isLoading]);
 
   // Not known is not "the app's guess": showing that over an answer that didn't load would say it was lost.
   if (!own) {
     return isLoading ? (
       <div className="min-h-11" />
     ) : (
-      <button
-        ref={line}
-        type="button"
-        onClick={() => {
-          retried.current = true;
-          retry();
-        }}
-        className={cn(LINE, "text-muted")}
-      >
+      <button type="button" onClick={retry} className={cn(LINE, "text-muted")}>
         Couldn&apos;t load what this works. Retry
       </button>
     );

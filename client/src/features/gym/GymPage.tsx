@@ -10,6 +10,7 @@ import { useWorkoutDay } from "@/hooks/useWorkoutDay";
 import { useLastTimes } from "@/hooks/useLastTimes";
 import { useHistoryExerciseNames } from "@/hooks/useExerciseStats";
 import { useSent } from "@/hooks/useSent";
+import { useToday } from "@/hooks/useToday";
 import { useWide } from "@/hooks/useWide";
 import { GymHeader } from "./GymHeader";
 import { DayPickerSheet } from "./DayPickerSheet";
@@ -25,6 +26,7 @@ import { PlatesTab } from "./PlatesTab";
 import { ProblemStop } from "./ProblemStop";
 import { MusclesTab } from "./muscles/MusclesTab";
 import { cn } from "@/lib/cn";
+import { prettyDate } from "@/lib/dates";
 import { KeepRoom } from "@/components/ui/KeepRoom";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
@@ -51,6 +53,7 @@ export function GymPage() {
 
   // A failed split is not loaded either: deciding from the default would latch the rest-day fallback.
   const { dayType, date, selectDay, selectDate, jumpTo } = useGymDay(split, splitPending || splitFailed, lastLogged);
+  const today = useToday();
 
   // Home's Start/Continue may name a swapped day; applied once on arrival, and jumpTo latches against the schedule.
   const location = useLocation();
@@ -151,6 +154,7 @@ export function GymPage() {
       {tab === "log" && (wide || !editMode) ? (
         <GymHeader
           date={date}
+          today={today}
           onDate={selectDate}
           dayName={dayName}
           onPickDay={() => setDayPicker(true)}
@@ -232,6 +236,7 @@ export function GymPage() {
             <ExerciseSheet
               panel={wide}
               date={date}
+              day={date === today ? "Today" : prettyDate(date)}
               exercise={active}
               todaySets={activeSets}
               todayPending={setsPending || setsFailed}

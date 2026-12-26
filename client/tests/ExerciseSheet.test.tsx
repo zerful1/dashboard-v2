@@ -344,6 +344,13 @@ describe("ExerciseSheet, last time", () => {
     expect(screen.queryByText(/First time/)).toBeNull();
   });
 
+  it("heads the sets with the day they are for, when that isn't today", () => {
+    mockCoaching(null);
+    renderSheet({ todaySets: [aSet(1)], day: "Wed 7 Oct" });
+    expect(screen.getByRole("columnheader", { name: "Wed 7 Oct" })).toBeInTheDocument();
+    expect(screen.queryByText("Today")).toBeNull();
+  });
+
   it("starts from the previous set's weight, with last time's reps as the hint", () => {
     mockCoaching(null);
     renderSheet({

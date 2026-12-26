@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { DEFAULT_SPLIT } from "@dashboard/shared";
 import { GymPage } from "../src/features/gym/GymPage";
+import { prettyDate } from "../src/lib/dates";
 import { createQueryClient } from "../src/lib/queryClient";
 import { keepFocus } from "../src/lib/keepFocus";
 import * as apiModule from "../src/lib/api";
@@ -39,11 +40,11 @@ const ROUTES: [string, unknown][] = [
   ["/api/profile", { map_body: null }],
 ];
 
-function mockByPath() {
+function mockByPath(first: [string, unknown][] = []) {
   const calls: string[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
     calls.push(path);
-    const hit = ROUTES.find(([p]) => path.startsWith(p));
+    const hit = [...first, ...ROUTES].find(([p]) => path.startsWith(p));
     if (!hit) throw new Error(`unmocked path: ${path}`);
     return hit[1] as never;
   });
@@ -184,7 +185,7 @@ describe("Gym's header", () => {
     renderPage();
     await userEvent.click(await screen.findByText("Row & Press"));
     const sheet = within(await screen.findByRole("dialog", { name: "Row & Press" }));
-    expect(await sheet.findByText("Couldn't load today's sets")).toBeInTheDocument();
+    expect(await sheet.findByText("Couldn't load your sets")).toBeInTheDocument();
     await userEvent.type(sheet.getByLabelText(/weight/i), "90");
     await userEvent.type(sheet.getByLabelText(/reps/i), "6");
     expect(sheet.getByRole("button", { name: "Add set" })).toBeDisabled();
@@ -199,6 +200,18 @@ describe("Gym's header", () => {
     expect(calls).toContain(`/api/workouts/last-times?before=${TUE}&name=Row%20%26%20Press`);
     fireEvent.change(screen.getByLabelText(/change date/i), { target: { value: "2026-05-20" } });
     await waitFor(() => expect(calls).toContain("/api/workouts/last-times?before=2026-05-20&name=Row%20%26%20Press"));
+  });
+
+  it("heads the sets with that date, and with Today only today", async () => {
+    freeze();
+    const set = { id: "s1", user_id: "u1", session_id: "sess", exercise_name: "Row & Press", set_number: 1, weight_kg: 80, reps: 8, reps_left: null, reps_right: null, is_bodyweight: false };
+    mockByPath([["/api/workouts/session?", { id: "sess", user_id: "u1", date: TUE, day_type: 2, day_name: "Pull", notes: null, created_at: "", sets: [set], cardio: [] }]]);
+    renderPage();
+    const heading = async () => within(await screen.findByRole("dialog")).getAllByRole("columnheader").at(-1);
+    await userEvent.click(await screen.findByRole("button", { name: /^Row & Press/ }));
+    expect(await heading()).toHaveTextContent("Today");
+    fireEvent.change(screen.getByLabelText(/change date/i), { target: { value: "2026-05-20" } });
+    await waitFor(async () => expect(await heading()).toHaveTextContent(prettyDate("2026-05-20")));
   });
 });
 
@@ -425,7 +438,7 @@ describe("Gym's count and the next stop", () => {
     });
     renderPage();
     await userEvent.click(await screen.findByText("Row & Press"));
-    await screen.findByText("Couldn't load today's sets");
+    await screen.findByText("Couldn't load your sets");
     expect(screen.queryByText(/exercises done/)).toBeNull();
     expect(document.querySelector('[aria-current="step"]')).toBeNull();
   });

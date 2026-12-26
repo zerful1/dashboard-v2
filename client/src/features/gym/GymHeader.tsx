@@ -6,6 +6,7 @@ import { DateEyebrow } from "@/components/ui/DateEyebrow";
 /** The date and the day, each the control that changes it, and how much of the day is done. */
 export function GymHeader({
   date,
+  today,
   onDate,
   dayName,
   onPickDay,
@@ -13,6 +14,8 @@ export function GymHeader({
   wide,
 }: {
   date: string;
+  /** The page's own. */
+  today: string;
   onDate: (d: string) => void;
   dayName: string;
   onPickDay: () => void;
@@ -21,7 +24,7 @@ export function GymHeader({
   wide: boolean;
 }) {
   // Back to today, beside the date, is the warning that sets will land on another day.
-  const eyebrow = <DateEyebrow date={date} onDate={onDate} />;
+  const eyebrow = <DateEyebrow date={date} today={today} onDate={onDate} />;
   const day = (
     <h1 className={cn("place min-w-0 leading-none tracking-[-0.035em]", wide ? "text-[28px] xl:text-4xl" : dayName.length > 9 ? "text-[32px]" : "text-[44px]")}>
       <button

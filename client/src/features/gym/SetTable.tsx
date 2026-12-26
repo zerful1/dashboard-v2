@@ -6,9 +6,11 @@ import { SetRidge } from "./SetRidge";
 /** A set's type, smaller the longer it runs. */
 const size = (text: string) => (text.length <= 7 ? "text-[min(40px,10vw)]" : text.length <= 9 ? "text-[min(32px,8vw)]" : "text-[min(25px,6.4vw)]");
 
-/** Last time beside today, set by set. */
-export function SetTable({ rows, next, last, height, onDelete }: {
+/** Last time beside the day being logged, set by set. */
+export function SetTable({ rows, day, next, last, height, onDelete }: {
   rows: SheetRow[];
+  /** The day being logged, in words. */
+  day: string;
   next: number;
   last: LastTime | null;
   /** A row's height, in px. */
@@ -35,8 +37,8 @@ export function SetTable({ rows, next, last, height, onDelete }: {
             </th>
           )}
           <th aria-hidden="true" />
-          <th scope="col" className="p-0 text-left font-normal">
-            Today
+          <th scope="col" className="p-0 text-left font-normal whitespace-nowrap">
+            {day}
           </th>
         </tr>
       </thead>

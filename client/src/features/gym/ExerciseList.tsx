@@ -142,7 +142,8 @@ export function ExerciseList({
     // The road stands where the weights put it, so with none known yet it waits a moment for them.
     const unweighed = lastUnknown && !kg.some(Boolean);
     return (
-      <div className={cn("relative", unweighed && "hold-back")}>
+      // The road runs behind the stops' words, so they carry the halo on a desktop too.
+      <div className={cn("relative lg:halo", unweighed && "hold-back")}>
         <GymRoad />
         {rows}
         {exercises.length === 0 && (

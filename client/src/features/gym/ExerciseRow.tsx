@@ -84,7 +84,10 @@ export function ExerciseRow({
           done ? "border-accent bg-accent" : "border-dim bg-bg",
         )}
       />
-      <span className="relative min-w-0 flex-1" style={{ marginLeft: x + 24 }}>
+      <span
+        className={cn("relative min-w-0 flex-1 lg:halo", selected ? "halo-tint-10" : "lg:group-hover:halo-tint-5")}
+        style={{ marginLeft: x + 24 }}
+      >
         <span
           className={cn(
             "block leading-tight [overflow-wrap:anywhere]",

@@ -33,8 +33,10 @@ export function CardioSection({ dayType, date, here = false }: {
             className={cn("group relative min-h-[60px] min-w-0 flex-1 text-left [overflow-wrap:anywhere]", FOCUS)}
           >
             <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -inset-x-2 lg:group-hover:bg-accent/5" />
-            <span className="relative block font-bold">{e.exercise} </span>
-            <span className="relative text-muted tnum">{cardioFacts(e)}</span>
+            <span className="relative block lg:halo lg:group-hover:halo-tint-5">
+              <span className="block font-bold">{e.exercise} </span>
+              <span className="text-muted tnum">{cardioFacts(e)}</span>
+            </span>
           </button>
           <button
             type="button"

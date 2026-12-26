@@ -195,12 +195,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Words over the land on a phone: a black halo knocks the lines out behind them, as on a printed map. */
+/* A halo that knocks out what runs behind a word, as on a printed map. */
+@utility halo {
+  font-kerning: none;
+  -webkit-text-stroke: 7px var(--halo, var(--color-bg));
+  paint-order: stroke fill;
+}
+
+/* The halo on a tint: `halo-tint-10` goes with `bg-accent/10`. */
+@utility halo-tint-* {
+  --halo: color-mix(in srgb, var(--color-accent) calc(--value(integer) * 1%), var(--color-bg));
+}
+
+/* Words over the land, on a phone. A desktop leaves the land's lines out near them instead. */
 @utility land-words {
   @media (max-width: 1023px) {
-    font-kerning: none;
-    -webkit-text-stroke: 7px var(--color-bg);
-    paint-order: stroke fill;
+    @apply halo;
   }
 }
 

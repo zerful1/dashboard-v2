@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -6,6 +6,7 @@ import type { ExerciseMuscles, Worked } from "@dashboard/shared";
 import { toast } from "sonner";
 import { Sheet } from "../src/components/ui/Sheet";
 import { WorksLine } from "../src/features/gym/muscles/WorksLine";
+import { keepFocus } from "../src/lib/keepFocus";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
@@ -78,17 +79,19 @@ describe("what a lift works", () => {
   it("says so once, in its own place, when it didn't load, and loads on a second try", async () => {
     let off: boolean | Promise<boolean> = true;
     mockApi({ start: [{ exercise_name: "Pull Ups", main: ["biceps"], also: [] }], down: () => off });
-    show();
+    onTestFinished(keepFocus());
+    render(<QueryClientProvider client={createQueryClient()}><button>Menu</button><div><WorksLine exercise="Pull Ups" /></div></QueryClientProvider>);
     const failed = await screen.findByRole("button", { name: "Couldn't load what this works. Retry" }, { timeout: 4000 });
     expect(toast.error).not.toHaveBeenCalled();
     const { slow, go } = held();
     off = slow.then(() => false);
     await userEvent.click(failed);
-    // The word pressed is gone while it waits, and the focus with it.
-    await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
-    expect(document.body).toHaveFocus();
+    await waitFor(() => expect(failed).not.toBeInTheDocument());
     go();
-    expect(await button("Works biceps.")).toHaveFocus();
+    const line = await button("Works biceps.");
+    // The word pressed is gone, but not its place: Tab goes on from there, not from the menu.
+    await userEvent.tab();
+    expect(line).toHaveFocus();
   });
 });
 
