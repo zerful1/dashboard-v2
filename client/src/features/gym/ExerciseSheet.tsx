@@ -9,6 +9,7 @@ import { useCoaching } from "@/hooks/useCoaching";
 import { useExerciseNotes } from "@/hooks/useExerciseNotes";
 import { useOneTap } from "@/hooks/useOneTap";
 import { useViewport } from "@/hooks/useViewport";
+import { useRoomy } from "@/hooks/useWide";
 import { cn } from "@/lib/cn";
 import { CoachingCard } from "./CoachingCard";
 import { MachineNote } from "./MachineNote";
@@ -92,6 +93,7 @@ export function ExerciseSheet({
 }: Props) {
   const open = exercise ? `${exercise.id} ${date}` : null;
   const view = useViewport();
+  const roomy = useRoomy();
   const lastSets = last?.sets ?? NO_SETS;
   const table = lastTimeRows(todaySets, lastSets);
   const n = table.next;
@@ -135,7 +137,7 @@ export function ExerciseSheet({
   // Until last time (and today's sets) load the sheet claims nothing: 'not loaded yet' is not 'never done'.
   const first = !lastUnknown && !todayPending && !last && todaySets.length === 0;
   // A narrow panel has the next set over the table, so both stay low.
-  const stacked = panel && view.w < 1280;
+  const stacked = panel && !roomy;
   // Rows share what the screen has left after the name, the advice and the fields.
   const height = stacked ? 52 : Math.max(48, Math.min(108, Math.floor((view.h - (panel ? 540 : 520)) / table.rows.length)));
 

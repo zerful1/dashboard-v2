@@ -142,7 +142,7 @@
   }
 
   /* And one big figure's box cuts the foot off the figure above. Narrower than this, it is what keeps the land out of them. */
-  @media (min-width: 1024px) {
+  @media (width >= 64rem) {
     .figure:not(input) {
       forced-color-adjust: none;
     }
@@ -209,7 +209,7 @@
 
 /* Words over the land, on a phone. A desktop leaves the land's lines out near them instead. */
 @utility land-words {
-  @media (max-width: 1023px) {
+  @media (width < 64rem) {
     @apply halo;
   }
 }

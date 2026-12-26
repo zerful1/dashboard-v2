@@ -60,7 +60,7 @@ const rowOf = async (date: string) =>
   (await screen.findAllByText(prettyDate(date))).map((e) => e.closest("button")).find((b) => b !== null)!;
 /** jsdom has no media queries, so a test is a phone unless it says otherwise. */
 function desktop() {
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 1024px)", addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 64rem)", addEventListener() {}, removeEventListener() {} }));
 }
 
 afterEach(() => {

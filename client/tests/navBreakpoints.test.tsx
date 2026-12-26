@@ -1,7 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, onTestFinished, vi } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
-import { render, within } from "@testing-library/react";
+import { render, renderHook, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { useRoomy, useWide } from "../src/hooks/useWide";
 import { Trail } from "../src/layout/Trail";
 import { TrailHeader } from "../src/layout/TrailHeader";
 import { clientPath } from "./clientRoot";
@@ -37,6 +38,16 @@ describe("navigation", () => {
     // Comments that name a class count too, so one left naming an old breakpoint fails.
     expect(new Set(used.map((u) => u.split(":")[0]))).toEqual(new Set(["lg"]));
     expect(used).toEqual(expect.arrayContaining(["lg:hidden", "lg:block"]));
+  });
+
+  // Large text set in the browser moves a width in rem and not one in px, and a page came out half phone, half desktop.
+  it("switches the layout at the same width in the code as in the styles", () => {
+    const asked = vi.fn((_query: string) => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal("matchMedia", asked);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    renderHook(() => [useWide(), useRoomy()]);
+    expect(new Set(asked.mock.calls.flat())).toEqual(new Set(["(min-width: 64rem)", "(min-width: 80rem)"]));
+    expect(readFileSync(clientPath("src/styles.css"), "utf8")).not.toMatch(/width[^)]*\b1(02[34]|2(79|80))px/);
   });
 
   it("lists the seven pages in the same order on both menus", () => {

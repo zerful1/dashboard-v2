@@ -66,7 +66,7 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
                 aria-label={spoken(date, d, known)}
                 onClick={() => onOpen(date)}
                 className={cn(
-                  "relative h-[156px] min-w-0",
+                  "relative h-39 min-w-0",
                   // A tint: the open day is the selected item in a set.
                   selected ? "bg-accent/10" : "hover:bg-accent/5",
                   FOCUS,

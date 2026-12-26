@@ -69,7 +69,7 @@ const group = (name: string) => within(screen.getByRole("region", { name }));
 
 /** jsdom has no media queries, so a test is a phone unless it says otherwise. */
 function desktop() {
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 1024px)", addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 64rem)", addEventListener() {}, removeEventListener() {} }));
 }
 
 afterEach(() => {

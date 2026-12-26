@@ -58,7 +58,7 @@ describe("the palette", () => {
   // The box of one line covers the foot of the line above it.
   it("draws page names solid there, and big figures without a box", () => {
     expect(CSS).toMatch(/@utility cut-edge \{[^}]*@media \(forced-colors: active\) \{\s*color: var\(--color-text\);\s*forced-color-adjust: none;/);
-    expect(CSS).toMatch(/@media \(min-width: 1024px\) \{\s*\.figure:not\(input\) \{\s*forced-color-adjust: none;/);
+    expect(CSS).toMatch(/@media \(width >= 64rem\) \{\s*\.figure:not\(input\) \{\s*forced-color-adjust: none;/);
   });
 
   it("names colours by their job, so sage and gold are gone", () => {

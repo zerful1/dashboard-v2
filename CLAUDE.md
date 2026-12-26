@@ -654,7 +654,9 @@ blur, so check it on an iPhone, from the home screen.
 widths with no navigation, and jsdom never evaluates media queries;
 `tests/navBreakpoints.test.tsx` can only compare the class names. `useWide()` is
 for markup that truly differs. It answers false in jsdom, so a test sees the
-phone unless it stubs `matchMedia`.
+phone unless it stubs `matchMedia`. **A width is written in rem, never px**: large
+text set in the browser moves every width in rem, and one in px then drew a page
+half as each layout.
 
 **A laptop's window is short.** Under the browser's own bars a 1366 × 768 screen
 leaves the page about 640 px, and a 1440 × 900 one 790. `short:` is a desktop
