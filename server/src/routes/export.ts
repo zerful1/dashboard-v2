@@ -9,13 +9,12 @@ exportRouter.use(requireAuth);
 
 // What Settings shows beside the download.
 exportRouter.get("/summary", route(async (req, res) => {
-  res.set("Cache-Control", "no-store").json(await getDataSummary(req.userId));
+  res.json(await getDataSummary(req.userId));
 }));
 
 // Reads only, so the demo's read-only rule (CLAUDE.md: no GET writes) holds.
 exportRouter.get("/", route(async (req, res) => {
-  // Personal data: no browser cache keeps a copy.
-  res.set("Cache-Control", "no-store").type("application/json");
+  res.type("application/json");
   try {
     // Streamed per table: Vercel caps a single-piece response at 4.5 MB. Backpressure ignored (small file).
     await writeUserExport(req.userId, (chunk) => {

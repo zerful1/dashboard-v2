@@ -15,7 +15,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 
   // Bad body from express.json(): a 4xx, never logged whole (err.body holds raw text, a password on /login).
   if (isClientError(err)) {
-    const [error, message] = CLIENT_ERRORS[err.status] ?? ["bad_request", "Malformed request body"];
+    const [error, message] = CLIENT_ERRORS[err.status] ?? ["bad_request", "Malformed request"];
     res.status(err.status).json({ error, message });
     return;
   }
@@ -50,9 +50,9 @@ function dataErrorCode(err: unknown): string | null {
   return typeof code === "string" && typeof severity === "string" && /^2[23][0-9A-Z]{3}$/.test(code) ? code : null;
 }
 
-/** An http-errors 4xx marked safe to show the client, as body-parser raises. */
+/** An http-errors 4xx marked safe to show the client, as body-parser raises, or Express's for an address with a broken "%". */
 function isClientError(err: unknown): err is { status: number } {
   if (typeof err !== "object" || err === null) return false;
   const { status, expose } = err as { status?: unknown; expose?: unknown };
-  return typeof status === "number" && status >= 400 && status < 500 && expose === true;
+  return typeof status === "number" && status >= 400 && status < 500 && (expose === true || err instanceof URIError);
 }

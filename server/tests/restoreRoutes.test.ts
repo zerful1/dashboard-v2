@@ -125,6 +125,14 @@ describe("POST /api/restore/preview and /api/restore", () => {
     expect(res.body.message).toBe(COULDNT);
   });
 
+  it("answers a file nested too deep to read the same way", async () => {
+    const a = await aliceMissingAWeighIn();
+    const deep = "[".repeat(100_000) + "]".repeat(100_000);
+    const file = JSON.stringify({ ...a.file, tables: { body_weight: [{ notes: "deep" }] } }).replace('"deep"', deep);
+    const res = await send(a.agent, "/api/restore", file, false).expect(400);
+    expect(res.body.message).toBe(COULDNT);
+  });
+
   it("answers tables that aren't lists of rows the same way", async () => {
     const a = await aliceMissingAWeighIn();
     const res = await send(a.agent, "/api/restore", gz({ ...a.file, tables: { body_weight: "nope" } })).expect(400);

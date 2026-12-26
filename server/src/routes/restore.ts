@@ -48,9 +48,10 @@ function restoreRoute(dryRun: boolean) {
         throw new BadRequest("This download belongs to another account.");
       }
       const result = await restoreUserData(req.userId, parsed.data.tables, { dryRun });
-      res.set("Cache-Control", "no-store").json(result);
+      res.json(result);
     } catch (err) {
-      throw isDataError(err) ? new BadRequest(COULDNT) : err;
+      // A RangeError is a file nested so deep that reading it runs out of stack.
+      throw isDataError(err) || err instanceof RangeError ? new BadRequest(COULDNT) : err;
     }
   });
 }

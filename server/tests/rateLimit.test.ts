@@ -64,6 +64,15 @@ describe("the app's limits", () => {
     expect(res.body.message).toMatch(/too many/i);
   });
 
+  it("stops guesses at one account that come from many addresses", async () => {
+    const app = createApp({ rateLimits: true });
+    const from = (i: number, email: string) => request(app).post("/api/auth/login").set("X-Forwarded-For", `10.0.0.${i}`).send({ ...login, email });
+    for (let i = 0; i < 50; i++) await from(i, "Owner@example.com").expect(401);
+    await from(60, "owner@example.com").expect(429);
+    // Another account is still answered, from the same address too.
+    await from(60, "nobody@example.com").expect(401);
+  });
+
   it("never counts sign-out or a read", async () => {
     const app = createApp({ rateLimits: true });
     for (let i = 0; i < 30; i++) await request(app).post("/api/auth/login").send(login).expect(401);
