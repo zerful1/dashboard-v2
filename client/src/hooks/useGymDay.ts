@@ -1,44 +1,41 @@
 import { useEffect, useRef, useState } from "react";
-import { getDayName, getTodayDayType, todaysWorkout, toLocalISO, type SplitConfig, type WorkoutSession } from "@dashboard/shared";
+import { getTodayDayType, todaysWorkout, toLocalISO, type SplitConfig } from "@dashboard/shared";
+import { useRecentSessions } from "@/hooks/useRecentSessions";
+import { useYearDays } from "@/hooks/useYearDays";
+import { loadState } from "@/lib/loadState";
 
 export interface GymDay {
   dayType: number;
   date: string;
+  /** The newest sessions aren't in, so another day than the schedule's may have been begun. */
+  isPending: boolean;
+  /** An older date's sessions are still on their way, and with them its day. */
+  looking: boolean;
+  /** The day stays with the date it was picked on. */
   selectDay: (dayType: number) => void;
+  /** A date opens as the page does: on what was logged then, else on its own day in the split. */
   selectDate: (date: string) => void;
-  /** History → Log hand-off: set both at once and lock out the fallback. */
+  /** Both at once, from Home and History: the day stays though the split has dropped it. */
   jumpTo: (dayType: number, date: string) => void;
 }
 
 /** Away this long, the page starts over on the new day, so a workout past midnight stays one session. */
 const LONG_BREAK_MS = 3 * 60 * 60 * 1000;
 
-function initialDay(split: SplitConfig, date: string): number {
-  const t = getTodayDayType(split, date);
-  return t === "rest" ? (split.days[0]?.day_type ?? 1) : t;
-}
-
-/** Which day/date the gym page logs against: what was begun today, else today's slot, until the user picks; then never overridden. */
+/** Which day and date the gym page logs against. */
 export function useGymDay(
   split: SplitConfig,
-  /** True until the user's real split has loaded. */
+  /** True until the user's real split has loaded: the default's days are real ones, and wrong. */
   splitPending: boolean,
-  /** Newest first; undefined until they are in. */
-  sessions: readonly WorkoutSession[] | undefined,
+  /** The page's own. */
+  today: string,
 ): GymDay {
   const [date, setDate] = useState(() => toLocalISO());
-  const [dayType, setDayType] = useState(() => initialDay(split, date));
-
-  /** Latches once the user expresses intent; a ref so it doesn't re-render and the effect reads it the same tick. */
-  const userHasChosen = useRef(false);
+  /** The day held on a date: one picked by hand, or one that had something logged. */
+  const [held, setHeld] = useState<Record<string, { dayType: number; stays: boolean }>>({});
+  const hold = (on: string, dayType: number, stays: boolean) => setHeld((all) => ({ ...all, [on]: { dayType, stays } }));
   /** False once a date other than today is picked. That date stays put. */
   const onToday = useRef(true);
-  /** A day opened on purpose, as from History: it stays for that date though the split has dropped it. */
-  const opened = useRef<{ dayType: number; date: string } | null>(null);
-  const shownDate = useRef(date);
-  useEffect(() => {
-    shownDate.current = date;
-  }, [date]);
 
   // Back from a long break on a new day, start fresh: a date read once at mount logs sets onto yesterday.
   useEffect(() => {
@@ -50,65 +47,51 @@ export function useGymDay(
       }
       const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
       hiddenAt = null;
-      const today = toLocalISO();
-      if (away < LONG_BREAK_MS || !onToday.current || today === shownDate.current) return;
-      // Unlatched only when the date really moves, since the effect below re-decides the day on that change.
-      userHasChosen.current = false;
-      setDate(today);
+      if (away >= LONG_BREAK_MS && onToday.current) setDate(toLocalISO());
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
-  useEffect(() => {
-    // Decide nothing from DEFAULT_SPLIT: an early rest-day verdict latches the fallback for good.
-    if (splitPending) return;
+  const recent = useRecentSessions();
+  const newest = recent.sessions ?? [];
+  // Those go back about a month. The year's map has the rest, and the device has mostly saved it already.
+  const older = date < today && newest.length > 0 && date <= newest.at(-1)!.date;
+  const year = useYearDays(today, older);
+  const sessions = older ? [...newest, ...(year.data?.sessions ?? [])] : newest;
 
-    const inSplit = (d: number) => split.days.some((x) => x.day_type === d);
-    // A removed day would be headed and saved as 'Workout', so even a picked one is left.
-    const leaveRemoved = () =>
-      setDayType((d) => (inSplit(d) || (opened.current?.dayType === d && opened.current.date === date) ? d : initialDay(split, date)));
-    if (userHasChosen.current) {
-      leaveRemoved();
-      return;
-    }
+  const inSplit = (d: number) => split.days.some((x) => x.day_type === d);
+  // Of the date being logged, not the clock's: past midnight it is still last night's workout.
+  const slot = getTodayDayType(split, date);
+  // As on Home, what was logged on a date wins over the schedule: a swapped day is still being done after a restart.
+  const logged =
+    !splitPending && sessions.some((s) => s.date === date)
+      ? todaysWorkout(slot === "rest" ? null : { dayType: slot, label: "" }, sessions, date)!.dayType
+      : undefined;
+  const mine = held[date];
+  // Held from the first sight of it, or deleting its last set would turn the page to another day.
+  if (logged !== undefined && !mine) hold(date, logged, true);
 
-    // Of the date being logged, not the clock's: past midnight it is still last night's workout.
-    const slot = getTodayDayType(split, date);
-    // As on Home, a workout begun today wins over the schedule: a swapped day is still being done after a restart.
-    const today = todaysWorkout(
-      slot === "rest" ? null : { dayType: slot, label: getDayName(split, slot) },
-      (sessions ?? []).filter((s) => inSplit(s.day_type)),
-      date,
-    );
-    const lastTrained = sessions?.[0]?.day_type;
-    if (today) {
-      setDayType(today.dayType);
-    } else if (lastTrained !== undefined && inSplit(lastTrained)) {
-      // Rest day: show the last day trained; latch so a later split refetch cannot pull it back.
-      setDayType(lastTrained);
-      userHasChosen.current = true;
-    } else {
-      leaveRemoved();
-    }
-  }, [split, splitPending, sessions, date]);
+  // A picked day the split has dropped would be headed and saved as 'Workout', so it is left.
+  const kept = mine && (mine.stays || inSplit(mine.dayType)) ? mine.dayType : undefined;
+  // With nothing scheduled or logged, the day trained last before then.
+  const before = sessions.find((s) => s.date < date && inSplit(s.day_type))?.day_type;
+  const dayType = kept ?? logged ?? (slot === "rest" ? (before ?? split.days[0]?.day_type ?? 1) : slot);
 
-  const selectDay = (d: number) => {
-    userHasChosen.current = true;
-    setDayType(d);
-  };
-  const selectDate = (d: string) => {
-    userHasChosen.current = true;
+  const goTo = (d: string) => {
     onToday.current = d === toLocalISO();
     setDate(d);
   };
-  const jumpTo = (d: number, dt: string) => {
-    userHasChosen.current = true;
-    onToday.current = dt === toLocalISO();
-    opened.current = { dayType: d, date: dt };
-    setDayType(d);
-    setDate(dt);
+  return {
+    dayType,
+    date,
+    isPending: recent.isPending,
+    looking: older && !mine && loadState(year).isPending,
+    selectDay: (d) => hold(date, d, false),
+    selectDate: goTo,
+    jumpTo: (d, on) => {
+      hold(on, d, true);
+      goTo(on);
+    },
   };
-
-  return { dayType, date, selectDay, selectDate, jumpTo };
 }
