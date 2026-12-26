@@ -9,12 +9,15 @@ import { useHistoryDayNames, useWorkoutHistory } from "@/hooks/useWorkoutHistory
 import { useTrainingGrid } from "@/hooks/useTrainingGrid";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
+import { SidePanel } from "@/components/ui/SidePanel";
 import { Spinner } from "@/components/ui/Spinner";
 import { Ticks } from "@/components/ui/Ticks";
+import { cn } from "@/lib/cn";
 import { listDate } from "@/lib/dates";
 import { n0, plural } from "@/lib/number";
 import { DayFilters } from "./DayFilters";
 import { TrainingGrid } from "./TrainingGrid";
+import { BESIDE_TABS } from "./besideTabs";
 import { SessionDetail, SessionDetailSheet } from "./SessionDetailSheet";
 
 /** Each tick of a session's volume. */
@@ -165,12 +168,19 @@ export function HistoryTab({ onEditInLog, open = null }: {
 
       {wide ? (
         chosen && (
-          // Its own scroll, so a long session never waits for the whole list to pass.
-          <div key={chosen.id} className="sticky top-14 col-start-2 row-span-2 row-start-1 max-h-[calc(100dvh-180px)] min-w-0 overflow-y-auto px-1 xl:col-start-3">
-            <p className="lbl">{listDate(chosen.date, today)}</p>
-            <h2 className="place pb-4 text-[40px] [overflow-wrap:anywhere]">{chosen.day_name}</h2>
+          <SidePanel
+            key={chosen.id}
+            label={`${chosen.day_name}, ${listDate(chosen.date, today)}`}
+            className={cn(BESIDE_TABS, "col-start-2 row-span-2 row-start-1 xl:col-start-3")}
+            name={
+              <>
+                <p className="lbl">{listDate(chosen.date, today)}</p>
+                <h2 className="place pb-3 text-[40px] [overflow-wrap:anywhere] short:text-[34px]">{chosen.day_name}</h2>
+              </>
+            }
+          >
             <SessionDetail session={chosen} onEditInLog={onEditInLog} />
-          </div>
+          </SidePanel>
         )
       ) : (
         <SessionDetailSheet session={chosen} onClose={() => setActive(null)} onEditInLog={onEditInLog} />

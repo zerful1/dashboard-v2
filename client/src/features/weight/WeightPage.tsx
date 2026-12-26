@@ -10,10 +10,12 @@ import { useSent } from "@/hooks/useSent";
 import { useToday } from "@/hooks/useToday";
 import { useViewport } from "@/hooks/useViewport";
 import { useWide } from "@/hooks/useWide";
+import { cn } from "@/lib/cn";
 import { loadState } from "@/lib/loadState";
 import { Band } from "@/components/ui/Band";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
+import { SidePanel } from "@/components/ui/SidePanel";
 import { Spinner } from "@/components/ui/Spinner";
 import { pageEdge } from "@/layout/edge";
 import { deriveWeightSummary, RANGES, rangeStart, type RangeId } from "./deriveWeight";
@@ -87,6 +89,8 @@ export function WeightPage() {
 
   const goal = goals.data?.find((g) => g.kind === "weight") ?? null;
   const goalsFailed = !goals.data && goalsState.isError;
+  // Nothing to average, so no figure: "No weigh-ins yet" stands in its place.
+  const none = summary.latest === null;
   // No lifts while pending, failed or offline with nothing cached: no line and no error, as it's an extra.
   const composition = liftQuery.lifts
     ? compositionLine(summary.fit, liftQuery.lifts.map((l) => l.status), goal)
@@ -108,16 +112,16 @@ export function WeightPage() {
               Another day or a note
             </Button>
           </Band>
-          <div className="grid grid-cols-[auto_minmax(0,1fr)_270px] items-end gap-x-[clamp(40px,6vw,110px)] xl:grid-cols-[auto_minmax(0,1fr)_340px]">
-            <WeightAverage average={summary.average7} />
+          <div className={cn("grid items-end gap-x-[clamp(40px,6vw,110px)]", none ? "grid-cols-[minmax(0,1fr)_340px]" : "grid-cols-[auto_minmax(0,1fr)_270px] xl:grid-cols-[auto_minmax(0,1fr)_340px]")}>
+            {!none && <WeightAverage average={summary.average7} />}
             {facts}
             <QuickWeighIn today={today} latest={summary.latest} existing={entries.find((e) => e.date === today) ?? null} save={saveWeight} />
           </div>
         </>
       ) : (
         <>
-          <WeightAverage average={summary.average7} />
-          <div className="mt-8 flex items-start justify-between gap-4">
+          {!none && <WeightAverage average={summary.average7} />}
+          <div className={cn("flex justify-between gap-4", none ? "items-center" : "mt-8 items-start")}>
             {facts}
             {/* The one white action on this screen. */}
             <Button className="shrink-0" onClick={() => setTarget({ mode: "log" })}>
@@ -163,11 +167,10 @@ export function WeightPage() {
               beside={wide}
             />
             {wide && chosen && (
-              <section aria-label={periodLabel(chosen, spec.period, today)} className="sticky top-14 max-h-[calc(100dvh-180px)] overflow-y-auto">
-                <h2 className="place mb-2.5 text-[19px]">{periodLabel(chosen, spec.period, today)}</h2>
+              <SidePanel label={periodLabel(chosen, spec.period, today)} name={<h2 className="place pb-2.5 text-[19px]">{periodLabel(chosen, spec.period, today)}</h2>}>
                 {chosen.weighIns === 0 && <p className="text-muted">No weigh-ins yet</p>}
                 <PeriodDays row={chosen} entries={entries} today={today} onSelect={edit} big />
-              </section>
+              </SidePanel>
             )}
           </div>
         </>

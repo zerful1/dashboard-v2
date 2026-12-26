@@ -3,8 +3,10 @@ import { useToday } from "@/hooks/useToday";
 import { useWide } from "@/hooks/useWide";
 import { useLiftProgress } from "@/hooks/useLiftStats";
 import { Sheet } from "@/components/ui/Sheet";
+import { SidePanel } from "@/components/ui/SidePanel";
 import { firstListed, LiftsOverview } from "./stats/LiftsOverview";
 import { LiftDetailView } from "./stats/LiftDetailView";
+import { BESIDE_TABS } from "./besideTabs";
 
 /** Gym's Stats: every lift by trend, and one in detail, in a sheet on a phone and beside the list on a desktop. */
 export function StatsTab({ initialLift = null }: { /** Opened on arrival, as Insights' links ask. */ initialLift?: string | null }) {
@@ -33,11 +35,9 @@ export function StatsTab({ initialLift = null }: { /** Opened on arrival, as Ins
       />
       {wide ? (
         shown !== null && (
-          // Its own scroll: taller than the window, it would otherwise wait for the whole list to pass.
-          <div key={shown} className="sticky top-14 max-h-[calc(100dvh-180px)] overflow-y-auto px-1">
-            <h2 className="place pb-6 text-[clamp(34px,3.2vw,52px)] text-balance [overflow-wrap:anywhere]">{shown}</h2>
+          <SidePanel key={shown} label={shown} className={BESIDE_TABS} name={<h2 className="place pb-3 text-[clamp(34px,3.2vw,52px)] text-balance [overflow-wrap:anywhere] short:text-[34px]">{shown}</h2>}>
             <LiftDetailView name={shown} today={today} />
-          </div>
+          </SidePanel>
         )
       ) : (
         <Sheet open={shown !== null} onClose={() => setSelected(null)} title={shown ?? ""}>

@@ -222,11 +222,13 @@ describe("Weight page", () => {
     expect(screen.getByLabelText("Notes")).toHaveValue("after a run");
   });
 
-  it("says so, with no range, when there are no weigh-ins", async () => {
+  it("says so, with no range and no average to be missing, when there are no weigh-ins", async () => {
     mockApi({ weights: [] });
     renderPage();
     expect(await screen.findByText("No weigh-ins yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "3M" })).toBeNull();
+    expect(screen.queryByText("7-day average")).toBeNull();
+    expect(screen.queryByText("—")).toBeNull();
   });
 });
 
