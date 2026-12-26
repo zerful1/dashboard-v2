@@ -38,7 +38,9 @@ it is. The plan is a proposal, not a record of what shipped; the two can drift.
 BST `toISOString()` gives the previous day. Half a year's rows shift by one and
 the other half do not, which looks like corruption rather than a bug. So every
 query selects `date::text`, calendar arithmetic uses `shiftISO` (pure string
-maths), and the charts place points by day count, never by parsing a date.
+maths), and the charts place points by day count, never by parsing a date. A time
+is selected as text too (`isoText`), so `ORDER BY` has to name the table, or it
+sorts by that text.
 
 **`toLocalISO()` is for the client, `todayISO(timeZone)` for the server.** A
 deployed server is UTC for everyone, so server-side work must be handed the
@@ -79,6 +81,15 @@ Client-side, query keys are scoped by user id for the same reason.
    `NOT_RESTORED` (`server/src/repositories/restore.ts`). A child table also
    needs its parent in `CHILD`, or its rows point at a parent the account may
    hold under another id.
+
+**A restore never changes what the account has.** The split comes back only to an
+account with none, the exercises only to one with no exercise at all, and from
+the profile only the body details in `BODY_DETAILS`, into empty fields: a new
+profile column isn't restored until it is listed there. What was left alone
+because it differs is named in the answer (`kept`), and the sheet says so. Sets
+and exercises are held only to what the database checks, so an account's own
+download always goes back in. The split and the body details are held to the
+rules their routes use.
 
 **Old downloads must stay restorable**, so a column added to a restored table
 must be nullable. The insert fills a key the file lacks with NULL, not the
@@ -170,6 +181,11 @@ when the command ends. An edited `.env` is inherited by the next test run.
 **The API runs in London (`regions` in `vercel.json`) because the database is
 there.** Vercel's default is Washington, which put an Atlantic crossing on every
 query. If the database moves, move both.
+
+**Right after a big restore Postgres plans for one row**, because it hasn't
+counted the new ones yet. A join to a grouped list was then worked out again for
+every row it met, so a look-up per row is written with `LATERAL` (`lastTimes`,
+`listSessions`).
 
 **A migration's shape decides its side of the deploy**, because merging
 auto-deploys. An additive one runs on production **before** the merge: the old
@@ -311,9 +327,10 @@ top slot (`useHomeDay`) waits for every source it reads, for the same reason.
 **Offline:**
 - A query keyed by today is a new key every day, so offline on a new day it
   has nothing cached and pauses.
-- A paused query stays `pending`, so its spinner never ends. A screen that can
-  say it couldn't load reads `loadState` (`lib/loadState.ts`), which counts a
-  paused query with nothing saved as failed.
+- A paused query stays `pending`, so its spinner would never end. A hook that a
+  screen waits for answers through `loadState` (`lib/loadState.ts`), which counts
+  a paused query with nothing saved as failed. `loadingOffline.test.tsx` lists
+  those hooks, and a new one goes on that list.
 - `onlineManager` changes only on `online`/`offline` events, so
   `createQueryClient` starts it offline when `navigator.onLine` is false.
 - A device online with no internet still fetches. `api()` gives up after 15 s
@@ -329,7 +346,7 @@ top slot (`useHomeDay`) waits for every source it reads, for the same reason.
   reads a missing date as "nothing logged", so any other window invents empty
   days. It stands in for a failed fetch too (`useFoodDays`).
 - Home's diary and workout are keyed by today, and yesterday's answer is wrong
-  there, so Home waits behind its spinner: a known gap.
+  there, so on a new day with no signal Home says what it couldn't load.
 
 **Query options are shared, not re-declared.** `goalsQueryOptions`,
 `exercisesQueryOptions` and `workoutDayQueryOptions` are the one definition of
@@ -532,7 +549,9 @@ read. **`raised` is borders and gridlines only**, never data.
 **Words over the land need a clear ground, and get it two ways.** On a phone
 they carry a black halo (`land-words`; `no-halo` where the ground is already
 plain or white). On a desktop `DeskLand` measures the page and leaves lines out
-near text, drawings and anything marked `data-solid`. High contrast paints a halo
+near text, drawings and anything marked `data-solid`. Gym's road isn't part of
+the land, so the words beside it carry the halo there too, in the colour of their
+row (`halo-tint-10` goes with `bg-accent/10`). High contrast paints a halo
 in the text's own colour, so `styles.css` drops them all there. It leaves drawings
 in the app's own colours, so there each `--color-*` is one of the system's.
 Chromium also lays a box in the page's colour behind every line of text, which
@@ -569,10 +588,41 @@ nothing, and Safari's really do. A lint rule refuses it.
 breaks it. `Sheet` registers itself; an overlay that isn't a `Sheet` calls
 `useOpenSheet`.
 
-**A query or mutation whose screen shows its own failure** opts out of the toast
-with `meta: { errorToast: false }`; otherwise the failure goes unreported. A
-query shows its error card only when it has no data: a failed refetch keeps the
-last good data, so `isError` alone doesn't mean nothing to show.
+**A failure is said once, in one place:**
+- Nothing loaded: the screen says "Couldn't load your X" where X would have been,
+  with Retry (`Problem`), and there is no toast. A failed refetch keeps the last
+  good data, so `isError` alone doesn't mean there is nothing to show.
+- Old figures still on the screen: one toast, `STALE`, however many queries failed.
+- A list's next page: the button that asked for it.
+- A write: a toast that always says whether it saved. Only a mutation may opt out,
+  with `meta: { errorToast: false }`, when its form shows the failure itself.
+
+**Nothing already read may be pushed away.** A page's blocks stand in a
+`fill-down`, which hides whatever comes after one still waiting, and a block
+fetched again for another day keeps its height meanwhile (`KeepRoom`).
+
+**What a number may be is in `shared/src/limits.ts`, for both sides.** The server
+refuses with `within`, and the box says why before anything is sent
+(`NumberField`, `refusal`). A new number needs both halves.
+
+**A figure is rounded in one place.** `weightAverage` gives an average weight,
+`rowSum` a total that stands over its rows, and `n0` writes a whole number.
+Rounded where it was shown, one average read 80.3 on one screen and 80.4 on the
+next.
+
+**The focus is looked after for the whole app.** `keepFocus` gives it to the
+nearest thing left when what had it is taken away, `AppLayout` hands it from a
+link in a page to the page it opened, and `takesFocus` goes on the heading of
+something whose button gave way to it. An effect that calls `focus()` for any of
+these fights them. What only the screen shows, such as a set landing in its row,
+is also said (`announce`).
+
+**An arrow key held with Alt, Ctrl or Cmd belongs to the browser**: Alt and Left is
+Back. A handler reads the key through `plainKey`, which answers "" for those.
+
+**A double tap must not do a second thing.** A press that moves what is under the
+finger goes through `useOneTap`, with one for the whole list: the second half of a
+double tap on Add landed on the new row's Delete.
 
 **Every line chart is drawn in `client/src/features/weight/WeightChart.tsx`**, by
 hand, in SVG. There is no charting library. A new chart is a new export from it.
@@ -605,6 +655,12 @@ widths with no navigation, and jsdom never evaluates media queries;
 `tests/navBreakpoints.test.tsx` can only compare the class names. `useWide()` is
 for markup that truly differs. It answers false in jsdom, so a test sees the
 phone unless it stubs `matchMedia`.
+
+**A laptop's window is short.** Under the browser's own bars a 1366 × 768 screen
+leaves the page about 640 px, and a 1440 × 900 one 790. `short:` is a desktop
+window up to 820 px high, and there Gym's Add set and Home's one action must be in
+view without scrolling. It comes after `xl:` in the built styles, so it wins over
+it. A page's content starts at `--top`, which it also sets.
 
 **A shared link's card names the production domain.** `og:image` and `og:url`
 in `src/index.html` must be absolute, so they spell out
@@ -650,6 +706,10 @@ confirm the test fails. Several here first passed for unrelated reasons.
 **Negative assertions need a positive complement.** "Does not cache `/api`" is
 satisfied by a handler that does nothing, so it sits beside "does serve hashed
 build output".
+
+**A sheet that is closing is still in the document** while it fades, so finding the
+dialog doesn't show that it stayed open. Type in it again. A number box selects
+its text when it gets the focus, so in a test typing replaces what was there.
 
 **Don't name a `.tsx` test after a `.ts` one**, even in another case: Windows
 takes `Flight.test.tsx` and `flight.test.ts` for one name, TypeScript keeps the
