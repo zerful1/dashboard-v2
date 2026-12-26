@@ -20,7 +20,7 @@ export function DateOver({ date, onDate, today, now, className, children }: {
   return (
     <span
       className={cn(
-        "relative",
+        "relative decoration-1 underline-offset-[6px] hover:underline",
         // The input is opacity-0, which hides its own ring, so keyboard focus shows on the words instead.
         "has-[:focus-visible]:outline-hidden has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-bg",
         className,

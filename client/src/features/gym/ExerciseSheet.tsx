@@ -73,7 +73,7 @@ function Switch({ on, onClick, children }: { on: boolean; onClick: () => void; c
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={cn("inline-flex min-h-11 items-center gap-2.5 font-semibold", on ? "text-text" : "text-muted")}
+      className={cn("inline-flex min-h-11 items-center gap-2.5 font-semibold hover:text-text", on ? "text-text" : "text-muted")}
     >
       <svg aria-hidden="true" width="22" height="10">
         <path d="M0 5h22" strokeWidth="2" className={on ? "stroke-accent" : "stroke-dim"} />

@@ -36,9 +36,9 @@ export function MachineNote({ exercise, notes, isLoading, save }: { exercise: st
 
   if (!editing) {
     return (
-      <button ref={line} type="button" onClick={() => setText(note)} className="flex min-h-11 max-w-full items-center py-1.5 text-left text-[17px] leading-snug font-semibold">
+      <button ref={line} type="button" onClick={() => setText(note)} className="group flex min-h-11 max-w-full items-center py-1.5 text-left text-[17px] leading-snug font-semibold">
         {note && <span className="sr-only">Machine note: </span>}
-        <span className={cn("min-w-0 decoration-dim [overflow-wrap:anywhere]", UNDERLINED, !note && "text-muted")}>{note || "Add a machine note"}</span>
+        <span className={cn("min-w-0 decoration-dim [overflow-wrap:anywhere] group-hover:text-text group-hover:decoration-text", UNDERLINED, !note && "text-muted")}>{note || "Add a machine note"}</span>
       </button>
     );
   }

@@ -32,7 +32,7 @@ export function GymHeader({
         onClick={onPickDay}
         aria-haspopup="dialog"
         aria-label={`Training day: ${dayName}`}
-        className={cn("inline-flex min-h-14 max-w-full items-center gap-3 rounded-sm text-left", FOCUS)}
+        className={cn("inline-flex min-h-14 max-w-full items-center gap-3 rounded-sm text-left decoration-2 underline-offset-[6px] hover:underline", FOCUS)}
       >
         <span className={cn("[overflow-wrap:anywhere]", wide && "max-w-[36vw] truncate")}>{dayName}</span>
         <svg width="14" height="9" viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className="shrink-0">

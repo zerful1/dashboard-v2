@@ -38,7 +38,7 @@ export function TodayHabitsCard({ wide = false }: { wide?: boolean }) {
           <Node state="joint" />
         </span>
       )}
-      <ul className={wide ? "grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-[clamp(24px,3vw,52px)] short:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]" : undefined}>
+      <ul className={wide ? "grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-[clamp(24px,3vw,52px)]" : undefined}>
         {habits.map((h) => {
           const done = h.recent.includes(today);
           // A weekly target waits for time off; the tick itself doesn't.

@@ -100,38 +100,46 @@ export function drawYear(map: YearMap, w: number, h: number, near: boolean): HTM
   const words: Word[] = [];
   const taken: Area[] = [];
   const tips = map.peaks.map((p): Area => [X(p.i) - 5, Y(p.i) - 6, X(p.i) + 5, Y(p.i) + 6]);
-  const place = (text: string, size: number, weight: number, tries: ((width: number) => [x: number, y: number])[]) => {
-    ctx.font = `${weight} ${size}px ${FONT}`;
-    const width = ctx.measureText(text).width;
-    const half = size * 0.62;
-    for (const [x, at] of tries.map((t) => t(width))) {
-      // Whole at the edges too: a year on a phone has rows 6 px high, and the newest week's names were cut in two.
-      const y = Math.min(h - half, Math.max(half, at));
-      const b: Area = [x - 5, y - half, x + width + 5, y + half];
-      if (x < 0 || x + width > w || [...taken, ...tips].some((c) => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1])) continue;
-      taken.push(b);
-      words.push({ text, x, y, size, weight });
-      return;
+  const write = (apart: number) => {
+    words.length = taken.length = 0;
+    const place = (text: string, size: number, weight: number, tries: ((width: number) => [x: number, y: number])[]) => {
+      ctx.font = `${weight} ${size}px ${FONT}`;
+      const width = ctx.measureText(text).width;
+      const half = size * 0.62;
+      for (const [x, at] of tries.map((t) => t(width))) {
+        // Whole at the edges too: a year on a phone has rows 6 px high, and the newest week's names were cut in two.
+        const y = Math.min(h - half, Math.max(half, at));
+        const b: Area = [x - 5, y - half, x + width + 5, y + half];
+        const hits = (all: Area[], by: number) => all.some((c) => b[0] < c[2] && b[2] > c[0] && b[1] - by < c[3] && b[3] + by > c[1]);
+        if (x < 0 || x + width > w || hits(taken, apart) || hits(tips, 0)) continue;
+        taken.push(b);
+        words.push({ text, x, y, size, weight });
+        return;
+      }
+    };
+    if (near || w > 215) {
+      for (const p of [...map.peaks].reverse()) {
+        const x = X(p.i);
+        const y = Y(p.i);
+        const right = (): [number, number] => [x + 10, y];
+        const left = (width: number): [number, number] => [x - 10 - width, y];
+        const off = (by: number) => (width: number): [number, number] => [Math.max(4, Math.min(w - width - 4, x - width / 2)), y + by];
+        if (near) place(`${p.exercise_name} ${p.weightKg} × ${p.reps}`, 13, 700, [off(20)]);
+        else place(`${p.exercise_name} ${p.weightKg}`, 12, 700, [...(p.i % 7 < 4 ? [right, left] : [left, right]), off(15), off(-15)]);
+      }
+    }
+    for (const o of map.off) {
+      if (!o.reason) continue;
+      const mid = Math.floor((o.from + o.to) / 2);
+      const y = Y(mid) + (near ? 5 : 0);
+      const centres = near ? [X(mid)] : [w / 2, w * 0.84, w * 0.16];
+      place(o.reason, near ? 13 : 12, 500, centres.map((c) => (width) => [Math.max(2, Math.min(w - width - 2, c - width / 2)), y]));
     }
   };
-  if (near || w > 215) {
-    for (const p of [...map.peaks].reverse()) {
-      const x = X(p.i);
-      const y = Y(p.i);
-      const right = (): [number, number] => [x + 10, y];
-      const left = (width: number): [number, number] => [x - 10 - width, y];
-      const off = (by: number) => (width: number): [number, number] => [Math.max(4, Math.min(w - width - 4, x - width / 2)), y + by];
-      if (near) place(`${p.exercise_name} ${p.weightKg} × ${p.reps}`, 13, 700, [off(20)]);
-      else place(`${p.exercise_name} ${p.weightKg}`, 12, 700, [...(p.i % 7 < 4 ? [right, left] : [left, right]), off(15), off(-15)]);
-    }
-  }
-  for (const o of map.off) {
-    if (!o.reason) continue;
-    const mid = Math.floor((o.from + o.to) / 2);
-    const y = Y(mid) + (near ? 5 : 0);
-    const centres = near ? [X(mid)] : [w / 2, w * 0.84, w * 0.16];
-    place(o.reason, near ? 13 : 12, 500, centres.map((c) => (width) => [Math.max(2, Math.min(w - width - 2, c - width / 2)), y]));
-  }
+  // Never over more than a quarter of the year: on a short window fourteen names hid the land they stand on. They thin out evenly.
+  const covered = () => taken.reduce((sum, [l, t, r, b]) => sum + (r - l) * (b - t), 0) / (w * h);
+  let apart = 0;
+  do write(apart); while (!near && covered() > 0.27 && (apart += 4) < 60);
 
   // The kilos, on their own lines and clear of everything else.
   const busy = (x: number, y: number) => {

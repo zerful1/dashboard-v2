@@ -9,6 +9,9 @@ import { habitBest } from "./habitBest";
 /** A desktop row's two columns, shared with the dates above the roads. */
 export const DESK = "grid grid-cols-[clamp(300px,27vw,430px)_minmax(0,1fr)] gap-x-[clamp(28px,3vw,56px)]";
 
+/** A desktop row's streak, in step with the window, so a taller one never holds fewer habits. Names start where two digits end. */
+const STREAK = "[--streak:clamp(104px,min(15vh,12vw),184px)] [--name:calc(var(--streak)*.9+18px)]";
+
 /** A row whose road runs down the month: its days are asked for here, one habit at a time. */
 export function MonthHabitRow(props: Omit<Parameters<typeof HabitRow>[0], "wide" | "month">) {
   const { habit, today, locked } = props;
@@ -54,7 +57,7 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
       className={cn(
         "group grid w-full items-end gap-x-3.5 text-left disabled:opacity-40",
         wide
-          ? "grid-cols-[minmax(clamp(96px,9.4vw,146px),auto)_minmax(0,1fr)] gap-x-[18px] short:grid-cols-[minmax(96px,auto)_minmax(0,1fr)]"
+          ? "grid-cols-[minmax(calc(var(--name)-18px),auto)_minmax(0,1fr)] gap-x-[18px]"
           : "min-h-[78px] grid-cols-[minmax(74px,auto)_minmax(0,1fr)]",
       )}
     >
@@ -66,8 +69,8 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
           !wide
             ? "text-[98px]"
             : habit.streak < 100
-              ? "text-[clamp(130px,12vw,184px)] short:text-[clamp(104px,15vh,124px)]"
-              : "text-[clamp(84px,7.6vw,124px)] short:text-[clamp(72px,10.5vh,84px)]",
+              ? "text-[length:var(--streak)]"
+              : "text-[length:calc(var(--streak)*.68)]",
           habit.streak === 0 && "text-muted",
         )}
       >
@@ -149,19 +152,16 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
 
   if (wide) {
     return (
-      // Lower on a short window. The scroll margin keeps a focused day or name clear of the dates stuck above.
+      // The scroll margin keeps a focused day or name clear of the dates stuck above.
       <div
         role="listitem"
-        className={cn(DESK, "min-h-[clamp(140px,21vh,190px)] items-center py-2 [&_button]:scroll-mt-[56px]", "short:min-h-0 short:py-1")}
+        className={cn(DESK, STREAK, "min-h-[16vh] items-center py-1 short:min-h-0 [&_button]:scroll-mt-[56px]")}
       >
         <div>
           {open}
           {week && (
-            <div className={cn(
-              "mt-2 ml-[calc(clamp(96px,9.4vw,146px)+18px)] short:mt-1 short:ml-[114px]",
-              "short:grid short:grid-cols-[auto_minmax(0,1fr)] short:items-center short:gap-3.5",
-            )}>
-              <p className="tnum mb-2 short:mb-0">{week}</p>
+            <div className="mt-1 ml-(--name) grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3.5">
+              <p className="tnum">{week}</p>
               {bar}
             </div>
           )}

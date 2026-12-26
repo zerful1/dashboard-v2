@@ -20,8 +20,8 @@ const VARIANTS: Record<Variant, string> = {
     "block-action border border-accent bg-accent text-bg hover:brightness-90 active:brightness-75 disabled:border-edge disabled:bg-transparent disabled:text-muted",
   // The chosen one of a set is wide and white: a state, not an action.
   selected: "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 text-text font-extrabold font-stretch-expanded",
-  // Any other action.
-  ghost: `${WORD} font-semibold text-text decoration-text hover:decoration-2 disabled:text-muted disabled:decoration-dim`,
+  // Any other action. In a list of them the lines are left out (no-underline) until one is pointed at.
+  ghost: `${WORD} font-semibold text-text decoration-text hover:underline hover:decoration-2 disabled:text-muted disabled:decoration-dim`,
   // Dismiss and unchosen set items; no fill even when disabled, as a grey block would pass for selected.
   subtle: "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 font-medium text-muted hover:text-text disabled:bg-transparent disabled:opacity-50",
   danger: "inline-flex min-h-14 items-center justify-center gap-2 border border-negative px-5 font-bold text-negative disabled:border-edge disabled:text-muted",

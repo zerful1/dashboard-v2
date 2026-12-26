@@ -28,7 +28,7 @@ export function DeleteAccount() {
 
   return (
     <>
-      <Button variant="ghost" className="font-medium text-negative no-underline" aria-expanded={open} onClick={() => setOpen(true)}>
+      <Button variant="ghost" className="font-medium text-negative no-underline decoration-negative" aria-expanded={open} onClick={() => setOpen(true)}>
         Delete account
       </Button>
       <Sheet open={open} onClose={close} title="Delete account">
