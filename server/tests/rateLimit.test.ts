@@ -94,6 +94,15 @@ describe("the app's limits", () => {
     await agent.get("/api/profile").expect(200);
   });
 
+  // Each search can be a request to Open Food Facts, which has limits of its own.
+  it("stops a run of food searches", async () => {
+    const app = createApp({ rateLimits: true });
+    // Counted before anyone is asked who they are, so signed out will do.
+    for (let i = 0; i < 60; i++) await request(app).get("/api/food/search?q=oats").expect(401);
+    await request(app).get("/api/food/search?q=oats").expect(429);
+    await request(app).get("/api/food/barcode/5000157145529").expect(429);
+  });
+
   it("is off for the rest of the suite, which shares one address", async () => {
     const app = createApp();
     for (let i = 0; i < 31; i++) await request(app).post("/api/auth/login").send(login).expect(401);

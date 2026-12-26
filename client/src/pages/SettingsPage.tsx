@@ -1,10 +1,7 @@
-import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronDown } from "lucide-react";
-import type { Profile } from "@dashboard/shared";
-import { api } from "@/lib/api";
 import { loadState } from "@/lib/loadState";
-import { profileQuery } from "@/lib/profileQuery";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
@@ -15,6 +12,7 @@ import { AppSection } from "@/features/settings/AppSection";
 import { ChangePassword } from "@/features/settings/PasswordSheet";
 import { DeleteAccount } from "@/features/settings/DeleteAccountSheet";
 import { bodyOf } from "@/hooks/useMapBody";
+import { useProfile, type ProfilePatch } from "@/hooks/useProfile";
 import { useToday } from "@/hooks/useToday";
 
 /** Resolves `tz` to its canonical IANA name or null: browsers still differ over Asia/Calcutta and Asia/Kolkata. */
@@ -33,37 +31,31 @@ function timeZones(...also: string[]): string[] {
   return [...new Set([...known, ...also])].sort();
 }
 
-// Narrower than Partial<Profile> on purpose: a call passing user_id or updated_at should fail here.
-type Patch = Partial<Pick<Profile, "timezone" | "map_body">>;
 const SAVE = ["saveProfile"];
 
 const deviceTimeZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** Nothing here is a submission, so failures toast via the MutationCache; the profile query renders its own error. */
 export function SettingsPage() {
-  const qc = useQueryClient();
   const { user, logout } = useAuth();
   // One clock for the page (CLAUDE.md).
   const today = useToday();
 
-  const query = useQuery(profileQuery);
+  const { query, save } = useProfile();
   const { data: profile, refetch } = query;
   const { isError } = loadState(query);
 
   const saveProfile = useMutation({
     mutationKey: SAVE,
-    mutationFn: (patch: Patch) => api<Profile>("/api/profile", { method: "PATCH", body: JSON.stringify(patch) }),
+    mutationFn: save,
     // One at a time: arrowing through the list sends several, and they must land in order.
     scope: { id: "profile" },
-    onSuccess: (updated) => {
-      qc.setQueryData(["profile"], updated);
-      toast.success("Saved");
-    },
+    onSuccess: () => toast.success("Saved"),
   });
 
   // Every change being saved shows at once, the last on top; a failure falls back to what is stored.
-  const saving = useMutationState({ filters: { mutationKey: SAVE, status: "pending" }, select: (m) => m.state.variables as Patch });
-  const { timezone, map_body = null }: Patch = Object.assign({}, profile, ...saving);
+  const saving = useMutationState({ filters: { mutationKey: SAVE, status: "pending" }, select: (m) => m.state.variables as ProfilePatch });
+  const { timezone, map_body = null }: ProfilePatch = Object.assign({}, profile, ...saving);
 
   // Before the spinner, which would never end. A failed refresh keeps the profile it has.
   if (isError && !profile) {

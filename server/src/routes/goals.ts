@@ -3,7 +3,7 @@ import { z } from "zod";
 import { LIMITS, MAX_LIFT_GOALS } from "@dashboard/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { exerciseName, within } from "../validation";
+import { exerciseName, idParams, within } from "../validation";
 import { addLiftGoal, deleteGoal, listGoals, setWeightGoal } from "../repositories/goals";
 import { Conflict, NotFound } from "../errors";
 import { route } from "./route";
@@ -33,7 +33,7 @@ goalsRouter.post("/lifts", validate({ body: liftBody }), route(async (req, res) 
   res.status(201).json(goal);
 }));
 
-goalsRouter.delete("/:id", validate({ params: z.object({ id: z.string().uuid() }) }), route(async (req, res) => {
+goalsRouter.delete("/:id", validate({ params: idParams }), route(async (req, res) => {
   // 404, not 403, for another user's id: a foreign id is not confirmed to exist.
   if (!(await deleteGoal(req.userId, req.params.id!))) throw new NotFound("Goal not found");
   res.sendStatus(204);

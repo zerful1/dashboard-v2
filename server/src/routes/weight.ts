@@ -2,8 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { LIMITS } from "@dashboard/shared";
-import { isoDate, isoInstant, within } from "../validation";
+import { LIMITS, WEIGH_IN_NOTE_MAX } from "@dashboard/shared";
+import { idParams, isoDate, isoInstant, within } from "../validation";
 import { listWeights, upsertWeight, deleteWeight, putBackWeight } from "../repositories/bodyWeight";
 import { Conflict, NotFound } from "../errors";
 import { fillWeightGoalStart } from "../repositories/goals";
@@ -18,7 +18,7 @@ const entryBody = z.object({
   // The client sends its own calendar day: a server-side today is wrong outside the deployment's timezone.
   date: isoDate,
   weight_kg: within(LIMITS.bodyKg),
-  notes: z.string().max(500).nullish(),
+  notes: z.string().max(WEIGH_IN_NOTE_MAX).nullish(),
 });
 
 weightRouter.get("/", route(async (req, res) => {
@@ -45,7 +45,7 @@ weightRouter.post("/undo-delete", validate({ body: undoBody }), route(async (req
 
 weightRouter.delete(
   "/:id",
-  validate({ params: z.object({ id: z.string().uuid() }) }),
+  validate({ params: idParams }),
   route(async (req, res) => {
     const ok = await deleteWeight(req.userId, req.params.id!);
     // 404 not 403: a foreign id is not confirmed to exist, and the repository can't tell the cases apart.

@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
-import type { HabitSummary } from "@dashboard/shared";
+import { HABIT_EMOJI_MAX, HABIT_NAME_MAX, type HabitSummary } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { MoveButtons } from "@/components/ui/MoveButtons";
@@ -75,9 +75,9 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
       ) : (
         <>
           <div className="flex gap-2.5">
-            <Input aria-label={`Emoji for ${habit.name}`} value={emoji} maxLength={16} disabled={locked}
+            <Input aria-label={`Emoji for ${habit.name}`} value={emoji} maxLength={HABIT_EMOJI_MAX} disabled={locked}
               onChange={(e) => setEmoji(e.target.value)} onBlur={save} onKeyDown={blurOnEnter} className="w-[58px] shrink-0 text-center" />
-            <Input aria-label={`Name for ${habit.name}`} value={name} maxLength={40} disabled={locked} enterKeyHint="done"
+            <Input aria-label={`Name for ${habit.name}`} value={name} maxLength={HABIT_NAME_MAX} disabled={locked} enterKeyHint="done"
               onChange={(e) => setName(e.target.value)} onBlur={save} onKeyDown={blurOnEnter} className="min-w-0 flex-1 font-bold" />
           </div>
           <div className="mt-1 flex items-center">

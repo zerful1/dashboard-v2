@@ -401,7 +401,7 @@ describe("SettingsPage, when the profile can't load", () => {
     await screen.findByRole("combobox", { name: "Timezone" });
     now.down = true;
     await act(() => qc.refetchQueries({ queryKey: ["profile"] }));
-    await waitFor(() => expect(qc.getQueryState(["profile"])?.status).toBe("error"));
+    await waitFor(() => expect(qc.getQueryState(["profile", "1"])?.status).toBe("error"));
     expect(screen.getByRole("combobox", { name: "Timezone" })).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load your profile")).toBeNull();
   });

@@ -7,6 +7,7 @@ import type {
   LiftProgress,
   LiftSetRow,
   LoggedSession,
+  SessionContents,
   SessionSummary,
   WorkoutSession,
   WorkoutSet,
@@ -122,9 +123,7 @@ export const gymApi = {
   progress: (today: string) => api<LiftProgress[]>(`/api/workouts/progress?today=${today}`),
   setCounts: (since: string) => api<SetCounts>(`/api/workouts/set-counts?since=${since}`),
   sessionDetail: (sessionId: string) =>
-    api<{ sets: WorkoutSet[]; cardio: CardioEntry[] }>(
-      `/api/workouts/session-detail?session_id=${sessionId}`,
-    ),
+    api<SessionContents>(`/api/workouts/session-detail?session_id=${sessionId}`),
   historyExerciseNames: () => api<string[]>("/api/workouts/exercise-names"),
   dayNames: () => api<string[]>("/api/workouts/day-names"),
 
@@ -145,8 +144,7 @@ export const gymApi = {
         id: e.id,
         exercise: e.exercise, distance_miles: e.distance_miles, duration_minutes: e.duration_minutes,
         speed: e.speed, incline: e.incline, calories_burned: e.calories_burned,
-        // The list always has it (the session detail does not, and offers no delete); without one it goes last.
-        created_at: e.created_at === undefined ? new Date().toISOString() : e.created_at,
+        created_at: e.created_at,
       }),
     }),
 };

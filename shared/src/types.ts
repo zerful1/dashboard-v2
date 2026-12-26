@@ -103,16 +103,18 @@ export interface CardioEntry {
   speed: number | null;
   incline: number | null;
   calories_burned: number | null;
-  /** When it was logged, for Undo; null on old entries, absent from the session detail. */
-  created_at?: string | null;
+  /** When it was logged, for Undo; null on old entries. */
+  created_at: string | null;
 }
 
-/** A day's session with all that is in it: one answer for Gym and Home to wait for. */
-export interface LoggedSession extends WorkoutSession {
+export interface SessionContents {
   /** By exercise, then set number. */
   sets: WorkoutSet[];
   cardio: CardioEntry[];
 }
+
+/** A day's session with all that is in it: one answer for Gym and Home to wait for. */
+export interface LoggedSession extends WorkoutSession, SessionContents {}
 
 // Habits
 
@@ -139,9 +141,6 @@ export interface ExerciseNote {
   exercise_name: string;
   note: string;
 }
-
-/** The longest machine note: two lines on a phone. */
-export const NOTE_MAX = 120;
 
 /** Days away or ill, both ends included (011_time_off). */
 export interface TimeOff {

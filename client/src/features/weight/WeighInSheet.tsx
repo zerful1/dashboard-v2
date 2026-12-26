@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import type { BodyWeightEntry } from "@dashboard/shared";
+import { WEIGH_IN_NOTE_MAX, type BodyWeightEntry } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { Button } from "@/components/ui/Button";
@@ -84,7 +84,7 @@ function WeighInForm({ target, onClose, entries, today, save, remove }: Props & 
         />
       </Field>
       <Field label="Notes" htmlFor="weigh-in-notes">
-        <Input id="weigh-in-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <Input id="weigh-in-notes" maxLength={WEIGH_IN_NOTE_MAX} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
       {existing && (
         <Button

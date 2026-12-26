@@ -4,6 +4,13 @@ import { EXERCISE_NAME_MAX, isRealDate, LIMITS, SPLIT_LABEL_MAX, type Limit } fr
 /** A YYYY-MM-DD that exists: "2026-02-31" must not reach Postgres, where it is a 500. */
 export const isoDate = z.string().refine(isRealDate, "Expected a date as YYYY-MM-DD");
 
+/** The caller's own date: a deployed server is UTC, so it can't know what day it is for them. */
+export const todayQuery = z.object({ today: isoDate });
+
+export const uuid = z.string().uuid();
+export const idParams = z.object({ id: uuid });
+export const sessionIdQuery = z.object({ session_id: uuid });
+
 /** A number inside one of shared's LIMITS, which the forms show beside the box. */
 export function within({ min, max, over, whole }: Limit) {
   const n = over ? z.number().gt(min).max(max) : z.number().min(min).max(max);

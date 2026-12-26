@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
-import { MAX_HABITS, MAX_PER_WEEK, isRealDate } from "@dashboard/shared";
+import { HABIT_EMOJI_MAX, HABIT_NAME_MAX, MAX_HABITS, MAX_PER_WEEK, isRealDate } from "@dashboard/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { isoDate } from "../validation";
+import { idParams, isoDate, todayQuery, uuid } from "../validation";
 import { BadRequest, Conflict, NotFound } from "../errors";
 import { addHabit, deleteHabit, habitMonth, listHabits, reorderHabits, setDone, updateHabit } from "../repositories/habits";
 import { route } from "./route";
@@ -12,11 +12,10 @@ export const habitsRouter = Router();
 // Router level, so a route added to this file is protected by default.
 habitsRouter.use(requireAuth);
 
-const idParams = z.object({ id: z.string().uuid() });
-const dayParams = z.object({ id: z.string().uuid(), date: isoDate });
-const name = z.string().trim().min(1, "Give the habit a name").max(40, "Keep the name to 40 characters");
+const dayParams = z.object({ id: uuid, date: isoDate });
+const name = z.string().trim().min(1, "Give the habit a name").max(HABIT_NAME_MAX, `Keep the name to ${HABIT_NAME_MAX} characters`);
 // Blank becomes null, so an emptied field clears the emoji.
-const emoji = z.string().trim().max(16, "Keep the emoji to 16 characters").transform((s) => s || null);
+const emoji = z.string().trim().max(HABIT_EMOJI_MAX, `Keep the emoji to ${HABIT_EMOJI_MAX} characters`).transform((s) => s || null);
 // Nullable as well as optional: the app sends `emoji: null` for "no emoji".
 // Null is every day.
 const perWeek = z.number().int().min(1).max(MAX_PER_WEEK).nullable();
@@ -25,8 +24,6 @@ const patchBody = z
   .object({ name: name.optional(), emoji: emoji.nullable().optional(), per_week: perWeek.optional() })
   .refine((b) => b.name !== undefined || b.emoji !== undefined || b.per_week !== undefined, "Nothing to change");
 const notFound = () => new NotFound("Habit not found");
-
-const todayQuery = z.object({ today: isoDate });
 
 // Reads only (CLAUDE.md: no GET writes). `today` is the caller's own date.
 habitsRouter.get("/", validate({ query: todayQuery }), route(async (req, res) => {
@@ -54,7 +51,7 @@ habitsRouter.post("/", validate({ body: addBody }), route(async (req, res) => {
 }));
 
 // No MAX_HABITS cap (a restore can leave more); bounded far above any real list.
-const reorderBody = z.object({ ids: z.array(z.string().uuid()).max(500) });
+const reorderBody = z.object({ ids: z.array(uuid).max(500) });
 
 habitsRouter.post(
   "/reorder",

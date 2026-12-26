@@ -273,6 +273,29 @@ describe("TargetsSheet", () => {
     expect(screen.getByLabelText("Calories (kcal)")).toHaveValue("2200");
   });
 
+  // Every new answer was copied into the boxes, over whatever was being typed.
+  it("keeps the details being typed when the profile comes again", async () => {
+    let now = PROFILE;
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/nutrition/tdee")) return { formula: null, adaptive: null, days_logged: 0 } as never;
+      if (path === "/api/profile") return now as never;
+      throw new Error(`unexpected ${path}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <TargetsSheet open onClose={() => {}} today="2026-09-23" targets={[cut]} addTarget={{ mutate: vi.fn(), isPending: false } as never} />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByText("Body details (for the estimate)"));
+    await userEvent.type(screen.getByLabelText("Height (cm)"), "18");
+    // Changed on another device meanwhile.
+    now = { ...PROFILE, birth_year: 1996 };
+    await act(() => client.refetchQueries({ queryKey: ["profile"] }));
+    await waitFor(() => expect(screen.getByLabelText("Birth year")).toHaveValue("1996"));
+    expect(screen.getByLabelText("Height (cm)")).toHaveValue("18");
+  });
+
   // Details could not be cleared, an unreadable height was dropped while the rest saved.
   it("clears a body detail left blank", async () => {
     const calls = mockApi(

@@ -6,13 +6,13 @@ import { searchCofid } from "../repositories/cofid";
 import { lookupBarcode, searchOpenFoodFacts } from "../services/openFoodFacts";
 import { findFoodByBarcode } from "../repositories/foodItems";
 import { AppError, NotFound } from "../errors";
-import type { BarcodeResult, FoodHit, FoodSearchResult } from "@dashboard/shared";
+import { FOOD_SEARCH_MAX, type BarcodeResult, type FoodHit, type FoodSearchResult } from "@dashboard/shared";
 import { route } from "./route";
 
 export const foodRouter = Router();
 foodRouter.use(requireAuth);
 
-const searchQuery = z.object({ q: z.string().trim().min(2).max(100), bare: z.literal("1").optional() });
+const searchQuery = z.object({ q: z.string().trim().min(2).max(FOOD_SEARCH_MAX), bare: z.literal("1").optional() });
 
 foodRouter.get("/search", validate({ query: searchQuery }), route(async (req, res) => {
   const { q, bare } = req.query as z.infer<typeof searchQuery>;

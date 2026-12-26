@@ -1,5 +1,5 @@
 import type { ChangeEvent } from "react";
-import { LIMITS, type FoodChoice, type FoodInput, type Limit } from "@dashboard/shared";
+import { FOOD_NAME_MAX, LIMITS, SERVING_NAME_MAX, type FoodChoice, type FoodInput, type Limit } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
@@ -114,10 +114,10 @@ export function CustomFoodForm({
     <div className="space-y-4 pt-3">
       {barcode && <p className="tnum text-sm text-muted">Barcode {barcode}, saved with this food</p>}
       <Field label="Name" htmlFor="custom-name">
-        <Input id="custom-name" maxLength={200} value={f.name} onChange={set("name")} />
+        <Input id="custom-name" maxLength={FOOD_NAME_MAX} value={f.name} onChange={set("name")} />
       </Field>
       <Field label="Brand (optional)" htmlFor="custom-brand">
-        <Input id="custom-brand" maxLength={200} value={f.brand} onChange={set("brand")} />
+        <Input id="custom-brand" maxLength={FOOD_NAME_MAX} value={f.brand} onChange={set("brand")} />
       </Field>
       <div className="-mx-2.5 flex gap-1">
         <Button variant={basis === "100g" ? "selected" : "subtle"} aria-pressed={basis === "100g"} onClick={() => setBasis("100g")}>
@@ -130,7 +130,7 @@ export function CustomFoodForm({
       {basis === "serving" && (
         <div className="grid grid-cols-2 gap-5">
           <Field label="Serving" htmlFor="custom-servingDescription">
-            <Input id="custom-servingDescription" maxLength={100} placeholder="1 wrap" value={f.servingDescription} onChange={set("servingDescription")} />
+            <Input id="custom-servingDescription" maxLength={SERVING_NAME_MAX} placeholder="1 wrap" value={f.servingDescription} onChange={set("servingDescription")} />
           </Field>
           <NumberField {...box("servingGrams", "Weight (optional)", "g", LIMITS.servingGrams)} name="Weight (g, optional)" className="pr-6" />
         </div>

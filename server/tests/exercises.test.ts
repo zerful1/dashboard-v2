@@ -104,10 +104,10 @@ describe("exercise ownership scoping", () => {
     await bobAgent.delete(`/api/exercises/${aliceEx.id}`).expect(404);
     expect(await listExercises(aliceId, 1)).toHaveLength(1);
 
-    // The UPDATE is scoped by user_id so it matches no row rather than erroring: assert her sort_order is untouched.
+    // The UPDATE is scoped by user_id so it matches no row rather than erroring. Hers goes second: first is where she had it.
     await bobAgent
       .post("/api/exercises/reorder")
-      .send({ day_type: 1, ordered_ids: [aliceEx.id] })
+      .send({ day_type: 1, ordered_ids: [seen.body[0].id, aliceEx.id] })
       .expect(200);
     expect((await listExercises(aliceId, 1))[0]!.sort_order).toBe(1);
   });

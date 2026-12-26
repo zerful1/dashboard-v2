@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isMonday, PROJECTION_RULES, projectGoal, recordEvents, shiftISO, weeklyReview } from "@dashboard/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { isoDate } from "../validation";
+import { todayQuery } from "../validation";
 import { getSplit } from "../repositories/split";
 import { listTargets } from "../repositories/nutritionTargets";
 import { recordRows, reviewInputs } from "../repositories/insights";
@@ -31,8 +31,6 @@ insightsRouter.get("/review", validate({ query: weekQuery }), route(async (req, 
 insightsRouter.get("/records", route(async (req, res) => {
   res.json(recordEvents(await recordRows(req.userId)));
 }));
-
-const todayQuery = z.object({ today: isoDate });
 
 insightsRouter.get("/projections", validate({ query: todayQuery }), route(async (req, res) => {
   const { today } = req.query as z.infer<typeof todayQuery>;

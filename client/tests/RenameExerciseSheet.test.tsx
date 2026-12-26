@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { EXERCISE_NAME_MAX } from "@dashboard/shared";
 import { RenameExerciseSheet } from "../src/features/gym/RenameExerciseSheet";
 import * as apiModule from "../src/lib/api";
 
@@ -100,6 +101,11 @@ describe("RenameExerciseSheet", () => {
     await userEvent.type(input, "{Enter}");
 
     expect(onRename).toHaveBeenCalledWith("Bench Press");
+  });
+
+  it("takes a name no longer than can be saved", async () => {
+    renderSheet();
+    expect(await screen.findByLabelText("Name")).toHaveAttribute("maxlength", String(EXERCISE_NAME_MAX));
   });
 
   it("disables rename when the name is unchanged", async () => {

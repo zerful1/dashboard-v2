@@ -2,8 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { exerciseName } from "../validation";
-import { evaluateRename, getDayName, MAX_DAY_EXERCISES, MUSCLES, NOTE_MAX } from "@dashboard/shared";
+import { exerciseName, idParams, uuid } from "../validation";
+import { evaluateRename, getDayName, MACHINE_NOTE_MAX, MAX_DAY_EXERCISES, MUSCLES } from "@dashboard/shared";
 import {
   listExercises,
   listAllExerciseNames,
@@ -65,7 +65,7 @@ exercisesRouter.get("/notes", route(async (req, res) => {
   res.json(await listNotes(req.userId));
 }));
 
-const noteBody = z.object({ exercise_name: exerciseName, note: z.string().trim().max(NOTE_MAX) });
+const noteBody = z.object({ exercise_name: exerciseName, note: z.string().trim().max(MACHINE_NOTE_MAX) });
 
 /** Blank removes it. The exercise needn't be in the split: sets outlive the template, and so does its note. */
 exercisesRouter.put("/notes", validate({ body: noteBody }), route(async (req, res) => {
@@ -96,7 +96,7 @@ exercisesRouter.put("/muscles", validate({ body: muscleBody }), route(async (req
 
 exercisesRouter.delete(
   "/:id",
-  validate({ params: z.object({ id: z.string().uuid() }) }),
+  validate({ params: idParams }),
   route(async (req, res) => {
     const ok = await deleteExercise(req.userId, req.params.id!);
     if (!ok) throw new NotFound("Exercise not found");
@@ -107,7 +107,7 @@ exercisesRouter.delete(
 const reorderBody = z.object({
   day_type: z.number().int().positive(),
   // Bounded: each id is one UPDATE in reorderExercises.
-  ordered_ids: z.array(z.string().uuid()).min(1).max(MAX_DAY_EXERCISES),
+  ordered_ids: z.array(uuid).min(1).max(MAX_DAY_EXERCISES),
 });
 
 exercisesRouter.post("/reorder", validate({ body: reorderBody }), route(async (req, res) => {

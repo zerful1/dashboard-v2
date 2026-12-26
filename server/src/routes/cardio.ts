@@ -3,7 +3,7 @@ import { z } from "zod";
 import { CARDIO_NAME_MAX, LIMITS } from "@dashboard/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { isoDate, isoInstant, sessionSnapshot, within } from "../validation";
+import { idParams, isoDate, isoInstant, sessionIdQuery, sessionSnapshot, uuid, within } from "../validation";
 import { getSplit } from "../repositories/split";
 import { getOrCreateSession } from "../repositories/sessions";
 import { listCardio, addCardio, updateCardio, deleteCardio, putBackCardio } from "../repositories/cardio";
@@ -23,8 +23,6 @@ const fields = z.object({
   incline: measure,
   calories_burned: within(LIMITS.cardioKcal).int().nullable().default(null),
 });
-
-const sessionIdQuery = z.object({ session_id: z.string().uuid() });
 
 const createBody = fields.extend({
   date: isoDate,
@@ -53,7 +51,7 @@ const anyMeasure = z.number().min(0).nullable().default(null);
 
 const undoBody = fields.extend({
   session: sessionSnapshot,
-  id: z.string().uuid(),
+  id: uuid,
   created_at: isoInstant.nullable(),
   distance_miles: anyMeasure,
   speed: anyMeasure,
@@ -68,7 +66,7 @@ cardioRouter.post("/undo-delete", validate({ body: undoBody }), route(async (req
 
 cardioRouter.patch(
   "/:id",
-  validate({ params: z.object({ id: z.string().uuid() }), body: fields }),
+  validate({ params: idParams, body: fields }),
   route(async (req, res) => {
     const updated = await updateCardio(
       req.userId,
@@ -82,7 +80,7 @@ cardioRouter.patch(
 
 cardioRouter.delete(
   "/:id",
-  validate({ params: z.object({ id: z.string().uuid() }) }),
+  validate({ params: idParams }),
   route(async (req, res) => {
     const ok = await deleteCardio(req.userId, req.params.id!);
     if (!ok) throw new NotFound("Cardio entry not found");

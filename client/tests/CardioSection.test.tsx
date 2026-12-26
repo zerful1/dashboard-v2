@@ -102,7 +102,7 @@ describe("adding cardio", () => {
 describe("putting a cardio entry right", () => {
   const RUN: CardioEntry = {
     id: "c1", user_id: "u1", session_id: "ws1", exercise: "Treadmill", distance_miles: 2.5, duration_minutes: 51,
-    speed: null, incline: null, calories_burned: 180,
+    speed: null, incline: null, calories_burned: 180, created_at: null,
   };
   const entry = () => screen.findByRole("button", { name: /^Treadmill/ });
 

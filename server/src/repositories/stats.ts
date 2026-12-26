@@ -1,6 +1,6 @@
 import { pool } from "../db/pool";
 import { T } from "../config";
-import type { LiftSetRow, WorkoutSet, CardioEntry, SetCounts } from "@dashboard/shared";
+import type { LiftSetRow, SetCounts } from "@dashboard/shared";
 
 /** Every set, or one exercise's, with its session's date, oldest first; the rule lives in shared. */
 export async function liftRows(userId: string, exerciseName?: string): Promise<LiftSetRow[]> {
@@ -38,37 +38,6 @@ export async function setCounts(userId: string, since: string): Promise<SetCount
     ),
   ]);
   return { first: first.rows[0]!.first, days: days.rows };
-}
-
-export interface SessionDetail {
-  sets: WorkoutSet[];
-  cardio: CardioEntry[];
-}
-
-export async function sessionDetail(
-  userId: string,
-  sessionId: string,
-): Promise<SessionDetail> {
-  const [sets, cardio] = await Promise.all([
-    pool.query<WorkoutSet>(
-      `SELECT id, user_id, session_id, exercise_name, set_number,
-              weight_kg::float8 AS weight_kg, reps, reps_left, reps_right, is_bodyweight
-         FROM ${T.workoutSets}
-        WHERE user_id = $1 AND session_id = $2
-        ORDER BY exercise_name, set_number`,
-      [userId, sessionId],
-    ),
-    pool.query<CardioEntry>(
-      `SELECT id, user_id, session_id, exercise,
-              distance_miles::float8 AS distance_miles, duration_minutes,
-              speed::float8 AS speed, incline::float8 AS incline, calories_burned
-         FROM ${T.cardioEntries}
-        WHERE user_id = $1 AND session_id = $2
-        ORDER BY created_at NULLS FIRST, id`,
-      [userId, sessionId],
-    ),
-  ]);
-  return { sets: sets.rows, cardio: cardio.rows };
 }
 
 /** Distinct exercise names from HISTORY, not the template: pruned exercises must stay reachable in stats. */

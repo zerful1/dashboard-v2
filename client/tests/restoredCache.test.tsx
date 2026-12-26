@@ -12,7 +12,7 @@ describe("a cache restored from disk", () => {
   it("is asked for again, however new it says it is", async () => {
     const buster = /buster: "(\w+)"/.exec(readFileSync("src/App.tsx", "utf8"))![1];
     const old = new QueryClient();
-    old.setQueryData(["profile"], { user_id: "u1", timezone: "Asia/Tokyo", updated_at: "", height_cm: null, birth_year: null, sex: null, activity_level: null });
+    old.setQueryData(["profile", "u1"], { user_id: "u1", timezone: "Asia/Tokyo", updated_at: "", height_cm: null, birth_year: null, sex: null, activity_level: null });
     window.localStorage.setItem("dashboard-query-cache", JSON.stringify({ buster, timestamp: Date.now(), clientState: dehydrate(old) }));
     window.history.replaceState(null, "", "/settings");
     const asked: string[] = [];

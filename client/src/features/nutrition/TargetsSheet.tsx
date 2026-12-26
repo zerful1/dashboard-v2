@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { latestActiveTarget, LIMITS } from "@dashboard/shared";
 import type { ActivityLevel, GoalMode, NutritionTarget, Profile, Sex, TdeeHint } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
@@ -11,10 +11,9 @@ import { NumberField } from "@/components/ui/NumberField";
 import { FormError } from "@/components/ui/FormError";
 import { Problem } from "@/components/ui/Problem";
 import { cn } from "@/lib/cn";
-import { api } from "@/lib/api";
-import { profileQuery } from "@/lib/profileQuery";
 import { writeFailureMessage } from "@/lib/queryClient";
-import { n0, numberIn, refusal } from "@/lib/number";
+import { kg1, n0, numberIn, refusal } from "@/lib/number";
+import { useProfile } from "@/hooks/useProfile";
 import { useTdeeHint } from "@/hooks/useTdeeHint";
 import type { useTargets } from "@/hooks/useTargets";
 
@@ -174,7 +173,7 @@ function HintCard({ hint, failed }: { hint: TdeeHint | undefined; failed: boolea
   } else if (hint.formula) {
     headline = `≈ ${n0(hint.formula.kcal)} kcal maintenance`;
     detail =
-      `Estimated from your height, age (${hint.formula.age}), sex and activity at ${hint.formula.weight_kg.toFixed(1)} kg. ` +
+      `Estimated from your height, age (${hint.formula.age}), sex and activity at ${kg1(hint.formula.weight_kg)} kg. ` +
       (pastFourteen
         ? NOT_BELIEVABLE
         : `After 14 logged days this uses your own numbers instead (${hint.days_logged} so far).`);
@@ -193,32 +192,28 @@ function HintCard({ hint, failed }: { hint: TdeeHint | undefined; failed: boolea
   );
 }
 
+type Details = { height: string; birthYear: string; sex: Sex | null; activity: ActivityLevel | "" };
+
+const detailsOf = (p: Profile | undefined): Details => ({
+  height: p?.height_cm?.toString() ?? "",
+  birthYear: p?.birth_year?.toString() ?? "",
+  sex: p?.sex ?? null,
+  activity: p?.activity_level ?? "",
+});
+
 function BodyDetails() {
   const qc = useQueryClient();
-  const profile = useQuery(profileQuery);
-  const [height, setHeight] = useState("");
-  const [birthYear, setBirthYear] = useState("");
-  const [sex, setSex] = useState<Sex | null>(null);
-  const [activity, setActivity] = useState<ActivityLevel | "">("");
-
-  useEffect(() => {
-    const p = profile.data;
-    if (!p) return;
-    setHeight(p.height_cm?.toString() ?? "");
-    setBirthYear(p.birth_year?.toString() ?? "");
-    setSex(p.sex);
-    setActivity(p.activity_level ?? "");
-  }, [profile.data]);
+  const { query: profile, save: saveProfile } = useProfile();
+  // Only what has been changed lies over the saved details, so a refresh behind the sheet can't undo it.
+  const [typed, setTyped] = useState<Partial<Details>>({});
+  const { height, birthYear, sex, activity } = { ...detailsOf(profile.data), ...typed };
+  const change = (patch: Partial<Details>) => setTyped((t) => ({ ...t, ...patch }));
 
   const save = useMutation({
-    mutationFn: (patch: Partial<Pick<Profile, "height_cm" | "birth_year" | "sex" | "activity_level">>) =>
-      api<Profile>("/api/profile", { method: "PATCH", body: JSON.stringify(patch) }),
+    mutationFn: saveProfile,
     // The form shows its own failure, beside the fields.
     meta: { errorToast: false },
-    onSuccess: (updated) => {
-      qc.setQueryData(["profile"], updated);
-      void qc.invalidateQueries({ queryKey: ["tdeeHint"] });
-    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["tdeeHint"] }),
   });
 
   // A typed value that can't be saved says so rather than being dropped; a blank field clears its detail.
@@ -242,15 +237,15 @@ function BodyDetails() {
       <div className="mt-3 space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Height (cm)" htmlFor="b-height" error={heightError}>
-            <Input id="b-height" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} />
+            <Input id="b-height" inputMode="decimal" value={height} onChange={(e) => change({ height: e.target.value })} />
           </Field>
           <Field label="Birth year" htmlFor="b-year" error={yearError}>
-            <Input id="b-year" inputMode="numeric" value={birthYear} onChange={(e) => setBirthYear(e.target.value)} />
+            <Input id="b-year" inputMode="numeric" value={birthYear} onChange={(e) => change({ birthYear: e.target.value })} />
           </Field>
         </div>
         <div role="group" aria-label="Sex" className="-mx-2.5 flex">
           {(["male", "female"] as const).map((s) => (
-            <Button key={s} variant={sex === s ? "selected" : "subtle"} aria-pressed={sex === s} onClick={() => setSex(sex === s ? null : s)}>
+            <Button key={s} variant={sex === s ? "selected" : "subtle"} aria-pressed={sex === s} onClick={() => change({ sex: sex === s ? null : s })}>
               {s === "male" ? "Male" : "Female"}
             </Button>
           ))}
@@ -259,7 +254,7 @@ function BodyDetails() {
           <select
             id="b-activity"
             value={activity}
-            onChange={(e) => setActivity(e.target.value as ActivityLevel)}
+            onChange={(e) => change({ activity: e.target.value as ActivityLevel })}
             className="min-h-12 w-full border-b border-dim bg-bg font-medium text-text focus:border-accent"
           >
             <option value="">Choose…</option>

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { exerciseName, isoDate, sessionSnapshot, within } from "../validation";
+import { exerciseName, idParams, isoDate, sessionIdQuery, sessionSnapshot, todayQuery, within } from "../validation";
 import {
   findSession,
   listSessions,
@@ -12,9 +12,9 @@ import {
 import { getSplit } from "../repositories/split";
 import { listSets, upsertSet, deleteSet, lastTimes, putBackSet } from "../repositories/sets";
 import { listCardio } from "../repositories/cardio";
-import { computeRecommendation, liftProgress, EXERCISE_NAME_MAX, LIMITS, MAX_DAY_EXERCISES, MAX_SETS, type LoggedSession } from "@dashboard/shared";
+import { computeRecommendation, liftProgress, EXERCISE_NAME_MAX, LIMITS, MAX_DAY_EXERCISES, MAX_SETS, type LoggedSession, type SessionContents } from "@dashboard/shared";
 import { recentSessionGroups } from "../repositories/coaching";
-import { liftRows, sessionDetail, historyExerciseNames, setCounts } from "../repositories/stats";
+import { liftRows, historyExerciseNames, setCounts } from "../repositories/stats";
 import { Conflict, NotFound } from "../errors";
 import { route } from "./route";
 
@@ -28,8 +28,13 @@ const sessionsQuery = z.object({
   day_name: z.string().max(60).optional(),
   since: isoDate.optional(),
 });
-const sessionIdQuery = z.object({ session_id: z.string().uuid() });
 const exerciseQuery = z.object({ exercise_name: exerciseName });
+
+/** All that is in a session. Both lists are scoped by user, so someone else's session is an empty one. */
+async function contentsOf(userId: string, sessionId: string): Promise<SessionContents> {
+  const [sets, cardio] = await Promise.all([listSets(userId, sessionId), listCardio(userId, sessionId)]);
+  return { sets, cardio };
+}
 
 workoutsRouter.get(
   "/session",
@@ -42,8 +47,7 @@ workoutsRouter.get(
       res.json(null);
       return;
     }
-    const [sets, cardio] = await Promise.all([listSets(req.userId, session.id), listCardio(req.userId, session.id)]);
-    res.json({ ...session, sets, cardio } satisfies LoggedSession);
+    res.json({ ...session, ...(await contentsOf(req.userId, session.id)) } satisfies LoggedSession);
   }),
 );
 
@@ -168,7 +172,7 @@ workoutsRouter.get(
 
 workoutsRouter.delete(
   "/sets/:id",
-  validate({ params: z.object({ id: z.string().uuid() }) }),
+  validate({ params: idParams }),
   route(async (req, res) => {
     const ok = await deleteSet(req.userId, req.params.id!);
     if (!ok) throw new NotFound("Set not found");
@@ -214,8 +218,6 @@ workoutsRouter.get(
   }),
 );
 
-const todayQuery = z.object({ today: isoDate });
-
 /** The Stats overview: every lift's status as of the client's today. The server is UTC. */
 workoutsRouter.get(
   "/progress",
@@ -239,8 +241,7 @@ workoutsRouter.get(
   validate({ query: sessionIdQuery }),
   route(async (req, res) => {
     const { session_id } = req.query as z.infer<typeof sessionIdQuery>;
-    // Scoped by user, so an unknown or foreign id yields empty rather than another account's session.
-    res.json(await sessionDetail(req.userId, session_id));
+    res.json(await contentsOf(req.userId, session_id));
   }),
 );
 

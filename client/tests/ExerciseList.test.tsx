@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Exercise, WorkoutSet } from "@dashboard/shared";
+import { EXERCISE_NAME_MAX, type Exercise, type WorkoutSet } from "@dashboard/shared";
 import { ExerciseList } from "../src/features/gym/ExerciseList";
 import { Announcer } from "../src/components/ui/Announcer";
 
@@ -45,6 +45,11 @@ describe("ExerciseList suggestions", () => {
     const onAdd = renderList();
     await userEvent.type(box(), "Cable Curl{Enter}");
     expect(onAdd).toHaveBeenCalledWith("Cable Curl");
+  });
+
+  it("takes a name no longer than can be saved", () => {
+    renderList();
+    expect(box()).toHaveAttribute("maxlength", String(EXERCISE_NAME_MAX));
   });
 
   it("leaves out names already on the day", async () => {

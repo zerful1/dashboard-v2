@@ -10,7 +10,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import type { Exercise, WorkoutSet } from "@dashboard/shared";
+import { EXERCISE_NAME_MAX, type Exercise, type WorkoutSet } from "@dashboard/shared";
 import { Arrow } from "@/components/ui/Arrow";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -215,6 +215,7 @@ export function ExerciseList({
           <Input
             id={addId}
             placeholder="Exercise name"
+            maxLength={EXERCISE_NAME_MAX}
             value={newName}
             aria-label="New exercise name"
             onChange={(e) => setNewName(e.target.value)}

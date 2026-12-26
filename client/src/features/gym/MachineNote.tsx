@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { NOTE_MAX } from "@dashboard/shared";
+import { MACHINE_NOTE_MAX } from "@dashboard/shared";
 import { Input } from "@/components/ui/Input";
 import type { useExerciseNotes } from "@/hooks/useExerciseNotes";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
@@ -58,7 +58,7 @@ export function MachineNote({ exercise, notes, isLoading, save }: { exercise: st
         <Input
           id={id}
           autoFocus
-          maxLength={NOTE_MAX}
+          maxLength={MACHINE_NOTE_MAX}
           placeholder="Seat 4, pin 7"
           enterKeyHint="done"
           autoComplete="off"

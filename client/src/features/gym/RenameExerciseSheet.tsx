@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { evaluateRename, getDayName } from "@dashboard/shared";
-import type { ExerciseNameRow } from "@dashboard/shared";
+import { evaluateRename, EXERCISE_NAME_MAX, getDayName, type ExerciseNameRow } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { Button } from "@/components/ui/Button";
@@ -75,6 +74,7 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
         >
           <Input
             id="rename-input"
+            maxLength={EXERCISE_NAME_MAX}
             value={value}
             autoFocus
             aria-invalid={evaluation.sameDayCollision}

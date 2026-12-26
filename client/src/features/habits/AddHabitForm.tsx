@@ -1,4 +1,5 @@
 import type { FormEvent } from "react";
+import { HABIT_EMOJI_MAX, HABIT_NAME_MAX } from "@dashboard/shared";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import type { HabitPatch } from "@/api/habits";
@@ -29,12 +30,12 @@ export function AddHabitForm({ first, draft, onDraft, onAdd }: {
       <div className="mt-4 flex gap-2.5">
         <label className="w-[58px] shrink-0">
           <span className="lbl block">Emoji</span>
-          <Input aria-label="Emoji (optional)" placeholder="🙂" value={emoji} maxLength={16}
+          <Input aria-label="Emoji (optional)" placeholder="🙂" value={emoji} maxLength={HABIT_EMOJI_MAX}
             onChange={(e) => onDraft({ ...draft, emoji: e.target.value })} className="text-center" />
         </label>
         <label className="min-w-0 flex-1">
           <span className="lbl block">Habit name</span>
-          <Input aria-label="Habit name" placeholder="e.g. Stretch 10 min" value={name} maxLength={40}
+          <Input aria-label="Habit name" placeholder="e.g. Stretch 10 min" value={name} maxLength={HABIT_NAME_MAX}
             onChange={(e) => onDraft({ ...draft, name: e.target.value })} />
         </label>
       </div>

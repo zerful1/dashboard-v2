@@ -22,7 +22,7 @@ const set: WorkoutSet = {
 };
 const cardio: CardioEntry = {
   id: "c1", user_id: "u1", session_id: "ws1", exercise: "Treadmill", distance_miles: 3, duration_minutes: 30,
-  speed: null, incline: null, calories_burned: null,
+  speed: null, incline: null, calories_burned: null, created_at: null,
 };
 const noop = () => {};
 

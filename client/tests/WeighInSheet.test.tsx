@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { BodyWeightEntry } from "@dashboard/shared";
+import { WEIGH_IN_NOTE_MAX, type BodyWeightEntry } from "@dashboard/shared";
 import { WeighInSheet, type WeighInTarget } from "../src/features/weight/WeighInSheet";
 import type { WeightInput } from "../src/api/weight";
 
@@ -52,6 +52,12 @@ describe("WeighInSheet, opened by Log", () => {
   it("suggests nobody's weight before the first weigh-in", () => {
     renderSheet(LOG);
     expect(kg()).toHaveAttribute("placeholder", "0.0");
+  });
+
+  // The server refused a longer one, and all it could say was that something wasn't valid.
+  it("takes a note no longer than can be saved", () => {
+    renderSheet(LOG);
+    expect(screen.getByLabelText("Notes")).toHaveAttribute("maxlength", String(WEIGH_IN_NOTE_MAX));
   });
 
   it("saves on Enter", async () => {
