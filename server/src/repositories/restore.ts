@@ -76,14 +76,16 @@ async function fillBodyDetails(client: PoolClient, userId: string, file: Row): P
   return fill.length;
 }
 
-/** Whether the account has its own split, or exercises, that aren't the file's; exercises by name and order. */
-async function differs(client: PoolClient, userId: string, table: "workout_split" | "exercises", rows: Row[]) {
+/** Whether the account has its own split, exercises or body details that aren't the file's; exercises by name and order. */
+async function differs(client: PoolClient, userId: string, table: RestoreResult["kept"][number], rows: Row[]) {
   const ref = REF[table];
   const theirs = `jsonb_populate_recordset(NULL::${ref}, $2::jsonb)`;
   const list = "jsonb_agg(jsonb_build_array(day_type, exercise_name) ORDER BY day_type, sort_order, id)";
+  const other = (columns: readonly string[]) =>
+    `SELECT EXISTS (SELECT 1 FROM ${ref} m, ${theirs} f WHERE m.user_id = $1 AND (${columns.map((c) => `m.${c} <> f.${c}`).join(" OR ")})) AS differs`;
   const sql =
-    table === "workout_split"
-      ? `SELECT EXISTS (SELECT 1 FROM ${ref} m, ${theirs} f WHERE m.user_id = $1 AND m.config <> f.config) AS differs`
+    table !== "exercises"
+      ? other(table === "profiles" ? BODY_DETAILS : ["config"])
       : `SELECT mine.list IS NOT NULL AND mine.list IS DISTINCT FROM file.list AS differs
            FROM (SELECT ${list} AS list FROM ${ref} WHERE user_id = $1) mine, (SELECT ${list} AS list FROM ${theirs}) file`;
   const res = await client.query<{ differs: boolean }>(sql, [userId, JSON.stringify(rows)]);
@@ -172,9 +174,10 @@ export async function restoreUserData(
         }
       }
       const kept: RestoreResult["kept"] = [];
-      for (const table of ["workout_split", "exercises"] as const) {
+      for (const table of ["workout_split", "exercises", "profiles"] as const) {
         const rows = tables[table] ?? [];
-        if (counts[table] === 0 && rows.length > 0 && (await differs(client, userId, table, rows))) kept.push(table);
+        // Of the body details, some can be filled and others stay.
+        if ((counts[table] === 0 || table === "profiles") && rows.length > 0 && (await differs(client, userId, table, rows))) kept.push(table);
       }
       const result = { added: counts, kept };
       if (opts.dryRun) throw new DryRun(result);

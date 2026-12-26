@@ -27,7 +27,8 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
     if (!kg.trim()) input.current?.focus();
     if (parsed !== null) save.mutate({ date: today, weight_kg: parsed });
   };
-  const when = latestDate === shiftISO(today, -1) ? "yesterday" : latestDate ? `on ${prettyDate(latestDate)}` : "";
+  // Joined, so a narrow phone doesn't leave the month on a line of its own.
+  const when = latestDate === shiftISO(today, -1) ? "yesterday" : latestDate ? `on ${prettyDate(latestDate)}`.replaceAll(" ", "\u00a0") : "";
   const last = latest === null ? "No weigh-ins yet" : `${latest.toFixed(1)} kg ${when}`;
   const field = (
     <>

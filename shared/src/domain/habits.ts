@@ -55,11 +55,13 @@ export function weekTarget(perWeek: number, recent: readonly string[], today: st
   return Math.min(perWeek, 7 - emptyDaysOff(off, monday, shiftISO(monday, 6), new Set(recent)))
 }
 
-/** "2 of 3 this week"; null for a daily habit. */
+/** "2 of 3 this week", or "4 this week, aim 3" once past it; null for a daily habit. */
 export function weekText(h: Pick<HabitSummary, 'recent' | 'per_week'>, today: string, off: readonly OffSpan[] = []): string | null {
   if (h.per_week === null) return null
   const target = weekTarget(h.per_week, h.recent, today, off)
-  return target === 0 ? 'Off this week' : `${doneThisWeek(h, today)} of ${target} this week`
+  if (target === 0) return 'Off this week'
+  const done = doneThisWeek(h, today)
+  return done > target ? `${done} this week, aim ${target}` : `${done} of ${target} this week`
 }
 
 /** A 'YYYY-MM' moved by whole months. */

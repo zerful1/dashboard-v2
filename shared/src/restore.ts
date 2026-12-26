@@ -26,7 +26,7 @@ export type RestoreCounts = Record<RestoredTable, number>;
 export interface RestoreResult {
   added: RestoreCounts;
   /** In the file but left alone: the account has its own, and they differ. */
-  kept: ("workout_split" | "exercises")[];
+  kept: ("workout_split" | "exercises" | "profiles")[];
 }
 
 /** The largest unpacked download a restore takes: the server's parser limit and the sheet's refusal size. */

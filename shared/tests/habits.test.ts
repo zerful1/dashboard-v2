@@ -107,6 +107,12 @@ describe('habit words', () => {
     expect(weekText({ ...h, per_week: 3 }, '2026-10-06')).toBe('2 of 3 this week')
     expect(weekText(h, '2026-10-06')).toBeNull()
   })
+
+  it('never counts "2 of 1"', () => {
+    const h = habit(0, ['2026-10-05', '2026-10-06'])
+    expect(weekText({ ...h, per_week: 1 }, '2026-10-06')).toBe('2 this week, aim 1')
+    expect(weekText({ ...h, per_week: 2 }, '2026-10-06')).toBe('2 of 2 this week')
+  })
 })
 
 describe('months', () => {

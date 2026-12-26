@@ -8,7 +8,7 @@ import { monthLabel, rangeLabel, spokenDate } from "@/lib/dates";
 import { TimeOffForm } from "./TimeOffForm";
 import type { YearMap } from "./yearMap";
 
-const LINK = "relative underline decoration-1 underline-offset-4 after:absolute after:-inset-x-3.5 after:-inset-y-[15px]";
+const LINK = "relative underline decoration-1 underline-offset-4 hover:decoration-2 after:absolute after:-inset-x-3.5 after:-inset-y-[15px]";
 
 function Chevron({ back }: { back?: boolean }) {
   return (

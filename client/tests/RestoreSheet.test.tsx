@@ -8,7 +8,7 @@ import { createQueryClient } from "../src/lib/queryClient";
 import { ApiError } from "../src/lib/api";
 import { restoreApi } from "../src/api/restore";
 import { RestoreSheet } from "../src/features/settings/RestoreSheet";
-import { REQUEST_CAP_BYTES, packBody, type PackedBody } from "../src/features/settings/restoreFile";
+import { REQUEST_CAP_BYTES, packBody, staysLine, type PackedBody } from "../src/features/settings/restoreFile";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("../src/api/restore", () => ({ restoreApi: { preview: vi.fn(), restore: vi.fn() } }));
@@ -124,6 +124,14 @@ describe("RestoreSheet", () => {
       await screen.findByText("Your split and exercises stay as they are now. Everything else in this file is already here."),
     ).toBeInTheDocument();
     expect(screen.queryByText("Everything in this file is already here.")).toBeNull();
+  });
+
+  it.each([
+    [["profiles"], "Your body details stay as they are now"],
+    [["exercises", "profiles"], "Your exercises and body details stay as they are now"],
+    [["workout_split", "exercises", "profiles"], "Your split, exercises and body details stay as they are now"],
+  ] as const)("names what stays, %j", (kept, line) => {
+    expect(staysLine([...kept])).toBe(line);
   });
 
   it("says which one stays under the list too", async () => {

@@ -70,9 +70,13 @@ export function total(c: RestoreCounts): number {
   return Object.values(c).reduce((sum, n) => sum + n, 0);
 }
 
+const KEPT: Record<RestoreResult["kept"][number], string> = { workout_split: "split", exercises: "exercises", profiles: "body details" };
+
 /** "Your split stays as it is now": what the account's own stood in the way of, or null. */
 export function staysLine(kept: RestoreResult["kept"]): string | null {
-  if (kept.length === 0) return null;
-  if (kept.length > 1) return "Your split and exercises stay as they are now";
-  return kept[0] === "workout_split" ? "Your split stays as it is now" : "Your exercises stay as they are now";
+  const names = kept.map((k) => KEPT[k]);
+  const last = names.pop();
+  if (last === undefined) return null;
+  if (names.length === 0 && last === KEPT.workout_split) return "Your split stays as it is now";
+  return `Your ${names.length > 0 ? `${names.join(", ")} and ${last}` : last} stay as they are now`;
 }

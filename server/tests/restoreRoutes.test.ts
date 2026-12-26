@@ -206,7 +206,7 @@ describe("restoring the split, the exercises and the body details", () => {
 
     const body = await restore(a.agent, a.file);
     expect(body.added).toMatchObject({ profiles: 3, workout_split: 0, exercises: 0 });
-    expect(body.kept).toEqual(["workout_split", "exercises"]);
+    expect(body.kept).toEqual(["workout_split", "exercises", "profiles"]);
     expect(await splits(a.id)).toEqual([OWN_SPLIT]);
     expect((await exercises(a.id)).map((e) => e.exercise_name)).toEqual(["Curl"]);
     expect(await profile(a.id)).toMatchObject({ height_cm: 170, birth_year: 1994 });
