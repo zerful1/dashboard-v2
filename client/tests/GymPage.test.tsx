@@ -112,6 +112,28 @@ describe("Gym's header", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Training day" })).toBeNull());
   });
 
+  // Only Log has the date and the day. Above the tabs they moved them, and a double tap on Stats landed in its search box.
+  it("stands under the tabs on a phone, so they stay where they are from tab to tab", async () => {
+    freeze();
+    mockByPath();
+    renderPage();
+    const day = await screen.findByRole("heading", { level: 1, name: /Pull/ });
+    expect(screen.getByRole("tablist").compareDocumentPosition(day)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole("tabpanel", { name: "Log" })).toContainElement(day);
+  });
+
+  it("starts an empty day with adding its exercises", async () => {
+    freeze();
+    mockByPath([["/api/exercises?", []]]);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Add exercises" }));
+    expect(screen.getByRole("textbox", { name: "New exercise name" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Done editing" }));
+    expect(screen.getByRole("button", { name: "Add exercises" })).toBeInTheDocument();
+    // The same thing under two names.
+    expect(screen.queryByRole("button", { name: "Edit exercises" })).toBeNull();
+  });
+
   it("doesn't say a day has no exercises before its list is in, or when it couldn't be loaded", async () => {
     freeze();
     let answer: { list?: unknown; fail?: (e: Error) => void } = {};
@@ -134,7 +156,7 @@ describe("Gym's header", () => {
 
     answer = { list: [] };
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText(/No exercises on this day/)).toBeInTheDocument();
+    expect(await screen.findByText("No exercises on this day yet")).toBeInTheDocument();
   });
 
   // Deferred from #32: Add before today's sets loaded overwrote set 1.

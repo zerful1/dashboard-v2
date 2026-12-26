@@ -11,6 +11,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import type { Exercise, WorkoutSet } from "@dashboard/shared";
+import { Arrow } from "@/components/ui/Arrow";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { sayMoved } from "@/components/ui/MoveButtons";
@@ -44,6 +45,8 @@ interface Props {
   selectedId?: string;
   /** What edit mode is headed. */
   title?: string;
+  /** Opens edit mode, for a day with nothing on it yet. */
+  onEdit?: () => void;
   /** Leaves edit mode. */
   onDone?: () => void;
   /** The stops after the exercises. */
@@ -65,6 +68,7 @@ export function ExerciseList({
   todayUnknown = false,
   selectedId,
   title = "Edit exercises",
+  onEdit,
   onDone,
   children,
 }: Props) {
@@ -147,7 +151,18 @@ export function ExerciseList({
         <GymRoad />
         {rows}
         {exercises.length === 0 && (
-          <p className="relative py-6 pl-11 text-muted">No exercises on this day yet. Edit exercises to add some.</p>
+          <div className="relative flex min-h-[92px] flex-col justify-center pl-11">
+            <i
+              data-node="here"
+              aria-hidden="true"
+              className="absolute top-1/2 left-[18px] h-[15px] w-[15px] -translate-1/2 rounded-full border-[1.5px] border-dim bg-bg"
+            />
+            <p className="text-muted">No exercises on this day yet</p>
+            <Button variant="ghost" className="self-start" onClick={onEdit}>
+              Add exercises
+              <Arrow />
+            </Button>
+          </div>
         )}
         {children}
       </div>

@@ -65,7 +65,8 @@ export function GymHeader({
     );
   }
   return (
-    <header>
+    // Close under the tabs, with room below for the start of the road.
+    <header className="-mt-4 mb-4">
       {eyebrow}
       <div className="flex items-center justify-between gap-3">
         {day}

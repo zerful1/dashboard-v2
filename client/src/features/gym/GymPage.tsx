@@ -148,22 +148,26 @@ export function GymPage() {
       ? { done: listed.filter((e) => logged.has(e.exercise_name)).length, of: listed.length }
       : null;
 
+  // The date and the day are what is being logged, so they stand over Log alone. Edit in Log lands there.
+  const header =
+    tab === "log" && (wide || !editMode) ? (
+      <GymHeader
+        date={date}
+        today={today}
+        onDate={selectDate}
+        dayName={dayName}
+        onPickDay={() => setDayPicker(true)}
+        count={count}
+        wide={wide}
+      />
+    ) : (
+      <h1 className="sr-only">Gym</h1>
+    );
+
   return (
     <div>
-      {/* The date and the day are what is being logged, so they stand over Log alone. Edit in Log lands there. */}
-      {tab === "log" && (wide || !editMode) ? (
-        <GymHeader
-          date={date}
-          today={today}
-          onDate={selectDate}
-          dayName={dayName}
-          onPickDay={() => setDayPicker(true)}
-          count={count}
-          wide={wide}
-        />
-      ) : (
-        <h1 className="sr-only">Gym</h1>
-      )}
+      {/* A desktop's stands beside the page's name. A phone's goes under the tabs, or they would move from under the finger. */}
+      {wide && header}
 
       <Tabs
         tabs={SUB_TABS}
@@ -178,6 +182,8 @@ export function GymPage() {
       />
 
       <div role="tabpanel" aria-label={SUB_TABS.find((t) => t.id === tab)!.label} className="fill-down">
+        {!wide && header}
+
         {/* In a box of their own, where the focus stays when a second try takes Retry away. With the tabs in it, the next stop would be Log. */}
         <div>
           {tab === "stats" && <StatsTab initialLift={sentLift} />}
@@ -215,6 +221,7 @@ export function GymPage() {
                   selectedId={active?.id}
                   editMode={editMode}
                   title={wide ? "Edit exercises" : splitName}
+                  onEdit={() => setEditMode(true)}
                   onDone={() => setEditMode(false)}
                   onOpen={(e) => setPicked(e.id)}
                   onDelete={(id) => deleteExercise.mutate(id)}
@@ -267,7 +274,8 @@ export function GymPage() {
           <Button variant="subtle" className={QUIET} onClick={() => setSplitOpen(true)}>
             Edit split
           </Button>
-          {showLog && (
+          {/* A day with nothing on it says Add exercises on its road. */}
+          {showLog && listed.length > 0 && (
             <Button variant="subtle" className={QUIET} onClick={() => setEditMode(true)}>
               Edit exercises
             </Button>
