@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { customToChoice, hitToChoice, recentChoice, type FoodChoice } from "@dashboard/shared";
+import { customToChoice, FOOD_SEARCH_MAX, hitToChoice, recentChoice, type FoodChoice } from "@dashboard/shared";
 import { ApiError } from "@/lib/api";
 import type { DiaryEntryInput, FoodHit, FoodLogUnit, RecentFood } from "@dashboard/shared";
+import { announce } from "@/lib/announce";
 import { cn } from "@/lib/cn";
 import { n0 } from "@/lib/number";
 import { Dots } from "@/components/ui/Dots";
@@ -286,6 +287,7 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
       const failed = err instanceof ApiError && err.status === 404 ? "Open Food Facts has no nutrition for that product"
         : err instanceof ApiError ? err.message : "Product lookup is unavailable right now";
       setLookup({ id: h.externalId, failed });
+      announce(failed);
     }
   }
 
@@ -308,7 +310,6 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
         ))}
         {search.isPending && <Spinner label="Searching" />}
         {search.isError && <Note>{search.error instanceof ApiError && search.error.status === 429 ? search.error.message : "Search failed. Try again."}</Note>}
-        {lookup?.failed && hits.some((h) => h.externalId === lookup.id) && <p className="pt-2 text-[13px] text-caution">{lookup.failed}</p>}
         {search.data?.warnings?.map((w) => (
           <p key={w} className="pt-2 text-[13px] text-caution">
             {w}
@@ -319,12 +320,14 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
         ) : (
           hits.map((h) => {
             const kcal = h.per100g?.kcal ?? h.servings[0]?.kcal;
-            const loading = lookup?.id === h.externalId && !lookup.failed;
+            const asked = lookup?.id === h.externalId ? lookup : null;
+            const loading = asked !== null && !asked.failed;
             return (
               <FoodRow
                 key={foodKey(h.source, h.externalId)}
                 name={h.name}
                 detail={brandLabel(h.brand) ?? (h.source === "cofid" ? "UK food table" : "Open Food Facts")}
+                problem={asked?.failed}
                 onClick={() => void pick(h)}
               >
                 {loading ? (
@@ -382,6 +385,7 @@ function FindLine({ ref, label, value, onChange }: {
         ref={ref}
         aria-label={label}
         placeholder={label}
+        maxLength={FOOD_SEARCH_MAX}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         enterKeyHint="search"
@@ -396,12 +400,20 @@ function FindLine({ ref, label, value, onChange }: {
 }
 
 /** A food as an atlas's index lists a place: name, a word about it, dots, its figure. */
-function FoodRow({ name, detail, onClick, children }: { name: string; detail: string; onClick: () => void; children: ReactNode }) {
+function FoodRow({ name, detail, problem, onClick, children }: {
+  name: string;
+  detail: string;
+  /** Why it couldn't be picked, said where it was pressed. */
+  problem?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
     <button type="button" onClick={onClick} className="flex min-h-[49px] w-full items-baseline py-[13px] text-left hover:bg-accent/5">
       <span className="min-w-0 [overflow-wrap:anywhere]">
         {/* Apart, so each is read as its own word. */}
         <span>{name}</span> <span className="text-[13px] text-muted">{detail}</span>
+        {problem && <span className="mt-1 block text-[13px] text-caution">{problem}</span>}
       </span>
       {/* On the first line's baseline, and only when there is a figure to lead to. */}
       {children !== false && children !== undefined && <Dots className="mb-0 self-baseline" />}

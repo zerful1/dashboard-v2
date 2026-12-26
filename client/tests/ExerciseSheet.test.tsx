@@ -247,6 +247,16 @@ describe("ExerciseSheet, last time", () => {
     expect(row(4).getByText("—")).toBeInTheDocument();
   });
 
+  // 210 × 9 stood larger than the 210 × 11 over it, as if it were the best of them.
+  it("writes every set in one size, the one its longest needs", () => {
+    mockCoaching(null);
+    const at = (n: number, r: number) => aSet(n, { weight_kg: 210, reps: r });
+    renderSheet({ last: lastTime([at(1, 11), at(2, 9)]), todaySets: [at(1, 9)] });
+    const cells = [...screen.getByRole("table").querySelectorAll("td.figure")];
+    expect(cells.map((td) => td.textContent!.replace(/\s/g, " "))).toEqual(["210 × 11", "210 × 9", "210 × 9", "—"]);
+    expect(new Set(cells.map((td) => /text-\[min\((\d+)px/.exec(td.className)?.[1]))).toEqual(new Set(["32"]));
+  });
+
   it("shows a deleted set as a gap, to be filled next, with the sets after it still below", () => {
     mockCoaching(null);
     renderSheet({ todaySets: [aSet(1), aSet(3)], last: lastTime([aSet(1), aSet(2, { reps: 7 })]) });
@@ -326,6 +336,15 @@ describe("ExerciseSheet, last time", () => {
     expect(screen.queryByText(/First time/)).toBeNull();
     update({ todayPending: false });
     expect(screen.getByText("First time on this one. Nothing to compare yet.")).toBeInTheDocument();
+  });
+
+  it("shows no times sign between two empty lines, and has it once a number is typed", async () => {
+    mockCoaching(null);
+    renderSheet();
+    const sign = screen.getByText("×").parentElement!;
+    expect(sign).toHaveClass("invisible");
+    await userEvent.type(weight(), "6");
+    expect(sign).not.toHaveClass("invisible");
   });
 
   it("shows only the set-1 block the first time", () => {
@@ -772,5 +791,12 @@ describe("ExerciseSheet, the weight box", () => {
     await userEvent.clear(weight());
     await userEvent.type(weight(), "{ArrowDown}");
     expect(weight()).toHaveValue("0");
+  });
+
+  it("leaves an arrow held with Alt to the browser", () => {
+    mockCoaching(null);
+    renderSheet({ todaySets: [aSet(1)] });
+    expect(fireEvent.keyDown(weight(), { key: "ArrowUp", altKey: true })).toBe(true);
+    expect(weight()).toHaveValue("100");
   });
 });

@@ -26,7 +26,7 @@ export function offerUndo(what: string, undo: () => void, gone = "deleted"): voi
     actionButtonStyle: {
       height: "36px",
       padding: "0 14px",
-      borderRadius: "9999px",
+      borderRadius: "0",
       border: "1px solid var(--color-edge)",
       background: "transparent",
       color: "var(--color-text)",

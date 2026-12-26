@@ -3,8 +3,8 @@ import { prettyDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { SetRidge } from "./SetRidge";
 
-/** A set's type, smaller the longer it runs. */
-const size = (text: string) => (text.length <= 7 ? "text-[min(40px,10vw)]" : text.length <= 9 ? "text-[min(32px,8vw)]" : "text-[min(25px,6.4vw)]");
+/** One size for the whole table, as large as its longest set allows: side by side, two sizes read as two weights. */
+const size = (longest: number) => (longest <= 7 ? "text-[min(40px,10vw)]" : longest <= 9 ? "text-[min(32px,8vw)]" : "text-[min(25px,6.4vw)]");
 
 /** Last time beside the day being logged, set by set. */
 export function SetTable({ rows, day, next, last, height, onDelete }: {
@@ -17,6 +17,7 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
   height: number;
   onDelete: (id: string) => void;
 }) {
+  const type = size(Math.max(...rows.flatMap((r) => [r.last, r.today].map((s) => (s ? setCell(s).length : 0)))));
   return (
     <table className="w-full table-fixed border-collapse">
       <colgroup>
@@ -43,33 +44,30 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
         </tr>
       </thead>
       <tbody>
-        {rows.map((row, i) => {
-          const was = row.last ? setCell(row.last) : "—";
-          return (
-            <tr key={row.n} style={{ height }}>
-              <th scope="row" className="p-0">
-                <span className="sr-only">Set {row.n}</span>
-              </th>
-              {last && (
-                <td className={cn("figure p-0 leading-none font-[400] whitespace-nowrap", size(was), row.n === next ? "text-text" : "text-muted")}>
-                  {was}
-                </td>
-              )}
-              {i === 0 && (
-                <td rowSpan={rows.length} className="relative p-0">
-                  <SetRidge rows={rows} next={next} row={height} />
-                </td>
-              )}
-              <td className="p-0">
-                {row.today ? (
-                  <Today n={row.n} id={row.today.id} text={setCell(row.today)} onDelete={onDelete} />
-                ) : (
-                  <span className="figure text-[32px] text-muted">—</span>
-                )}
+        {rows.map((row, i) => (
+          <tr key={row.n} style={{ height }}>
+            <th scope="row" className="p-0">
+              <span className="sr-only">Set {row.n}</span>
+            </th>
+            {last && (
+              <td className={cn("figure p-0 leading-none font-[400] whitespace-nowrap", type, row.n === next ? "text-text" : "text-muted")}>
+                {row.last ? setCell(row.last) : "—"}
               </td>
-            </tr>
-          );
-        })}
+            )}
+            {i === 0 && (
+              <td rowSpan={rows.length} className="relative p-0">
+                <SetRidge rows={rows} next={next} row={height} />
+              </td>
+            )}
+            <td className={cn("figure p-0 leading-none font-[400]", type)}>
+              {row.today ? (
+                <Today n={row.n} id={row.today.id} text={setCell(row.today)} onDelete={onDelete} />
+              ) : (
+                <span className="text-muted">—</span>
+              )}
+            </td>
+          </tr>
+        ))}
       </tbody>
     </table>
   );
@@ -79,7 +77,7 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
 function Today({ n, id, text, onDelete }: { n: number; id: string; text: string; onDelete: (id: string) => void }) {
   return (
     <div className="flex items-center">
-      <span className={cn("figure leading-none font-[400] whitespace-nowrap", size(text))}>{text}</span>
+      <span className="whitespace-nowrap">{text}</span>
       <button
         type="button"
         onClick={() => onDelete(id)}

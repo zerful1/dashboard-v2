@@ -2,11 +2,12 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Announcer } from "../src/components/ui/Announcer";
 import { AddFood } from "../src/features/nutrition/AddFood";
 import { AddFoodSheet } from "../src/features/nutrition/AddFoodSheet";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
-import type { FoodSearchResult, RecentFood } from "@dashboard/shared";
+import { FOOD_SEARCH_MAX, type FoodSearchResult, type RecentFood } from "@dashboard/shared";
 
 vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }),
@@ -75,6 +76,13 @@ describe("AddFoodSheet", () => {
     expect(await screen.findByText(says)).toBeInTheDocument();
   });
 
+  it("takes a search no longer than the server will look for", async () => {
+    mockApi();
+    renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Search" }));
+    expect(screen.getByLabelText("Search foods")).toHaveAttribute("maxlength", String(FOOD_SEARCH_MAX));
+  });
+
   it("searches, shows branded then generic hits with any warning, and logs the pick", async () => {
     mockApi();
     const addEntry = renderSheet();
@@ -122,13 +130,17 @@ describe("AddFoodSheet", () => {
     });
     renderSheet();
     await userEvent.type(await screen.findByLabelText("Search foods"), "beans");
+    render(<Announcer />);
     await userEvent.click(await screen.findByText("Heinz Beans"));
-    expect(await screen.findByText("Open Food Facts has no nutrition for that product")).toBeInTheDocument();
+    // Under the food that was pressed: over the results it could be off the screen, or beside another food.
+    const said = await screen.findByText("Open Food Facts has no nutrition for that product", { ignore: "#announcer" });
+    expect(said.closest("button")).toHaveTextContent("Heinz Beans");
+    await waitFor(() => expect(document.getElementById("announcer")).toHaveTextContent("Open Food Facts has no nutrition for that product"));
     // A new search's results don't carry the old failure.
     await userEvent.clear(screen.getByLabelText("Search foods"));
     await userEvent.type(screen.getByLabelText("Search foods"), "oats");
     await screen.findByText("Oat bar");
-    expect(screen.queryByText("Open Food Facts has no nutrition for that product")).toBeNull();
+    expect(screen.queryByText("Open Food Facts has no nutrition for that product", { ignore: "#announcer" })).toBeNull();
   });
 
   it("does not search offline, and says why", async () => {

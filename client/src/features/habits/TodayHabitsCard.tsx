@@ -11,7 +11,7 @@ function note(h: HabitSummary, today: string, off: readonly TimeOff[]): string {
     const target = weekTarget(h.per_week, h.recent, today, off);
     if (target === 0 || doneThisWeek(h, today) < target) return weekText(h, today, off) ?? "";
   }
-  return streakText(h.streak, h.per_week) ?? "";
+  return h.streak > 0 ? streakText(h.streak, h.per_week) : "";
 }
 
 /** Today's habits on Home: one tap each, anywhere on the row. */

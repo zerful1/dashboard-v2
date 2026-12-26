@@ -35,6 +35,12 @@ describe("something that failed", () => {
     expect(screen.getByRole("button", { name: "Bench Press" })).toHaveFocus();
   });
 
+  // The halo over the land painted out a plain button's underline, and Retry looked like more of the message.
+  it("underlines Retry the way the app's other words to press are", () => {
+    render(<Problem onRetry={() => {}}>Couldn&apos;t load your sets</Problem>);
+    expect(screen.getByRole("button", { name: "Retry" })).toHaveClass("inline-flex", "underline");
+  });
+
   it("moves no focus when its button didn't have it", async () => {
     render(<Page><button>Bench Press</button></Page>);
     // As a tap does on an iPhone, which leaves the focus on the page.

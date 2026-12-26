@@ -323,7 +323,7 @@ export function drawWholeMap(land: Land, boxes: readonly Box[], view: Size, plan
   stroke(ctx, thin, FAINT, 0.7);
   stroke(ctx, heavy, MID, 0.8);
   // The road, on a black bed so the lines stop short of it.
-  const spots = boxes.map((b) => [b.x - 100, b.y + 66] as [number, number]);
+  const spots = boxes.map((b) => [b.x - 80, b.y + 66] as [number, number]);
   ctx.save();
   ctx.scale(s, s);
   ctx.beginPath();

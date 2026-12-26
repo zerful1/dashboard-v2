@@ -203,7 +203,10 @@ describe("AboutPage", () => {
       "How it was built",
       "Designed and directed by me, built with Claude Code as an AI pair programmer. Every change started as a written spec, was built test-first and reviewed before merging.",
     ];
-    for (const text of copy) expect(screen.getByText(text)).toBeInTheDocument();
+    const page = document.body.textContent!;
+    for (const text of copy) expect(page).toContain(text);
+    // A word broken at its hyphen left "ins" on a line of its own.
+    for (const word of ["single-user", "full-stack,", "weigh-ins", "test-first"]) expect(screen.getByText(word)).toHaveClass("whitespace-nowrap");
     // Seven names, grouped; Vitest is left out because they are the stack a visitor would recognise.
     const chips = ["TypeScript", "React 19", "TanStack Query", "Tailwind 4", "Node, Express", "PostgreSQL, Supabase", "Vercel"];
     expect(chips.map((c) => screen.getAllByText(c).length)).toEqual(chips.map(() => 1));

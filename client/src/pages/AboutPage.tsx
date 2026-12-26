@@ -32,6 +32,10 @@ const WORTH_A_LOOK = [
   "Inside the app, the hills behind each page are drawn from your last 17 weeks of weigh-ins",
 ];
 
+/** The text with its hyphenated words kept whole: "weigh-" and "ins" came out on two lines. */
+const whole = (text: string) =>
+  text.split(/(\S+-\S+)/).map((part, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part));
+
 /** The public project page, outside ProtectedRoute; it reads only the session. */
 export function AboutPage() {
   const { user, loading, enterDemo } = useAuth();
@@ -73,8 +77,9 @@ export function AboutPage() {
         <div className="relative mt-[30px] grid gap-10 before:absolute before:-top-6 before:-bottom-16 before:left-[10.5px] before:w-[1.5px] before:bg-muted lg:grid-cols-4 lg:gap-x-[clamp(36px,4vw,72px)] lg:gap-y-[54px] lg:before:hidden">
           <Stop here className="lg:col-span-4 lg:max-w-[860px]">
             <p className="text-[21px] leading-tight font-[650] font-stretch-[108%] lg:text-[30px]">
-              A personal tracker for training, body weight, food and habits: my own single-user app, rebuilt as a full-stack,
-              multi-user web app.
+              {whole(
+                "A personal tracker for training, body weight, food and habits: my own single-user app, rebuilt as a full-stack, multi-user web app.",
+              )}
             </p>
 
             {/* Only a quiet spinner while the session is checked, at the row's own height: a signed-in visitor must not
@@ -124,8 +129,9 @@ export function AboutPage() {
           </Stop>
           <Stop title="How it was built">
             <p>
-              Designed and directed by me, built with Claude Code as an AI pair programmer. Every change started as a written
-              spec, was built test-first and reviewed before merging.
+              {whole(
+                "Designed and directed by me, built with Claude Code as an AI pair programmer. Every change started as a written spec, was built test-first and reviewed before merging.",
+              )}
             </p>
           </Stop>
         </div>
@@ -152,7 +158,7 @@ function Points({ items }: { items: string[] }) {
     <ul>
       {items.map((t) => (
         <li key={t} className="py-[7px] lg:border-t lg:border-raised lg:py-[11px]">
-          {t}
+          {whole(t)}
         </li>
       ))}
     </ul>

@@ -2,6 +2,7 @@ import { useRef, type KeyboardEvent, type Ref } from "react";
 import { Input } from "@/components/ui/Input";
 import { Refused, refusedBy } from "@/components/ui/Refused";
 import { cn } from "@/lib/cn";
+import { plainKey } from "@/lib/plainKey";
 import type { NumberBox, useSetFields } from "./useSetFields";
 
 /** How wide a number runs in the narrow figures, in ems. */
@@ -29,8 +30,9 @@ function Big({ id, label, unit, box, room, inputRef, decimal = false, last = fal
   onEnter: () => void;
 }) {
   const onKeyDown = (e: KeyboardEvent) => {
-    const by = e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : null;
-    if (by === null && e.key !== "Enter") return;
+    const key = plainKey(e);
+    const by = key === "ArrowUp" ? 1 : key === "ArrowDown" ? -1 : null;
+    if (by === null && key !== "Enter") return;
     e.preventDefault();
     if (by !== null) box.step(by);
     // Held down, it would log set after set.
@@ -78,6 +80,7 @@ export function NextSet({ fields: f, most, onSubmit }: {
   const parts = f.sides ? SIDES : BOTH;
   const total = parts.reduce((a, p, i) => a + ems(shown(f.reps[i]!, p.room)), ems(shown(f.kg, "00")));
   const cap = Math.round(Math.min(f.sides ? 128 : 168, most));
+  const blank = ![f.kg, ...f.reps].some((b) => b.value || b.hint);
   // The room the cross and the gaps take, in px.
   const gaps = f.sides ? 72 : 54;
 
@@ -92,8 +95,9 @@ export function NextSet({ fields: f, most, onSubmit }: {
         decimal
         onEnter={() => inputs.current[0]?.focus()}
       />
-      <span aria-hidden="true" className="figure mt-[0.2em] w-6 shrink-0 text-center text-[min(54px,0.4em)] font-[200] text-muted">
-        ×
+      {/* Half way up the numbers. With none yet it would hang over two empty lines, so it waits for one. */}
+      <span aria-hidden="true" className={cn("flex h-[0.84em] w-6 shrink-0 items-center justify-center", blank && "invisible")}>
+        <span className="figure text-[min(54px,0.4em)] font-[200] text-muted">×</span>
       </span>
       {parts.map((p, i) => {
         const last = i === parts.length - 1;

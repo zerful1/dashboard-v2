@@ -56,6 +56,8 @@ describe("TodayHabitsCard", () => {
     ]]);
     renderCard();
     expect(await screen.findByText("3-day streak")).toBeInTheDocument();
+    // The other has none, and says nothing about it.
+    expect(screen.getAllByText(/streak/)).toHaveLength(1);
     expect(screen.getByRole("region", { name: "Today's habits" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Skincare" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "Put on retainer" })).toBeInTheDocument();

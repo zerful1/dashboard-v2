@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import { shiftISO } from "@dashboard/shared";
 import { LAND_WEEKS, heightAt, landFrom } from "../src/land/field";
 import { cell, linked, sample, type Piece } from "../src/land/contour";
-import { boxOf, placeIndex } from "../src/land/places";
+import { planWholeMap } from "../src/land/draw";
+import { boxOf, GAP_Y, placeIndex } from "../src/land/places";
 import { setName, sizeToFit } from "../src/land/letters";
 
 const TODAY = "2026-12-23"; // a Wednesday
@@ -103,13 +104,22 @@ describe("joining a line's pieces", () => {
 
 describe("the map", () => {
   const phone = { w: 390, h: 844, wide: false };
-  it("keeps every page inside one country, none on top of another", () => {
+  const onItsSide = { w: 844, h: 390, wide: false };
+  it.each([["upright", phone], ["on its side", onItsSide]])("keeps every page inside one country, none on top of another (%s)", (_name, phone) => {
     const boxes = Array.from({ length: 7 }, (_, i) => boxOf(i, phone));
     for (const b of boxes) {
       expect(b.x + phone.w).toBeLessThan(b.world.w);
       expect(b.y + phone.h).toBeLessThan(b.world.h);
     }
     expect(new Set(boxes.map((b) => `${b.x},${b.y}`)).size).toBe(7);
+  });
+
+  // Three rows of a map that low had no room for the road: it ran through the words.
+  it("leaves the road room under each page's words on a phone on its side", () => {
+    const { world } = boxOf(0, onItsSide);
+    const { s } = planWholeMap(world, { w: onItsSide.w, h: onItsSide.h - 108 });
+    // From a page's top to the bottom of its words, then the road half way over the gap to the next row.
+    expect((onItsSide.h + GAP_Y / 2) * s).toBeGreaterThan(14 + 92 * s + 51);
   });
 
   it("stands an address with no page of its own at Home", () => {
