@@ -42,7 +42,7 @@ function Stored({ s }: { s: DataSummary }) {
     [s.foodDays, plural(s.foodDays, "day of food", "days of food")],
     [s.habits, plural(s.habits, "habit", "habits")],
   ].filter(([n]) => (n as number) > 0) as [number, string][];
-  if (rows.length === 0) return <p className="text-muted">Nothing logged yet.</p>;
+  if (rows.length === 0) return <p className="text-muted">Nothing logged yet</p>;
   const each = perTick(Math.max(...rows.map(([n]) => n)), w);
   return (
     <div className="grid grid-cols-[minmax(78px,max-content)_minmax(0,1fr)] gap-x-4 gap-y-5 xl:grid-cols-[minmax(104px,max-content)_minmax(0,1fr)] xl:gap-x-[22px] xl:gap-y-[26px]">

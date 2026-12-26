@@ -81,6 +81,6 @@ describe("reading the weight chart", () => {
 
   it("says so when the range has none", () => {
     render(chart(null, [{ date: "2026-08-01", kg: 82 }]));
-    expect(screen.getByText("No weigh-ins in this range.")).toBeInTheDocument();
+    expect(screen.getByText("No weigh-ins in this range")).toBeInTheDocument();
   });
 });

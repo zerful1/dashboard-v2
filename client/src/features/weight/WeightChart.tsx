@@ -152,7 +152,7 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly, 
   const moved = useRef(false);
   if (opened.current !== start) moved.current = true;
 
-  if (rows.length === 0) return <p className="py-14 text-muted">No weigh-ins in this range.</p>;
+  if (rows.length === 0) return <p className="py-14 text-muted">No weigh-ins in this range</p>;
 
   const left = margin || 8;
   const right = margin + 40;
@@ -375,7 +375,7 @@ export function LiftChart({
 }) {
   const [box, size] = useSize<HTMLDivElement>({ w: 350, h: 300 });
   const [picked, setPicked] = useState<number | null>(null);
-  if (points.length < 2) return <p className="py-6 text-muted">Not enough sessions to chart yet.</p>;
+  if (points.length < 2) return <p className="py-6 text-muted">Not enough sessions to chart yet</p>;
 
   const weighted = unit !== "reps";
   const count = points.length;

@@ -90,7 +90,7 @@ export function GoalsSection({ today, historyNames }: { today: string; historyNa
               <Problem onRetry={() => void projections.refetch()}>Couldn't load projections</Problem>
             </div>
           )}
-          {g.goals.length === 0 && <p className="py-2 text-muted">No goals yet.</p>}
+          {g.goals.length === 0 && <p className="py-2 text-muted">No goals yet</p>}
           {weightGoal && <GoalRow goal={weightGoal} projection={byGoal.get(weightGoal.id)} failed={projectionsFailed} today={today} />}
           {lifts.map((x) => (
             <GoalRow key={x.id} goal={x} projection={byGoal.get(x.id)} failed={projectionsFailed} today={today} />

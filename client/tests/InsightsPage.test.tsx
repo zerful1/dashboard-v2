@@ -270,8 +270,8 @@ describe("Insights: records", () => {
     freeze();
     mockApi();
     renderPage();
-    expect(await screen.findByText("No records that week.")).toBeInTheDocument();
-    expect(screen.getByText("None yet this week.")).toBeInTheDocument();
+    expect(await screen.findByText("No records that week")).toBeInTheDocument();
+    expect(screen.getByText("None yet this week")).toBeInTheDocument();
   });
 
   it("keeps the records on a failed refresh", async () => {

@@ -315,7 +315,7 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
           </p>
         ))}
         {hits.length === 0 ? (
-          search.isSuccess && mine.length === 0 && <Note>No matches.</Note>
+          search.isSuccess && mine.length === 0 && <Note>No matches</Note>
         ) : (
           hits.map((h) => {
             const kcal = h.per100g?.kcal ?? h.servings[0]?.kcal;
@@ -428,7 +428,7 @@ function RecentTab({ q, setQ, onPick }: { q: string; setQ: (q: string) => void; 
     <div>
       {filterable && <FindLine label="Filter recent foods" value={q} onChange={setQ} />}
       {rows.length === 0 ? (
-        <Note>No recent foods match.</Note>
+        <Note>No recent foods match</Note>
       ) : (
         rows.map((r) => (
           <FoodRow key={r.entry.id} name={r.entry.name} detail={amountOf(r.entry)} onClick={() => onPick(r)}>

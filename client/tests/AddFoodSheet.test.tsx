@@ -426,7 +426,7 @@ describe("AddFoodSheet, finding a food", () => {
     expect(screen.getByText("Greek yoghurt, plain")).toBeInTheDocument();
     expect(screen.queryByText("Food 3")).not.toBeInTheDocument();
     await userEvent.type(box, "x");
-    expect(screen.getByText("No recent foods match.")).toBeInTheDocument();
+    expect(screen.getByText("No recent foods match")).toBeInTheDocument();
   });
 
   it("keeps the filter on Back, and clears it after an add", async () => {

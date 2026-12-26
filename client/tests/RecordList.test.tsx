@@ -19,7 +19,7 @@ const renderList = (ui: ReactNode) => render(<MemoryRouter initialEntries={["/in
 
 describe("RecordList", () => {
   it("opens a record's lift in Gym", async () => {
-    renderList(<RecordList title="Records that week" events={[lift(10)]} empty="No records that week." />);
+    renderList(<RecordList title="Records that week" events={[lift(10)]} empty="No records that week" />);
     const row = within(screen.getByRole("list", { name: "Records that week" })).getByRole("listitem");
     const link = within(row).getByRole("link", { name: /Lift 10/ });
     expect(link).toHaveClass("min-h-11");
@@ -28,7 +28,7 @@ describe("RecordList", () => {
   });
 
   it("shows one line per record: the lift, its new best and the change", () => {
-    renderList(<RecordList title="Records that week" events={[lift(10)]} empty="No records that week." />);
+    renderList(<RecordList title="Records that week" events={[lift(10)]} empty="No records that week" />);
     const row = within(screen.getByRole("list", { name: "Records that week" })).getByRole("listitem");
     expect(row).toHaveTextContent("Lift 10");
     expect(row).toHaveTextContent("110 kg");
@@ -36,12 +36,12 @@ describe("RecordList", () => {
   });
 
   it("shows the count beside the title", () => {
-    renderList(<RecordList title="Records that week" events={[lift(1), lift(2)]} empty="No records that week." />);
+    renderList(<RecordList title="Records that week" events={[lift(1), lift(2)]} empty="No records that week" />);
     expect(screen.getByText("2")).toBeInTheDocument();
   });
 
   it("shows 5, biggest jump first, then the rest on N more", async () => {
-    renderList(<RecordList title="Records that week" events={[1, 2, 3, 4, 5, 6, 7, 8].map(lift)} empty="No records that week." />);
+    renderList(<RecordList title="Records that week" events={[1, 2, 3, 4, 5, 6, 7, 8].map(lift)} empty="No records that week" />);
     const list = screen.getByRole("list", { name: "Records that week" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(5);
     expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Lift 8");
@@ -53,8 +53,8 @@ describe("RecordList", () => {
   });
 
   it("says so when there are none", () => {
-    renderList(<RecordList title="This week so far" events={[]} empty="None yet this week." />);
-    expect(screen.getByText("None yet this week.")).toBeInTheDocument();
+    renderList(<RecordList title="This week so far" events={[]} empty="None yet this week" />);
+    expect(screen.getByText("None yet this week")).toBeInTheDocument();
     expect(screen.queryByRole("list")).toBeNull();
   });
 });

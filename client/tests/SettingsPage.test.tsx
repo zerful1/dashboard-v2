@@ -268,7 +268,7 @@ describe("SettingsPage, redesigned", () => {
   it("says when nothing is logged yet", async () => {
     mockWithDelete({ since: null, weighIns: 0, sessions: 0, foodDays: 0, habits: 0 });
     renderPage();
-    expect(await screen.findByText("Nothing logged yet.")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing logged yet")).toBeInTheDocument();
   });
 
   it("shows the email and the timezone under Account", async () => {

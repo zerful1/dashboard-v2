@@ -245,7 +245,7 @@ describe("GoalsSection", () => {
   it("says there are no goals yet, and offers to set them", async () => {
     mockApi([], []);
     renderSection();
-    expect(await screen.findByText("No goals yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No goals yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Set goals" })).toBeInTheDocument();
   });
 

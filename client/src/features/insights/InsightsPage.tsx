@@ -110,10 +110,10 @@ export function InsightsPage() {
     [
       <div key="records" className="min-w-0 lg:col-span-2">
         {/* Keyed by the week, so an open "N more" closes when the week changes. */}
-        <RecordList key={week} title="Records that week" events={recordsIn(all, week, shiftISO(week, 6))} empty="No records that week." />
+        <RecordList key={week} title="Records that week" events={recordsIn(all, week, shiftISO(week, 6))} empty="No records that week" />
       </div>,
       <div key="now" className="min-w-0 lg:col-span-2">
-        <RecordList title="This week so far" events={recordsIn(all, mondayOf(today), today)} empty="None yet this week." />
+        <RecordList title="This week so far" events={recordsIn(all, mondayOf(today), today)} empty="None yet this week" />
       </div>,
     ]
   ) : (

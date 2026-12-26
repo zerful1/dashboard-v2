@@ -31,7 +31,7 @@ export function LiftDetailView({ name, today }: { name: string; today: string })
       ) : isError ? (
         <Problem onRetry={retry}>Couldn&apos;t load this lift</Problem>
       ) : (
-        <p className="text-muted">No sets for this lift yet.</p>
+        <p className="text-muted">No sets for this lift yet</p>
       )}
     </div>
   );

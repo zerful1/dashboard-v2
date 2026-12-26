@@ -10,6 +10,7 @@ import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { COUNTED_WEEKS, useSetCounts } from "@/hooks/useSetCounts";
 import { useTimeOff } from "@/hooks/useTimeOff";
 import { useToday } from "@/hooks/useToday";
+import { cn } from "@/lib/cn";
 import { shortDate } from "@/lib/dates";
 import { useMotionSafe } from "@/lib/motion";
 import { LiftDetailView } from "../stats/LiftDetailView";
@@ -35,7 +36,7 @@ function Line({ words, most, last, children }: { words: { text: string; go: () =
   const shown = all || words.length <= most ? words : [...words.slice(0, first), { text: `${words.length - first} more`, go: () => setAll(true) }];
   return (
     // On black, not in a halo: the halo of each word would cover the comma or the underline beside it.
-    <p ref={line} className="no-halo border-t border-raised py-3 leading-8 text-muted">
+    <p ref={line} className={cn("no-halo border-t border-raised py-3 text-muted", words.length > 0 && "leading-8")}>
       <span className="box-decoration-clone bg-bg">
         {children}
         {shown.map(({ text, go }, i) => (
