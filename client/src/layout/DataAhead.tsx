@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { shiftISO } from "@dashboard/shared";
 import { lastFullWeek } from "@/features/insights/format";
 import { useDataSummary } from "@/hooks/useDataSummary";
@@ -13,9 +12,12 @@ import { useHomeDay } from "@/hooks/useHomeDay";
 import { useRecords, useWeeklyReview } from "@/hooks/useInsights";
 import { useLastTimes } from "@/hooks/useLastTimes";
 import { useLiftProgress } from "@/hooks/useLiftStats";
+import { useProfile } from "@/hooks/useProfile";
 import { useSetCounts } from "@/hooks/useSetCounts";
 import { useToday } from "@/hooks/useToday";
-import { profileQuery } from "@/lib/profileQuery";
+import { useTrainingGrid } from "@/hooks/useTrainingGrid";
+import { useHistoryDayNames, useWorkoutHistory } from "@/hooks/useWorkoutHistory";
+import { useYearDays } from "@/hooks/useYearDays";
 import { savesData } from "@/lib/warmCache";
 
 /** How long the open page has the network to itself, and when the asking is over. */
@@ -37,8 +39,12 @@ function Ask() {
   useLiftProgress(today);
   useSetCounts(today);
   useExerciseMuscles();
+  useTrainingGrid(today);
+  useWorkoutHistory(null);
+  useHistoryDayNames();
+  useYearDays(today);
   useHabits();
-  useQuery(profileQuery);
+  useProfile();
   return null;
 }
 

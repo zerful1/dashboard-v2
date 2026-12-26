@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
 import { ApiError } from "@/lib/api";
 import { AuthShell } from "@/layout/AuthShell";
@@ -13,6 +13,9 @@ import { FormError } from "@/components/ui/FormError";
 export function LoginPage() {
   const { user, loading, login, enterDemo } = useAuth();
   const navigate = useNavigate();
+  // To the page they asked for, or were on when the session ended. Not Settings, which is where one signs out.
+  const from = (useLocation().state as { from?: string } | null)?.from;
+  const next = !from || from === "/settings" ? "/" : from;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +26,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
 
-  if (!loading && user) return <Navigate to="/" replace />;
+  if (!loading && user) return <Navigate to={next} replace />;
 
   /** Puts each message under its box and the focus in the first; false when there is none. */
   function refuse(errors: { email?: string; password?: string }) {
@@ -41,7 +44,7 @@ export function LoginPage() {
     setBusy(true);
     try {
       await login(email, password);
-      void navigate("/", { replace: true });
+      void navigate(next, { replace: true });
     } catch (err) {
       // The API gives one message for wrong password and unknown email on purpose; don't be more helpful.
       if (!(err instanceof ApiError && err.details && refuse(err.details))) setError(err instanceof ApiError ? err.message : "Could not sign in");
@@ -55,7 +58,7 @@ export function LoginPage() {
     setDemoBusy(true);
     try {
       await enterDemo();
-      void navigate("/", { replace: true });
+      void navigate(next, { replace: true });
     } catch (err) {
       setDemoError(err instanceof ApiError ? err.message : "Could not open the demo");
     } finally {

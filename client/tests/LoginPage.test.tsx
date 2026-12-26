@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LoginPage } from "../src/pages/LoginPage";
 import { AuthProvider } from "../src/auth/AuthProvider";
@@ -76,6 +76,48 @@ describe("LoginPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Try the demo" }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith("/api/auth/demo", expect.objectContaining({ method: "POST" })));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+// A page asked for while signed out, or left open until the session ended, was swapped for Home.
+describe("LoginPage, once signed in", () => {
+  const Where = () => <p>At {useLocation().pathname}</p>;
+
+  async function signInFrom(from?: string) {
+    // Nobody remembered from another test.
+    localStorage.clear();
+    let signedIn = false;
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path === "/api/auth/login") signedIn = true;
+      if (!signedIn) throw new ApiError(401, "Not authenticated");
+      return { id: "u1", email: "a@b.com" } as never;
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={[{ pathname: "/login", state: from ? { from } : null }]}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="*" element={<Where />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await userEvent.type(await screen.findByLabelText("Email"), "a@b.com");
+    await userEvent.type(screen.getByLabelText("Password"), "long-enough-password");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    return (await screen.findByText(/^At /)).textContent;
+  }
+
+  it("goes to the page they were sent away from", async () => {
+    expect(await signInFrom("/weight")).toBe("At /weight");
+  });
+
+  it("goes Home from a plain visit, and after signing out in Settings", async () => {
+    expect(await signInFrom()).toBe("At /");
+    cleanup();
+    expect(await signInFrom("/settings")).toBe("At /");
   });
 });
 
