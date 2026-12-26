@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Refused, refusedBy } from "@/components/ui/Refused";
 import { useGoals } from "@/hooks/useGoals";
+import { useOneTap } from "@/hooks/useOneTap";
 import { canonicalName, suggestNames } from "@/lib/exerciseNames";
 import { numberIn, refusal } from "@/lib/number";
 
@@ -23,6 +24,9 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
   const [weight, setWeight] = useState("");
   const [lift, setLift] = useState("");
   const [liftKg, setLiftKg] = useState("");
+  // One for every goal here: removing one brings the next under the finger.
+  const oneTap = useOneTap();
+  const remove = (id: string) => oneTap() && g.remove.mutate(id);
 
   const weightGoal = g.goals.find((x) => x.kind === "weight");
   const lifts = g.goals.filter((x) => x.kind === "lift");
@@ -56,7 +60,7 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
             <Unit />
             <Button
               variant="ghost"
-              disabled={weightValue === null}
+              disabled={weightValue === null || g.setWeight.isPending}
               onClick={() => {
                 if (weightValue !== null) g.setWeight.mutate(weightValue, { onSuccess: () => setWeight("") });
               }}
@@ -64,7 +68,7 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
               Save
             </Button>
             {weightGoal && (
-              <Button variant="subtle" className="px-0 underline decoration-dim underline-offset-[6px]" onClick={() => g.remove.mutate(weightGoal.id)}>
+              <Button variant="subtle" className="px-0 underline decoration-dim underline-offset-[6px]" disabled={g.remove.isPending} onClick={() => remove(weightGoal.id)}>
                 Clear
               </Button>
             )}
@@ -82,7 +86,7 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
                 <span className="sr-only">target </span>
                 {x.target_kg} kg
               </span>
-              <button type="button" aria-label={`Remove ${x.exercise_name} goal`} onClick={() => g.remove.mutate(x.id)} className="grid h-11 w-11 place-items-center text-muted hover:text-text">
+              <button type="button" aria-label={`Remove ${x.exercise_name} goal`} disabled={g.remove.isPending} onClick={() => remove(x.id)} className="grid h-11 w-11 place-items-center text-muted hover:text-text">
                 <X size={16} />
               </button>
             </div>
@@ -107,7 +111,7 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
                 <Unit />
                 <Button
                   variant="ghost"
-                  disabled={!lift.trim() || liftValue === null}
+                  disabled={!lift.trim() || liftValue === null || g.addLift.isPending}
                   onClick={() => {
                     if (liftValue === null) return;
                     g.addLift.mutate(

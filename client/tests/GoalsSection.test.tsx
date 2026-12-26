@@ -17,12 +17,14 @@ const goal = (over: Partial<Goal>): Goal => ({
 });
 const HISTORY = ["Lat Pulldown", "T Bar Row", "Seated Cable Row"];
 
-/** By method and path, longest prefix first. */
-function mockApi(goals: Goal[], projections: Projection[]) {
+/** By method and path, longest prefix first. Writes answer once `saved` does, and a delete shows in the next list. */
+function mockApi(goals: Goal[], projections: Projection[], saved: Promise<void> = Promise.resolve()) {
   const calls: { key: string; body?: unknown }[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
     const key = `${init?.method ?? "GET"} ${path}`;
     calls.push({ key, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    if (init?.method) await saved;
+    if (init?.method === "DELETE") goals = goals.filter((g) => !path.endsWith(g.id));
     if (key.startsWith("GET /api/insights/projections")) return projections as never;
     if (key.startsWith("GET /api/goals")) return goals as never;
     if (key.startsWith("PUT /api/goals/weight")) return goal({}) as never;
@@ -200,6 +202,38 @@ describe("GoalsSection", () => {
     await openSheet();
     await userEvent.click(await screen.findByRole("button", { name: "Remove Lat Pulldown goal" }));
     expect(calls.map((c) => c.key)).toContain("DELETE /api/goals/g2");
+  });
+
+  // The second tap was refused as "That lift already has a goal", and the boxes stayed filled as if nothing had saved.
+  it("adds a goal once for a double tap, then empties the boxes", async () => {
+    let answer!: () => void;
+    const calls = mockApi([], [], new Promise((done) => (answer = done)));
+    renderSection();
+    await openSheet();
+    await userEvent.type(await screen.findByLabelText("Lift"), "Squat");
+    await userEvent.type(screen.getByLabelText("Target (kg)"), "120");
+    await userEvent.dblClick(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    answer();
+    await waitFor(() => expect(screen.getByLabelText("Lift")).toHaveValue(""));
+    expect(screen.getByLabelText("Target (kg)")).toHaveValue("");
+    expect(calls.filter((c) => c.key === "POST /api/goals/lifts")).toHaveLength(1);
+  });
+
+  it("removes one goal for a double tap, not the one that moves up into its place", async () => {
+    const lifts = ["Lat Pulldown", "Squat"].map((n, i) => goal({ id: `l${i}`, kind: "lift", exercise_name: n }));
+    const calls = mockApi(lifts, []);
+    renderSection();
+    await openSheet();
+    const first = await screen.findByRole("button", { name: "Remove Lat Pulldown goal" });
+    // Held still, or a busy machine takes longer over it than a finger does.
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    await userEvent.click(first);
+    now += 150;
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove Lat Pulldown goal" })).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Remove Squat goal" }));
+    expect(calls.map((c) => c.key).filter((k) => k.startsWith("DELETE"))).toEqual(["DELETE /api/goals/l0"]);
   });
 
   it("keeps the forms in a sheet, behind Change", async () => {

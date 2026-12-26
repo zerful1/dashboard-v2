@@ -17,17 +17,19 @@ export function useGoals() {
   const qc = useQueryClient();
   const { user } = useAuth();
   const query = useQuery(goalsQueryOptions(user?.id));
-  const settle = () => {
-    void qc.invalidateQueries({ queryKey: ["goals"] });
+  const read = () => {
     void qc.invalidateQueries({ queryKey: ["insightsProjections"] });
+    return qc.invalidateQueries({ queryKey: ["goals"] });
   };
-  const setWeight = useMutation({ mutationFn: insightsApi.setWeightGoal, onSettled: settle });
+  // Saved, it stays pending until the list shows it. Failed, it doesn't: offline the list isn't read again until the signal is back.
+  const after = { onSuccess: read, onError: () => void read() };
+  const setWeight = useMutation({ mutationFn: insightsApi.setWeightGoal, ...after });
   const addLift = useMutation({
     mutationFn: ({ exercise_name, target_kg }: { exercise_name: string; target_kg: number }) =>
       insightsApi.addLiftGoal(exercise_name, target_kg),
-    onSettled: settle,
+    ...after,
   });
-  const remove = useMutation({ mutationFn: insightsApi.removeGoal, onSettled: settle });
+  const remove = useMutation({ mutationFn: insightsApi.removeGoal, ...after });
   return {
     goals: query.data ?? [],
     ...loadState(query),

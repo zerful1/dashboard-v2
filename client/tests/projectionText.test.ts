@@ -19,6 +19,12 @@ describe("projectionText", () => {
       .toEqual({ text: "Over a year away at this rate" });
   });
 
+  // A lift done with bodyweight alone has no weight to project, and said "0 of 6 sessions" however often it was done.
+  it("says a lift has no sets with weight, not that it needs more sessions", () => {
+    expect(projectionText({ goalId: "g", status: "not-enough-data", have: 0, need: 6 }, "lift", TODAY)).toEqual({ text: "No sets with weight in the last 12 weeks" });
+    expect(projectionText({ goalId: "g", status: "not-enough-data", have: 0, need: 14 }, "weight", TODAY)).toEqual({ text: "Not enough data yet (0 of 14 weigh-ins)" });
+  });
+
   // Dates round down to their Monday, so a projection later this week once came out as a past date.
   it("says this week for a projection that falls in the current week", () => {
     expect(projectionText({ goalId: "g", status: "projected", date: "2026-09-28", ratePerWeek: -0.5, current: 78.1 }, "weight", TODAY))
