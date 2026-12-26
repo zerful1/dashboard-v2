@@ -157,8 +157,9 @@ export function AddFood({
       }}
     >
       {inSheet && <CaloriesLeft date={date} />}
-      {/* Always in the page, or a screen reader misses the first message. A failed add speaks through its toast. */}
-      <p role="status" className={cn("truncate text-muted", added !== null && !chosen && "pb-2")}>
+      {/* Always in the page, or a screen reader misses the first message. A failed add speaks through its toast. On a desktop
+          the new row is in sight, so there it is only said. */}
+      <p role="status" className={cn(inSheet ? "truncate text-muted" : "sr-only", added !== null && !chosen && "pb-2")}>
         {added && !chosen && !addEntry.isError ? `Added ${added}` : ""}
       </p>
       {added !== null && !chosen && onClose && (
@@ -190,7 +191,7 @@ export function AddFood({
       <div
         key={chosen ? "amount" : "list"}
         {...(!chosen && shown && { role: "tabpanel", "aria-label": TABS.find((t) => t.id === shown)!.label })}
-        className={cn(!inSheet && "-mx-2 min-h-0 overflow-y-auto px-2")}
+        className={cn(!inSheet && "relative -mx-2 min-h-0 overflow-y-auto px-2")}
       >
         {chosen && (
           <AmountStep

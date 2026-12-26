@@ -41,11 +41,14 @@
     --ts: min(10.4vw, 17.2vh, 172px);
     /* Where the page starts under its name. */
     --top: calc(var(--ts) * 0.73 + 80px);
+    /* The room under it. */
+    --end: 56px;
   }
   /* `short`, which can't be used here. */
   @media (width >= 64rem) and (height <= 820px) {
     :root {
       --top: calc(var(--ts) * 0.73 + 56px);
+      --end: 24px;
     }
   }
 

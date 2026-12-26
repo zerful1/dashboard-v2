@@ -72,7 +72,7 @@ export const PagePanel = memo(function PagePanel({ index, near, open, address, v
               // The name on the land is a drawing. This says it when the focus comes here from another page.
               role={named ? "group" : undefined}
               aria-label={named ? label : undefined}
-              className="land-words relative mx-auto w-full max-w-[1680px] px-5 pt-28 pb-10 lg:px-(--m) lg:pt-(--top) lg:pb-[72px] short:pb-6"
+              className="land-words relative mx-auto w-full max-w-[1680px] px-5 pt-28 pb-10 lg:px-(--m) lg:pt-(--top) lg:pb-(--end)"
             >
               {named && (
                 <div className="absolute inset-x-0 top-0 lg:inset-x-(--m)">

@@ -91,7 +91,7 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
       {others.length > 0 && (
         <div className="pt-2">
           <h3 className="lbl mb-1">{off ? "Other time off" : "All time off"}</h3>
-          <ul className="max-h-[22vh] overflow-y-auto lg:max-h-none">
+          <ul className="relative max-h-[22vh] overflow-y-auto lg:max-h-none">
             {others.map((o) => (
               <li key={o.id} className="border-t border-raised">
                 <button type="button" disabled={busy} onClick={() => open(o)} className={cn("flex min-h-11 w-full items-center justify-between gap-4 py-2 text-left", FOCUS)}>

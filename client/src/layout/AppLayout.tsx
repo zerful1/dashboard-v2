@@ -115,7 +115,7 @@ export function AppLayout({ pages }: { pages?: Record<string, ComponentType> }) 
             {/* A dialog stops it, or a sideways finger on a sheet would move the page behind. */}
             <div
               ref={strip}
-              className="flex min-h-0 flex-1 snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overflow-y-hidden overscroll-x-contain has-[[role=dialog]]:overflow-x-hidden lg:overflow-x-hidden [&::-webkit-scrollbar]:hidden"
+              className="relative flex min-h-0 flex-1 snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overflow-y-hidden overscroll-x-contain has-[[role=dialog]]:overflow-x-hidden lg:overflow-x-hidden [&::-webkit-scrollbar]:hidden"
             >
               <Suspense>
                 {placed ? (

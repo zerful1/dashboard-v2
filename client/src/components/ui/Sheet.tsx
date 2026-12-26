@@ -133,7 +133,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
             exit={from}
             transition={{ duration: safe ? 0.22 : 0, ease: [0.2, 0.8, 0.2, 1] }}
           >
-            <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-[max(14px,env(safe-area-inset-top))] pb-6 lg:px-9 lg:pt-[30px]">
+            <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-[max(14px,env(safe-area-inset-top))] pb-6 lg:px-9 lg:pt-[30px]">
               <h2 className={cn("place pb-3 text-balance [overflow-wrap:anywhere] lg:pr-12 lg:pb-[22px]", title.length > 20 ? "text-[23px] lg:text-[28px]" : "text-[34px] lg:text-[40px]")}>
                 {title}
               </h2>

@@ -151,7 +151,7 @@ export function NutritionPage() {
             </div>
             <div>{meals}</div>
             {/* The rest of the screen from where it starts, so a long list of foods doesn't run the page on. */}
-            <div className="sticky top-14 flex max-h-[max(400px,calc(100dvh-var(--top)-109px))] min-w-0 flex-col">
+            <div className="sticky top-14 flex max-h-[max(400px,calc(100dvh-var(--top)-85px-var(--end)))] min-w-0 flex-col">
               <AddFood date={open} past={open < today} addEntry={diary.addEntry} />
             </div>
           </div>

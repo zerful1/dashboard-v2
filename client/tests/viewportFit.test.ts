@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { clientPath } from "./clientRoot";
 
 const CSS = readFileSync(clientPath("src/styles.css"), "utf8");
@@ -39,6 +39,18 @@ describe("the page fits the phone's width", () => {
   // The positive complement: pinch zoom stays (WCAG 1.4.4), so the fix is touch-action.
   it("still lets people pinch to zoom", () => {
     expect(HTML).not.toMatch(/maximum-scale|user-scalable\s*=\s*no/);
+  });
+});
+
+/** Words for screen readers are placed on the page. In a scrolling box with no place of its own they stay behind as it scrolls, and stretch the page under it: Food ran on into 800 px of black. */
+describe("a box that scrolls", () => {
+  const boxes = readdirSync(clientPath("src"), { recursive: true, encoding: "utf8" })
+    .filter((f) => /\.tsx$/.test(f))
+    .flatMap((f) => [...readFileSync(clientPath(`src/${f}`), "utf8").matchAll(/"([^"]*\boverflow(?:-[xy])?-(?:auto|scroll)\b[^"]*)"/g)].map((m) => ({ f, box: m[1]! })));
+
+  it("holds what is placed in it", () => {
+    expect(boxes.length).toBeGreaterThan(8);
+    expect(boxes.filter(({ box }) => !/(?:^|[\s:])(?:relative|absolute|fixed|sticky)(?:\s|$)/.test(box))).toEqual([]);
   });
 });
 
