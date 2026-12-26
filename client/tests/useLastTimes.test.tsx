@@ -22,7 +22,7 @@ describe("useLastTimes", () => {
     const LAST = { "Row & Press": { date: "2026-10-02", sets: [] } };
     const api = vi.spyOn(apiModule, "api").mockResolvedValue(LAST as never);
     const { result } = run(["Squat", "Row & Press"], "2026-10-06");
-    await waitFor(() => expect(result.current.byName).toEqual(LAST));
+    await waitFor(() => expect([...result.current.byName]).toEqual(Object.entries(LAST)));
     expect(api).toHaveBeenCalledWith("/api/workouts/last-times?before=2026-10-06&name=Row%20%26%20Press&name=Squat");
   });
 
@@ -31,7 +31,7 @@ describe("useLastTimes", () => {
     const { result } = run([], "2026-10-06");
     await new Promise((r) => setTimeout(r, 20));
     expect(api).not.toHaveBeenCalled();
-    expect(result.current).toMatchObject({ byName: {}, unknown: false, failed: false });
+    expect(result.current).toMatchObject({ byName: new Map(), unknown: false, failed: false });
   });
 
   // "Not loaded yet" must not read as "never done".
@@ -54,6 +54,7 @@ describe("useLastTimes", () => {
 
   it("keeps the others' figures while a lift that joined the list is asked about", async () => {
     const SQUAT = { Squat: { date: "2026-10-02", sets: [] } };
+    const byName = new Map(Object.entries(SQUAT));
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => (path.includes("Curl") ? new Promise(() => {}) : SQUAT) as never);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
@@ -61,13 +62,13 @@ describe("useLastTimes", () => {
       wrapper,
       initialProps: { names: ["Squat"], before: "2026-10-06" },
     });
-    await waitFor(() => expect(result.current).toMatchObject({ byName: SQUAT, unknown: false }));
+    await waitFor(() => expect(result.current).toMatchObject({ byName, unknown: false }));
     rerender({ names: ["Squat", "Curl"], before: "2026-10-06" });
     // Not known yet, or the curl would read as never done.
-    expect(result.current).toMatchObject({ byName: SQUAT, unknown: true });
+    expect(result.current).toMatchObject({ byName, unknown: true });
     // Another day's figures are not this day's.
     rerender({ names: ["Squat", "Curl"], before: "2026-10-01" });
-    expect(result.current).toMatchObject({ byName: {}, unknown: true });
+    expect(result.current).toMatchObject({ byName: new Map(), unknown: true });
   });
 
   it("is one cache entry for the same names in any order", () => {

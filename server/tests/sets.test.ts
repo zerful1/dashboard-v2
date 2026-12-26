@@ -149,6 +149,17 @@ describe("sets", () => {
     expect(Object.keys(res.body)).toEqual([name]);
   });
 
+  // In a plain object these are there already, so the whole day lost its last times.
+  it("last-times takes any name", async () => {
+    const agent = await signedIn(alice);
+    for (const name of ["constructor", "__proto__"]) {
+      await agent.post("/api/workouts/sets").send(set({ date: "2026-08-09", exercise_name: name })).expect(201);
+    }
+    const res = await lastTimes(agent, "2026-08-16", "constructor", "__proto__", "toString").expect(200);
+    const found = Object.entries(JSON.parse(res.text) as Record<string, { date: string; sets: unknown[] }>);
+    expect(found.map(([name, t]) => [name, t.date, t.sets.length]).sort()).toEqual([["__proto__", "2026-08-09", 1], ["constructor", "2026-08-09", 1]]);
+  });
+
   it("last-times validates its query", async () => {
     const agent = await signedIn(alice);
     await agent.get("/api/workouts/last-times?before=2026-08-16").expect(400);

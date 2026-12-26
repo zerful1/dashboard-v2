@@ -113,8 +113,12 @@ export async function lastTimes(
       ORDER BY s.exercise_name, s.set_number`,
     [userId, names, before],
   );
-  return rows.reduce<Record<string, LastTime>>((acc, { date, ...set }) => {
-    (acc[set.exercise_name] ??= { date, sets: [] }).sets.push(set);
-    return acc;
-  }, {});
+  // A Map, since any name is allowed: in a plain object "constructor" is there before it is put there.
+  const byName = new Map<string, LastTime>();
+  for (const { date, ...set } of rows) {
+    const last = byName.get(set.exercise_name) ?? { date, sets: [] };
+    last.sets.push(set);
+    byName.set(set.exercise_name, last);
+  }
+  return Object.fromEntries(byName);
 }

@@ -96,7 +96,7 @@ function Exercises({ list, today, big, toDay }: { list: HomeWorkout["list"]; tod
     <ul className={cn("mb-2 text-base", big && "text-lg short:text-[16px]")}>
       {list.map((e) => {
         const done = e.sets.length > 0;
-        const top = topSet(done ? e.sets : (byName[e.name]?.sets ?? []));
+        const top = topSet(done ? e.sets : (byName.get(e.name)?.sets ?? []));
         return (
           <li key={e.name}>
             <Link to="/gym" state={toDay} className="flex min-h-[34px] items-baseline gap-3 py-1.5 leading-tight pointer-coarse:min-h-11 pointer-coarse:py-3 short:pointer-fine:min-h-8 short:pointer-fine:py-[5px] hover:underline hover:decoration-1 hover:underline-offset-4">

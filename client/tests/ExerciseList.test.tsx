@@ -14,7 +14,7 @@ const HISTORY = [
 function renderList(exercises: Exercise[] = [ex("Lat Pulldown")]) {
   const onAdd = vi.fn();
   render(
-    <ExerciseList exercises={exercises} sets={[]} lastSets={{}} editMode historyNames={HISTORY}
+    <ExerciseList exercises={exercises} sets={[]} lastTimes={new Map()} editMode historyNames={HISTORY}
       onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={onAdd} />,
   );
   return onAdd;
@@ -69,7 +69,7 @@ describe("ExerciseList suggestions", () => {
 describe("ExerciseList, last time loading", () => {
   const view = (lastUnknown: boolean) =>
     render(
-      <ExerciseList exercises={[ex("Lat Pulldown")]} sets={[]} lastSets={{}} lastUnknown={lastUnknown} editMode={false}
+      <ExerciseList exercises={[ex("Lat Pulldown")]} sets={[]} lastTimes={new Map()} lastUnknown={lastUnknown} editMode={false}
         historyNames={[]} onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={vi.fn()} />,
     );
 
@@ -100,7 +100,7 @@ describe("ExerciseList, dragging to reorder", () => {
   const renderDrag = () => {
     const onReorder = vi.fn();
     render(
-      <ExerciseList exercises={three} sets={[]} lastSets={{}} editMode historyNames={[]}
+      <ExerciseList exercises={three} sets={[]} lastTimes={new Map()} editMode historyNames={[]}
         onOpen={vi.fn()} onDelete={vi.fn()} onReorder={onReorder} onRename={vi.fn()} onAdd={vi.fn()} />,
     );
     return onReorder;
@@ -127,10 +127,30 @@ describe("ExerciseList, dragging to reorder", () => {
 
   it("drags only in edit mode", () => {
     render(
-      <ExerciseList exercises={three} sets={[]} lastSets={{}} editMode={false} historyNames={[]}
+      <ExerciseList exercises={three} sets={[]} lastTimes={new Map()} editMode={false} historyNames={[]}
         onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={vi.fn()} />,
     );
     expect(screen.queryByRole("button", { name: /^Drag / })).toBeNull();
+  });
+});
+
+// A plain object looked these up and found its own, so the page went down with the day's list.
+describe("ExerciseList, a lift with a name every object has", () => {
+  it.each(["constructor", "__proto__", "toString"])("is a lift like any other when it is called %s", (name) => {
+    const set: WorkoutSet = {
+      id: "s1", user_id: "u1", session_id: "x", exercise_name: name, set_number: 1, weight_kg: 60, reps: 8,
+      reps_left: null, reps_right: null, is_bodyweight: false,
+    };
+    const list = (sets: WorkoutSet[], last: WorkoutSet[]) => (
+      <ExerciseList exercises={[ex(name)]} sets={sets} lastTimes={new Map(last.map((s) => [name, { date: "2026-12-20", sets: [s] }]))}
+        editMode={false} historyNames={[]} onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={vi.fn()} />
+    );
+    const { rerender } = render(list([], []));
+    expect(screen.getByRole("button", { name: `${name}, No history` })).toHaveAttribute("aria-current", "step");
+    rerender(list([], [set]));
+    expect(screen.getByRole("button", { name: `${name}, last time 60 × 8` })).toBeInTheDocument();
+    rerender(list([set], []));
+    expect(screen.getByRole("button", { name: `${name}, done, 1 set, top 60 × 8` })).toBeInTheDocument();
   });
 });
 
@@ -141,7 +161,7 @@ describe("ExerciseList, a row's top set", () => {
   });
   const renderRow = (sets: WorkoutSet[]) =>
     render(
-      <ExerciseList exercises={[ex("Pull Ups")]} sets={sets} lastSets={{}} editMode={false} historyNames={[]}
+      <ExerciseList exercises={[ex("Pull Ups")]} sets={sets} lastTimes={new Map()} editMode={false} historyNames={[]}
         onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={vi.fn()} />,
     );
 
@@ -172,7 +192,7 @@ describe("ExerciseList, edit mode under the finger", () => {
   const spies = () => ({ onAdd: vi.fn(), onDelete: vi.fn(), onReorder: vi.fn() });
   const list = (s: ReturnType<typeof spies>, exercises = three) => (
     <>
-      <ExerciseList exercises={exercises} sets={[]} lastSets={{}} editMode historyNames={HISTORY}
+      <ExerciseList exercises={exercises} sets={[]} lastTimes={new Map()} editMode historyNames={HISTORY}
         onOpen={vi.fn()} onRename={vi.fn()} {...s} />
       <Announcer />
     </>
@@ -247,7 +267,7 @@ describe("ExerciseList, an add that fails", () => {
     let fail = () => {};
     const onAdd = vi.fn(() => new Promise((_, reject) => (fail = () => reject(new Error("offline")))));
     render(
-      <ExerciseList exercises={[ex("Lat Pulldown")]} sets={[]} lastSets={{}} editMode historyNames={HISTORY}
+      <ExerciseList exercises={[ex("Lat Pulldown")]} sets={[]} lastTimes={new Map()} editMode historyNames={HISTORY}
         onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={onAdd} />,
     );
     return () => act(async () => fail());

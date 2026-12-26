@@ -10,7 +10,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { EXERCISE_NAME_MAX, type Exercise, type WorkoutSet } from "@dashboard/shared";
+import { EXERCISE_NAME_MAX, type Exercise, type LastTime, type WorkoutSet } from "@dashboard/shared";
 import { Arrow } from "@/components/ui/Arrow";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -27,7 +27,7 @@ import { topSet } from "./topSet";
 interface Props {
   exercises: Exercise[];
   sets: WorkoutSet[];
-  lastSets: Record<string, WorkoutSet[]>;
+  lastTimes: ReadonlyMap<string, LastTime>;
   editMode: boolean;
   onOpen: (e: Exercise) => void;
   onDelete: (id: string) => void;
@@ -56,7 +56,7 @@ interface Props {
 export function ExerciseList({
   exercises,
   sets,
-  lastSets,
+  lastTimes,
   editMode,
   onOpen,
   onDelete,
@@ -89,15 +89,14 @@ export function ExerciseList({
     Promise.resolve(saved).catch(() => setNewName((now) => now || name));
   };
 
-  const byName = sets.reduce<Record<string, WorkoutSet[]>>((acc, s) => {
-    (acc[s.exercise_name] ??= []).push(s);
-    return acc;
-  }, {});
-  const next = todayUnknown ? undefined : exercises.find((e) => !byName[e.exercise_name]?.length);
+  // Maps, here and in useLastTimes: a lift can have any name, and a plain object has a "constructor" already.
+  const today = new Map<string, WorkoutSet[]>();
+  for (const s of sets) today.set(s.exercise_name, [...(today.get(s.exercise_name) ?? []), s]);
+  const next = todayUnknown ? undefined : exercises.find((e) => !today.has(e.exercise_name));
 
   // The road wanders by weight, scaled so the heaviest still leaves room for its name.
   const kg = exercises.map((e) => {
-    const top = topSet(byName[e.exercise_name] ?? lastSets[e.exercise_name] ?? []);
+    const top = topSet(today.get(e.exercise_name) ?? lastTimes.get(e.exercise_name)?.sets ?? []);
     return top && !top.is_bodyweight ? top.weight_kg : 0;
   });
   const scale = Math.min(wide ? 1.6 : 1.12, (wide ? 184 : 112) / Math.max(1, ...kg));
@@ -126,9 +125,9 @@ export function ExerciseList({
     <ExerciseRow
       key={e.id}
       exercise={e}
-      lastSets={lastSets[e.exercise_name] ?? []}
+      lastSets={lastTimes.get(e.exercise_name)?.sets ?? []}
       lastUnknown={lastUnknown}
-      todaySets={byName[e.exercise_name] ?? []}
+      todaySets={today.get(e.exercise_name) ?? []}
       editMode={editMode}
       x={Math.round(18 + kg[i]! * scale)}
       next={e.id === next?.id}

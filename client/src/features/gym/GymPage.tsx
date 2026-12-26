@@ -78,11 +78,6 @@ export function GymPage() {
         .map((name, i) => ({ id: extraId + name, user_id: "", day_type: dayType, exercise_name: name, sort_order: exercises.length + i }));
   const listed = [...exercises, ...extras];
   const { byName: lastTimes, unknown: lastUnknown, failed: lastFailed } = useLastTimes(listed.map((e) => e.exercise_name), date);
-  // The list rows want the sets alone; the sheet wants the date as well.
-  const lastSets = useMemo(
-    () => Object.fromEntries(Object.entries(lastTimes).map(([name, t]) => [name, t.sets])),
-    [lastTimes],
-  );
   const historyNames = useHistoryExerciseNames();
   // A failed Add set, memoised on the mutation's variables so the sheet refills once per failure.
   const failedSet = useMemo(() => {
@@ -210,7 +205,7 @@ export function GymPage() {
                   // Edit mode is the day's list alone.
                   exercises={editMode ? exercises : listed}
                   sets={sets}
-                  lastSets={lastSets}
+                  lastTimes={lastTimes}
                   lastUnknown={lastUnknown}
                   todayUnknown={setsPending || setsFailed}
                   selectedId={active?.id}
@@ -243,7 +238,7 @@ export function GymPage() {
               todaySets={activeSets}
               todayPending={setsPending || setsFailed}
               todayFailed={setsFailed}
-              last={active ? (lastTimes[active.exercise_name] ?? null) : null}
+              last={active ? (lastTimes.get(active.exercise_name) ?? null) : null}
               lastUnknown={lastUnknown}
               failedSet={failedSet}
               onClose={() => setPicked(null)}
