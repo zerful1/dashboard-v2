@@ -3,6 +3,7 @@ import type { BodyWeightEntry } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Refused, refusedBy } from "@/components/ui/Refused";
 import type { useWeights } from "@/hooks/useWeights";
+import { cn } from "@/lib/cn";
 import { parseWeighIn, weighInHint, weighInRefusal } from "./weighIn";
 
 /** A desktop's weigh-in for today, in the page itself. A failed save keeps what was typed. */
@@ -35,7 +36,10 @@ export function QuickWeighIn({ today, latest, existing, save }: {
           onChange={(e) => setKg(e.target.value)}
           placeholder={weighInHint(latest)}
           {...refusedBy("quick-weigh-in-why", why)}
-          className="figure h-[70px] w-full text-[64px] leading-[70px] tracking-[-0.03em] outline-hidden placeholder:text-muted"
+          className={cn(
+            "figure h-[70px] w-full text-[64px] leading-[70px] tracking-[-0.03em] outline-hidden",
+            latest === null ? "placeholder:text-dim" : "placeholder:text-muted",
+          )}
         />
         <span aria-hidden="true" className="text-muted">kg</span>
       </label>

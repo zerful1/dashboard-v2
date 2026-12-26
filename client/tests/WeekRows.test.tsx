@@ -170,6 +170,13 @@ describe("WeightLine", () => {
   });
 });
 
+describe("a weigh-in under the line", () => {
+  it("keeps its decimal, as the figure beside it does", () => {
+    render(<WeightLine days={[0, 1, 2, 3, 4, 5, 6].map((i) => day(i, { weightKg: i === 3 ? 79 : null }))} />);
+    expect(screen.getByText("79.0")).toBeInTheDocument();
+  });
+});
+
 describe("weightPoints", () => {
   it("places each weigh-in at its day, never on a scale tighter than 1 kg", () => {
     const pts = weightPoints([0, 1, 2, 3, 4, 5, 6].map((i) => day(i, { weightKg: i === 0 ? 80 : i === 6 ? 79.8 : null })));

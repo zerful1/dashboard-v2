@@ -215,10 +215,10 @@ describe("Undo after a delete", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
   });
 
-  it("is an outline, not a second white action, and 36px tall", async () => {
+  it("is an outline, not a second white action, 36px tall and square like every other button", async () => {
     mockApi();
     renderWith(<WeightRow />);
     await userEvent.click(await screen.findByText("bin weight"));
-    expect(await screen.findByRole("button", { name: "Undo" })).toHaveStyle({ background: "transparent", height: "36px" });
+    expect(await screen.findByRole("button", { name: "Undo" })).toHaveStyle({ background: "transparent", height: "36px", borderRadius: "0" });
   });
 });

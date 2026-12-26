@@ -1,5 +1,6 @@
 import { weekdayInitial, type ReviewDay } from "@dashboard/shared";
 import { spokenDate } from "@/lib/dates";
+import { kg1 } from "@/lib/number";
 import { EchoLine } from "@/features/weight/WeightChart";
 
 /** The Monday-to-Sunday drawings of the week: seven equal columns, so they line up down the page. */
@@ -110,7 +111,7 @@ export function WeightLine({ days }: { days: ReviewDay[] }) {
       </svg>
       {pts.map((p) => (
         <span key={p.x} data-part="weigh-in" className="absolute h-[7px] w-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" style={{ left: left(p.x), top: p.y }}>
-          <span className="figure absolute bottom-3 left-1/2 hidden -translate-x-1/2 text-lg font-medium lg:block">{p.kg}</span>
+          <span className="figure absolute bottom-3 left-1/2 hidden -translate-x-1/2 text-lg font-medium lg:block">{kg1(p.kg)}</span>
         </span>
       ))}
     </span>

@@ -7,6 +7,7 @@ import { topSet } from "@/features/gym/topSet";
 import { useLastTimes } from "@/hooks/useLastTimes";
 import { cn } from "@/lib/cn";
 import { fitWord } from "@/lib/fitWord";
+import { plural } from "@/lib/number";
 
 export interface HomeWorkout {
   label: string;
@@ -19,7 +20,6 @@ export interface HomeWorkout {
   isError: boolean;
 }
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** "5 exercises, not started", or "3 of 5 exercises, 9 sets". */
 function detail(p: WorkoutProgress): string {

@@ -2,6 +2,7 @@ import { trendTone, type BodyWeightEntry, type PeriodKind, type PeriodRow } from
 import { useSize } from "@/hooks/useSize";
 import { cn } from "@/lib/cn";
 import { listDate, monthRangeLabel, rangeLabel } from "@/lib/dates";
+import { kg1, plural } from "@/lib/number";
 import { signed } from "@/features/insights/format";
 
 type Period = Extract<PeriodRow, { kind: "period" }>;
@@ -24,7 +25,7 @@ interface Props {
 /** The empty "—": decoration, so dim (CLAUDE.md). */
 const Dash = () => <span className="text-dim">—</span>;
 
-const weighIns = (n: number) => `${n} ${n === 1 ? "weigh-in" : "weigh-ins"}`;
+const weighIns = (n: number) => plural(n, "weigh-in");
 
 export function periodLabel(row: PeriodRow, kind: PeriodKind, today: string): string {
   if (row.kind === "period" && row.current) return kind === "week" ? "This week" : "This month";
@@ -59,7 +60,7 @@ export function PeriodDays({ row, entries, today, onSelect, big = false }: {
         )}
       >
         <span className="text-muted">{listDate(e.date, today)}</span>
-        <span className={big ? "figure text-[32px] font-[350]" : "tnum"}>{e.weight_kg.toFixed(1)} kg</span>
+        <span className={big ? "figure text-[32px] font-[350]" : "tnum"}>{kg1(e.weight_kg)} kg</span>
         {e.notes && <span className={cn("text-sm text-muted wrap-anywhere", big ? "col-start-2 mt-1.5 text-[15px]" : "col-span-2")}>{e.notes}</span>}
       </button>
     ));
@@ -124,7 +125,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
             <button
               type="button"
               {...(beside ? { "aria-pressed": isOpen } : { "aria-expanded": isOpen })}
-              aria-label={`${name}: average ${row.average === null ? "none yet" : `${row.average.toFixed(1)} kg`}, ${spokenChange(row)}, ${weighIns(row.weighIns)}`}
+              aria-label={`${name}: average ${row.average === null ? "none yet" : `${kg1(row.average)} kg`}, ${spokenChange(row)}, ${weighIns(row.weighIns)}`}
               onClick={() => onToggle(row.start)}
               className={cn(grid, beside && isOpen ? "bg-accent/10 shadow-[-12px_0_0_rgb(255_255_255/.1),12px_0_0_rgb(255_255_255/.1)]" : "hover:bg-accent/5")}
               style={{ height: ROW }}
@@ -147,7 +148,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
               <span className="relative h-full">
                 {line}
                 <span className="figure absolute text-[23px] font-normal [-webkit-text-stroke:7px_var(--color-bg)] [paint-order:stroke_fill]" style={{ left: x + 10, top: ROW / 2, transform: "translateY(-50%)", lineHeight: 1 }}>
-                  {row.average === null ? <Dash /> : row.average.toFixed(1)}
+                  {row.average === null ? <Dash /> : kg1(row.average)}
                 </span>
               </span>
               <span data-tone={tone ?? undefined} className={cn("tnum text-right text-sm lg:text-[15px]", tone === "good" && "text-good")}>

@@ -1,9 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { dayMonth, dayMonthLong, dayMonthYear, monthLabel, monthRangeLabel, monthTick, rangeLabel, spokenDate } from "../src/lib/dates";
+import { dayMonth, dayMonthLong, dayMonthYear, listDate, longDate, monthLabel, monthRangeLabel, monthTick, prettyDate, rangeLabel, spokenDate } from "../src/lib/dates";
 
 describe("dayMonthYear", () => {
   it("reads 24 Jun 2026", () => {
     expect(dayMonthYear("2026-06-24")).toBe("24 Jun 2026");
+  });
+});
+
+// Left to the browser these were "Tue 22 Sept" in Safari, beside "21–27 Sep".
+describe("a date with its weekday", () => {
+  it("is written one way, whatever the browser", () => {
+    expect(prettyDate("2026-09-22")).toBe("Tue 22 Sep");
+    expect(longDate("2026-09-20")).toBe("Sunday 20 Sep");
+    expect(listDate("2026-09-30", "2026-12-26")).toBe("Wed 30 Sep");
+    expect(listDate("2025-11-03", "2026-12-26")).toBe("Mon 3 Nov 2025");
   });
 });
 

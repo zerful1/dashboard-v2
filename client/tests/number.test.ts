@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { LIMITS } from "@dashboard/shared";
-import { n0, numberIn, refusal } from "../src/lib/number";
+import { kg1, n0, numberIn, parseDecimal, plural, refusal } from "../src/lib/number";
 
 describe("a typed number against its limits", () => {
   it("takes what the server takes, to the edge", () => {
@@ -34,6 +34,34 @@ describe("a typed number against its limits", () => {
     expect(refusal("80", LIMITS.setKg)).toBeUndefined();
     expect(refusal(" ", LIMITS.setKg)).toBeUndefined();
     expect(refusal("0", LIMITS.bodyKg)).toBeUndefined();
+  });
+});
+
+describe("a typed comma", () => {
+  // The app writes 1,650, and typed back into a box that was 1.65.
+  it("marks thousands before three figures, as the app writes them", () => {
+    expect(["1,650", "12,500", "1,650.5", "1,234,567"].map(parseDecimal)).toEqual([1650, 12500, 1650.5, 1234567]);
+  });
+
+  it("is a decimal point anywhere else", () => {
+    expect(["1,5", "80,1", "0,125", "1,65", ",5"].map(parseDecimal)).toEqual([1.5, 80.1, 0.125, 1.65, 0.5]);
+  });
+
+  it("isn't taken twice as a decimal", () => {
+    expect(parseDecimal("1,5,5")).toBeNull();
+  });
+});
+
+// 80.05 was 80.0 in the list and 80.1 as its own week's average.
+describe("kg1", () => {
+  it("rounds half up, as the averages do, and keeps one decimal", () => {
+    expect([kg1(80.05), kg1(79), kg1(82.25), kg1(81.949)]).toEqual(["80.1", "79.0", "82.3", "81.9"]);
+  });
+});
+
+describe("plural", () => {
+  it("has one of something and many of the rest", () => {
+    expect([plural(1, "set"), plural(0, "set"), plural(2, "entry", "entries")]).toEqual(["1 set", "0 sets", "2 entries"]);
   });
 });
 

@@ -12,6 +12,7 @@ import { useSize } from "@/hooks/useSize";
 import { ApiError } from "@/lib/api";
 import { dayMonthYear } from "@/lib/dates";
 import { loadState } from "@/lib/loadState";
+import { n0, noun } from "@/lib/number";
 import { RestoreSheet } from "./RestoreSheet";
 
 /** Hands the browser a file to save, through a temporary link. */
@@ -27,7 +28,6 @@ function saveJson(filename: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 /** How many things one line stands for: 1 until the longest row would run out of room, and the same in every row. */
 const perTick = (biggest: number, width: number) =>
@@ -37,10 +37,10 @@ const perTick = (biggest: number, width: number) =>
 function Stored({ s }: { s: DataSummary }) {
   const [room, { w }] = useSize<HTMLSpanElement>({ w: 240, h: 0 });
   const rows = [
-    [s.weighIns, plural(s.weighIns, "weigh-in", "weigh-ins")],
-    [s.sessions, plural(s.sessions, "session", "sessions")],
-    [s.foodDays, plural(s.foodDays, "day of food", "days of food")],
-    [s.habits, plural(s.habits, "habit", "habits")],
+    [s.weighIns, noun(s.weighIns, "weigh-in")],
+    [s.sessions, noun(s.sessions, "session")],
+    [s.foodDays, noun(s.foodDays, "day of food", "days of food")],
+    [s.habits, noun(s.habits, "habit")],
   ].filter(([n]) => (n as number) > 0) as [number, string][];
   if (rows.length === 0) return <p className="text-muted">Nothing logged yet</p>;
   const each = perTick(Math.max(...rows.map(([n]) => n)), w);
@@ -49,7 +49,7 @@ function Stored({ s }: { s: DataSummary }) {
       <ul className="contents">
         {rows.map(([n, word], i) => (
           <li key={word} className="col-span-2 grid grid-cols-subgrid items-end">
-            <span className="figure text-right text-[78px] xl:text-[112px]">{n.toLocaleString("en-GB")}</span>{" "}
+            <span className="figure text-right text-[78px] xl:text-[112px]">{n0(n)}</span>{" "}
             <span ref={i === 0 ? room : undefined} className="min-w-0 leading-none">
               <span className="block whitespace-nowrap xl:text-[17px]">{word}</span>
               {/* One or two strokes read as a cursor, not a ruler; the room stays, so every word stands level. */}

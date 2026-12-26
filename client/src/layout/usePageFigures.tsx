@@ -5,6 +5,7 @@ import { useHomeDay } from "@/hooks/useHomeDay";
 import { useHabits } from "@/hooks/useHabits";
 import { useWeeklyReview } from "@/hooks/useInsights";
 import { useToday } from "@/hooks/useToday";
+import { kg1, n0 } from "@/lib/number";
 
 /** What a page has to say on the map: a figure and the word that goes with it. */
 export interface PageFigure {
@@ -33,13 +34,13 @@ function Read({ children }: { children: ReactNode }) {
     if (!workout.isError && workout.progress && workout.progress.total > 0) {
       out["/gym"] = { value: `${workout.progress.done} / ${workout.progress.total}`, word: workout.label };
     } else if (!home.isPending && !workout.isError && workout.isRest) out["/gym"] = { value: "Rest", word: "day" };
-    if (weight.summary.average7 !== null) out["/weight"] = { value: weight.summary.average7.toFixed(1), word: "kg" };
+    if (weight.summary.average7 !== null) out["/weight"] = { value: kg1(weight.summary.average7), word: "kg" };
     if (!home.isPending && !food.isError) {
       const { left, kcal } = food.day;
       out["/nutrition"] =
         left === null
-          ? { value: kcal.toLocaleString(), word: "kcal eaten" }
-          : { value: Math.abs(left).toLocaleString(), word: left < 0 ? "kcal over" : "kcal left" };
+          ? { value: n0(kcal), word: "kcal eaten" }
+          : { value: n0(Math.abs(left)), word: left < 0 ? "kcal over" : "kcal left" };
     }
     if (review) out["/insights"] = { value: review.trainingTarget ? `${review.current.training.days} of ${review.trainingTarget}` : String(review.current.training.days), word: "last week" };
     if (habits.length > 0) out["/habits"] = { value: `${habits.filter((h) => h.recent.includes(today)).length} of ${habits.length}`, word: "today" };

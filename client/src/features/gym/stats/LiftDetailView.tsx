@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { LiftChart } from "@/features/weight/WeightChart";
 import { useLiftDetail } from "@/hooks/useLiftStats";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
-import { shortDate } from "@/lib/dates";
+import { dayMonth } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { WorksLine } from "../muscles/WorksLine";
 import { liftBadge, TONE } from "./liftBadge";
@@ -54,7 +54,7 @@ function Trained({ detail, today }: { detail: LiftDetail; today: string }) {
               <p className={cn("figure my-3 -ml-1 font-[250] whitespace-nowrap", long ? "text-[52px] lg:text-[80px]" : "text-[76px] lg:text-[112px]")}>
                 {setCell(best)}
               </p>
-              <p>{shortDate(best.date, today)}</p>
+              <p>{dayMonth(best.date, today)}</p>
             </>
           ) : (
             <p className="mt-1">None in the last 32 weeks</p>
@@ -63,12 +63,12 @@ function Trained({ detail, today }: { detail: LiftDetail; today: string }) {
         {badge ? (
           <p className={cn("tnum text-[26px] whitespace-nowrap font-stretch-75% lg:text-4xl", TONE[badge.tone])}>{badge.text}</p>
         ) : (
-          <p className="tnum text-xl whitespace-nowrap text-muted font-stretch-75%">Last {shortDate(lastDate, today)}</p>
+          <p className="tnum text-xl whitespace-nowrap text-muted font-stretch-75%">Last {dayMonth(lastDate, today)}</p>
         )}
       </section>
       {detail.allTime && (
         <p className="lbl tnum mt-2">
-          All-time: {setCell(detail.allTime)}, {shortDate(detail.allTime.date, today)}
+          All-time: {setCell(detail.allTime)}, {dayMonth(detail.allTime.date, today)}
         </p>
       )}
 
@@ -84,7 +84,7 @@ function Trained({ detail, today }: { detail: LiftDetail; today: string }) {
         </div>
         {(all ? detail.sessions : detail.sessions.slice(0, RECENT)).map((s) => (
           <div key={s.session_id} className="grid grid-cols-[92px_minmax(0,1fr)] gap-2.5 border-t border-raised py-2">
-            <span className="tnum text-muted">{shortDate(s.date, today)}</span>
+            <span className="tnum text-muted">{dayMonth(s.date, today)}</span>
             <span className="tnum">
               {s.sets.map((set, i) => (
                 <span key={i}>

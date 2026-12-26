@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import type { TimeOff } from "@dashboard/shared";
+import { TIME_OFF_REASON_MAX, type TimeOff } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { useTimeOff } from "@/hooks/useTimeOff";
 import { useToday } from "@/hooks/useToday";
-import { rangeLabel, shortDate } from "@/lib/dates";
+import { dayMonth, rangeLabel } from "@/lib/dates";
 import { FOCUS } from "@/lib/focus";
 import { cn } from "@/lib/cn";
 
@@ -25,7 +25,7 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
 
   // The map draws only up to today, so this list is the one way to a spell booked ahead.
   const others = timeOff.filter((o) => o.id !== off?.id).reverse();
-  const span = (o: TimeOff) => (o.start_date === o.end_date ? shortDate(o.start_date, today) : rangeLabel(o.start_date, o.end_date, today));
+  const span = (o: TimeOff) => (o.start_date === o.end_date ? dayMonth(o.start_date, today) : rangeLabel(o.start_date, o.end_date, today));
   const [start, end] = from <= to ? [from, to] : [to, from];
   const clash = save.isError ? others.find((o) => o.start_date <= end && o.end_date >= start) : undefined;
   // Left behind, To would book every day between.
@@ -70,7 +70,7 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
         </Field>
       </div>
       <Field label="What for, if you like" htmlFor="off-reason">
-        <Input id="off-reason" maxLength={24} autoComplete="off" placeholder="Holiday" value={reason} onChange={(e) => setReason(e.target.value)} className="text-[17px] font-semibold" />
+        <Input id="off-reason" maxLength={TIME_OFF_REASON_MAX} autoComplete="off" placeholder="Holiday" value={reason} onChange={(e) => setReason(e.target.value)} className="text-[17px] font-semibold" />
       </Field>
       {clash && (
         <p role="alert" className="text-negative">{`Already off then: ${clash.reason ?? "Time off"}, ${span(clash)}`}</p>

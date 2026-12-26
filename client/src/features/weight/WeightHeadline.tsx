@@ -1,4 +1,5 @@
 import type { CompositionLine, Goal } from "@dashboard/shared";
+import { kg1 } from "@/lib/number";
 import type { WeightSummary } from "./deriveWeight";
 import { goalLine, latestText, rateLine } from "./weightText";
 
@@ -28,7 +29,7 @@ export function WeightAverage({ average }: { average: number | null }) {
           <span className="text-dim">—</span>
         ) : (
           <>
-            <span>{average.toFixed(1)}</span>
+            <span>{kg1(average)}</span>
             <span className="text-[34px] font-[350] tracking-normal text-muted"> kg</span>
           </>
         )}

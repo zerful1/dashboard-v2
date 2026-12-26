@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { Arrow } from "@/components/ui/Arrow";
 import { Problem } from "@/components/ui/Problem";
 import { cn } from "@/lib/cn";
+import { n0 } from "@/lib/number";
 import type { DaySummary } from "@/features/nutrition/deriveDay";
 import { Macros } from "@/features/nutrition/Macros";
 import type { useDiary } from "@/hooks/useDiary";
@@ -36,7 +37,7 @@ export function FoodSection({ food, prominent = false, wide = false, onAdd, onRe
     <Link to="/nutrition" className="block w-max max-w-full">
       <span className="sr-only">Food </span>
       <span data-glide="kcal" className={cn("figure inline-block", size, over && "text-caution")}>
-        {figure.toLocaleString()}
+        {n0(figure)}
       </span>
       <span className="sr-only">{unit}</span>
     </Link>

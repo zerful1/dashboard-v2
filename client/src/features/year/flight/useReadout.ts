@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { shiftISO } from "@dashboard/shared";
 import { dayMonthLong } from "@/lib/dates";
+import { kg1 } from "@/lib/number";
 import { clamp } from "./ground";
 import type { Overflight } from "./overflight";
 import type { Frame, Words } from "./scene";
@@ -33,7 +34,7 @@ export function useReadout({ map, ground, kilos, hundreds }: Overflight, { at, s
       at.current.day = over;
       date.current.textContent = over === ground.last ? "Today" : dayMonthLong(shiftISO(map.start, over), map.today);
       // It fades out where nothing was weighed, so it goes on saying what it said.
-      if (kg !== null) number.textContent = kg.toFixed(1);
+      if (kg !== null) number.textContent = kg1(kg);
       setThere(over === ground.last);
       floor.current.w = 0;
     }
@@ -49,7 +50,7 @@ export function useReadout({ map, ground, kilos, hundreds }: Overflight, { at, s
     // Read out once it is still, not for every day it goes by.
     if (still) {
       el.setAttribute("aria-valuenow", String(over));
-      el.setAttribute("aria-valuetext", `${date.current.textContent}, ${kg === null ? "no weigh-in in 7 days" : `${kg.toFixed(1)} kg`}`);
+      el.setAttribute("aria-valuetext", `${date.current.textContent}, ${kg === null ? "no weigh-in in 7 days" : `${kg1(kg)} kg`}`);
     }
     // It stands on the skyline with its feet behind the hills, but never its decimal point: that is clear of them by a hair.
     const full = Math.min(w * (hundreds ? 0.47 : 0.62), h * 0.46);

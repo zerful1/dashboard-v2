@@ -7,7 +7,7 @@ import { LiftSlope } from "@/features/weight/WeightChart";
 import { useLiftProgress } from "@/hooks/useLiftStats";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useSplit } from "@/hooks/useSplit";
-import { shortDate } from "@/lib/dates";
+import { dayMonth } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { DayFilters } from "../DayFilters";
 import { liftBadge, TONE } from "./liftBadge";
@@ -40,8 +40,8 @@ function LiftRow({ lift, today, current, onOpen }: { lift: LiftProgress; today: 
         </span>
         <span className="lbl tnum mt-[3px] block">
           {lift.status === "old" || !lift.best
-            ? `Last ${shortDate(lift.lastDate, today)}`
-            : `Best ${setCell(lift.best)}, ${shortDate(lift.best.date, today)}`}
+            ? `Last ${dayMonth(lift.lastDate, today)}`
+            : `Best ${setCell(lift.best)}, ${dayMonth(lift.best.date, today)}`}
         </span>
       </span>
       {badge && (

@@ -7,6 +7,7 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { FormError } from "@/components/ui/FormError";
 import { ApiError } from "@/lib/api";
+import { plural } from "@/lib/number";
 import { writeFailureMessage } from "@/lib/queryClient";
 import { cantSend, missingParts, packBody, readDownload, staysLine, total, type PackedBody } from "./restoreFile";
 
@@ -41,7 +42,7 @@ function RestoreBody({ onDone }: { onDone: () => void }) {
       const n = total(added);
       // Another device can restore the same file between the preview and this.
       const none = staysLine(kept) ?? "Everything in this file is already here";
-      toast.success(n === 0 ? none : `Added back ${n} ${n === 1 ? "thing" : "things"}`);
+      toast.success(n === 0 ? none : `Added back ${plural(n, "thing")}`);
     },
   });
 

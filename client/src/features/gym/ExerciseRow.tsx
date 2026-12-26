@@ -5,6 +5,7 @@ import type { Exercise, WorkoutSet } from "@dashboard/shared";
 import { MoveButtons } from "@/components/ui/MoveButtons";
 import { cn } from "@/lib/cn";
 import { FOCUS } from "@/lib/focus";
+import { plural } from "@/lib/number";
 import { topSet } from "./topSet";
 
 interface Props {
@@ -51,7 +52,7 @@ export function ExerciseRow({
 
   const done = todaySets.length > 0;
   const top = done ? topSet(todaySets) : topSet(lastSets);
-  const count = `${todaySets.length} set${todaySets.length === 1 ? "" : "s"}`;
+  const count = plural(todaySets.length, "set");
   const figure = top ? setCell(top) : "";
   const spoken = done
     ? `done, ${count}, top ${figure}`

@@ -7,7 +7,7 @@ import { DateSelector } from "@/components/ui/DateSelector";
 import { Problem } from "@/components/ui/Problem";
 import { isSaving, useDiary } from "@/hooks/useDiary";
 import { prettyDate } from "@/lib/dates";
-import { n0 } from "@/lib/number";
+import { n0, plural } from "@/lib/number";
 import { amountOf } from "./DiaryList";
 import { groupByMeal, type Meal } from "./meals";
 
@@ -103,7 +103,7 @@ export function CopyDaySheet({
               copy.mutate({ from, to, ...(picked && { ids: picked.entries.map((e) => e.id) }) }, { onSuccess: onClose })
             }
           >
-            {n > 0 && !same ? `Copy ${n} ${n === 1 ? "food" : "foods"}` : "Copy"}
+            {n > 0 && !same ? `Copy ${plural(n, "food")}` : "Copy"}
           </Button>
         </SheetAction>
       </div>

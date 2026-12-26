@@ -3,6 +3,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { nutritionApi } from "@/api/nutrition";
 import { invalidateNutritionReaders } from "@/hooks/invalidate";
 import { loadState } from "@/lib/loadState";
+import { plural } from "@/lib/number";
 import { offerUndo } from "@/lib/undoToast";
 import type { DiaryEntryInput, DiaryEntryPatch, FoodLogEntry } from "@dashboard/shared";
 
@@ -156,7 +157,7 @@ export function useDiary(date: string, { enabled = true }: { enabled?: boolean }
     mutationFn: nutritionApi.copyDay,
     onSuccess: (copied) => {
       const n = copied.length;
-      if (n > 0) offerUndo(`${n} ${n === 1 ? "food" : "foods"}`, () => undoCopy.mutate(copied.map((e) => e.id)), "copied");
+      if (n > 0) offerUndo(plural(n, "food"), () => undoCopy.mutate(copied.map((e) => e.id)), "copied");
     },
     onSettled: settled,
   });

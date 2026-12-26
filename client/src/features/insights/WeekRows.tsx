@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import { trendTone, type WeeklyReview } from "@dashboard/shared";
 import { spokenDate } from "@/lib/dates";
-import { n0 } from "@/lib/number";
+import { kg1, n0, noun, plural } from "@/lib/number";
 import { percentChange, signed } from "./format";
 import { FoodBars, TrainingDots, WeekdayRow, WeightLine } from "./WeekStrips";
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** "Monday, Tuesday and Friday". */
 const days = (dates: string[]) => {
   const names = dates.map((d) => spokenDate(d).split(" ")[0]!);
@@ -68,13 +67,13 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
             ) : (
               <>
                 {c.training.days}
-                <span className="ml-2 text-sm font-normal tracking-normal text-muted">{c.training.days === 1 ? "day" : "days"}</span>
+                <span className="ml-2 text-sm font-normal tracking-normal text-muted">{noun(c.training.days, "day")}</span>
               </>
             )
           }
           facts={
             <>
-              <p>{`${plural(c.training.sets, "set", "sets")}, ${n0(c.training.volume)} kg`}</p>
+              <p>{`${plural(c.training.sets, "set")}, ${n0(c.training.volume)} kg`}</p>
               {change && <p className="text-muted">{`${change} volume`}</p>}
             </>
           }
@@ -97,7 +96,7 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
               <>
                 <p>{t ? `kcal average of ${n0(t.calories)}` : "kcal average"}</p>
                 <p className="text-muted">{`${n0(c.food.avgProteinG)}${t ? ` of ${n0(t.proteinG)}` : ""} g protein`}</p>
-                <p className="text-muted">{`${plural(c.food.daysLogged, "day", "days")} logged`}</p>
+                <p className="text-muted">{`${plural(c.food.daysLogged, "day")} logged`}</p>
               </>
             )
           }
@@ -106,7 +105,7 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
         />
         <Row
           label="Weight"
-          figure={now === null ? <Dash /> : now.toFixed(1)}
+          figure={now === null ? <Dash /> : kg1(now)}
           facts={
             now === null ? (
               <p>No weigh-ins</p>
@@ -121,7 +120,7 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
                     on the week before
                   </p>
                 )}
-                <p className="text-muted">{plural(c.weight.weighIns, "weigh-in", "weigh-ins")}</p>
+                <p className="text-muted">{plural(c.weight.weighIns, "weigh-in")}</p>
               </>
             )
           }

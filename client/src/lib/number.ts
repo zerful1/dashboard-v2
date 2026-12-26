@@ -1,8 +1,12 @@
-import type { Limit } from "@dashboard/shared";
+import { round1, type Limit } from "@dashboard/shared";
+
+/** "1,650" as the app writes it. Three figures after the comma, or it is a decimal; "0,125" is one too. */
+const THOUSANDS = /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/;
 
 /** A number typed into a field, or null; comma decimals ("1,5") are 1.5, never NaN. */
 export function parseDecimal(raw: string): number | null {
-  const s = raw.trim().replace(",", ".");
+  const typed = raw.trim();
+  const s = THOUSANDS.test(typed) ? typed.replace(/,/g, "") : typed.replace(",", ".");
   if (s === "") return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
@@ -17,6 +21,15 @@ export function numberIn(raw: string, limit: Limit): number | null {
 
 /** A whole number as it is written everywhere: "1,650". */
 export const n0 = (n: number) => Math.round(n).toLocaleString("en-GB");
+
+/** The word for that many: "set", "sets". */
+export const noun = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
+
+/** "1 set", "3 sets". */
+export const plural = (n: number, one: string, many?: string) => `${n} ${noun(n, one, many)}`;
+
+/** A body weight as it is written everywhere: "80.1". toFixed alone gives 80.05 as 80.0, beside its own average of 80.1. */
+export const kg1 = (kg: number) => round1(kg).toFixed(1);
 
 /** Why a typed number won't be taken, or undefined. Not for an empty box, nor for a 0 that may be the start of 0.5. */
 export function refusal(raw: string, limit: Limit, unit = ""): string | undefined {

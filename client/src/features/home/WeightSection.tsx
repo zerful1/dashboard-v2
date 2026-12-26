@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import type { Goal } from "@dashboard/shared";
 import { Problem } from "@/components/ui/Problem";
 import type { WeightSummary } from "@/features/weight/deriveWeight";
+import { kg1 } from "@/lib/number";
 import { WeightSparkline } from "@/features/weight/WeightChart";
 import { rateLine } from "@/features/weight/weightText";
 
@@ -31,7 +32,7 @@ export function WeightSection({ weight, wide = false, onRetry }: { weight: HomeW
     );
   const kg = (
     <>
-      {summary.latest.toFixed(1)}
+      {kg1(summary.latest)}
       <span className="sr-only"> kg</span>
     </>
   );

@@ -1,6 +1,7 @@
 import { isFlatRate, projectGoal, rateTone, shiftISO, type Goal, type Projection, type TrendFit } from "@dashboard/shared";
 import { signed } from "@/features/insights/format";
 import { dayMonth } from "@/lib/dates";
+import { kg1 } from "@/lib/number";
 
 export type RateLine =
   | { kind: "rate"; arrow: "▼" | "▲"; text: string; tone: "good" | "neutral" }
@@ -22,7 +23,7 @@ export function rateLine(fit: TrendFit, goal: Pick<Goal, "target_kg" | "start_kg
 /** "81.8 kg today", "… yesterday", "… on 3 Oct". */
 export function latestText(kg: number, date: string, today: string): string {
   const when = date === today ? "today" : date === shiftISO(today, -1) ? "yesterday" : `on ${dayMonth(date, today)}`;
-  return `${kg.toFixed(1)} kg ${when}`;
+  return `${kg1(kg)} kg ${when}`;
 }
 
 /** What follows "Goal 80 kg": the projection's status without its rate, which the line above shows. */

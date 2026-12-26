@@ -11,14 +11,14 @@ import { BODIES, standing, TALL } from "../src/features/gym/muscles/body";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
-import { shortDate } from "../src/lib/dates";
+import { dayMonth } from "../src/lib/dates";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }) }));
 
 const day = (date: string, exercise_name: string, sets: number): SetCount => ({ date, exercise_name, sets });
 /** As this machine writes it: "20 Oct", or CI's "Oct 20". */
-const on = (iso: string) => shortDate(iso, "2026-12-24");
+const on = (iso: string) => dayMonth(iso, "2026-12-24");
 /** Today is Thursday 24 December. Bench and rows this week and the four before; shrugs in October only. */
 const COUNTS: SetCounts = {
   first: "2026-06-01",

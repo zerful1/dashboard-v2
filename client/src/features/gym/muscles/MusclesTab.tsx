@@ -11,7 +11,7 @@ import { COUNTED_WEEKS, useSetCounts } from "@/hooks/useSetCounts";
 import { useTimeOff } from "@/hooks/useTimeOff";
 import { useToday } from "@/hooks/useToday";
 import { cn } from "@/lib/cn";
-import { shortDate } from "@/lib/dates";
+import { dayMonth } from "@/lib/dates";
 import { useMotionSafe } from "@/lib/motion";
 import { LiftDetailView } from "../stats/LiftDetailView";
 import { MuscleMap } from "./MuscleMap";
@@ -111,7 +111,7 @@ function Behind({ top, muscle, weeks, map, days, own, today, onLift }: {
       {past.map((l) => (
         <button key={l.name} type="button" onClick={() => onLift(l.name)} className={ROW}>
           <span className={LIFT}>{l.name}</span>
-          <span className="lbl tnum shrink-0">Last {shortDate(l.date, today)}</span>
+          <span className="lbl tnum shrink-0">Last {dayMonth(l.date, today)}</span>
         </button>
       ))}
       {stacks.some((n) => n > 0) ? (
@@ -203,7 +203,7 @@ export function MusclesTab() {
             {empty ? blank : "Nothing for "}
             {before && (
               <>
-                {" "}<span className="whitespace-nowrap">Last worked {shortDate(before.date, today)}:</span>{" "}
+                {" "}<span className="whitespace-nowrap">Last worked {dayMonth(before.date, today)}:</span>{" "}
               </>
             )}
           </Line>

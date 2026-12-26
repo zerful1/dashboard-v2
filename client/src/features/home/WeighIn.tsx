@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Refused, refusedBy } from "@/components/ui/Refused";
 import { prettyDate } from "@/lib/dates";
+import { cn } from "@/lib/cn";
+import { kg1 } from "@/lib/number";
 import { parseWeighIn, weighInHint, weighInRefusal } from "@/features/weight/weighIn";
 import type { useWeights } from "@/hooks/useWeights";
 
@@ -29,7 +31,7 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
   };
   // Joined, so a narrow phone doesn't leave the month on a line of its own.
   const when = latestDate === shiftISO(today, -1) ? "yesterday" : latestDate ? `on ${prettyDate(latestDate)}`.replaceAll(" ", "\u00a0") : "";
-  const last = latest === null ? "No weigh-ins yet" : `${latest.toFixed(1)} kg ${when}`;
+  const last = latest === null ? "No weigh-ins yet" : `${kg1(latest)} kg ${when}`;
   const field = (
     <>
       <Input
@@ -41,7 +43,11 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
         onChange={(e) => onKg(e.target.value)}
         placeholder={weighInHint(latest)}
         data-glide="kg"
-        className="figure block border-transparent font-[250] tracking-[-0.045em] placeholder:text-muted -indent-[0.064em] text-[min(188px,48vw)] h-[0.8em] leading-[0.8em] lg:h-[0.86em] lg:w-[2.05em] lg:text-[min(270px,35vh,19vw)] lg:leading-[0.86em] short:text-[min(33vh,19vw)]"
+        className={cn(
+          "figure block border-transparent font-[250] tracking-[-0.045em] -indent-[0.064em] text-[min(188px,48vw)] h-[0.8em] leading-[0.8em] lg:h-[0.86em] lg:w-[2.05em] lg:text-[min(270px,35vh,19vw)] lg:leading-[0.86em] short:text-[min(33vh,19vw)]",
+          // The last weigh-in is there to be read; the 0.0 of someone with none is only an empty box.
+          latest !== null && "placeholder:text-muted",
+        )}
         {...refusedBy("weigh-in-why", why)}
       />
       <Refused id="weigh-in-why">{why}</Refused>

@@ -4,6 +4,7 @@ import { useSize, type Size } from "@/hooks/useSize";
 import { dayMonth, listDate, monthTick } from "@/lib/dates";
 import { axisDomain } from "@/lib/axisDomain";
 import { cn } from "@/lib/cn";
+import { kg1 } from "@/lib/number";
 import { plainKey } from "@/lib/plainKey";
 import { goalPlacement } from "./deriveWeight";
 
@@ -173,8 +174,8 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly, 
     });
     setAt(near);
   };
-  const words = day && `${day.kg.toFixed(1)} kg`;
-  const rest = day && `${listDate(day.date, today)}, average ${day.avg.toFixed(1)}`;
+  const words = day && `${kg1(day.kg)} kg`;
+  const rest = day && `${listDate(day.date, today)}, average ${kg1(day.avg)}`;
 
   return (
     <div

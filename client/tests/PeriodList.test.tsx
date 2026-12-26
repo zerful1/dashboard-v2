@@ -32,6 +32,12 @@ describe("PeriodList", () => {
     expect(change).toHaveClass("text-good");
   });
 
+  // Its week's average said 80.1, and the day under it 80.0.
+  it("rounds a day's weight as its average is rounded", () => {
+    renderList([week({ average: 80.1 })], { entries: [entry("2026-10-06", 80.05)], open: "2026-10-05" });
+    expect(screen.getByText("80.1 kg")).toBeInTheDocument();
+  });
+
   it("leaves a change away from the goal white", () => {
     const { container } = renderList([week({ change: 0.2 })]);
     expect(screen.getByText("+0.2").closest("[data-tone]")).toHaveAttribute("data-tone", "neutral");
