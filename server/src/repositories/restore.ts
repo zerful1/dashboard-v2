@@ -181,6 +181,9 @@ export async function restoreUserData(
       }
       const result = { added: counts, kept };
       if (opts.dryRun) throw new DryRun(result);
+      // Counted now, not when Postgres gets round to it: until then it plans for one row, and Gym's last times took 20 s.
+      const grown = RESTORED_TABLES.filter((t) => counts[t] > 0);
+      if (grown.length > 0) await client.query(`ANALYZE ${grown.map((t) => REF[t]).join(", ")}`);
       return result;
     });
   } catch (err) {

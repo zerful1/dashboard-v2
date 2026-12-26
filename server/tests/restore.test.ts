@@ -269,6 +269,18 @@ describe("restoreUserData", () => {
     expect(await restoreUserData(a.id, file.tables, { dryRun: false })).toEqual(preview);
   });
 
+  // Until they are, Postgres plans for one row: with 24,000 sets back, Gym's last times took 20 seconds.
+  it("leaves the new rows counted", async () => {
+    const id = await signedIn(alice);
+    const s = { id: randomUUID(), date: "2026-10-01", day_type: 3, day_name: "Push", created_at: "2026-10-01T10:00:00Z" };
+    const sets = Array.from({ length: 30 }, (_, i) => ({
+      id: randomUUID(), session_id: s.id, exercise_name: "Bench Press", set_number: i + 1, weight_kg: 80, reps: 8, is_bodyweight: false,
+    }));
+    await restoreUserData(id, { workout_sessions: [s], workout_sets: sets }, { dryRun: false });
+    const { rows } = await q("SELECT reltuples::int AS n FROM pg_class WHERE oid = $1::regclass", [T.workoutSets]);
+    expect(rows[0].n).toBe(30);
+  });
+
   it("rolls back everything when one row is bad", async () => {
     const a = await aliceWithData();
     const file = await exportUserData(a.id);
