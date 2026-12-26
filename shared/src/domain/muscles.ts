@@ -377,8 +377,8 @@ export function weeklySets(days: readonly SetCount[], own: readonly ExerciseMusc
 }
 
 /** Whole weeks from the first set to `to`, at most 4. Only those are averaged: a lift done weekly is done twice in 8 days. */
-export function wholeWeeks(first: string | null, to: string): number {
-  return first ? Math.max(0, Math.min(4, Math.floor((daysBetweenISO(first, to) + 1) / 7))) : 0
+export function wholeWeeks(first: string | null, to: string, most = 4): number {
+  return first ? Math.max(0, Math.min(most, Math.floor((daysBetweenISO(first, to) + 1) / 7))) : 0
 }
 
 export interface MuscleFigures extends MuscleTotals {

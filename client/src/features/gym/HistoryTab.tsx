@@ -12,14 +12,13 @@ import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
 import { Ticks } from "@/components/ui/Ticks";
 import { listDate } from "@/lib/dates";
+import { n0, plural } from "@/lib/number";
 import { DayFilters } from "./DayFilters";
 import { TrainingGrid } from "./TrainingGrid";
 import { SessionDetail, SessionDetailSheet } from "./SessionDetailSheet";
 
 /** Each tick of a session's volume. */
 const KG_PER_TICK = 250;
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Sets and total weight; a session with no weight to total (bodyweight only) counts its lifts instead. */
 function Counts({ session: s }: { session: SessionSummary }) {
@@ -28,7 +27,7 @@ function Counts({ session: s }: { session: SessionSummary }) {
   if (kg <= 0) return <span className="lbl tnum">{`${plural(s.lifts, "lift")}, ${plural(s.sets, "set")}`}</span>;
   return (
     <>
-      <span className="figure block text-[25px] leading-none font-normal">{kg.toLocaleString("en-GB")}</span>
+      <span className="figure block text-[25px] leading-none font-normal">{n0(kg)}</span>
       <span className="lbl tnum mt-1 block whitespace-nowrap">{`kg, ${plural(s.sets, "set")}`}</span>
     </>
   );
@@ -119,7 +118,7 @@ export function HistoryTab({ onEditInLog, open = null }: {
               <p className="pb-0.5">
                 a week
                 <br />
-                <span className="lbl">last 12 weeks, aim {aim}</span>
+                <span className="lbl">{grid.over === 1 ? "last 7 days" : `last ${grid.over} weeks`}, aim {aim}</span>
               </p>
             </div>
             <TrainingGrid grid={grid} today={today} current={wide ? (chosen?.date ?? null) : null} onOpen={openDay} />

@@ -41,6 +41,25 @@ describe('trainingGrid', () => {
     expect(gridSince(WED)).toBe('2026-07-16')
     const dates = ['2026-07-15', '2026-07-16', '2026-08-01', '2026-08-15', '2026-09-01', '2026-09-15', '2026-10-01', '2026-10-06', '2026-10-06']
     // 07-15 is outside, and 10-06 twice is one day: 7 days over 12 weeks.
-    expect(trainingGrid(dates.map((d, i) => s(String(i), d)), WED).perWeek).toBe(0.6)
+    expect(trainingGrid(dates.map((d, i) => s(String(i), d)), WED)).toMatchObject({ perWeek: 0.6, over: 12 })
+  })
+
+  // Two weeks of four sessions read 0.7 a week.
+  describe('for a new account', () => {
+    const days = (...dates: string[]) => dates.map((d, i) => s(String(i), d))
+
+    it('averages over the whole weeks since its first session', () => {
+      const four = days('2026-09-23', '2026-09-25', '2026-09-28', '2026-10-01', '2026-10-05', '2026-10-07')
+      // 15 days: the two weeks ending today, from 09-24.
+      expect(trainingGrid(four, WED, [], '2026-09-23')).toMatchObject({ perWeek: 2.5, over: 2 })
+    })
+
+    it('counts its first few days as one week', () => {
+      expect(trainingGrid(days('2026-10-05', '2026-10-07'), WED, [], '2026-10-05')).toMatchObject({ perWeek: 2, over: 1 })
+    })
+
+    it('never averages over more than the 12', () => {
+      expect(trainingGrid(days('2026-07-16'), WED, [], '2026-07-01').over).toBe(12)
+    })
   })
 })

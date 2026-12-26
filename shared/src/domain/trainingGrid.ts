@@ -1,4 +1,5 @@
 import { mondayOf, shiftISO } from './date'
+import { wholeWeeks } from './muscles'
 import { emptyDaysOff, type OffSpan } from './timeOff'
 import type { WorkoutSession } from '../types'
 
@@ -14,19 +15,26 @@ export interface GridDay<S extends SessionRef = SessionRef> {
 export interface TrainingGrid<S extends SessionRef = SessionRef> {
   /** 12 Monday-first weeks, oldest first; each holds Monday to Sunday. */
   weeks: GridDay<S>[][]
-  /** Distinct trained days in the 84 days ending today, per seven of them, to one decimal. Days off not trained on are left out of the 84. */
+  /** Distinct trained days a week over the last `over` weeks, to one decimal. Days off not trained on are left out. */
   perWeek: number
+  /** 12, or a new account's whole weeks so far, and never none. */
+  over: number
 }
 
 export const GRID_WEEKS = 12
 
-/** The first date the grid and its average read: the start of the 84 days ending today. */
+/** The first date the grid reads, and the average unless the account is newer: the start of the 84 days ending today. */
 export function gridSince(today: string): string {
   return shiftISO(today, -(GRID_WEEKS * 7 - 1))
 }
 
-/** History's 12-week grid. The current week is the last column. */
-export function trainingGrid<S extends SessionRef>(sessions: S[], today: string, off: readonly OffSpan[] = []): TrainingGrid<S> {
+/** History's 12-week grid. The current week is the last column. `first`: the first session ever, or null when that is before the grid. */
+export function trainingGrid<S extends SessionRef>(
+  sessions: S[],
+  today: string,
+  off: readonly OffSpan[] = [],
+  first: string | null = null,
+): TrainingGrid<S> {
   const firstMonday = shiftISO(mondayOf(today), -(GRID_WEEKS - 1) * 7)
   const byDate = new Map<string, S[]>()
   for (const s of sessions) {
@@ -41,8 +49,9 @@ export function trainingGrid<S extends SessionRef>(sessions: S[], today: string,
       return { date, future, sessions: future ? [] : (byDate.get(date) ?? []) }
     }),
   )
-  const since = gridSince(today)
+  const over = first ? Math.max(1, wholeWeeks(first, today, GRID_WEEKS)) : GRID_WEEKS
+  const since = shiftISO(today, 1 - over * 7)
   const trained = new Set(sessions.filter((s) => s.date >= since && s.date <= today).map((s) => s.date))
-  const days = GRID_WEEKS * 7 - emptyDaysOff(off, since, today, trained)
-  return { weeks, perWeek: days ? Math.round((trained.size / days) * 70) / 10 : 0 }
+  const days = over * 7 - emptyDaysOff(off, since, today, trained)
+  return { weeks, perWeek: days ? Math.round((trained.size / days) * 70) / 10 : 0, over }
 }

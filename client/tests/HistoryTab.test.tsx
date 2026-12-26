@@ -27,13 +27,14 @@ const aSet = (n: number, reps = 5) => ({
   weight_kg: 100, reps, reps_left: null, reps_right: null, is_bodyweight: false,
 });
 
-/** By path, longest prefix first: the grid asks for sessions with `since` and the list without. */
-function mockByPath(routes: { list?: unknown[]; grid?: unknown[]; timeOff?: unknown[]; detail?: unknown; dayNames?: string[] }) {
+/** By path, longest prefix first: the grid asks for sessions with `since`, and for one before those; the list with neither. */
+function mockByPath(routes: { list?: unknown[]; grid?: unknown[]; earlier?: unknown[]; timeOff?: unknown[]; detail?: unknown; dayNames?: string[] }) {
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
     if (path.startsWith("/api/time-off")) return (routes.timeOff ?? []) as never;
     if (path.startsWith("/api/split")) return DEFAULT_SPLIT as never;
     if (path.startsWith("/api/workouts/day-names")) return (routes.dayNames ?? ["Legs"]) as never;
     if (path.startsWith("/api/workouts/session-detail")) return (routes.detail ?? { sets: [], cardio: [] }) as never;
+    if (path.startsWith("/api/workouts/sessions?limit=1&")) return (routes.earlier ?? [session("old", "2026-01-05", "Legs")]) as never;
     if (path.startsWith("/api/workouts/sessions")) return (path.includes("since=") ? routes.grid ?? [] : routes.list ?? []) as never;
     throw new Error(`unmocked path: ${path}`);
   });
@@ -167,7 +168,26 @@ describe("History, the 12-week grid", () => {
     mockByPath({ grid: dates.map((d, i) => session(String(i), d, "Pull")) });
     renderTab();
     expect(await screen.findByText("0.5")).toBeInTheDocument();
-    expect(screen.getByText(/aim 5/)).toBeInTheDocument();
+    expect(screen.getByText("last 12 weeks, aim 5")).toBeInTheDocument();
+  });
+
+  // Seven sessions in the first two weeks read "0.6 last 12 weeks, aim 5".
+  it("averages a new account over the weeks it has, and says how many", async () => {
+    freeze();
+    const dates = ["2026-08-26", "2026-08-24", "2026-08-21", "2026-08-19", "2026-08-17", "2026-08-14", "2026-08-12"];
+    mockByPath({ grid: dates.map((d) => session(d, d, "Pull")), earlier: [] });
+    renderTab();
+    expect(await screen.findByText("3.0")).toBeInTheDocument();
+    expect(screen.getByText("last 2 weeks, aim 5")).toBeInTheDocument();
+    expect(apiModule.api).toHaveBeenCalledWith("/api/workouts/sessions?limit=1&offset=7");
+  });
+
+  it("asks for nothing earlier when the first of the 12 weeks was trained in", async () => {
+    freeze();
+    mockByPath({ grid: ["2026-08-24", "2026-06-08"].map((d) => session(d, d, "Pull")) });
+    renderTab();
+    expect(await screen.findByText("last 12 weeks, aim 5")).toBeInTheDocument();
+    expect(vi.mocked(apiModule.api).mock.calls.some(([path]) => path.includes("limit=1&"))).toBe(false);
   });
 
   it("names each trained day for screen readers, and hides the rest", async () => {
@@ -320,7 +340,7 @@ describe("History, offline on a new day", () => {
     onlineManager.setOnline(false);
     const yesterday = [session("a", "2026-08-24", "Legs"), session("b", "2026-08-25", "Pull")];
     const qc = plain();
-    qc.setQueryData(["trainingGrid", "u1", gridSince("2026-08-25")], yesterday);
+    qc.setQueryData(["trainingGrid", "u1", gridSince("2026-08-25")], { sessions: yesterday, first: null });
     renderTab(vi.fn(), qc);
     expect(await screen.findByRole("region", { name: "Last 12 weeks" })).toBeInTheDocument();
     expect(screen.queryByLabelText(/loading your training/i)).toBeNull();
