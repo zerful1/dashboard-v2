@@ -91,6 +91,49 @@ describe('liftProgress', () => {
     expect(status([bw('Dips', '2026-06-01', 40), bw('Dips', '2026-09-01', 30)]).status).toBe('stalled')
   })
 
+  // Going up in weight costs reps, so the estimate dips while the lift climbs. Insights counts this as a record.
+  it('is moving when the weight goes up and the reps come down', () => {
+    const p = status([set('Row', '2026-07-01', 42, 11), set('Row', '2026-09-15', 44, 8), set('Row', '2026-09-22', 44, 8)])
+    expect(p).toMatchObject({ status: 'moving', best: { weight_kg: 44, reps: 8, date: '2026-09-15' } })
+    expect(p.change).toBeCloseTo(2 / 42)
+  })
+
+  it('shows the set that last went past the rest, by its weight or by its estimate', () => {
+    const best = (...rows: LiftSetRow[]) => {
+      const b = status(rows).best!
+      return [b.weight_kg, b.reps]
+    }
+    const heavy = set('Row', '2026-07-01', 100, 1)
+    expect(best(heavy, set('Row', '2026-09-15', 90, 10))).toEqual([90, 10])
+    expect(best(heavy, set('Row', '2026-09-15', 90, 10), set('Row', '2026-09-22', 102.5, 2))).toEqual([102.5, 2])
+    expect(best(heavy, set('Row', '2026-09-15', 90, 10), set('Row', '2026-09-22', 95, 3))).toEqual([90, 10])
+    // One session that does both is named by its weight, as in Insights.
+    expect(best(heavy, set('Row', '2026-09-15', 90, 12), set('Row', '2026-09-15', 105, 1, { set_number: 2 }))).toEqual([105, 1])
+  })
+
+  it('still goes back when the reps are lost at the same weight', () => {
+    const p = status([
+      set('Row', '2026-07-01', 42, 11), set('Row', '2026-09-08', 42, 6), set('Row', '2026-09-15', 42, 5), set('Row', '2026-09-22', 42, 5),
+    ])
+    expect(p.status).toBe('back')
+    expect(p.change).toBeCloseTo((42 * 1.2) / (42 * (1 + 11 / 30)) - 1)
+  })
+
+  it('goes by the reps of a lift with no weight on it, bodyweight or not', () => {
+    const p = status([set('Leg Raise', '2026-07-01', 0, 10), set('Leg Raise', '2026-09-08', 0, 10), set('Leg Raise', '2026-09-15', 0, 10)])
+    expect(p).toMatchObject({ status: 'stalled', best: { reps: 10, date: '2026-07-01' }, change: null })
+    expect(status([set('Leg Raise', '2026-07-01', 0, 10), set('Leg Raise', '2026-09-15', 0, 12)]).change).toBeCloseTo(0.2)
+  })
+
+  it('gives the first weight on a lift in kg: there is nothing to take a share of', () => {
+    expect(status([set('Leg Raise', '2026-07-01', 0, 10), set('Leg Raise', '2026-09-15', 5, 10)])).toMatchObject({
+      status: 'moving', change: null, addedKg: 5,
+    })
+    // Three unloaded sessions in the span, and the weight all before it.
+    const p = status([set('Leg Raise', '2025-07-01', 5, 10), ...['2026-09-01', '2026-09-08', '2026-09-15'].map((d) => set('Leg Raise', d, 0, 10))])
+    expect(p).toMatchObject({ status: 'new', change: null })
+  })
+
   it('lists every lift, the most recently trained first', () => {
     const rows = [set('Row', '2026-09-01', 60, 8), set('Squat', '2026-10-01', 100, 5), set('Row', '2026-09-08', 60, 8)]
     expect(liftProgress(rows, TODAY).map((p) => p.name)).toEqual(['Squat', 'Row'])
@@ -104,6 +147,11 @@ describe('liftDetail', () => {
     expect(withOld.allTime).toMatchObject({ date: '2025-03-14', weight_kg: 100 })
     const within = liftDetail('Row', [set('Row', '2026-09-01', 70, 8), set('Row', '2026-10-02', 75, 8)], TODAY)!
     expect(within.allTime).toBeNull()
+    // Equalled since, or beaten since by the estimate if not by the weight: the span's best is the one to show.
+    const since = (kg: number, reps: number) => liftDetail('Row', [set('Row', '2025-03-14', 100, 5), set('Row', '2026-09-01', kg, reps)], TODAY)!.allTime
+    expect(since(100, 5)).toBeNull()
+    expect(since(95, 10)).toBeNull()
+    expect(since(95, 5)).toMatchObject({ weight_kg: 100 })
   })
 
   it('charts one point per date in the span, white where it sets a new best', () => {
@@ -136,8 +184,8 @@ describe('liftDetail', () => {
       ['2026-09-29', 19.3],
       ['2026-10-02', 20],
     ])
-    // The best is still the set Epley ranks highest, and 20 × 3 is not it.
-    expect(d.progress.best).toMatchObject({ weight_kg: 19.3, reps: 8 })
+    // 19.3 × 8 is worth more by the estimate, but 20 kg had never been lifted: the later of the two is the best.
+    expect(d.progress.best).toMatchObject({ weight_kg: 20, reps: 3 })
   })
 
   it('charts reps for a bodyweight-only lift', () => {

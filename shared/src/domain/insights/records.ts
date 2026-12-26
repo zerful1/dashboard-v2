@@ -22,7 +22,8 @@ export interface RecordEvent {
 
 // Compared at the 0.5 kg it is shown at, so a "record" always reads as one.
 const roundHalf = (kg: number) => Math.round(kg * 2) / 2
-const epley = (s: RecordSetRow) => s.weight_kg * (1 + s.reps / 30)
+/** The estimated 1RM of a set. */
+export const epley = (s: Pick<RecordSetRow, 'weight_kg' | 'reps'>) => s.weight_kg * (1 + s.reps / 30)
 
 /** Every time an exercise beat its own best, newest first. */
 export function recordEvents(rows: RecordSetRow[]): RecordEvent[] {
