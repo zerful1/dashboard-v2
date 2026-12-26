@@ -67,10 +67,11 @@ describe("undoing a deleted set", () => {
   it("joins the session still there, and leaves that one's name alone", async () => {
     const { agent } = await signedIn(alice);
     await agent.post("/api/workouts/sets").send({ ...DAY, exercise_name: "Bench Press", set_number: 1, weight_kg: 60, reps: 8 }).expect(201);
-    const before = await sessionOf(agent);
+    const { sets: _one, ...before } = await sessionOf(agent);
     await agent.post("/api/workouts/sets/undo-delete").send({ session: SESSION, ...SET }).expect(201);
-    expect(await sessionOf(agent)).toEqual(before);
-    expect((await agent.get(`/api/workouts/sets?session_id=${before.id}`)).body).toHaveLength(2);
+    const { sets, ...after } = await sessionOf(agent);
+    expect(after).toEqual(before);
+    expect(sets).toHaveLength(2);
   });
 
   it("refuses when the set number has been logged again, and changes nothing", async () => {
