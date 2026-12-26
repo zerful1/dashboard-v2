@@ -74,6 +74,13 @@ describe("the names on the whole year", () => {
     expect(names(260, [["2026-09-11", "A name of nearly forty letters, too long"]])).toEqual({});
   });
 
+  // On a phone a row is half as high as a name, and the newest week's was cut in two by the map's edge.
+  it("keeps a name whole in the first and the last row", () => {
+    const newest = names(260, [[TODAY, "Curl"]])["Curl 50"]![2];
+    const oldest = names(260, [[mapOf()!.start, "Curl"]])["Curl 50"]![2];
+    expect([newest, oldest]).toEqual([7, 593]);
+  });
+
   it("goes to the other side of the peak when the near one is taken", () => {
     // The Sunday's name is placed first and reaches back over the Thursday's right-hand side.
     const said = names(260, [["2026-09-10", "Curl"], ["2026-09-13", "Pull Down"]]);

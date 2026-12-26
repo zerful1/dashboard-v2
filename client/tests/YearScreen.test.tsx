@@ -23,7 +23,10 @@ const record = (date: string, exercise_name: string, weightKg: number, previousK
 type Call = [path: string, method: string, body: unknown];
 
 /** By path, longest prefix first. Time off is kept, so a save shows in the refetch. */
-function mockApi({ empty = false, down = "", refuse = false, spells = [holiday], records = [record("2026-08-21", "Lat Pulldown", 72.5, 70)] } = {}) {
+function mockApi({
+  empty = false, down = "", refuse = false, spells = [holiday], records = [record("2026-08-21", "Lat Pulldown", 72.5, 70)],
+  sessions = [session], weights = [weighIn("2026-08-24", 80.3), weighIn("2026-08-10", 81), weighIn("2026-01-05", 88.7)],
+} = {}) {
   let off = spells;
   const calls: Call[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
@@ -41,9 +44,9 @@ function mockApi({ empty = false, down = "", refuse = false, spells = [holiday],
       return saved as never;
     }
     if (path.startsWith("/api/insights/records")) return (empty ? [] : records) as never;
-    if (path.startsWith("/api/year")) return (empty ? { sessions: [], food: [], habits: [] } : { sessions: [session], food: [{ date: "2026-08-24", calories: 2034.4 }], habits: [{ date: "2026-08-24", done: 2 }] }) as never;
+    if (path.startsWith("/api/year")) return (empty ? { sessions: [], food: [], habits: [] } : { sessions, food: [{ date: "2026-08-24", calories: 2034.4 }], habits: [{ date: "2026-08-24", done: 2 }] }) as never;
     if (path.startsWith("/api/habits")) return Array.from({ length: 3 }, (_, i) => ({ id: `h${i}`, created_at: "2026-01-01T00:00:00Z", recent: [], streak: 0, per_week: null })) as never;
-    if (path.startsWith("/api/weight")) return (empty ? [] : [weighIn("2026-08-24", 80.3), weighIn("2026-08-10", 81), weighIn("2026-01-05", 88.7)]) as never;
+    if (path.startsWith("/api/weight")) return (empty ? [] : weights) as never;
     throw new Error(`unmocked path: ${path}`);
   });
   return calls;
@@ -97,6 +100,33 @@ describe("the year on the map", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("2026");
     expect(screen.getByText("workout").parentElement).toHaveTextContent("1 workout");
     expect(screen.getByText("−8.4")).toBeInTheDocument();
+  });
+
+  // The second of a day's workouts was nowhere on the map.
+  it("names every workout of a day, the longer first, over what they come to", async () => {
+    const second = { ...session, id: "s2", day_type: 4, day_name: "Lower", sets: 20, volume_kg: 9000 };
+    mockApi({ sessions: [session, second] });
+    show();
+    await heading();
+    expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Lower and Pull");
+    expect(screen.getByText("35 sets, 16,173 kg")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Lower" }));
+    expect(where()).toEqual(["/gym", { session: second }]);
+  });
+
+  // From one weigh-in to another it can be a kilo or two out: here it said −6.4.
+  it("measures the year's change from the first week's average to the last one's", async () => {
+    mockApi({ weights: [weighIn("2026-08-24", 82.3), weighIn("2026-08-20", 80.3), weighIn("2026-01-08", 88.1), weighIn("2026-01-05", 88.7)] });
+    show();
+    await heading();
+    expect(screen.getByText("−7.1")).toBeInTheDocument();
+  });
+
+  it("says nothing of a change while the first week is still the last", async () => {
+    mockApi({ weights: [weighIn("2026-08-24", 80.3), weighIn("2026-08-20", 81)] });
+    show();
+    await heading();
+    expect(screen.queryByText(/^[−+]\d/)).toBeNull();
   });
 
   // A long weekday beside the two arrows is wider than the panel.

@@ -67,7 +67,7 @@ export function FarMap({ map, maps: { far, frame, size, at }, reading: { onKeys,
       <Land map={map} w={size.farW} h={size.farH} near={false} />
       <span className={cn(cross, "h-full border-l")} style={{ transform: `translateX(${x}px)` }} />
       <span className={cn(cross, "w-full border-t")} style={{ transform: `translateY(${y}px)` }} />
-      {wide ? <div ref={frame} className="pointer-events-none absolute top-0 border border-accent" style={{ left: GUTTER - 2, right: 1 }} /> : <Corners x={x} y={y} w={26} h={26} />}
+      {wide ? <div ref={frame} className="pointer-events-none absolute top-0 border border-accent" style={{ left: GUTTER - 2, right: 1 }} /> : <Corners x={x} y={Math.min(size.farH - 13, Math.max(13, y))} w={26} h={26} />}
     </div>
   );
 }

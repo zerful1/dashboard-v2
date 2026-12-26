@@ -1,30 +1,17 @@
 import { useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { monthPeaks, type YearDays } from "@dashboard/shared";
-import { useAuth } from "@/auth/AuthProvider";
-import { api } from "@/lib/api";
 import { loadState } from "@/lib/loadState";
-import { newestCached } from "@/lib/newestCached";
 import { useRecords } from "@/hooks/useInsights";
 import { useTimeOff } from "@/hooks/useTimeOff";
 import { useWeights } from "@/hooks/useWeights";
-import { yearMap, yearStart } from "@/features/year/yearMap";
+import { useYearDays } from "@/hooks/useYearDays";
+import { yearMap } from "@/features/year/yearMap";
 
 const NO_DAYS: YearDays = { sessions: [], food: [], habits: [] };
 
 /** Everything the map diary draws and reads out. */
 export function useYear(today: string) {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  const userId = user?.id ?? "anon";
-  const from = yearStart(today);
-  const query = useQuery({
-    queryKey: ["yearDays", userId, from, today],
-    queryFn: () => api<YearDays>(`/api/year?from=${from}&to=${today}`),
-    enabled: !!user,
-    // Keyed by today: offline on a new day, yesterday's answer stands in.
-    placeholderData: () => newestCached<YearDays>(qc, ["yearDays", userId]),
-  });
+  const query = useYearDays(today);
   const weights = useWeights();
   const { entries } = weights;
   const records = useRecords();

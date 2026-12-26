@@ -103,8 +103,11 @@ export function drawYear(map: YearMap, w: number, h: number, near: boolean): HTM
   const place = (text: string, size: number, weight: number, tries: ((width: number) => [x: number, y: number])[]) => {
     ctx.font = `${weight} ${size}px ${FONT}`;
     const width = ctx.measureText(text).width;
-    for (const [x, y] of tries.map((t) => t(width))) {
-      const b: Area = [x - 5, y - size * 0.62, x + width + 5, y + size * 0.62];
+    const half = size * 0.62;
+    for (const [x, at] of tries.map((t) => t(width))) {
+      // Whole at the edges too: a year on a phone has rows 6 px high, and the newest week's names were cut in two.
+      const y = Math.min(h - half, Math.max(half, at));
+      const b: Area = [x - 5, y - half, x + width + 5, y + half];
       if (x < 0 || x + width > w || [...taken, ...tips].some((c) => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1])) continue;
       taken.push(b);
       words.push({ text, x, y, size, weight });
@@ -156,10 +159,11 @@ export function drawYear(map: YearMap, w: number, h: number, near: boolean): HTM
   const [radius, down] = dotOf(near, rowH);
   for (const i of dots) {
     const x = X(i);
-    const y = Y(i) + down;
+    let y = Y(i) + down;
     ctx.beginPath();
     if (peaks.has(i)) {
       const r = near ? 9 : 5.5;
+      y = Math.min(h - r, Math.max(r, y));
       ctx.moveTo(x, y - r);
       ctx.lineTo(x + r, y + r * 0.72);
       ctx.lineTo(x - r, y + r * 0.72);

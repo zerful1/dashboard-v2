@@ -1,10 +1,12 @@
-import { habitsOn, outranks, setCell, shiftISO, timeOffOn, type SessionSummary, type TimeOff, type WorkoutSet } from "@dashboard/shared";
+import { Fragment } from "react";
+import { habitsOn, outranks, setCell, shiftISO, timeOffOn, type TimeOff, type WorkoutSet } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { useHabits } from "@/hooks/useHabits";
 import { useSessionDetail } from "@/hooks/useSessionDetail";
 import type { useYear } from "@/hooks/useYear";
 import { cn } from "@/lib/cn";
 import { monthLabel, rangeLabel, spokenDate } from "@/lib/dates";
+import { kg1, n0, plural } from "@/lib/number";
 import { TimeOffForm } from "./TimeOffForm";
 import type { YearMap } from "./yearMap";
 
@@ -28,6 +30,21 @@ function bestSets(sets: readonly WorkoutSet[]): WorkoutSet[] {
   return [...best.values()];
 }
 
+function BestSets({ sessionId }: { sessionId: string }) {
+  const { data } = useSessionDetail(sessionId);
+  if (!data?.sets.length) return null;
+  return (
+    <ul className="mb-7">
+      {bestSets(data.sets).map((s) => (
+        <li key={s.exercise_name} className="flex items-center justify-between gap-4 border-t border-raised py-[9px] text-[15px] leading-tight font-semibold">
+          <span>{s.exercise_name}</span>
+          <span className="figure text-[23px] leading-none font-[450] whitespace-nowrap">{setCell(s)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** One day of the year: the weigh-in, the workout, the food and the habits, each a way to its page. */
 export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay, onOpen }: {
   date: string;
@@ -44,15 +61,14 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
   const { habits } = useHabits();
   const off: TimeOff | undefined = timeOffOn(year.timeOff, date);
   const weighIn = year.weights.find((e) => e.date === date);
-  // Two sessions can share a day; the longer one speaks for it.
-  const session = year.days.sessions
-    .filter((s) => s.date === date)
-    .reduce<SessionSummary | null>((a, b) => (a && a.sets >= b.sets ? a : b), null);
+  // Two sessions can share a day: both are named, the longer first, over what they come to.
+  const sessions = year.days.sessions.filter((s) => s.date === date).sort((a, b) => b.sets - a.sets);
+  const sets = sessions.reduce((sum, s) => sum + s.sets, 0);
+  const volume = Math.round(sessions.reduce((sum, s) => sum + s.volume_kg, 0));
   const kcal = year.days.food.find((f) => f.date === date)?.calories;
   const done = year.days.habits.find((h) => h.date === date)?.done ?? 0;
   const of = habitsOn(habits, date, done);
   const peak = map.peaks.find((p) => p.date === date);
-  const detail = useSessionDetail(wide && session?.sets ? session.id : null).data;
 
   const panel = "relative border-t border-edge bg-bg px-5 pt-2.5 pb-1.5 sideways:col-start-2 sideways:row-start-2 sideways:overflow-y-auto sideways:border-0 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:overflow-x-hidden lg:overflow-y-auto lg:border-0 lg:p-0 lg:pb-[30px] lg:[scrollbar-width:none]";
   if (editing) {
@@ -65,7 +81,6 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
 
   const spoken = spokenDate(date);
   const heading = date === today ? "Today" : wide ? spoken.replace(/^(...)\w+/, "$1") : spoken;
-  const volume = session ? Math.round(session.volume_kg) : 0;
   const nothing = <span className="text-dim">—</span>;
   const unit = "ml-1 text-lg font-[450] tracking-normal text-muted";
   return (
@@ -89,7 +104,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
           <p className="figure -ml-[3px] text-[50px] min-[380px]:text-[58px] lg:mt-4 lg:-ml-1.5 lg:text-[clamp(84px,min(11vw,17vh),170px)]">
             {weighIn ? (
               <>
-                {weighIn.weight_kg.toFixed(1)}
+                {kg1(weighIn.weight_kg)}
                 <small className={cn(unit, "lg:ml-2 lg:text-[30px]")}>kg</small>
               </>
             ) : (
@@ -108,16 +123,19 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
         </div>
 
         <div className="min-w-0 lg:mb-3.5">
-          {session ? (
+          {sessions.length > 0 ? (
             <>
               <h3 className="place mb-[5px] text-[19px] tracking-[-0.02em] [overflow-wrap:anywhere] lg:text-[27px]">
-                <button type="button" className={cn(LINK, "text-left")} onClick={() => onOpen("/gym", date === today ? undefined : { session })}>
-                  {session.day_name}
-                </button>
+                {sessions.map((session, i) => (
+                  <Fragment key={session.id}>
+                    {i > 0 && (i === sessions.length - 1 ? " and " : ", ")}
+                    <button type="button" className={cn(LINK, "text-left")} onClick={() => onOpen("/gym", date === today ? undefined : { session })}>
+                      {session.day_name}
+                    </button>
+                  </Fragment>
+                ))}
               </h3>
-              <p className="tnum text-muted">
-                {session.sets === 0 ? "Cardio" : `${session.sets} ${session.sets === 1 ? "set" : "sets"}${volume > 0 ? `, ${volume.toLocaleString("en-GB")} kg` : ""}`}
-              </p>
+              <p className="tnum text-muted">{sets === 0 ? "Cardio" : `${plural(sets, "set")}${volume > 0 ? `, ${n0(volume)} kg` : ""}`}</p>
             </>
           ) : (
             <>
@@ -129,16 +147,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
           )}
         </div>
 
-        {detail && session && (
-          <ul className="mb-7">
-            {bestSets(detail.sets).map((s) => (
-              <li key={s.exercise_name} className="flex items-center justify-between gap-4 border-t border-raised py-[9px] text-[15px] leading-tight font-semibold">
-                <span>{s.exercise_name}</span>
-                <span className="figure text-[23px] leading-none font-[450] whitespace-nowrap">{setCell(s)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        {wide && sessions.map((s) => s.sets > 0 && <BestSets key={s.id} sessionId={s.id} />)}
 
         <div className="text-right lg:mt-[22px] lg:mb-3.5 lg:flex lg:items-baseline lg:gap-[9px] lg:text-left">
           <p className="figure text-[33px] leading-[.9] font-[350] lg:text-[46px]">
@@ -146,7 +155,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
               nothing
             ) : (
               <>
-                {Math.round(kcal).toLocaleString("en-GB")}
+                {n0(kcal)}
                 <small className={cn(unit, "text-base lg:text-[22px]")}>kcal</small>
               </>
             )}
@@ -175,7 +184,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
             </span>
           </p>
         ) : (
-          <p className="tnum min-w-0 flex-1 text-muted">{of > 0 && `${done} of ${of} ${of === 1 ? "habit" : "habits"}`}</p>
+          <p className="tnum min-w-0 flex-1 text-muted">{of > 0 && `${done} of ${plural(of, "habit")}`}</p>
         )}
         <Button variant="ghost" className="shrink-0 text-muted decoration-dim hover:text-text" onClick={() => onEdit(true)}>
           {off ? "Edit time off" : "Add time off"}

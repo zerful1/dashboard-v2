@@ -1,9 +1,18 @@
 import { useMemo, type RefObject } from "react";
+import { shiftISO, weightAverage, type WeighInPoint } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import type { useYear } from "@/hooks/useYear";
 import { CutTitle } from "@/land/CutTitle";
 import { GATE_BOX } from "@/land/places";
+import { signed } from "@/features/insights/format";
 import { cn } from "@/lib/cn";
+import { noun } from "@/lib/number";
+
+/** From the first week's average to the last one's: a single weigh-in can be a kilo or two out. None until the two are apart. */
+function change(points: WeighInPoint[], first: string, last: string): number | null {
+  const [firstWeek, lastWeek] = [shiftISO(first, 6), shiftISO(last, -6)];
+  return firstWeek < lastWeek ? weightAverage(points, lastWeek, last)! - weightAverage(points, first, firstWeek)! : null;
+}
 
 /** The year cut out of the land, its totals, and on a desktop the way into a flight. */
 export function YearHead({ name, today, year, column, width, most, editing, onFly }: {
@@ -23,10 +32,10 @@ export function YearHead({ name, today, year, column, width, most, editing, onFl
 }) {
   const summary = useMemo(() => {
     const mine = (e: { date: string }) => e.date.startsWith(name) && e.date <= today;
-    const kg = year.weights.filter(mine).sort((a, b) => a.date.localeCompare(b.date));
+    const kg = year.weights.filter(mine).map((e) => ({ date: e.date, kg: e.weight_kg })).sort((a, b) => a.date.localeCompare(b.date));
     return {
       workouts: new Set(year.days.sessions.filter(mine).map((s) => s.date)).size,
-      change: kg.length > 1 ? kg[kg.length - 1]!.weight_kg - kg[0]!.weight_kg : null,
+      change: kg.length > 1 ? change(kg, kg[0]!.date, kg[kg.length - 1]!.date) : null,
     };
   }, [name, today, year.weights, year.days]);
 
@@ -39,14 +48,11 @@ export function YearHead({ name, today, year, column, width, most, editing, onFl
       <div className="text-right text-sm leading-none whitespace-nowrap lg:mt-3 lg:flex lg:gap-6 lg:text-left">
         <p>
           <span className="figure text-[27px] font-[350] lg:text-[34px]">{summary.workouts}</span>{" "}
-          <span className="text-muted">{summary.workouts === 1 ? "workout" : "workouts"}</span>
+          <span className="text-muted">{noun(summary.workouts, "workout")}</span>
         </p>
         {summary.change !== null && (
           <p className="mt-[9px] lg:mt-0">
-            <span className="figure text-[27px] font-[350] lg:text-[34px]">
-              {summary.change < 0 ? "−" : "+"}
-              {Math.abs(summary.change).toFixed(1)}
-            </span>{" "}
+            <span className="figure text-[27px] font-[350] lg:text-[34px]">{signed(summary.change, 1)}</span>{" "}
             <span className="text-muted">kg</span>
           </p>
         )}
