@@ -46,6 +46,26 @@ describe("ForgotPasswordPage — enumeration defence", () => {
   });
 });
 
+// These say the same whatever the address, and "on its way" for a link nobody sent left them waiting for it.
+describe("ForgotPasswordPage, a link that wasn't sent", () => {
+  it.each([
+    ["no signal", new TypeError("Failed to fetch"), "Couldn't reach the server. Nothing was sent."],
+    ["no answer", new ApiError(0, "Timed out", "timeout"), "Timed out. Check your email before you try again."],
+    ["too many asked for", new ApiError(429, "Too many attempts. Try again in a few minutes.", "too_many_requests"), "Too many attempts. Try again in a few minutes."],
+  ])("says so for %s, and keeps the address to try again", async (_, err, words) => {
+    const spy = vi.spyOn(apiModule, "api").mockRejectedValueOnce(err).mockResolvedValue(undefined);
+    renderPage();
+    await submit("a@b.com");
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+    expect(screen.queryByRole("heading", { name: "Check your email" })).toBeNull();
+    expect(screen.getByLabelText("Email")).toHaveValue("a@b.com");
+
+    await userEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("ForgotPasswordPage, an address that isn't one", () => {
   it.each(["", "a", "a@", "@b.com"])("asks for one and sends nothing for '%s'", async (typed) => {
     const spy = vi.spyOn(apiModule, "api").mockResolvedValue(undefined);
