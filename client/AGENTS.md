@@ -1,44 +1,23 @@
-# AGENTS.md — client
+# client
 
-React 19 + RSBuild + Tailwind v4. Part of the `dashboard-v2` npm workspace;
-see the root `README.md` for the whole picture.
+React 19, RSBuild 2 and Tailwind 4, in the `dashboard-v2` npm workspace.
 
-## Commands
+**Read the root `CLAUDE.md` first.** It has the rules for this folder: the design
+system, what works offline, what a failed request shows, and how to test. They
+aren't repeated here, because the copy went out of date.
 
-Run from the repo root, not here:
+Run these from the repository root:
 
-- `npm run dev:web` — client dev server on :5173 (proxies `/api` to :3001)
-- `npm run dev:api` — Express API on :3001, needed for anything authenticated
-- `npm run lint` / `npm run typecheck` / `npm test` — all workspaces
+- `npm run dev:web` serves the client on :5173 and passes `/api` on to :3001.
+- `npm run dev:api` runs the API on :3001. Anything signed in needs it.
+- `npm run lint`, `npm run typecheck` and `npm test` cover every workspace.
 
-## Conventions
+In here:
 
-- Entry point is `src/index.tsx`.
-- **No component calls `fetch`.** Everything goes through `src/lib/api.ts`, which
-  sets `credentials: 'include'` so the session cookie travels.
-- Design tokens live in `src/styles.css` under Tailwind v4's `@theme`. Use the
-  role names (`bg`, `surface`, `raised`, `muted`, `accent`…), never raw hex.
-- `raised` (#1c1c1c) is for hairlines and gridlines only — never for data.
-  `edge` (#333333) outlines controls: inputs, outline buttons, unticked rings.
-- White is the only accent (the 2026-10-06 redesign). A **filled white pill** is
-  the one action to take; **tinted** (`bg-accent/10`) is the selected item in a
-  set; a **small filled white circle** is a done mark; and identity chrome
-  (wordmark, page eyebrow, active tab). `tests/accentRule.test.ts` lists every
-  file allowed a solid `bg-accent`. Signal colours have one job each: `good`
-  (toward your goal), `caution` (over a target, warnings), `negative` (errors,
-  destructive). There is no `sage`, `gold` or terracotta any more: Tailwind 4
-  compiles an unknown token's class to nothing, silently. See CLAUDE.md's
-  "Design system".
-- **Errors: a form submission renders its own inline error next to its
-  controls; everything else toasts.** Inline is `FormError` (whole-submission)
-  or `Field`'s `error` (one field). Everything else — autosaves, background
-  refetches, mutations — goes to the app-wide toast in `src/lib/queryClient.ts`, which
-  is also the only place a failed *query* can surface, since v5 has no
-  per-query `onError`. A query whose page cannot render without it may render
-  its own error state instead, and then it opts out with
-  `meta: { errorToast: false }` so one failure is not reported twice.
-- Dark only. There is no light token set.
+- The entry point is `src/index.tsx`.
+- No component calls `fetch`. Requests go through `src/lib/api.ts`, which sends
+  the session cookie and gives up on a server that doesn't answer.
+- Colours are tokens under `@theme` in `src/styles.css`. Tailwind drops a class whose
+  token doesn't exist, and says nothing about it.
 
-## Docs
-
-- Rsbuild: https://rsbuild.rs/llms.txt
+Rsbuild keeps its docs for agents at https://rsbuild.rs/llms.txt.
