@@ -9,14 +9,11 @@ import { useTargets } from "@/hooks/useTargets";
 import { useTimeOff } from "@/hooks/useTimeOff";
 import { goalsQueryOptions } from "@/hooks/useGoals";
 import { exercisesQueryOptions } from "@/hooks/useExercises";
+import { recentSessionsQueryOptions } from "@/hooks/useRecentSessions";
 import { workoutDayQueryOptions } from "@/hooks/useWorkoutDay";
 import { deriveWeightSummary } from "@/features/weight/deriveWeight";
 import { deriveDay } from "@/features/nutrition/deriveDay";
-import { gymApi } from "@/api/gym";
 import { loadState } from "@/lib/loadState";
-
-/** One page-1 fetch answers the week line; its key must not match useWorkoutHistory's infinite query. */
-const RECENT_LIMIT = 20;
 
 /** A query as Home reads it: waiting for a signal with nothing saved is failed (lib/loadState.ts). */
 const read = <T,>(query: UseQueryResult<T>) => ({ data: query.data, ...loadState(query) });
@@ -31,13 +28,7 @@ export function useHomeDay(today: string) {
   const targets = useTargets();
   const goals = read(useQuery(goalsQueryOptions(user?.id)));
   const { timeOff, isPending: offPending } = useTimeOff();
-  const sessions = read(
-    useQuery({
-      queryKey: ["homeSessions", userId],
-      queryFn: () => gymApi.getSessions({ limit: RECENT_LIMIT }),
-      enabled: !!user,
-    }),
-  );
+  const sessions = read(useQuery(recentSessionsQueryOptions(user?.id)));
 
   const home = useMemo(() => deriveHome(split, sessions.data ?? [], today), [split, sessions.data, today]);
   // A session already logged today wins over the schedule; until sessions arrive it is the scheduled day.

@@ -1,10 +1,9 @@
+import { weekdayIndex } from './date'
+
 // Historical sessions are never labelled from here: each snapshots its own `day_name` at log time.
 
 // day_type is a free integer keying `exercises` and `workout_sessions`; 'rest' only fills a week slot.
 export type DayType = number | 'rest'
-
-/** The longest day name the server accepts. */
-export const SPLIT_LABEL_MAX = 30
 
 export interface SplitDay {
   day_type: number
@@ -30,14 +29,9 @@ export const DEFAULT_SPLIT: SplitConfig = {
   week: [3, 2, 1, 'rest', 5, 4, 'rest'], // Mon … Sun
 }
 
-// Monday = 0 … Sunday = 6; Date.getDay() starts at Sunday, so rotate by 6.
-export function mondayIndex(date: Date): number {
-  return (date.getDay() + 6) % 7
-}
-
 // The `?? 'rest'` only guards a malformed (short) week array.
-export function getTodayDayType(split: SplitConfig, today: Date = new Date()): DayType {
-  return split.week[mondayIndex(today)] ?? 'rest'
+export function getTodayDayType(split: SplitConfig, today: string): DayType {
+  return split.week[weekdayIndex(today)] ?? 'rest'
 }
 
 // Falls back to 'Workout' so a session insert always has a day_name to snapshot.

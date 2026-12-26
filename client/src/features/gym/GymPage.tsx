@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { getDayName, toLocalISO, type Exercise, type WorkoutSession } from "@dashboard/shared";
 import { useSplit } from "@/hooks/useSplit";
 import { useGymDay } from "@/hooks/useGymDay";
-import { useLastLogged } from "@/hooks/useLastLogged";
+import { useRecentSessions } from "@/hooks/useRecentSessions";
 import { useExercises } from "@/hooks/useExercises";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useWorkoutDay } from "@/hooks/useWorkoutDay";
@@ -49,10 +49,10 @@ const QUIET = "px-0 underline decoration-dim decoration-1 underline-offset-[6px]
 export function GymPage() {
   const { split, isPending: splitPending, failed: splitFailed, refetch: refetchSplit } = useSplit();
 
-  const { data: lastLogged } = useLastLogged();
+  const recent = useRecentSessions();
 
   // A failed split is not loaded either: deciding from the default would latch the rest-day fallback.
-  const { dayType, date, selectDay, selectDate, jumpTo } = useGymDay(split, splitPending || splitFailed, lastLogged);
+  const { dayType, date, selectDay, selectDate, jumpTo } = useGymDay(split, splitPending || splitFailed, recent.sessions);
   const today = useToday();
 
   // Home's Start/Continue may name a swapped day; applied once on arrival, and jumpTo latches against the schedule.
@@ -131,8 +131,8 @@ export function GymPage() {
     ? sets.filter((s) => s.exercise_name === active.exercise_name).sort((a, b) => a.set_number - b.set_number)
     : [];
 
-  // After every hook: an unloaded split looks like a default one and would name the wrong day.
-  if (splitPending) return <Spinner label="Loading your split" />;
+  // After every hook: an unloaded split looks like a default one and would name the wrong day. So would the schedule, with another day begun.
+  if (splitPending || recent.isPending) return <Spinner label="Loading your split" />;
   // Not the default split in its place: that names the wrong day, and logs to it.
   if (splitFailed) return <Problem onRetry={() => void refetchSplit()}>Couldn&apos;t load your split</Problem>;
 
@@ -197,7 +197,7 @@ export function GymPage() {
               key={sentSession?.id}
               open={sentSession}
               onEditInLog={(s) => {
-                // jumpTo sets day, date and latch; selectDay + selectDate would let lastLoggedDay pull it back.
+                // jumpTo sets day, date and latch; selectDay + selectDate would let the last session pull it back.
                 jumpTo(s.day_type, s.date);
                 setTab("log");
               }}

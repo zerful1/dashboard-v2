@@ -33,5 +33,18 @@ export const LIMITS = {
 export const MAX_SETS = 20;
 /** Exercises on one day, and so the most last times asked for at once. */
 export const MAX_DAY_EXERCISES = 200;
+
+// How long a name or a note may be: its box stops there (`maxLength`), and the server refuses more.
 export const EXERCISE_NAME_MAX = 80;
 export const CARDIO_NAME_MAX = 60;
+export const SPLIT_LABEL_MAX = 30;
+/** Two lines on a phone. */
+export const MACHINE_NOTE_MAX = 120;
+export const WEIGH_IN_NOTE_MAX = 500;
+export const HABIT_NAME_MAX = 40;
+export const HABIT_EMOJI_MAX = 16;
+export const TIME_OFF_REASON_MAX = 24;
+/** A food's name, or its brand's. */
+export const FOOD_NAME_MAX = 200;
+export const SERVING_NAME_MAX = 100;
+export const FOOD_SEARCH_MAX = 100;

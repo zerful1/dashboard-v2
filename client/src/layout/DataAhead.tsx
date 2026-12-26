@@ -11,7 +11,6 @@ import { useProjections } from "@/hooks/useGoals";
 import { useHabits } from "@/hooks/useHabits";
 import { useHomeDay } from "@/hooks/useHomeDay";
 import { useRecords, useWeeklyReview } from "@/hooks/useInsights";
-import { useLastLogged } from "@/hooks/useLastLogged";
 import { useLastTimes } from "@/hooks/useLastTimes";
 import { useLiftProgress } from "@/hooks/useLiftStats";
 import { useSetCounts } from "@/hooks/useSetCounts";
@@ -33,7 +32,6 @@ function Ask() {
   useRecords();
   useProjections(today);
   useExerciseNotes();
-  useLastLogged();
   useDataSummary();
   useHistoryExerciseNames();
   useLiftProgress(today);

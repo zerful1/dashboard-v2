@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { daysBetweenISO, isMonday, isRealDate, mondayOf, shiftISO, todayISO } from '../src/domain/date'
+import { daysBetweenISO, isMonday, isRealDate, mondayOf, shiftISO, todayISO, weekdayIndex } from '../src/domain/date'
 
 describe('shiftISO', () => {
   it('moves forward and back by whole days', () => {
@@ -51,6 +51,10 @@ describe('daysBetweenISO', () => {
 })
 
 describe('week helpers', () => {
+  it('counts the days of a week from Monday, 0 to Sunday, 6', () => {
+    expect(['2026-06-08', '2026-06-09', '2026-06-14'].map(weekdayIndex)).toEqual([0, 1, 6])
+  })
+
   it('finds the Monday of a week from any day in it', () => {
     expect(mondayOf('2026-09-21')).toBe('2026-09-21') // Monday
     expect(mondayOf('2026-09-27')).toBe('2026-09-21') // Sunday

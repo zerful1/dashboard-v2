@@ -66,6 +66,37 @@ function renderPage(gymDay?: number, search = "") {
   return qc;
 }
 
+const BEGUN = { id: "s1", user_id: "u1", date: TUE, day_type: 5, day_name: "Upper", notes: null, created_at: "", lifts: 1, sets: 1, volume_kg: 0 };
+
+describe("GymPage's day", () => {
+  const heading = () => screen.getByRole("heading", { level: 1 });
+
+  // After a restart it showed the scheduled day with nothing done, beside a Home that said to carry on with this one.
+  it("is the one begun today, whatever the schedule says", async () => {
+    freeze();
+    mockByPath([["/api/workouts/sessions", [BEGUN]]]);
+    renderPage();
+    expect(await screen.findByRole("button", { name: /^Training day/ })).toBeInTheDocument();
+    expect(heading()).toHaveTextContent("Upper");
+  });
+
+  it("is not named until the sessions are in, and is the scheduled one when they can't be had", async () => {
+    freeze();
+    let fail!: (e: Error) => void;
+    const spy = vi.spyOn(apiModule, "api").mockImplementation((path: string) => {
+      if (path === "/api/workouts/sessions?limit=20") return new Promise((_, reject) => (fail = reject)) as never;
+      return Promise.resolve(ROUTES.find(([p]) => path.startsWith(p))?.[1]) as never;
+    });
+    renderPage();
+    await waitFor(() => expect(spy).toHaveBeenCalledWith("/api/split"));
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: /^Training day/ })).toBeNull();
+    await act(async () => fail(new ApiError(500, "no")));
+    expect(await screen.findByRole("button", { name: /^Training day/ })).toBeInTheDocument();
+    expect(heading()).toHaveTextContent("Pull");
+  });
+});
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();

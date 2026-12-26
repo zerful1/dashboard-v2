@@ -38,16 +38,14 @@ export function isRealDate(iso: string): boolean {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m! - 1 && dt.getUTCDate() === d
 }
 
-/** A real date that falls on a Monday: how a Monday-to-Sunday week is named. */
-export function isMonday(iso: string): boolean {
-  if (!isRealDate(iso)) return false
+/** Monday = 0 … Sunday = 6. The same UTC calendar cursor as shiftISO, so no local midnight can move it. */
+export function weekdayIndex(iso: string): number {
   const [y, m, d] = iso.split('-').map(Number)
-  return new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay() === 1
+  return (new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay() + 6) % 7
 }
 
-/** The Monday of the week holding `iso`. The same UTC calendar cursor as shiftISO. */
-export function mondayOf(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number)
-  const weekday = new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay() // 0 = Sunday
-  return shiftISO(iso, -((weekday + 6) % 7))
-}
+/** A real date that falls on a Monday: how a Monday-to-Sunday week is named. */
+export const isMonday = (iso: string): boolean => isRealDate(iso) && weekdayIndex(iso) === 0
+
+/** The Monday of the week holding `iso`. */
+export const mondayOf = (iso: string): string => shiftISO(iso, -weekdayIndex(iso))

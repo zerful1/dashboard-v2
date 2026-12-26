@@ -1,11 +1,6 @@
 import type { WorkoutSession } from '../types'
-import { shiftISO } from './date'
-import {
-  type SplitConfig,
-  getDayName,
-  getTodayDayType,
-  mondayIndex,
-} from './splitRotation'
+import { mondayOf, shiftISO } from './date'
+import { type SplitConfig, getDayName, getTodayDayType } from './splitRotation'
 
 export interface HomeToday {
   /** null on a rest day. */
@@ -39,12 +34,8 @@ export function deriveHome(
   sessions: WorkoutSession[],
   today: string,
 ): HomeOverview {
-  // Built from parts, not parsed: `new Date('2026-08-26')` is UTC and lands a day early behind it.
-  const [y, m, d] = today.split('-').map(Number)
-  const weekdayIdx = mondayIndex(new Date(y!, m! - 1, d!))
-  const monday = shiftISO(today, -weekdayIdx)
-
-  const dayType = getTodayDayType(split, new Date(y!, m! - 1, d!))
+  const monday = mondayOf(today)
+  const dayType = getTodayDayType(split, today)
   const isRest = dayType === 'rest'
 
   // Distinct dates: two sessions on one day is one day trained.

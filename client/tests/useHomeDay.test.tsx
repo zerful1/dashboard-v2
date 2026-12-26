@@ -275,7 +275,7 @@ describe("useHomeDay, with no signal on a new day", () => {
   }
 
   it("shows what is saved and marks what only today could tell", () => {
-    const home = offline([["split", DEFAULT_SPLIT], ["homeSessions", []], ["weight", [weighIn("2026-08-25")]], ["targets", []], ["goals", []], ["timeOff", []]]);
+    const home = offline([["split", DEFAULT_SPLIT], ["recentSessions", []], ["weight", [weighIn("2026-08-25")]], ["targets", []], ["goals", []], ["timeOff", []]]);
     expect(home.isPending).toBe(false);
     expect([home.food.isError, home.workout.isError, home.weight.isError, home.week.isError]).toEqual([true, true, false, false]);
     expect(home.weight.summary.latest).toBe(80.6);

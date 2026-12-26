@@ -1,4 +1,4 @@
-import { DEFAULT_SPLIT, getDayName, shiftISO } from "@dashboard/shared";
+import { DEFAULT_SPLIT, getDayName, getTodayDayType, shiftISO } from "@dashboard/shared";
 
 /** A fictional person for the read-only demo: deterministic, shifted to `today`, so tests can pin it. */
 
@@ -125,10 +125,6 @@ function seeded(seed: number): () => number {
   };
 }
 
-const mondayIndex = (iso: string) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return (new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay() + 6) % 7;
-};
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export function generateDemo(today: string): DemoData {
@@ -143,8 +139,8 @@ export function generateDemo(today: string): DemoData {
   const sets: DemoSet[] = [];
   const cardio: DemoCardio[] = [];
   for (let date = start, day = 0; date <= yesterday; date = shiftISO(date, 1), day++) {
-    const slot = DEFAULT_SPLIT.week[mondayIndex(date)];
-    if (slot === undefined || slot === "rest") continue;
+    const slot = getTodayDayType(DEFAULT_SPLIT, date);
+    if (slot === "rest") continue;
     // About one session in seven is missed, as in a real training log.
     if (rand() < 0.15) continue;
     const key = sessions.length;

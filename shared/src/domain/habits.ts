@@ -1,4 +1,4 @@
-import { daysBetweenISO, mondayOf, shiftISO } from './date'
+import { daysBetweenISO, mondayOf, shiftISO, weekdayIndex } from './date'
 import { emptyDaysOff, type OffSpan } from './timeOff'
 import type { HabitMonth, HabitSummary } from '../types'
 
@@ -7,13 +7,8 @@ export function lastSevenDays(today: string): string[] {
   return Array.from({ length: 7 }, (_, i) => shiftISO(today, i - 6))
 }
 
-const INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
-
-/** "M" for a Monday. UTC arithmetic on the string's own fields, so no local-midnight shift. */
-export function weekdayInitial(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number)
-  return INITIALS[new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay()]!
-}
+/** "M" for a Monday. */
+export const weekdayInitial = (iso: string): string => 'MTWTFSS'[weekdayIndex(iso)]!
 
 /** Days done this week, Monday to today: always inside the strip's 7 days. */
 export function doneThisWeek(h: Pick<HabitSummary, 'recent'>, today: string): number {

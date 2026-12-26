@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { withTransaction, pool } from "./pool";
 import { config, T } from "../config";
-import { shiftISO, toLocalISO } from "@dashboard/shared";
+import { daysBetweenISO, shiftISO, toLocalISO, weekdayIndex } from "@dashboard/shared";
 
 /** Sample gym history for a dev account: two split eras sharing day_types; never writes to `public`. */
 
@@ -182,20 +182,6 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** Monday-first weekday of a YYYY-MM-DD, built and read in UTC like shiftISO, so no BST edge. */
-function weekdayMon(iso: string): number {
-  const [y, m, d] = iso.split("-").map(Number);
-  return (new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay() + 6) % 7;
-}
-
-function daysBetween(a: string, b: string): number {
-  const ms = (iso: string) => {
-    const [y, m, d] = iso.split("-").map(Number);
-    return Date.UTC(y!, m! - 1, d!);
-  };
-  return Math.round((ms(b) - ms(a)) / 86_400_000);
-}
-
 const roundTo = (value: number, step: number) => Math.round(value / step) * step;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
@@ -295,11 +281,11 @@ function generate(rand: () => number, endDate: string) {
 
   for (let date = era1Start; date <= endDate; date = shiftISO(date, 1)) {
     const era = date < era2Start ? ERA_1 : ERA_2;
-    const plan = era[weekdayMon(date)];
+    const plan = era[weekdayIndex(date)];
     if (!plan) continue;
     if (rand() < MISSED_SESSION_RATE) continue;
 
-    const week = Math.floor(daysBetween(era1Start, date) / 7);
+    const week = Math.floor(daysBetweenISO(era1Start, date) / 7);
     const session: SessionRow = {
       id: randomUUID(),
       date,
