@@ -232,7 +232,9 @@ leave these sets out. Among themselves, more added weight beats more reps
 and ignored is out of date.
 
 **A best is a heavier weight or a better estimate**, in Stats as in Insights'
-records. By the estimate alone, a heavier set for fewer reps was no best.
+records. By the estimate alone, a heavier set for fewer reps was no best. Stats takes an
+estimate from any number of reps, or a lift always done for 15 would never move. A
+record prints the figure, so it takes one only from 2 to 10.
 
 **Home and Gym read today's workout from one query** (`useRecentSessions`), or
 they would name two. A picked date opens on the workout done that day. After
@@ -503,6 +505,7 @@ production build; the dev server is about 60% slower.
 - **A page beside the open one sees its own plain address**, never the router's, or it could take what a link sent to another page.
 - **A swipe opens a page at the halfway point, but the address changes only when the strip rests**, so passing over a page leaves nothing in the history.
 - **For a tap, slide the pages, never their places on the strip.** A snap point moves with its element, and the browser followed one to the wrong page.
+- **The browser scrolls the strip for a sideways arrow too**, even with the focus on nothing, and brought up a page that wasn't open. `useStrip` stops it for the whole document. A box that scrolls sideways itself needs the class `overflow-x-auto`, or its arrows are stopped as well.
 - **No transform on a page or the strip at rest.** A sheet is `fixed` inside its page, and a transform would pin it to the page instead of the screen.
 - The routes for the seven have no element. `AppLayout` shows them from `PAGES` in `routes.tsx`.
 - **A page fails alone.** Each has its own error boundary in `PagePanel`, because all seven are built whether or not they are opened, and one missing chunk offline used to replace the whole app.
@@ -590,7 +593,8 @@ in one place makes screens contradict each other. The big figure above is the
 there, not the fitted line: "reached" beside a big figure still short of it read as
 a mistake. A goal set at the weight itself is to stay there: it is met within half a
 kilo (`HOLD_KG`) and points back otherwise. A lift goal starts from the best of the 12
-weeks it is judged by, since from an old best the way there looked nearly done.
+weeks it is judged by, since from an old best the way there looked nearly done. After a
+week with no weigh-in, a weight goal says nothing about where the weight is.
 
 **No boxes, and no " · " between facts.** Space and hairlines group things;
 facts in a row are separated by a comma or a gap. `rounded-card` is for media
@@ -625,12 +629,17 @@ a gradient, which high contrast drops.
 
 ## Client gotchas
 
-**Optimistic mutations:** `onMutate` snapshots and writes, `onError` rolls back
-*only*, `onSettled` invalidates. The global handler owns the message, so one
-failure gives one message. It lives on the **`MutationCache`** in
-`client/src/lib/queryClient.ts` and must stay there: TanStack spreads a hook's
-options over `defaultOptions.mutations`, so a handler there is replaced by every
-hook's rollback `onError`. (A plain option such as `networkMode` is safe there.)
+**A write shown before its answer goes through `showAtOnce`**, called in `onMutate`
+and settled in `onSettled`. Never put back a snapshot. One taken while another write
+was on its way holds that write too, so when two sets failed together one stayed on the
+screen as saved. A failed write is left out, and the others are done again over what
+the server last said. `lastToSettle` says when to fetch again.
+
+**The failure message comes from the global handler**, so one failure gives one
+message. It lives on the **`MutationCache`** in `client/src/lib/queryClient.ts` and
+must stay there: TanStack spreads a hook's options over `defaultOptions.mutations`, so
+a handler there is replaced by any hook's own `onError`. (A plain option such as
+`networkMode` is safe there.)
 
 **Undo is a new write, and only fills an empty place.** A delete happens at once;
 its hook's `onSuccess` calls `offerUndo` (`lib/undoToast.ts`), and Undo posts the
@@ -653,15 +662,23 @@ nothing, and Safari's really do. A lint rule refuses it.
 breaks it. `Sheet` registers itself; an overlay that isn't a `Sheet` calls
 `useOpenSheet`.
 
+**There is no animation library.** A sheet comes and goes in CSS (`sheet` in
+`styles.css`), which carries on while the page is busy drawing. It keeps what it held
+until it has gone, because whoever opened it has often let go of the row by then.
+
+**Something measured to be drawn waits for `gliding`** (`useGlide`). Home's road was
+measured while the blocks were still sliding, and stayed drawn where they had passed.
+
 **A failure is said once, in one place:**
 - Nothing loaded: the screen says "Couldn't load your X" where X would have been,
   with Retry (`Problem`), and there is no toast. A failed refetch keeps the last
   good data, so `isError` alone doesn't mean there is nothing to show.
 - Old figures still on the screen: one toast, `STALE`, however many queries failed.
 - A list's next page: the button that asked for it.
-- A write: a toast that always says whether it saved. Only a mutation may opt out,
-  with `meta: { errorToast: false }`, when its form shows the failure itself. A wrong
-  password does, under its box.
+- A write: a toast that always says whether it saved. A form that shows the failure
+  itself, such as a wrong password under its box, opts out with
+  `meta: useFormFailure(open)`. That holds only while it is open, since a form closed
+  on a slow signal took the news with it.
 
 **Nothing already read may be pushed away.** A page's blocks stand in a
 `fill-down`, which hides whatever comes after one still waiting, and a block
