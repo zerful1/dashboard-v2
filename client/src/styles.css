@@ -168,6 +168,14 @@
   }
 }
 
+/* The land is drawn for a black page. On a white theme it is turned over, or its names stand in black smears. The muscles
+   have a black body of their own under them. */
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+  canvas:not([data-own-ground] canvas) {
+    filter: invert(1);
+  }
+}
+
 /* From iOS 26 an installed app's top 40px or so is blurred into the status bar, and no setting turns it off. WebKit
    leaves the blur out when a fixed, full-width box over 10px tall lies on the top edge, and reads that box's colour for
    the status bar. The background is clipped to text it doesn't have, so nothing is painted. */

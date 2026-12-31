@@ -42,7 +42,7 @@ function Fill({ sex, side, middle, h, sets }: { sex: Sex; side: Side; middle: nu
       clearTimeout(later);
     };
   }, [draw, sets, safe]);
-  return <div ref={host} className="absolute top-0 *:absolute *:top-0 *:left-0" style={{ left: middle - (BODIES[sex][side].width * h) / TALL / 2 }} />;
+  return <div ref={host} data-own-ground className="absolute top-0 *:absolute *:top-0 *:left-0" style={{ left: middle - (BODIES[sex][side].width * h) / TALL / 2 }} />;
 }
 
 /** A body from the front and the back, each muscle's lines closer, wider and whiter the more sets it had. For fingers and pointers: what it says must be in words nearby. */

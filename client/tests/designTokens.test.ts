@@ -63,6 +63,12 @@ describe("the palette", () => {
     expect(forced.slice(0, forced.indexOf("\n}"))).toMatch(/\n {2}\.figure:not\(input\) \{\s*forced-color-adjust: none;/);
   });
 
+  // Drawn for a black page, the maps' names stood in black smears on a white theme.
+  it("turns the land over on a white theme, and leaves the muscles on their black body", () => {
+    expect(CSS).toMatch(/@media \(forced-colors: active\) and \(prefers-color-scheme: light\) \{\s*canvas:not\(\[data-own-ground\] canvas\) \{\s*filter: invert\(1\);/);
+    expect(readFileSync(clientPath("src/features/gym/muscles/MuscleBodies.tsx"), "utf8")).toContain("<div ref={host} data-own-ground ");
+  });
+
   // It leaves gradients out, and this one is all that marks a day that went over.
   it("keeps the stripes of a day over its target there", () => {
     expect(CSS).toMatch(/@utility bar-over \{[^}]*forced-color-adjust: none;/);
