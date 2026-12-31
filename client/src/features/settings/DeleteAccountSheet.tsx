@@ -32,7 +32,14 @@ export function DeleteAccount() {
         Delete account
       </Button>
       <Sheet open={open} onClose={close} title="Delete account">
-        <div className="flex flex-col items-start gap-4">
+        <form
+          className="flex flex-col items-start gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            // A native confirm on purpose: it cascades through every table the account owns.
+            if (window.confirm(warning)) remove.mutate();
+          }}
+        >
           <p className="[overflow-wrap:anywhere]">{warning}</p>
           <div className="w-full">
             <Field label="Confirm with your password" htmlFor="delete-pw">
@@ -46,18 +53,10 @@ export function DeleteAccount() {
               />
             </Field>
           </div>
-          <Button
-            variant="danger"
-            loading={remove.isPending}
-            disabled={!password}
-            onClick={() => {
-              // A native confirm on purpose: it cascades through every table the account owns.
-              if (window.confirm(warning)) remove.mutate();
-            }}
-          >
+          <Button type="submit" variant="danger" loading={remove.isPending} disabled={!password}>
             Delete account
           </Button>
-        </div>
+        </form>
       </Sheet>
     </>
   );

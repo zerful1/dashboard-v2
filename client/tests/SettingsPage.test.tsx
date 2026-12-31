@@ -124,6 +124,16 @@ describe("SettingsPage account deletion", () => {
     expect(JSON.parse(String(calls[0]!.init?.body))).toEqual({ password: "hunter2" });
   });
 
+  it("asks on Enter too", async () => {
+    const calls = mockWithDelete();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPage();
+    await openDelete();
+    await userEvent.type(screen.getByLabelText(/confirm with your password/i), "hunter2{Enter}");
+    expect(confirm).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(calls).toHaveLength(1));
+  });
+
   it("sends nothing when the confirm is refused", async () => {
     const calls = mockWithDelete();
     vi.spyOn(window, "confirm").mockReturnValue(false);

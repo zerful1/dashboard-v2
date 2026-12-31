@@ -2,6 +2,20 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Button } from "../src/components/ui/Button";
 
+describe("Button, in a form", () => {
+  // The browser's own default is submit, so a choice inside a form would have sent it.
+  it("sends a form only when it is told to", () => {
+    render(
+      <>
+        <Button>Male</Button>
+        <Button type="submit">Save</Button>
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "Male" })).toHaveAttribute("type", "button");
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("type", "submit");
+  });
+});
+
 describe("Button, under the mouse", () => {
   // Thickened rather than recoloured: the line is white at rest, and nothing moves.
   it("thickens the line under a plain word", () => {

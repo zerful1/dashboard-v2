@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditEntrySheet } from "../src/features/nutrition/EditEntrySheet";
 import type { FoodLogEntry } from "@dashboard/shared";
+import { pressEnter } from "./pressEnter";
 
 const oats: FoodLogEntry = {
   // Logged two days after its own date, with seconds the time field can't hold.
@@ -28,6 +29,15 @@ describe("EditEntrySheet", () => {
     // No logged_at at all: an untouched time never moves the entry.
     expect(update.mutate.mock.calls).toEqual([[{ id: "e1", quantity: 40 }]]);
     expect(update.mutate.mock.calls[0]![0]).not.toHaveProperty("logged_at");
+  });
+
+  it("saves on Enter", async () => {
+    const { update, onClose } = renderSheet();
+    await userEvent.clear(screen.getByLabelText("Amount (g)"));
+    await userEvent.type(screen.getByLabelText("Amount (g)"), "40");
+    pressEnter();
+    expect(update.mutate.mock.calls).toEqual([[{ id: "e1", quantity: 40 }]]);
+    expect(onClose).toHaveBeenCalled();
   });
 
   it("saves a new time on the entry's own date, without its amount", async () => {

@@ -38,10 +38,11 @@ export function buttonClass(variant: Variant = "primary", className?: string): s
   );
 }
 
-export function Button({ variant = "primary", loading, disabled, className, children, ...rest }: Props) {
+export function Button({ variant = "primary", type = "button", loading, disabled, className, children, ...rest }: Props) {
   return (
     <button
       {...rest}
+      type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={buttonClass(variant, className)}

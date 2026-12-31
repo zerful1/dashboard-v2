@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { latestActiveTarget, LIMITS } from "@dashboard/shared";
 import type { ActivityLevel, GoalMode, NutritionTarget, Profile, Sex, TdeeHint } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
@@ -69,6 +70,7 @@ export function TargetsSheet({
   onRetry?: () => void;
 }) {
   const hint = useTdeeHint(today, open);
+  const form = useId();
   // The target now, until something is typed. That then stays until the sheet is next opened, whatever the
   // targets do: our own save changes them too, there and back again if it fails.
   const [typed, setTyped] = useState<Draft | null>(null);
@@ -100,7 +102,26 @@ export function TargetsSheet({
   }
   return (
     <Sheet open={open} onClose={onClose} title="Targets">
-      <div className="space-y-4">
+      <form
+        id={form}
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!valid || addTarget.isPending) return;
+          addTarget.mutate(
+            {
+              effective_from: today,
+              goal_mode: goal,
+              calories: values.calories!,
+              protein_g: values.protein_g!,
+              fat_g: values.fat_g!,
+              carbs_g: values.carbs_g!,
+            },
+            // Only once saved: a failure leaves the sheet as it was, to try again.
+            { onSuccess: onClose },
+          );
+        }}
+      >
         <HintCard hint={hint.data} failed={hint.isError} />
 
         <div role="group" aria-label="Goal" className="-mx-2.5 flex flex-wrap">
@@ -113,7 +134,7 @@ export function TargetsSheet({
         {mismatch && <p className="tnum text-caution">{mismatch}</p>}
         <NumberField id="t-kcal" label="Calories" unit="kcal" value={kcal} onChange={(v) => change({ kcal: v })} limit={LIMITS.targetKcal}
           className="figure h-[104px] pr-14 text-[112px] font-[250] tracking-[-0.045em]" unitClassName="text-xl" />
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-4">
           <NumberField id="t-protein" label="Protein" unit="g" value={protein} onChange={(v) => change({ protein: v })} limit={LIMITS.targetProtein} {...MACRO} />
           <NumberField id="t-carbs" label="Carbs" unit="g" value={carbs} onChange={(v) => change({ carbs: v })} limit={LIMITS.targetCarbs} {...MACRO} />
           <NumberField id="t-fat" label="Fat" unit="g" value={fat} onChange={(v) => change({ fat: v })} limit={LIMITS.targetFat} {...MACRO} />
@@ -122,31 +143,12 @@ export function TargetsSheet({
           Macros add up to {n0(fromMacros)} kcal
         </p>
         <SheetAction>
-          <Button
-            disabled={!valid}
-            loading={addTarget.isPending}
-            onClick={() => {
-              if (!valid) return;
-              addTarget.mutate(
-                {
-                  effective_from: today,
-                  goal_mode: goal,
-                  calories: values.calories!,
-                  protein_g: values.protein_g!,
-                  fat_g: values.fat_g!,
-                  carbs_g: values.carbs_g!,
-                },
-                // Only once saved: a failure leaves the sheet as it was, to try again.
-                { onSuccess: onClose },
-              );
-            }}
-          >
+          <Button type="submit" form={form} disabled={!valid} loading={addTarget.isPending}>
             Save targets
           </Button>
         </SheetAction>
-
-        <BodyDetails />
-      </div>
+      </form>
+      <BodyDetails />
     </Sheet>
   );
 }
@@ -213,7 +215,11 @@ function BodyDetails() {
     mutationFn: saveProfile,
     // The form shows its own failure, beside the fields.
     meta: { errorToast: false },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["tdeeHint"] }),
+    onSuccess: () => {
+      // The sheet stays open, and only the estimate at its top would show it.
+      toast.success("Saved");
+      void qc.invalidateQueries({ queryKey: ["tdeeHint"] });
+    },
   });
 
   // A typed value that can't be saved says so rather than being dropped; a blank field clears its detail.
@@ -227,14 +233,20 @@ function BodyDetails() {
   };
 
   return (
-    <details className="group">
+    <details className="group mt-4">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-bold [&::-webkit-details-marker]:hidden">
         Body details (for the estimate)
         <svg aria-hidden="true" width="14" height="9" viewBox="0 0 14 9" fill="none" stroke="currentColor" strokeWidth="1.7" className="group-open:rotate-180">
           <path d="M1 1l6 6 6-6" />
         </svg>
       </summary>
-      <div className="mt-3 space-y-4">
+      <form
+        className="mt-3 space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate(patch);
+        }}
+      >
         <div className="grid grid-cols-2 gap-4">
           <Field label="Height (cm)" htmlFor="b-height" error={heightError}>
             <Input id="b-height" inputMode="decimal" value={height} onChange={(e) => change({ height: e.target.value })} />
@@ -266,18 +278,18 @@ function BodyDetails() {
           </select>
         </Field>
         <Button
+          type="submit"
           variant="ghost"
           // Not before the profile has loaded: the save sends all four details, and blanks would clear unseen ones.
           disabled={!profile.data || !!heightError || !!yearError}
           loading={save.isPending}
-          onClick={() => save.mutate(patch)}
         >
           Save details
         </Button>
         {save.isError && (
           <FormError>{writeFailureMessage(save.error)}</FormError>
         )}
-      </div>
+      </form>
     </details>
   );
 }

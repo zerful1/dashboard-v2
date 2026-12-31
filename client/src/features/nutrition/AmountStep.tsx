@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { buildEntryInput, LIMITS, type FoodChoice } from "@dashboard/shared";
 import type { DiaryEntryInput, FoodLogUnit } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
@@ -58,6 +58,7 @@ export function AmountStep({
   const [typedTime, setTypedTime] = useState<string | null>(null);
   const time = startTime === undefined ? undefined : (typedTime ?? startTime);
 
+  const form = useId();
   // One add per step: the exit animation keeps this clickable, so a double tap would log twice.
   const added = useRef(false);
 
@@ -72,7 +73,16 @@ export function AmountStep({
   };
 
   return (
-    <div className="space-y-3 pt-2">
+    <form
+      id={form}
+      className="space-y-3 pt-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ready || time === "" || added.current) return;
+        added.current = true;
+        onAdd(time === undefined ? ready : { ...ready, logged_at: instantOn(date, time) });
+      }}
+    >
       <div className="flex items-baseline justify-between gap-3">
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <h3 ref={name} tabIndex={-1} className="text-lg leading-tight font-bold outline-hidden">
@@ -168,18 +178,10 @@ export function AmountStep({
       )}
 
       <SheetAction>
-        <Button
-          className="w-full"
-          disabled={!ready || time === ""}
-          onClick={() => {
-            if (!ready || time === "" || added.current) return;
-            added.current = true;
-            onAdd(time === undefined ? ready : { ...ready, logged_at: instantOn(date, time) });
-          }}
-        >
+        <Button type="submit" form={form} className="w-full" disabled={!ready || time === ""}>
           Add
         </Button>
       </SheetAction>
-    </div>
+    </form>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { CARDIO_NAME_MAX, LIMITS, type CardioEntry } from "@dashboard/shared";
 import type { CardioInput } from "@/api/gym";
 import { Button } from "@/components/ui/Button";
@@ -38,8 +38,10 @@ export function CardioSheet({ entry = null, open, onClose, saving, onSave }: {
   const read = Object.fromEntries(FIELDS.map((f) => [f.key, numberIn(typed.numbers[f.key], f.limit)])) as Record<Key, number | null>;
   const valid = !!typed.exercise.trim() && !FIELDS.some(({ key, limit }) => refusal(typed.numbers[key], limit));
 
-  const submit = () => {
-    if (!valid) return;
+  const form = useId();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!valid || saving) return;
     onSave(
       {
         ...read,
@@ -57,31 +59,40 @@ export function CardioSheet({ entry = null, open, onClose, saving, onSave }: {
 
   return (
     <Sheet open={open} onClose={onClose} title={entry?.exercise ?? "Cardio"}>
-      <label htmlFor="cardio-exercise" className="lbl block">
-        Exercise
-      </label>
-      <Input
-        id="cardio-exercise"
-        placeholder="e.g. Treadmill"
-        maxLength={CARDIO_NAME_MAX}
-        value={typed.exercise}
-        onChange={(e) => setTyped((was) => ({ ...was, exercise: e.target.value }))}
-        aria-label="Cardio exercise"
-      />
-      <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
-        {FIELDS.map(({ key, ...field }) => (
-          <NumberField
-            key={key}
-            id={`cardio-${key}`}
-            {...field}
-            value={typed.numbers[key]}
-            onChange={(value) => setTyped((was) => ({ ...was, numbers: { ...was.numbers, [key]: value } }))}
-          />
-        ))}
-      </div>
+      <form id={form} onSubmit={submit}>
+        <label htmlFor="cardio-exercise" className="lbl block">
+          Exercise
+        </label>
+        <Input
+          id="cardio-exercise"
+          placeholder="e.g. Treadmill"
+          maxLength={CARDIO_NAME_MAX}
+          value={typed.exercise}
+          onChange={(e) => setTyped((was) => ({ ...was, exercise: e.target.value }))}
+          aria-label="Cardio exercise"
+          enterKeyHint="next"
+          onKeyDown={(e) => {
+            // On to the numbers: from here it would be logged without them.
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            document.getElementById(`cardio-${FIELDS[0].key}`)?.focus();
+          }}
+        />
+        <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
+          {FIELDS.map(({ key, ...field }) => (
+            <NumberField
+              key={key}
+              id={`cardio-${key}`}
+              {...field}
+              value={typed.numbers[key]}
+              onChange={(value) => setTyped((was) => ({ ...was, numbers: { ...was.numbers, [key]: value } }))}
+            />
+          ))}
+        </div>
+      </form>
       {/* POST /api/cardio creates the session itself, so no "log a set first" guard. */}
       <SheetAction>
-        <Button className="w-full" onClick={submit} disabled={!valid} loading={saving}>
+        <Button type="submit" form={form} className="w-full" disabled={!valid} loading={saving}>
           {entry ? "Save" : "Log cardio"}
         </Button>
       </SheetAction>

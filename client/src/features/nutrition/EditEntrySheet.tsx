@@ -44,10 +44,25 @@ export function EditEntrySheet({
 
   const grams = entry?.unit === "g";
   const hintId = useId();
+  const form = useId();
 
   return (
     <Sheet open={!!entry} onClose={onClose} title={entry ? entry.name : ""}>
-      <div className="space-y-4">
+      <form
+        id={form}
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!entry || quantity === null || acted.current) return;
+          acted.current = true;
+          const patch = {
+            ...(quantity !== entry.quantity && { quantity }),
+            ...(moved && { logged_at: instantOn(entry.date, time) }),
+          };
+          if (Object.keys(patch).length > 0) update.mutate({ id: entry.id, ...patch });
+          onClose();
+        }}
+      >
         <div>
           <label htmlFor="edit-amount" className="lbl block">
             {grams ? "Amount" : "Servings"}
@@ -103,23 +118,11 @@ export function EditEntrySheet({
           Delete
         </Button>
         <SheetAction>
-          <Button
-            disabled={quantity === null || !!why || (moved && time === "")}
-            onClick={() => {
-              if (!entry || quantity === null || acted.current) return;
-              acted.current = true;
-              const patch = {
-                ...(quantity !== entry.quantity && { quantity }),
-                ...(moved && { logged_at: instantOn(entry.date, time) }),
-              };
-              if (Object.keys(patch).length > 0) update.mutate({ id: entry.id, ...patch });
-              onClose();
-            }}
-          >
+          <Button type="submit" form={form} disabled={quantity === null || !!why || (moved && time === "")}>
             Save
           </Button>
         </SheetAction>
-      </div>
+      </form>
     </Sheet>
   );
 }

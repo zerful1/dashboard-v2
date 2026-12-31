@@ -204,6 +204,18 @@ describe("GoalsSection", () => {
     expect(calls.map((c) => c.key)).toContain("DELETE /api/goals/g2");
   });
 
+  it("saves the goal whose box Enter is pressed in, and not the other", async () => {
+    const calls = mockApi([], []);
+    const sent = () => calls.map((c) => c.key).filter((k) => !k.startsWith("GET"));
+    renderSection();
+    await openSheet();
+    await userEvent.type(screen.getByLabelText("Lift"), "Squat");
+    await userEvent.type(screen.getByLabelText("Target weight (kg)"), "74.5{Enter}");
+    await waitFor(() => expect(sent()).toEqual(["PUT /api/goals/weight"]));
+    await userEvent.type(screen.getByLabelText("Target (kg)"), "120{Enter}");
+    await waitFor(() => expect(sent()).toEqual(["PUT /api/goals/weight", "POST /api/goals/lifts"]));
+  });
+
   // The second tap was refused as "That lift already has a goal", and the boxes stayed filled as if nothing had saved.
   it("adds a goal once for a double tap, then empties the boxes", async () => {
     let answer!: () => void;

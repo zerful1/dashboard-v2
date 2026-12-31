@@ -1,4 +1,4 @@
-import type { ChangeEvent } from "react";
+import { useId, type ChangeEvent, type FormEvent } from "react";
 import { FOOD_NAME_MAX, LIMITS, SERVING_NAME_MAX, type FoodChoice, type FoodInput, type Limit } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -64,7 +64,9 @@ export function CustomFoodForm({
     // A weight of 0 is no weight, as a blank one is.
     (basis === "100g" || !refusal(f.servingGrams, LIMITS.servingGrams));
 
-  const next = () => {
+  const form = useId();
+  const next = (e: FormEvent) => {
+    e.preventDefault();
     if (!valid) return;
     // Blank macros are 0; blank label nutrients are unknown.
     const typed = {
@@ -111,7 +113,7 @@ export function CustomFoodForm({
   };
 
   return (
-    <div className="space-y-4 pt-3">
+    <form id={form} onSubmit={next} className="space-y-4 pt-3">
       {barcode && <p className="tnum text-sm text-muted">Barcode {barcode}, saved with this food</p>}
       <Field label="Name" htmlFor="custom-name">
         <Input id="custom-name" maxLength={FOOD_NAME_MAX} value={f.name} onChange={set("name")} />
@@ -136,7 +138,7 @@ export function CustomFoodForm({
         </div>
       )}
       <NumberField {...box("kcal", "Calories", "kcal")} className="figure h-[72px] pr-12 text-[56px]" />
-      <div className="grid grid-cols-3 gap-5">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-5">
         <NumberField {...box("protein", "Protein", "g")} className="pr-6" />
         <NumberField {...box("carbs", "Carbs", "g")} className="pr-6" />
         <NumberField {...box("fat", "Fat", "g")} className="pr-6" />
@@ -156,10 +158,10 @@ export function CustomFoodForm({
         </div>
       </details>
       <SheetAction>
-        <Button className="w-full" disabled={!valid} onClick={next}>
+        <Button type="submit" form={form} className="w-full" disabled={!valid}>
           Next
         </Button>
       </SheetAction>
-    </div>
+    </form>
   );
 }

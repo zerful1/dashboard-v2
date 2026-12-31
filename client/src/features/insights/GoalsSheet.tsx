@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
-import { EXERCISE_NAME_MAX, LIMITS, MAX_LIFT_GOALS } from "@dashboard/shared";
+import { EXERCISE_NAME_MAX, LIMITS, MAX_LIFT_GOALS, type Goal } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -26,7 +26,7 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
   const [liftKg, setLiftKg] = useState("");
   // One for every goal here: removing one brings the next under the finger.
   const oneTap = useOneTap();
-  const remove = (id: string) => oneTap() && g.remove.mutate(id);
+  const remove = (goal: Goal) => oneTap() && g.remove.mutate(goal);
 
   const weightGoal = g.goals.find((x) => x.kind === "weight");
   const lifts = g.goals.filter((x) => x.kind === "lift");
@@ -42,7 +42,13 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
         <div className="space-y-2">
           {/* Said in words: a placeholder is too faint to carry the current target. */}
           {weightGoal && <p className="text-muted">Target now {weightGoal.target_kg} kg</p>}
-          <div className="flex items-end gap-4">
+          <form
+            className="flex items-end gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (weightValue !== null) g.setWeight.mutate(weightValue, { onSuccess: () => setWeight("") });
+            }}
+          >
             <div className="min-w-0 flex-1">
               <Field label="Target weight" htmlFor="goal-weight">
                 <Input
@@ -58,21 +64,15 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
               </Field>
             </div>
             <Unit />
-            <Button
-              variant="ghost"
-              disabled={weightValue === null || g.setWeight.isPending}
-              onClick={() => {
-                if (weightValue !== null) g.setWeight.mutate(weightValue, { onSuccess: () => setWeight("") });
-              }}
-            >
+            <Button type="submit" variant="ghost" disabled={weightValue === null || g.setWeight.isPending}>
               Save
             </Button>
             {weightGoal && (
-              <Button variant="subtle" className="px-0 underline decoration-dim underline-offset-[6px]" disabled={g.remove.isPending} onClick={() => remove(weightGoal.id)}>
+              <Button variant="subtle" className="px-0 underline decoration-dim underline-offset-[6px]" disabled={g.remove.isPending} onClick={() => remove(weightGoal)}>
                 Clear
               </Button>
             )}
-          </div>
+          </form>
           {/* Under the whole row: under its box alone it would lift the buttons off the line. */}
           <Refused id="goal-weight-why">{weightWhy}</Refused>
         </div>
@@ -86,7 +86,7 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
                 <span className="sr-only">target </span>
                 {x.target_kg} kg
               </span>
-              <button type="button" aria-label={`Remove ${x.exercise_name} goal`} disabled={g.remove.isPending} onClick={() => remove(x.id)} className="grid h-11 w-11 place-items-center text-muted hover:text-text">
+              <button type="button" aria-label={`Remove ${x.exercise_name} goal`} disabled={g.remove.isPending} onClick={() => remove(x)} className="grid h-11 w-11 place-items-center text-muted hover:text-text">
                 <X size={16} />
               </button>
             </div>
@@ -97,7 +97,22 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
             </p>
           ) : (
             <div className="mt-3">
-              <div className="flex items-end gap-4">
+              <form
+                className="flex items-end gap-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (liftValue === null) return;
+                  g.addLift.mutate(
+                    { exercise_name: canonicalName(historyNames, lift.trim()), target_kg: liftValue },
+                    {
+                      onSuccess: () => {
+                        setLift("");
+                        setLiftKg("");
+                      },
+                    },
+                  );
+                }}
+              >
                 <div className="min-w-0 flex-1">
                   <Field label="Lift" htmlFor="goal-lift">
                     <Input id="goal-lift" value={lift} maxLength={EXERCISE_NAME_MAX} placeholder="Lat Pulldown" onChange={(e) => setLift(e.target.value)} className="h-14" />
@@ -109,25 +124,10 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
                   </Field>
                 </div>
                 <Unit />
-                <Button
-                  variant="ghost"
-                  disabled={!lift.trim() || liftValue === null || g.addLift.isPending}
-                  onClick={() => {
-                    if (liftValue === null) return;
-                    g.addLift.mutate(
-                      { exercise_name: canonicalName(historyNames, lift.trim()), target_kg: liftValue },
-                      {
-                        onSuccess: () => {
-                          setLift("");
-                          setLiftKg("");
-                        },
-                      },
-                    );
-                  }}
-                >
+                <Button type="submit" variant="ghost" disabled={!lift.trim() || liftValue === null || g.addLift.isPending}>
                   Add
                 </Button>
-              </div>
+              </form>
               <Refused id="goal-lift-kg-why">{liftWhy}</Refused>
               {suggestions.length > 0 && (
                 <ul aria-label="Suggestions" className="mt-2 border-l border-dim pl-3.5">

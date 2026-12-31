@@ -1,6 +1,8 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Goal } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { insightsApi } from "@/api/insights";
+import { announce } from "@/lib/announce";
 import { loadState } from "@/lib/loadState";
 
 /** The goals query, shared by useGoals, useHomeDay and the Weight page so all read one cache entry. */
@@ -22,14 +24,23 @@ export function useGoals() {
     return qc.invalidateQueries({ queryKey: ["goals"] });
   };
   // Saved, it stays pending until the list shows it. Failed, it doesn't: offline the list isn't read again until the signal is back.
-  const after = { onSuccess: read, onError: () => void read() };
-  const setWeight = useMutation({ mutationFn: insightsApi.setWeightGoal, ...after });
+  const after = <V>(said: (v: V) => string) => ({
+    onSuccess: (_d: unknown, v: V) => {
+      announce(said(v));
+      return read();
+    },
+    onError: () => void read(),
+  });
+  const setWeight = useMutation({ mutationFn: insightsApi.setWeightGoal, ...after((kg: number) => `Target weight ${kg} kg`) });
   const addLift = useMutation({
     mutationFn: ({ exercise_name, target_kg }: { exercise_name: string; target_kg: number }) =>
       insightsApi.addLiftGoal(exercise_name, target_kg),
-    ...after,
+    ...after((v: { exercise_name: string }) => `${v.exercise_name} goal added`),
   });
-  const remove = useMutation({ mutationFn: insightsApi.removeGoal, ...after });
+  const remove = useMutation({
+    mutationFn: ({ id }: Goal) => insightsApi.removeGoal(id),
+    ...after(({ exercise_name }: Goal) => `${exercise_name ?? "Weight"} goal removed`),
+  });
   return {
     goals: query.data ?? [],
     ...loadState(query),

@@ -2,10 +2,12 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { TargetsSheet } from "../src/features/nutrition/TargetsSheet";
 import { useTargets } from "../src/hooks/useTargets";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
+import { pressEnter } from "./pressEnter";
 import type { NutritionTarget, Profile, TdeeHint } from "@dashboard/shared";
 
 vi.mock("@/auth/AuthProvider", () => ({
@@ -61,6 +63,25 @@ describe("TargetsSheet", () => {
       { effective_from: "2026-09-23", goal_mode: "cut", calories: 2300, protein_g: 180, fat_g: 93, carbs_g: 210 },
       { onSuccess: expect.any(Function) },
     );
+  });
+
+  // Two forms in one sheet: Enter among the body details must not save the targets.
+  it("saves on Enter what the box belongs to, and says the details were saved", async () => {
+    const success = vi.spyOn(toast, "success").mockReturnValue(1);
+    const calls = mockApi({ formula: null, adaptive: null, days_logged: 3 });
+    const addTarget = renderSheet();
+    await userEvent.click(screen.getByText("Body details (for the estimate)"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save details" })).toBeEnabled());
+    await userEvent.type(screen.getByLabelText("Height (cm)"), "180");
+    pressEnter();
+    await waitFor(() => expect(success).toHaveBeenCalledWith("Saved"));
+    expect(calls.filter((c) => c.init?.method === "PATCH")).toHaveLength(1);
+    expect(addTarget.mutate).not.toHaveBeenCalled();
+
+    await userEvent.clear(screen.getByLabelText("Calories (kcal)"));
+    await userEvent.type(screen.getByLabelText("Calories (kcal)"), "2300");
+    pressEnter();
+    expect(addTarget.mutate.mock.calls.map(([t]) => t.calories)).toEqual([2300]);
   });
 
   // Saving closed the sheet at once, so a save that failed took what had been typed with it.

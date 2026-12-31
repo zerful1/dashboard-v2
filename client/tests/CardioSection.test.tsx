@@ -8,6 +8,7 @@ import { CardioSection } from "../src/features/gym/CardioSection";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
+import { pressEnter } from "./pressEnter";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/auth/AuthProvider", () => ({
@@ -63,6 +64,18 @@ describe("adding cardio", () => {
     await waitFor(() => expect(document.querySelector("#announcer")).toHaveTextContent("Treadmill logged"));
     await userEvent.click(screen.getByRole("button", { name: "Add cardio" }));
     expect(await screen.findByLabelText("Cardio exercise")).toHaveValue("");
+  });
+
+  // A set's boxes do the same: from the name on to the figures, and from a figure it logs.
+  it("goes on from the name on Enter, and logs from a figure", async () => {
+    const { body } = open(async () => ({}));
+    const sheet = await fill({ "Cardio exercise": "Treadmill{Enter}" });
+    expect(sheet.getByLabelText("Distance (mi)")).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Cardio" })).toBeInTheDocument();
+    await userEvent.keyboard("2.5");
+    pressEnter();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cardio" })).toBeNull());
+    expect(body()).toMatchObject({ exercise: "Treadmill", distance_miles: 2.5 });
   });
 
   // The server takes whole minutes and calories; commas are decimals, as elsewhere.
