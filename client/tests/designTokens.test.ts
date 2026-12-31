@@ -61,6 +61,11 @@ describe("the palette", () => {
     expect(CSS).toMatch(/@media \(width >= 64rem\) \{\s*\.figure:not\(input\) \{\s*forced-color-adjust: none;/);
   });
 
+  // It leaves gradients out, and this one is all that marks a day that went over.
+  it("keeps the stripes of a day over its target there", () => {
+    expect(CSS).toMatch(/@utility bar-over \{[^}]*forced-color-adjust: none;/);
+  });
+
   it("names colours by their job, so sage and gold are gone", () => {
     expect(CSS).not.toMatch(/--color-(sage|gold)\b/);
   });

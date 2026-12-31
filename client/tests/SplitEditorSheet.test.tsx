@@ -168,6 +168,9 @@ describe("SplitEditorSheet day names", () => {
     await userEvent.clear(input);
     await userEvent.type(input, "pull ");
     expect(screen.getByRole("button", { name: /^save$/i })).toBeDisabled();
-    expect(screen.getByRole("alert")).toHaveTextContent("Two days have the same name");
+    // Under each of the two, so it is in sight of the one being typed. It was under seven weekdays, off a phone's screen.
+    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(Array(2).fill("Another day has this name"));
+    expect(input).toHaveAccessibleDescription("Another day has this name");
+    expect(input).toBeInvalid();
   });
 });

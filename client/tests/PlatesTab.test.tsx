@@ -132,17 +132,24 @@ describe("Plates tab, just me", () => {
 
   it.each([
     ["empty total", "20", ""],
-    ["empty start", "", "75"],
     ["not a number", "20", "abc"],
     ["negative", "20", "-5"],
     ["over 1000 kg", "20", "1001"],
   ])("gives no result and no error for %s", async (_n, start, total) => {
     render(<PlatesTab />);
-    if (start) await type("Machine starts at", start);
+    await type("Machine starts at", start);
     if (total) await type("Total weight", total);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.queryByText(/Just the machine|Less than the machine|Closest/)).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // It shows a 0, so a total alone used to look finished and answer nothing.
+  it("takes a machine left empty to start at the 0 it shows", async () => {
+    render(<PlatesTab />);
+    await type("Total weight", "75");
+    expect(screen.getByLabelText("Machine starts at")).toHaveValue("");
+    expect(screen.getByRole("img")).toHaveAccessibleName(/25/);
   });
 
   it("says the limit, quietly, when a weight is over 1000 kg", async () => {

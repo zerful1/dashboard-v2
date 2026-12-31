@@ -314,6 +314,8 @@
     var(--color-caution) 0 3px,
     transparent 3px 5.5px
   );
+  /* High contrast leaves gradients out, and with this one which days went over. */
+  forced-color-adjust: none;
 }
 
 /* Tabular figures stop columns jittering as values change. */

@@ -161,7 +161,8 @@ export function PlatesTab() {
   };
   useEffect(() => writePrefs({ mode, start, plates: available }), [mode, start, available]);
   const step = stepFor(available);
-  const startKg = parseDecimal(start);
+  // Left empty it is the 0 it shows. An empty total has no answer.
+  const startKg = start.trim() === "" ? 0 : parseDecimal(start);
   const totalKg = parseDecimal(total);
   const youKg = parseDecimal(you);
   const buddyKg = parseDecimal(buddy);
