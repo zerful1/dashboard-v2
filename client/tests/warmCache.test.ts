@@ -65,6 +65,16 @@ describe("warmOfflineCache", () => {
     expect([...w.store.keys()].sort()).toEqual([FONT, wasm, "/index.html", HOME].sort());
   });
 
+  // The saved app opens when the new one is slow to come (sw.js), and goes on needing its own pages.
+  it("keeps this app's own code while a newer one is on the way", async () => {
+    const mine = ["/static/js/index.mine.js", "/static/js/async/2.mine.js"];
+    const w = world(mine, { "/asset-manifest.json": manifest([HOME]), [HOME]: () => js() });
+    await warmOfflineCache({ ...w, running: mine.slice(0, 1) });
+    expect([...w.store.keys()].sort()).toEqual([...mine, HOME].sort());
+    await warmOfflineCache({ ...w, running: [HOME] });
+    expect([...w.store.keys()]).toEqual([HOME]);
+  });
+
   it("leaves the barcode decoder until it is wanted", async () => {
     const w = world([], {
       "/asset-manifest.json": manifest(["/static/wasm/zxing_reader-3.1.3.wasm", HOME]),

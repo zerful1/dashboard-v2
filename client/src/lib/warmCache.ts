@@ -7,10 +7,14 @@ const CODE = /^\/static\/(js|css|font)\/.+\.(js|css|woff2)$/;
 interface Deps {
   fetch: typeof fetch;
   caches: CacheStorage;
+  /** The scripts this page was started with. */
+  running?: string[];
 }
 
+const started = () => [...document.querySelectorAll<HTMLScriptElement>("script[src]")].map((s) => new URL(s.src).pathname);
+
 /** Saves every page's code from the build manifest so unopened pages open offline; best effort, drops old deploys. */
-export async function warmOfflineCache({ fetch: fetchFn, caches: store }: Deps = { fetch, caches }): Promise<void> {
+export async function warmOfflineCache({ fetch: fetchFn, caches: store, running = started() }: Deps = { fetch, caches }): Promise<void> {
   try {
     const res = await fetchFn("/asset-manifest.json", { cache: "no-store" });
     if (!res.ok) return;
@@ -28,6 +32,8 @@ export async function warmOfflineCache({ fetch: fetchFn, caches: store }: Deps =
       const type = asset.headers.get("content-type") ?? "";
       if (asset.ok && !type.includes("text/html")) await cache.put(url, asset);
     }
+    // On a slow signal the saved app opens before the new one has come (sw.js), and its other pages are still wanted.
+    if (running.some((file) => CODE.test(file) && !wanted.has(file))) return;
     for (const request of await cache.keys()) {
       const { pathname } = new URL(request.url);
       if (CODE.test(pathname) && !wanted.has(pathname)) await cache.delete(request);
