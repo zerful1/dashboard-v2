@@ -42,8 +42,13 @@ export function Sheet({ open, onClose, title, children }: Props) {
     // A row can be gone by the time its sheet closes.
     const back = wayBack(opener.current);
     const el = panel.current;
+    // While it fades out it takes no focus: a toast gives it back to a row in here, and it went with the row.
+    el?.removeAttribute("inert");
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
-    return () => focusBack(back);
+    return () => {
+      el?.setAttribute("inert", "");
+      focusBack(back);
+    };
   }, [open]);
 
   // Escape closes, Tab stays inside, and the page behind must not scroll.

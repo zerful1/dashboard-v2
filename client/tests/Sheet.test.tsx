@@ -150,6 +150,21 @@ describe("Sheet focus", () => {
   });
 
   // A row deleted, or moved off the list it was in, by the very sheet it opened.
+  // A toast gives the focus back to what had it, a row in the sheet that was closing, and it went with the row.
+  it("takes no focus while it is closing, and does again once it is open", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByText("open"));
+    const closing = dialog();
+    expect(closing).not.toHaveAttribute("inert");
+    await user.click(closeButton());
+    expect(closing).toBeInTheDocument();
+    expect(closing).toHaveAttribute("inert");
+    await user.click(screen.getByText("open"));
+    expect(dialog()).not.toHaveAttribute("inert");
+    expect(dialog()).toHaveFocus();
+  });
+
   it("gives focus to what the opener was in when the opener has gone", async () => {
     const user = userEvent.setup();
     function List() {
