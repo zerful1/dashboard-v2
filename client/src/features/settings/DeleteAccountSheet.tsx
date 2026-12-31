@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
 import { writeFailureMessage } from "@/lib/queryClient";
 import { useAuth } from "@/auth/AuthProvider";
+import { useFormFailure } from "@/hooks/useFormFailure";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { FormError } from "@/components/ui/FormError";
@@ -21,12 +22,13 @@ export function DeleteAccount() {
   const close = () => {
     setOpen(false);
     setPassword("");
-    remove.reset();
+    // One still on its way isn't forgotten, or the sheet opened again would send a second.
+    if (!remove.isPending) remove.reset();
   };
 
   const remove = useMutation({
     mutationFn: () => api("/api/profile", { method: "DELETE", body: JSON.stringify({ password }) }),
-    meta: { errorToast: false },
+    meta: useFormFailure(open),
     onError: () => box.current?.focus(),
     onSuccess: () => {
       accountDeleted();

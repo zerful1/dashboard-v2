@@ -1,9 +1,11 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import type { TimeOff } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { timeOffApi, type TimeOffInput } from "@/api/timeOff";
 import { loadState } from "@/lib/loadState";
 import { offerUndo } from "@/lib/undoToast";
+import { useFormFailure } from "./useFormFailure";
 
 export const timeOffQueryOptions = (userId: string | undefined) =>
   queryOptions({
@@ -28,8 +30,12 @@ export function useTimeOff() {
   const save = useMutation({
     mutationFn: ({ id, ...o }: TimeOffInput & { id?: string }) => (id ? timeOffApi.update(id, o) : timeOffApi.add(o)),
     // The form says why, under its boxes.
-    meta: { errorToast: false },
-    onSuccess: (saved) => keep((list) => [...list.filter((o) => o.id !== saved.id), saved].sort((a, b) => a.start_date.localeCompare(b.start_date))),
+    meta: useFormFailure(),
+    onSuccess: (saved) => {
+      keep((list) => [...list.filter((o) => o.id !== saved.id), saved].sort((a, b) => a.start_date.localeCompare(b.start_date)));
+      // Here, not in the form, which may have been closed by then.
+      toast.success("Time off saved");
+    },
     onSettled,
   });
   const undoRemove = useMutation({ mutationFn: timeOffApi.add, onSettled });

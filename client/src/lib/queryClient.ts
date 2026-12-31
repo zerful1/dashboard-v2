@@ -48,8 +48,9 @@ export function createQueryClient(): QueryClient {
     mutationCache: new MutationCache({
       // One global failure toast, on the cache: a hook's own onError would replace one in defaultOptions.mutations.
       onError: (err, _variables, _result, mutation) => {
-        // A form that shows its own failure opts out.
-        if (mutation.options.meta?.errorToast === false) return;
+        // A form that shows its own failure opts out, for as long as it is open (useFormFailure).
+        const toasts = mutation.options.meta?.errorToast;
+        if (toasts === false || (typeof toasts === "function" && !toasts())) return;
         toast.error(writeFailureMessage(err));
       },
     }),

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { PASSWORD_MIN_LENGTH } from "@dashboard/shared";
 import { api, ApiError } from "@/lib/api";
 import { writeFailureMessage } from "@/lib/queryClient";
+import { useFormFailure } from "@/hooks/useFormFailure";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { FormError } from "@/components/ui/FormError";
@@ -24,7 +25,8 @@ export function ChangePassword() {
     setOpen(false);
     setCurrent("");
     setNext("");
-    change.reset();
+    // One still on its way isn't forgotten, or the sheet opened again would send a second.
+    if (!change.isPending) change.reset();
   };
 
   const change = useMutation({
@@ -33,7 +35,7 @@ export function ChangePassword() {
         method: "POST",
         body: JSON.stringify({ currentPassword: current, newPassword: next }),
       }),
-    meta: { errorToast: false },
+    meta: useFormFailure(open),
     onError: () => box.current?.focus(),
     onSuccess: () => {
       close();

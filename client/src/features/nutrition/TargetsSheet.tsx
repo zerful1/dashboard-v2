@@ -14,6 +14,7 @@ import { Problem } from "@/components/ui/Problem";
 import { cn } from "@/lib/cn";
 import { writeFailureMessage } from "@/lib/queryClient";
 import { kg1, listed, n0, numberIn, refusal } from "@/lib/number";
+import { useFormFailure } from "@/hooks/useFormFailure";
 import { useProfile } from "@/hooks/useProfile";
 import { useTdeeHint } from "@/hooks/useTdeeHint";
 import type { useTargets } from "@/hooks/useTargets";
@@ -223,7 +224,7 @@ function BodyDetails() {
   const save = useMutation({
     mutationFn: saveProfile,
     // The form shows its own failure, beside the fields.
-    meta: { errorToast: false },
+    meta: useFormFailure(),
     onSuccess: () => {
       // The sheet stays open, and only the estimate at its top would show it.
       toast.success("Saved");

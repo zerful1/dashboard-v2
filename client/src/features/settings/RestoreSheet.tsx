@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFormFailure } from "@/hooks/useFormFailure";
 import { restoreApi } from "@/api/restore";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button, buttonClass } from "@/components/ui/Button";
@@ -31,11 +32,11 @@ function RestoreBody({ onDone }: { onDone: () => void }) {
   const picks = useRef(0);
   const [name, setName] = useState<string | null>(null);
 
-  // Both show their failure here, never as a toast.
+  // It saves nothing, so its failure matters only here.
   const preview = useMutation({ mutationFn: (p: PackedBody) => restoreApi.preview(p), meta: { errorToast: false } });
   const restore = useMutation({
     mutationFn: (p: PackedBody) => restoreApi.restore(p),
-    meta: { errorToast: false },
+    meta: useFormFailure(),
     onSuccess: ({ added, kept }) => {
       void qc.invalidateQueries();
       onDone();

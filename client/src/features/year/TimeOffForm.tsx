@@ -1,5 +1,4 @@
 import { useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { toast } from "sonner";
 import { TIME_OFF_REASON_MAX, type TimeOff } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -55,12 +54,7 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
     // Typed the wrong way round, they still say which days.
     save.mutate(
       { ...(off && { id: off.id }), start_date: start, end_date: end, reason: reason.trim() || null },
-      {
-        onSuccess: () => {
-          toast.success("Time off saved");
-          onClose();
-        },
-      },
+      { onSuccess: onClose },
     );
   };
   const busy = save.isPending || remove.isPending;
