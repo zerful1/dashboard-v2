@@ -35,7 +35,7 @@ export function AddHabitForm({ first, draft, onDraft, onAdd }: {
         </label>
         <label className="min-w-0 flex-1">
           <span className="lbl block">Habit name</span>
-          <Input aria-label="Habit name" placeholder="e.g. Stretch 10 min" value={name} maxLength={HABIT_NAME_MAX}
+          <Input aria-label="Habit name" placeholder="e.g. Stretch" value={name} maxLength={HABIT_NAME_MAX}
             onChange={(e) => onDraft({ ...draft, name: e.target.value })} />
         </label>
       </div>

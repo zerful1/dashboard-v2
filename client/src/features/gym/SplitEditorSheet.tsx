@@ -71,16 +71,16 @@ export function SplitEditorSheet({ open, onClose }: { open: boolean; onClose: ()
         const rest = slot === "rest";
         return (
           // A road of seven days: training days are filled stops, rest days hollow.
-          <div key={wd} className="group relative flex min-h-[50px] items-center pl-8">
+          <div key={wd} className="group relative flex min-h-[50px] items-center pl-8 large-text:flex-wrap large-text:pt-3">
             <span aria-hidden="true" className="absolute top-1/2 left-[7px] h-full w-[1.5px] bg-dim group-last:hidden" />
             <span
               aria-hidden="true"
               data-rest={rest}
               className={cn("absolute left-0 size-[15px] rounded-full border", rest ? "border-muted bg-bg" : "border-accent bg-accent")}
             />
-            <span aria-hidden="true" className="w-[118px] shrink-0 font-bold">{wd}</span>
+            <span aria-hidden="true" className="w-[118px] shrink-0 font-bold large-text:w-full">{wd}</span>
             <Select
-              box="min-w-0 flex-1"
+              box="min-w-0 flex-1 large-text:basis-full"
               aria-label={`${wd} training day`}
               value={String(slot)}
               onChange={(e) => {

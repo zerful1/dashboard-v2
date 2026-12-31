@@ -120,8 +120,8 @@ function Stepper({
   };
   const btn = "grid h-14 w-14 shrink-0 place-items-center hover:bg-raised";
   return (
-    <div className="flex items-end gap-3 border-t border-raised pt-2.5 pb-3">
-      <div className="min-w-0 flex-1">
+    <div className="flex items-end gap-3 border-t border-raised pt-2.5 pb-3 large-text:flex-wrap large-text:justify-end">
+      <div className="min-w-0 flex-1 large-text:basis-full">
         <label htmlFor={id} className="lbl block">
           {label}
         </label>
@@ -280,7 +280,7 @@ export function PlatesTab() {
         <h2 id={platesLabelId} className="place text-[1.1875rem]">
           Plates at your gym
         </h2>
-        <div role="group" aria-labelledby={platesLabelId} className="mt-2 grid max-w-[480px] grid-cols-7 items-end">
+        <div role="group" aria-labelledby={platesLabelId} className="mt-2 grid max-w-[480px] grid-cols-7 items-end large-text:grid-cols-4 large-text:gap-y-3">
           {STANDARD_PLATES_KG.map((p) => {
             const isOn = on.includes(p);
             // The only plate left on ignores taps: aria-disabled keeps it focusable, and it reads muted.

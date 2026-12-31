@@ -78,7 +78,7 @@ export function CardioSheet({ entry = null, open, onClose, saving, onSave }: {
             document.getElementById(`cardio-${FIELDS[0].key}`)?.focus();
           }}
         />
-        <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
+        <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 large-text:grid-cols-1">
           {FIELDS.map(({ key, ...field }) => (
             <NumberField
               key={key}

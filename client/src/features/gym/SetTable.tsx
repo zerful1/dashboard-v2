@@ -44,13 +44,13 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
               <span className="sr-only">Set</span>
             </th>
             {last && (
-              <th scope="col" className="p-0 text-left font-normal whitespace-nowrap text-muted">
+              <th scope="col" className="p-0 text-left align-bottom font-normal whitespace-nowrap text-muted large-text:pr-2 large-text:whitespace-normal">
                 <span className="sr-only">Last </span>
                 {prettyDate(last.date)}
               </th>
             )}
             <th aria-hidden="true" />
-            <th scope="col" className="p-0 text-left font-normal whitespace-nowrap">
+            <th scope="col" className="p-0 text-left align-bottom font-normal whitespace-nowrap">
               {day}
             </th>
           </tr>

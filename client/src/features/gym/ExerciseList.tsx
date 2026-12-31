@@ -216,7 +216,7 @@ export function ExerciseList({
         <label htmlFor={addId} className="lbl block">
           Add an exercise
         </label>
-        <div className="flex items-end gap-4">
+        <div className="flex items-end gap-4 large-text:flex-wrap large-text:gap-y-0">
           <Input
             id={addId}
             placeholder="Exercise name"
