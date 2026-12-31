@@ -28,7 +28,7 @@ export function WeightSection({ weight, wide = false, onRetry }: { weight: HomeW
         <span>{rate.text}</span>
       </span>
     ) : (
-      <span className="text-muted">{rate.kind === "flat" ? "Flat" : "Not enough weigh-ins for a rate"}</span>
+      <span className="text-muted">{rate.kind === "flat" ? "Flat" : rate.kind === "stale" ? "No weigh-in in 7 days" : "Not enough weigh-ins for a rate"}</span>
     );
   const kg = (
     <>

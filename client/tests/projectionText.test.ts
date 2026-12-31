@@ -25,6 +25,10 @@ describe("projectionText", () => {
     expect(projectionText({ goalId: "g", status: "not-enough-data", have: 0, need: 14 }, "weight", TODAY)).toEqual({ text: "Not enough data yet (0 of 14 weigh-ins)" });
   });
 
+  it("says so when there is no weigh-in to judge by", () => {
+    expect(projectionText({ goalId: "g", status: "stale" }, "weight", TODAY)).toEqual({ text: "No weigh-in in 7 days" });
+  });
+
   // Dates round down to their Monday, so a projection later this week once came out as a past date.
   it("says this week for a projection that falls in the current week", () => {
     expect(projectionText({ goalId: "g", status: "projected", date: "2026-09-28", ratePerWeek: -0.5, current: 78.1 }, "weight", TODAY))

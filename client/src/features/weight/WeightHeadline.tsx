@@ -25,7 +25,7 @@ export function WeightAverage({ average }: { average: number | null }) {
     <div>
       <p className="text-[1.0625rem]">7-day average</p>
       {/* Keyed on the value, so a new one arrives again. */}
-      <p key={average ?? "none"} className="figure arrive mt-3 -ml-[0.07em] text-[min(164px,42vw)] font-[250] tracking-[-0.05em] whitespace-nowrap lg:text-[min(230px,29vh)] short:text-[20vh]">
+      <p key={average ?? "none"} className="figure arrive mt-3 -ml-[0.07em] text-[min(164px,42vw)] sideways:text-[26vh] font-[250] tracking-[-0.05em] whitespace-nowrap lg:text-[min(230px,29vh)] short:text-[20vh]">
         {average === null ? (
           <NoFigure />
         ) : (
@@ -43,13 +43,13 @@ export function WeightAverage({ average }: { average: number | null }) {
 export function WeightFacts({ summary, today, goal, goalsFailed, composition, compositionPending = false }: Props) {
   const rate = rateLine(summary.fit, goal);
   const stale = summary.average7 === null;
-  const aim = goal && goalLine(goal, summary.points, today, stale);
+  const aim = goal && goalLine(goal, summary.points, today);
   return (
     <div className="lg:text-[1.0625rem]">
       <p className="tnum text-[1.1875rem] leading-tight font-bold font-stretch-[110%] lg:text-[1.3125rem]">
         {summary.latest === null ? (
           <span className="text-muted">No weigh-ins yet</span>
-        ) : stale ? (
+        ) : stale || rate.kind === "stale" ? (
           <span className="text-muted">No weigh-in in 7 days</span>
         ) : rate.kind === "rate" ? (
           <span data-tone={rate.tone} className={rate.tone === "good" ? "text-good" : "text-text"}>

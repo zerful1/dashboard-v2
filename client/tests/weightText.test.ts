@@ -30,6 +30,14 @@ describe("rateLine", () => {
   });
 });
 
+describe("a week without a weigh-in", () => {
+  it("gives no rate, and only the goal's target", () => {
+    expect(rateLine({ status: "stale" }, goal(78))).toEqual({ kind: "stale" });
+    const old = daily(28, 80, -0.7).map((p) => ({ ...p, date: shiftISO(p.date, -10) }));
+    expect(goalLine(goal(79.2), old, TODAY)).toEqual({ target: "Goal 79.2 kg", status: null });
+  });
+});
+
 describe("latestText", () => {
   it("says today, yesterday, or the date", () => {
     expect(latestText(81.8, TODAY, TODAY)).toBe("81.8 kg today");

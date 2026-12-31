@@ -47,9 +47,14 @@ describe('projectGoal: weight', () => {
     expect(projectGoal(weightGoal(79.3, 82), points, TODAY)).toMatchObject({ status: 'reached' })
   })
 
-  it('goes by the line when the last week has no weigh-in', () => {
+  // The line carried on past the last weigh-in, 80 kg, and a goal of 79.2 was "Reached".
+  it('claims nothing when the last week has no weigh-in', () => {
     const points = line(28, 80, -0.7).map((p) => ({ ...p, date: shiftISO(p.date, -10) }))
-    expect(projectGoal(weightGoal(79.2, 82), points, TODAY)).toMatchObject({ status: 'reached' })
+    const goal = weightGoal(79.2, 82)
+    expect(projectGoal(goal, points, TODAY)).toEqual({ goalId: 'w', status: 'stale' })
+    expect(goalProgress(goal, projectGoal(goal, points, TODAY))).toBeNull()
+    // One weigh-in is enough to judge by again.
+    expect(projectGoal(goal, [...points, { date: TODAY, value: 79 }], TODAY).status).toBe('reached')
   })
 
   it('calls a trend that moves against the goal away, in either direction', () => {

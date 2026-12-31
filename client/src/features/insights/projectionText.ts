@@ -14,6 +14,8 @@ export function projectionText(p: Projection, kind: Goal["kind"], today: string)
       // Sets with no weight but the body's don't count towards one, so this can be a lift done every week.
       if (kind === "lift" && p.have === 0) return { text: `No sets with weight in the last ${PROJECTION_RULES.lift.windowDays / 7} weeks` };
       return { text: `Not enough data yet (${p.have} of ${p.need} ${kind === "weight" ? "weigh-ins" : "sessions"})` };
+    case "stale":
+      return { text: "No weigh-in in 7 days" };
     case "away":
       return { text: `Trending away from this goal (${signed(p.ratePerWeek, 1)} kg a week)` };
     case "flat":

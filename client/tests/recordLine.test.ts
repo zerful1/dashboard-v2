@@ -12,6 +12,8 @@ describe("recordLine", () => {
   });
 
   it("falls back to the estimated 1RM, then to the reps", () => {
+    // A pair of 1.25 kg plates, one at a time: it said +1.3.
+    expect(recordLine(ev("2026-09-24", "Leg Press", { heaviest: { weightKg: 61.25, reps: 8, previousKg: 60 } }))).toMatchObject({ value: "61.25 kg", change: "+1.25" });
     expect(recordLine(ev("2026-09-24", "Leg Curl", { e1rm: { valueKg: 70, previousKg: 66.5 } }))).toMatchObject({ value: "est. 70 kg", change: "+3.5" });
     expect(recordLine(ev("2026-09-24", "Pull Ups", { reps: { reps: 12, previous: 10 } }))).toMatchObject({ value: "12 reps", change: "+2" });
   });

@@ -12,6 +12,7 @@ export type Projection =
   | { goalId: string; status: 'projected'; date: string; ratePerWeek: number; current: number }
   | { goalId: string; status: 'reached'; current: number }
   | { goalId: string; status: 'not-enough-data'; have: number; need: number }
+  | { goalId: string; status: 'stale' }
   | { goalId: string; status: 'away' | 'flat'; ratePerWeek: number; current: number }
   | { goalId: string; status: 'over-a-year'; ratePerWeek: number; current: number }
 
@@ -32,6 +33,8 @@ export function isFlatRate(kind: Goal['kind'], ratePerWeek: number): boolean {
 export type TrendFit =
   | { status: 'fit'; ratePerWeek: number; current: number; onLine: number; slope: number }
   | { status: 'not-enough-data'; have: number; need: number }
+  /** No weigh-in in the last 7 days: the line carried on to today is a weight nobody measured. */
+  | { status: 'stale' }
 
 /** A kind's window: after `today - windowDays`, up to and including today, oldest first. */
 function inWindow(kind: Goal['kind'], points: ProjectionPoint[], today: string): ProjectionPoint[] {
@@ -55,7 +58,8 @@ export function trendFit(kind: Goal['kind'], points: ProjectionPoint[], today: s
   const current =
     kind === 'lift'
       ? Math.max(...window.map((p) => p.value))
-      : (weightAverage(window.map((p) => ({ date: p.date, kg: p.value })), shiftISO(today, -6), today) ?? onLine)
+      : weightAverage(window.map((p) => ({ date: p.date, kg: p.value })), shiftISO(today, -6), today)
+  if (current === null) return { status: 'stale' }
   return { status: 'fit', ratePerWeek: line.slope * 7, current, onLine, slope: line.slope }
 }
 
@@ -92,7 +96,7 @@ export function goalProgress(goal: Pick<Goal, 'kind' | 'target_kg' | 'start_kg'>
   if (p.status === 'reached') return 1
   // A target lifted before: there is no way there from a start past it, and it would read as 99% done.
   if (goal.kind === 'lift' && goal.start_kg >= goal.target_kg) return null
-  if (p.status === 'not-enough-data' || goal.start_kg === goal.target_kg) return null
+  if (p.status === 'not-enough-data' || p.status === 'stale' || goal.start_kg === goal.target_kg) return null
   const share = (p.current - goal.start_kg) / (goal.target_kg - goal.start_kg)
   // However close: 99.6% must not read as the whole way.
   return Math.min(Math.max(share, 0), 0.99)
@@ -113,6 +117,7 @@ export function projectGoal(
   if (fit.status === 'not-enough-data') {
     return { goalId: goal.id, status: 'not-enough-data', have: fit.have, need: fit.need }
   }
+  if (fit.status === 'stale') return { goalId: goal.id, status: 'stale' }
 
   const { ratePerWeek, slope, current } = fit
   const target = goal.target_kg

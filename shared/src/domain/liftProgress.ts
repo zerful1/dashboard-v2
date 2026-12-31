@@ -264,7 +264,7 @@ export function liftDetail(name: string, sets: LiftSetRow[], today: string): Lif
     .map(([date, s]) => {
       const isBest = !running || outranks(s, running)
       if (isBest) running = s
-      return { date, value: Math.round(plotted(s) * 10) / 10, isBest, set: dated(s) }
+      return { date, value: Math.round(plotted(s) * 100) / 100, isBest, set: dated(s) }
     })
 
   const sessions = [...groupBy(sets, (s) => s.session_id).values()]

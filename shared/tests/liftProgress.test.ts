@@ -208,6 +208,10 @@ describe('liftDetail', () => {
     ])
   })
 
+  it('keeps a quarter of a kilo: 61.25 was drawn as 61.3', () => {
+    expect(liftDetail('Row', [set('Row', '2026-09-01', 61.25, 8)], TODAY)!.points[0]!.value).toBe(61.25)
+  })
+
   it('keeps the higher of two sessions on one date as its point, and lists both sessions', () => {
     // The higher session first: a last-wins point would keep 70 kg and fail.
     const d = liftDetail('Row', [

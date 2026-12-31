@@ -3,14 +3,15 @@ import { bodyweightLabel, type RecordEvent } from "@dashboard/shared";
 export interface RecordLine {
   /** "210 kg", "est. 70 kg", "12 reps", "BW+10 kg", "BW+10 × 9". */
   value: string;
-  /** "+10", "+2.5": rounded to one decimal, no trailing ".0". */
+  /** "+10", "+2.5", "+1.25". */
   change: string;
   /** How much the old best was beaten by, as a fraction; Infinity from 0. */
   percent: number;
 }
 
 function line(value: string, now: number, before: number): RecordLine {
-  const diff = Math.round((now - before) * 10) / 10;
+  // To the hundredth: a pair of 1.25 kg plates is 2.5, and one of them 1.25.
+  const diff = Math.round((now - before) * 100) / 100;
   return { value, change: `+${diff}`, percent: before > 0 ? (now - before) / before : Infinity };
 }
 
