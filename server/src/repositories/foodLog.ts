@@ -54,6 +54,10 @@ export async function addEntry(userId: string, input: DiaryEntryInput): Promise<
       ],
     );
     if (!rows[0]) throw new Conflict();
+    // The first time made a food of its own, and this one would stand beside it in the list.
+    if (input.food?.source === "manual" && rows[0].food_item_id !== foodItemId) {
+      await client.query(`DELETE FROM ${T.foodItems} WHERE user_id = $1 AND id = $2`, [userId, foodItemId]);
+    }
     return rows[0];
   });
 }

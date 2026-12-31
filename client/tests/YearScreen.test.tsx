@@ -330,8 +330,26 @@ describe("time off", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add time off" }));
     await screen.findByRole("button", { name: /^Spain/ });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-09-08" } });
+    // Even for the same thing: other days are another spell.
+    await userEvent.type(screen.getByLabelText("What for, if you like"), "Spain");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText(`Already off then: Spain, ${rangeLabel("2026-09-07", "2026-09-11", "2026-08-25")}`)).toBeInTheDocument();
+  });
+
+  // The answer was lost on the way back, and the spell just saved was called a clash with itself.
+  it("takes a spell that turns out to be there as saved", async () => {
+    mockApi({ refuse: true, spells: [ahead] });
+    show();
+    await heading();
+    await userEvent.click(screen.getByRole("button", { name: "Add time off" }));
+    await screen.findByRole("button", { name: /^Spain/ });
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: ahead.start_date } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: ahead.end_date } });
+    await userEvent.type(screen.getByLabelText("What for, if you like"), " Spain ");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByLabelText("From")).toBeNull());
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith("Time off saved");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("is removed at once, with Undo", async () => {

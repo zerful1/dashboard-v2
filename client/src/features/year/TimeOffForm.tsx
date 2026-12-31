@@ -1,4 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { toast } from "sonner";
 import { TIME_OFF_REASON_MAX, type TimeOff } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -32,6 +33,14 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
   const span = (o: TimeOff) => (o.start_date === o.end_date ? dayMonth(o.start_date, today) : rangeLabel(o.start_date, o.end_date, today));
   const [start, end] = from <= to ? [from, to] : [to, from];
   const clash = others.find((o) => o.start_date <= end && o.end_date >= start);
+  // Saved, though the answer was lost on the way: called a clash, it looked like a mistake of theirs.
+  const landed = save.isError && clash?.start_date === start && clash.end_date === end && clash.reason === (reason.trim() || null);
+  useEffect(() => {
+    if (!landed) return;
+    toast.success("Time off saved");
+    onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it turns out to be there
+  }, [landed]);
   // What was refused was the other days.
   const moved = () => save.isError && save.reset();
   // Left behind, To would book every day between.
@@ -74,7 +83,7 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
       <Field label="What for, if you like" htmlFor="off-reason">
         <Input id="off-reason" maxLength={TIME_OFF_REASON_MAX} autoComplete="off" placeholder="Holiday" value={reason} onChange={(e) => setReason(e.target.value)} className="text-[1.0625rem] font-semibold" />
       </Field>
-      {save.isError && (
+      {save.isError && !landed && (
         <p role="alert" className="text-negative">{clash ? `Already off then: ${clash.reason ?? "Time off"}, ${span(clash)}` : writeFailureMessage(save.error)}</p>
       )}
       <div className={inSheet ? "contents" : "flex items-center gap-[22px] pt-1"}>

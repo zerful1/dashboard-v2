@@ -51,6 +51,18 @@ describe("food diary", () => {
     expect(await count(T.foodLogEntries)).toBe(2);
   });
 
+  it("stores a typed-in food once when it is sent again because its answer was lost", async () => {
+    const { agent } = await signedIn(alice);
+    const wrap = { ...OATS, source: "manual", external_id: null, name: "Chicken wrap" };
+    const sent = entry({ id: randomUUID(), food: wrap });
+    const first = await agent.post("/api/nutrition/diary").send(sent).expect(201);
+    const again = await agent.post("/api/nutrition/diary").send(sent).expect(201);
+    expect(again.body).toEqual(first.body);
+    expect(await count(T.foodLogEntries)).toBe(1);
+    // The one the entry is of, not the second one.
+    expect((await pool.query(`SELECT id FROM ${T.foodItems}`)).rows).toEqual([{ id: first.body.food_item_id }]);
+  });
+
   it("stores a typed-in food every time: manual foods have no id to match on", async () => {
     const { agent } = await signedIn(alice);
     const wrap = { ...OATS, source: "manual", external_id: null, name: "Chicken wrap" };
