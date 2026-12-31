@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { Sheet } from "../src/components/ui/Sheet";
@@ -233,6 +233,36 @@ describe("Sheet focus", () => {
     expect(screen.getByLabelText("first")).toHaveFocus();
     await user.tab({ shift: true });
     expect(closeButton()).toHaveFocus();
+  });
+});
+
+// The row a sheet is about is often let go of as it closes, and the words in it went before the sheet had.
+describe("Sheet, on its way out", () => {
+  function Editor() {
+    const [row, setRow] = useState<string | null>("Bench");
+    return (
+      <Sheet open={row !== null} onClose={() => setRow(null)} title={row ?? ""}>
+        {row && <p>{row} is being edited</p>}
+      </Sheet>
+    );
+  }
+
+  it("keeps what it held until it has gone", async () => {
+    render(<Editor />);
+    fireEvent.click(closeButton());
+    const sheet = screen.getByRole("dialog", { name: "Bench", hidden: true });
+    expect(sheet).toHaveTextContent("Bench is being edited");
+    expect(sheet).toHaveAttribute("data-closing");
+    await waitFor(() => expect(sheet).not.toBeInTheDocument());
+  });
+
+  it("goes at once where motion is reduced", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query.includes("reduced-motion") }));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    render(<Editor />);
+    fireEvent.click(closeButton());
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
   });
 });
 

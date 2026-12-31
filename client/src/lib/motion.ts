@@ -1,6 +1,4 @@
-import { useReducedMotion } from "motion/react";
+import { useStill } from "@/hooks/useWide";
 
 /** False when the OS asks for reduced motion; every animated component branches on it. */
-export function useMotionSafe(): boolean {
-  return !useReducedMotion();
-}
+export const useMotionSafe = (): boolean => !useStill();

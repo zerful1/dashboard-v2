@@ -25,3 +25,6 @@ export const useShort = matches("(min-width: 64rem) and (max-height: 820px)");
 
 /** Worked with a mouse or a trackpad, and so with a keyboard, not with a finger. */
 export const useMouse = matches("(hover: hover) and (pointer: fine)");
+
+/** The phone or computer is set to reduce motion. */
+export const useStill = matches("(prefers-reduced-motion: reduce)");

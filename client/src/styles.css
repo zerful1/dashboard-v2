@@ -277,6 +277,44 @@
     transform: translateY(12px);
   }
 }
+/* A sheet comes and goes (components/ui/Sheet.tsx): on a phone through what was tapped, on a desktop from the right. */
+@utility sheet {
+  --small: 0.7;
+  --aside: none;
+  transform-origin: var(--from);
+  transition: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-property: opacity, scale, translate;
+  @media (width >= 64rem) {
+    --small: none;
+    --aside: 60px;
+  }
+  &[data-closing] {
+    opacity: 0;
+    scale: var(--small);
+    translate: var(--aside);
+  }
+  @starting-style {
+    opacity: 0;
+    scale: var(--small);
+    translate: var(--aside);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+@utility sheet-ground {
+  transition: opacity 160ms ease-out;
+  &[data-closing] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  @starting-style {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
 /* Blocks that fill in from the top: what stands after one still waiting for its data stays unseen, so nothing already read is pushed away. */
 @utility fill-down {
   & > :is([data-waiting], :has([data-waiting])) ~ * {
