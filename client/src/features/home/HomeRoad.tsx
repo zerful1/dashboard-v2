@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { gliding } from "@/hooks/useGlide";
 import { svgPath, type Point } from "@/lib/svgPath";
 
 interface Drawn {
@@ -58,6 +59,9 @@ export function HomeRoad({ wide }: { wide: boolean }) {
     const host = ref.current?.parentElement;
     if (!host) return;
     const draw = () => {
+      // Drawn through blocks still sliding, it stayed where they had passed.
+      const moving = gliding(host);
+      if (moving.length) return void Promise.allSettled(moving.map((a) => a.finished)).then(draw);
       const at = host.getBoundingClientRect();
       if (!at.width) return;
       // A desktop's stops stand clear of their words, so there a failure's cross isn't one.

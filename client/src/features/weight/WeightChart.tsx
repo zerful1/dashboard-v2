@@ -349,7 +349,7 @@ export function dayAt(x: number, plot: { x: number; width: number }, count: numb
 }
 
 /** Two digits need about this much room to stand clear of the next. */
-const COUNT_ROOM = 16;
+const COUNT_ROOM = 20;
 
 /** Every day's count when they fit side by side; on a crowded chart, only the picked day's. */
 export function repCountShown(columnWidth: number, index: number, shown: number): boolean {

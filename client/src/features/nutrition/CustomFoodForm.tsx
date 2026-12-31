@@ -113,14 +113,16 @@ export function CustomFoodForm({
   };
 
   return (
-    <form id={form} onSubmit={next} className="space-y-4 pt-3">
+    <form id={form} onSubmit={next} className="space-y-4 pt-3 lg:space-y-3">
       {barcode && <p className="tnum text-sm text-muted">Barcode {barcode}, saved with this food</p>}
-      <Field label="Name" htmlFor="custom-name">
-        <Input id="custom-name" maxLength={FOOD_NAME_MAX} value={f.name} onChange={set("name")} />
-      </Field>
-      <Field label="Brand (optional)" htmlFor="custom-brand">
-        <Input id="custom-brand" maxLength={FOOD_NAME_MAX} value={f.brand} onChange={set("brand")} />
-      </Field>
+      <div className="space-y-4 short:grid short:grid-cols-2 short:gap-5 short:space-y-0">
+        <Field label="Name" htmlFor="custom-name">
+          <Input id="custom-name" maxLength={FOOD_NAME_MAX} value={f.name} onChange={set("name")} />
+        </Field>
+        <Field label="Brand (optional)" htmlFor="custom-brand">
+          <Input id="custom-brand" maxLength={FOOD_NAME_MAX} value={f.brand} onChange={set("brand")} />
+        </Field>
+      </div>
       <div className="-mx-2.5 flex gap-1">
         <Button variant={basis === "100g" ? "selected" : "subtle"} aria-pressed={basis === "100g"} onClick={() => setBasis("100g")}>
           Per 100 g
@@ -137,7 +139,7 @@ export function CustomFoodForm({
           <NumberField {...box("servingGrams", "Weight (optional)", "g", LIMITS.servingGrams)} name="Weight (g, optional)" className="pr-6" />
         </div>
       )}
-      <NumberField {...box("kcal", "Calories", "kcal")} className="figure h-[72px] pr-12 text-[56px] font-light" />
+      <NumberField {...box("kcal", "Calories", "kcal")} className="figure h-[72px] pr-12 text-[56px] font-light short:h-[52px] short:text-[40px]" />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-5">
         <NumberField {...box("protein", "Protein", "g")} className="pr-6" />
         <NumberField {...box("carbs", "Carbs", "g")} className="pr-6" />
@@ -157,7 +159,8 @@ export function CustomFoodForm({
           <NumberField {...box("salt", "Salt", "g")} className="pr-6" />
         </div>
       </details>
-      <SheetAction pinned>
+      {/* Not pinned: in a laptop's column it lay over the very boxes it waits for. */}
+      <SheetAction>
         <Button type="submit" form={form} className="w-full" disabled={!valid}>
           Next
         </Button>

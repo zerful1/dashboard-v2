@@ -194,7 +194,7 @@ export function AddFood({
       <div
         key={chosen ? "amount" : "list"}
         {...(!chosen && shown && { role: "tabpanel", "aria-label": TABS.find((t) => t.id === shown)!.label })}
-        className={cn(!inSheet && "relative -mx-2.5 min-h-0 overflow-y-auto px-2.5")}
+        className={cn(!inSheet && "relative -mx-2.5 min-h-0 overflow-y-auto px-2.5", chosen && "scroll-pb-20")}
       >
         {chosen && (
           <AmountStep

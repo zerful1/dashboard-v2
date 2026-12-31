@@ -11,6 +11,7 @@ import { useOneTap } from "@/hooks/useOneTap";
 import { useViewport } from "@/hooks/useViewport";
 import { useRoomy } from "@/hooks/useWide";
 import { cn } from "@/lib/cn";
+import { useMotionSafe } from "@/lib/motion";
 import { CoachingCard } from "./CoachingCard";
 import { MachineNote } from "./MachineNote";
 import { NextSet } from "./NextSet";
@@ -95,6 +96,7 @@ export function ExerciseSheet({
   const open = exercise ? `${exercise.id} ${date}` : null;
   const view = useViewport();
   const roomy = useRoomy();
+  const safe = useMotionSafe();
   const lastSets = last?.sets ?? NO_SETS;
   const table = lastTimeRows(todaySets, lastSets);
   const n = table.next;
@@ -115,6 +117,15 @@ export function ExerciseSheet({
     if (open && !panel) nextBlock.current?.scrollIntoView?.({ block: "nearest" });
   }, [open, n, panel]);
 
+  // On a laptop the fourth set landed under the window's edge. Once, to the top, so Add set moves no more after that.
+  const whole = useRef<HTMLElement>(null);
+  const logged = useRef(0);
+  useEffect(() => {
+    const [n, row] = [logged.current, whole.current?.querySelector(`tbody tr:nth-child(${logged.current})`)];
+    logged.current = 0;
+    if (n && row && row.getBoundingClientRect().bottom > window.innerHeight) whole.current?.scrollIntoView({ block: "start", behavior: safe ? "smooth" : "auto" });
+  }, [n, safe]);
+
   const full = n > MAX_SETS;
   const { ready } = fields;
   // Enter in the last box reaches submit without the button, so it checks too.
@@ -129,6 +140,7 @@ export function ExerciseSheet({
       // The toast says that one.
       () => {},
     );
+    logged.current = n;
     fields.logged();
   };
   const remove = (id: string) => {
@@ -215,7 +227,7 @@ export function ExerciseSheet({
   if (panel) {
     if (!exercise) return null;
     return (
-      <section aria-label={exercise.exercise_name}>
+      <section ref={whole} aria-label={exercise.exercise_name} className="scroll-mt-6">
         <h2 className={cn("place mb-3 leading-none text-balance [overflow-wrap:anywhere]", exercise.exercise_name.length > 26 ? "text-[30px] xl:text-[36px]" : "text-[40px] xl:text-[56px] short:text-[30px] xl:short:text-[40px]")}>
           {exercise.exercise_name}
         </h2>

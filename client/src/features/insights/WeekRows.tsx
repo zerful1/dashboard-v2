@@ -21,7 +21,7 @@ function Row({ label, figure, facts, spoken, strip }: { label: string; figure: R
   return (
     <section aria-label={label} className={`${COLUMNS} lg:items-center`}>
       <div className="relative flex items-end justify-between gap-3 lg:block lg:pr-6">
-        <div className="figure shrink-0 text-[46px] lg:text-[clamp(56px,5.2vw,76px)]">{figure}</div>
+        <div className="figure shrink-0 text-[46px] lg:text-[clamp(56px,5.2vw,76px)] short:text-[56px]">{figure}</div>
         <div className="tnum min-w-0 text-right text-sm leading-tight lg:mt-2.5 lg:text-left">{facts}</div>
         {/* What the strip shows, in words; empty when the facts already say it. */}
         {spoken && <p className="sr-only">{spoken}</p>}
@@ -55,7 +55,7 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
         ))}
       </div>
 
-      <div className="space-y-6 lg:space-y-7">
+      <div className="space-y-6 lg:space-y-7 short:space-y-4">
         <Row
           label="Training"
           figure={

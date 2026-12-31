@@ -65,9 +65,9 @@ function Result({
 }) {
   const wide = useWide();
   const plates = load?.kind === "ok" ? load.plates : [];
-  const size = cn("figure mt-3 text-[92px] lg:text-[150px]", paired && "short:text-[92px]");
+  const size = cn("figure mt-3 text-[92px]", paired ? "lg:text-[clamp(92px,calc(100dvh-800px),150px)] short:mt-2 short:text-[72px]" : "lg:text-[150px]");
   return (
-    <div className={cn(RESULT, paired && "short:pb-5", "xl:grid xl:grid-cols-[minmax(clamp(230px,21vw,330px),max-content)_minmax(0,1fr)] xl:items-end xl:gap-x-12")}>
+    <div className={cn(RESULT, paired ? "short:pb-5" : "xl:grid xl:grid-cols-[minmax(clamp(230px,21vw,330px),max-content)_minmax(0,1fr)] xl:items-end xl:gap-x-12")}>
       <div>
         <p className="lbl">{label}</p>
         {load === null && <p className={size}><NoFigure /></p>}
@@ -84,7 +84,7 @@ function Result({
         )}
       </div>
       {(plates.length > 0 || (wide && !load)) && (
-        <div className="mt-2 min-w-0">
+        <div className={cn("mt-2 min-w-0", paired && "lg:mt-4")}>
           <PlateSleeve inner={inner ?? plates} outer={outer} paired={paired} />
           {plates.length > 0 && <PlateWords plates={plates} />}
         </div>
@@ -266,7 +266,10 @@ export function PlatesTab() {
           ))}
         {mode === "buddy" && (
           <>
-            {swap?.inside === "you" ? [lifter("you"), lifter("buddy")] : [lifter("buddy"), lifter("you")]}
+            {/* The one whose plates stay on comes first. Side by side on a desktop, or what to swap was under the window's edge. */}
+            <div className="lg:grid lg:grid-cols-2 lg:gap-x-10">
+              {swap?.inside === "buddy" ? [lifter("buddy"), lifter("you")] : [lifter("you"), lifter("buddy")]}
+            </div>
             {swap && (
               <div className="border-t border-accent pt-3.5">
                 {swap.outer.length === 0 ? (

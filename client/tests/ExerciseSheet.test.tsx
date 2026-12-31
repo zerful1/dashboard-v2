@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -553,6 +553,32 @@ describe("ExerciseSheet, last time", () => {
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     }
+  });
+});
+
+// On a laptop the fourth set landed under the window's edge, and nothing on the screen said it had.
+describe("ExerciseSheet, in a desktop's page", () => {
+  it("brings the panel up when the set just logged is out of sight, and not otherwise", async () => {
+    mockCoaching(null);
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    onTestFinished(() => void delete (Element.prototype as Partial<Element>).scrollIntoView);
+    let bottom = window.innerHeight + 30;
+    vi.spyOn(HTMLTableRowElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ bottom }) as DOMRect);
+    let now = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { update } = renderSheet({ panel: true, last: lastTime([aSet(1), aSet(2), aSet(3)]) });
+    const add = async (sets: number) => {
+      now += 1000;
+      await userEvent.click(screen.getByRole("button", { name: `Add set ${sets}` }));
+      update({ panel: true, todaySets: Array.from({ length: sets }, (_, i) => aSet(i + 1)) });
+    };
+    expect(scroll).not.toHaveBeenCalled();
+    await add(1);
+    expect(scroll.mock.contexts).toEqual([screen.getByRole("region", { name: "Squat" })]);
+    bottom = 400;
+    await add(2);
+    expect(scroll).toHaveBeenCalledTimes(1);
   });
 });
 

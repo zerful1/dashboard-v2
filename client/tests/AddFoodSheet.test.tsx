@@ -566,6 +566,8 @@ describe("AddFood in a page", () => {
       </QueryClientProvider>,
     );
     await userEvent.click(await screen.findByText("Oats, rolled"));
+    // In sight at the foot of the column. Custom's Next isn't: it lay over the boxes it waits for.
+    expect(screen.getByRole("button", { name: "Add" }).closest(".sticky")).not.toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(addEntry.mutate).toHaveBeenCalledTimes(1);
     expect(status()).toHaveTextContent("Added Oats, rolled");
@@ -573,6 +575,9 @@ describe("AddFood in a page", () => {
     expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
     // Focus must not fall to the page when the Add button goes.
     expect(screen.getByRole("tab", { name: "Recent" })).toHaveFocus();
+    await new Promise((done) => setTimeout(done, 500));
+    await userEvent.click(screen.getByRole("tab", { name: "Custom" }));
+    expect(screen.getByRole("button", { name: "Next" }).closest(".sticky")).toBeNull();
   });
 });
 

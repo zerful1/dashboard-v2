@@ -79,7 +79,7 @@ export function HomePage() {
       );
     }
     if (k === "workout") {
-      const width = wide ? Math.min(view.w, 1680) * (prominent ? 0.4 : 0.24) : view.w - (prominent ? 54 : 128);
+      const width = wide ? Math.min(view.w, 1680) * (prominent ? 0.4 : 0.24) : Math.min(view.w, 640) - (prominent ? 54 : 128);
       // On a desktop no taller than the window can spare, as the other two figures are.
       const most = prominent ? (wide ? Math.min(136, view.h * 0.144) : isSideways(view) ? 56 : 88) : wide ? 44 : 31;
       return <WorkoutSection workout={workout} prominent={prominent} wide={wide} room={{ width, most }} today={today} onRetry={retry} />;
@@ -129,7 +129,7 @@ export function HomePage() {
           </div>
         </div>
       ) : (
-        <div ref={day} data-top={top} className="relative flex flex-col gap-9 pt-10">
+        <div ref={day} data-top={top} className="relative flex max-w-[37.5rem] flex-col gap-9 pt-10">
           <HomeRoad wide={false} />
           {ORDER.filter((k) => k !== top && passed[k] && k !== "food").map((k, i) => (
             <Node key={k} state="passed" className="left-[calc(100%+1px)]" style={{ top: -36 + i * 26 }} />

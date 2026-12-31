@@ -151,6 +151,9 @@ export function drawYear(map: YearMap, w: number, h: number, near: boolean): HTM
     if (taken.some((b) => x > b[0] - 16 && x < b[2] + 16 && y > b[1] - 8 && y < b[3] + 8)) return true;
     const dx = x - (Math.floor(x / colW) + 0.5) * colW;
     if (!near) return Math.abs(dx) < 14;
+    // The corners round the day it opens on (Maps.tsx).
+    const [cx, cy] = [Math.abs(x - X(last - 1)) - colW / 2, y - Y(last - 1)];
+    if (Math.abs(cx) < 28 && (Math.abs(cy + rowH / 2) < 18 || Math.abs(cy - rowH / 2 + 18) < 18)) return true;
     const dy = y - (Math.floor(y / rowH) + 0.5) * rowH;
     return Math.hypot(dx, dy - 5) < 24 || (dx < -2 && dy < -6) || (Math.abs(dx) > colW / 2 - 3 && dy < -4);
   };
