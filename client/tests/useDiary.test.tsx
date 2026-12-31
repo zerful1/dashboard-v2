@@ -116,6 +116,33 @@ describe("useDiary", () => {
     await waitFor(() => expect(sent).toEqual([{ ids: ["c1", "c2"] }]));
   });
 
+  // A whole day of food was there twice when only the answer to the first had been lost.
+  it("sends a food or a copied day under the same id after a failure, but not a later one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const sent: string[] = [];
+    let fails = 0;
+    const answer = (init?: RequestInit) => {
+      sent.push(JSON.parse(String(init!.body)).id);
+      if (fails-- > 0) throw new TypeError("Failed to fetch");
+      return [];
+    };
+    mockApi([["POST ", answer], ["GET /api/nutrition/diary", () => []]]);
+    const { result } = renderHook(() => useDiary("2026-09-22"), { wrapper: wrapper(fresh()) });
+    for (const write of [() => result.current.addEntry.mutateAsync(input), () => result.current.copyDay.mutateAsync({ from: "2026-09-21", to: "2026-09-22" })]) {
+      sent.length = 0;
+      fails = 2;
+      await act(async () => void (await write().catch(() => {})));
+      await act(async () => void (await write().catch(() => {})));
+      // Three minutes on, it is another of the same: a second coffee.
+      vi.setSystemTime(Date.now() + 3 * 60 * 1000);
+      await act(async () => void (await write().catch(() => {})));
+      expect(sent[0]).toBeTruthy();
+      expect(sent[1]).toBe(sent[0]);
+      expect(sent[2]).not.toBe(sent[0]);
+    }
+    vi.useRealTimers();
+  });
+
   it("says nothing of a copy that found nothing", async () => {
     vi.mocked(toast).mockClear();
     mockApi([

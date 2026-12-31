@@ -2,6 +2,7 @@ import { mutationOptions, useMutation, useQuery, useQueryClient } from "@tanstac
 import { useAuth } from "@/auth/AuthProvider";
 import { nutritionApi } from "@/api/nutrition";
 import { invalidateNutritionReaders } from "@/hooks/invalidate";
+import { useResend } from "@/hooks/useResend";
 import { loadState } from "@/lib/loadState";
 import { plural } from "@/lib/number";
 import { offerUndo } from "@/lib/undoToast";
@@ -48,9 +49,11 @@ export function useDiary(date: string, { enabled = true }: { enabled?: boolean }
     invalidateNutritionReaders(qc);
   };
 
+  const resend = useResend();
   const add = mutationOptions({
     mutationKey: DIARY_WRITE,
-    mutationFn: nutritionApi.addEntry,
+    // One that Undo puts back has an id already.
+    mutationFn: (input: DiaryEntryInput) => (input.id ? nutritionApi.addEntry(input) : resend(input, (id) => nutritionApi.addEntry({ ...input, id }))),
     onMutate: async (input: DiaryEntryInput) => {
       // Keyed on the entry's own date, which is the page's date in practice.
       const k = diaryKey(userId, input.date);
@@ -154,7 +157,7 @@ export function useDiary(date: string, { enabled = true }: { enabled?: boolean }
   // Not optimistic: the copy's contents come from the server; the sheet disables its button while pending.
   const copyDay = useMutation({
     mutationKey: DIARY_WRITE,
-    mutationFn: nutritionApi.copyDay,
+    mutationFn: (input: { from: string; to: string; ids?: string[] }) => resend(input, (id) => nutritionApi.copyDay({ ...input, id })),
     onSuccess: (copied) => {
       const n = copied.length;
       if (n > 0) offerUndo(plural(n, "food"), () => undoCopy.mutateAsync(copied.map((e) => e.id)), { gone: "copied", back: "removed" });

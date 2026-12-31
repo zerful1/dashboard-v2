@@ -127,7 +127,7 @@ export const gymApi = {
   historyExerciseNames: () => api<string[]>("/api/workouts/exercise-names"),
   dayNames: () => api<string[]>("/api/workouts/day-names"),
 
-  addCardio: (date: string, dayType: number, fields: CardioInput) =>
+  addCardio: (date: string, dayType: number, fields: CardioInput & { id: string }) =>
     api<CardioEntry>("/api/cardio", {
       method: "POST",
       body: JSON.stringify({ date, day_type: dayType, ...fields }),

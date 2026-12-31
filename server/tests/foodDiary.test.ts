@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
@@ -132,6 +133,33 @@ describe("food diary", () => {
     expect(res.body.map((e: { name: string }) => e.name)).toEqual(["Oats", "Eggs"]);
     expect(res.body[0].logged_at).toBe("2026-09-22T07:10:00.000Z");
     expect(await listDiary(id, "2026-09-22")).toHaveLength(2);
+  });
+
+  // Its answer was lost the first time, so the app sends it again.
+  it("makes one copy of a day, and one of a food, sent twice under one id", async () => {
+    const { agent, id } = await signedIn(alice);
+    await addEntry(id, entry({ name: "Oats", logged_at: "2026-09-21T07:10:00Z" }) as never);
+    await addEntry(id, entry({ name: "Eggs", logged_at: "2026-09-21T07:20:00Z" }) as never);
+    const copy = { from: "2026-09-21", to: "2026-09-22", id: randomUUID() };
+    const first = (await agent.post("/api/nutrition/diary/copy").send(copy).expect(201)).body as { id: string }[];
+    const again = await agent.post("/api/nutrition/diary/copy").send(copy).expect(201);
+    expect(first).toHaveLength(2);
+    expect(again.body).toEqual(first);
+    // Their ids are ones the other routes take.
+    await agent.post("/api/nutrition/diary/undo-copy").send({ ids: first.map((e) => e.id) }).expect(204);
+
+    const food = { ...entry({ name: "Banana", date: "2026-09-22" }), id: randomUUID() };
+    const banana = (await agent.post("/api/nutrition/diary").send(food).expect(201)).body;
+    expect((await agent.post("/api/nutrition/diary").send(food).expect(201)).body).toEqual(banana);
+    // The same copy twice on purpose has an id of its own each time.
+    for (let i = 0; i < 2; i++) await agent.post("/api/nutrition/diary/copy").send({ ...copy, id: randomUUID() }).expect(201);
+    expect(await listDiary(id, "2026-09-22")).toHaveLength(5);
+
+    // Someone else's id is refused, and says nothing of the food that has it.
+    const { agent: bobs } = await signedIn(bob);
+    const refused = await bobs.post("/api/nutrition/diary").send(food).expect(409);
+    expect(JSON.stringify(refused.body)).not.toContain("Banana");
+    expect((await bobs.get("/api/nutrition/diary?date=2026-09-22").expect(200)).body).toEqual([]);
   });
 
   // The ids narrow the source day; they never reach past it.

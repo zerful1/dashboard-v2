@@ -27,6 +27,8 @@ const fields = z.object({
 const createBody = fields.extend({
   date: isoDate,
   day_type: z.number().int().positive(),
+  // Its own, so one sent twice is kept once.
+  id: uuid.optional(),
 });
 
 cardioRouter.get(

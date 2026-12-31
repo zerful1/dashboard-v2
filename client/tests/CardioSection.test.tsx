@@ -42,7 +42,62 @@ async function fill(values: Record<string, string>) {
 
 afterEach(() => vi.restoreAllMocks());
 
+const ENTRY: CardioEntry = {
+  id: "c1", user_id: "u1", session_id: "ws1", exercise: "Treadmill", distance_miles: null, duration_minutes: 20, speed: null,
+  incline: null, calories_burned: null, created_at: "2026-08-16T18:00:00.000Z",
+};
+
+describe("deleting cardio", () => {
+  // The list closes up under the finger, so the second half of a double tap was on the next entry's cross.
+  it("takes one entry away on a double tap", async () => {
+    let logged = [ENTRY, { ...ENTRY, id: "c2", exercise: "Bike" }];
+    const gone: string[] = [];
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        const id = path.split("/").at(-1)!;
+        gone.push(id);
+        logged = logged.filter((e) => e.id !== id);
+        return undefined as never;
+      }
+      return { id: "ws1", sets: [], cardio: logged } as never;
+    });
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <CardioSection date="2026-08-16" dayType={1} />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Delete Treadmill" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Delete Treadmill" })).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Delete Bike" }));
+    expect(gone).toEqual(["c1"]);
+    vi.mocked(performance.now).mockReturnValue(1500);
+    await userEvent.click(screen.getByRole("button", { name: "Delete Bike" }));
+    await waitFor(() => expect(gone).toEqual(["c1", "c2"]));
+  });
+});
+
 describe("adding cardio", () => {
+  // The first may have been saved and only its answer lost: under the same id the server keeps one.
+  it("sends the same entry under the same id after a failure, and the next one under its own", async () => {
+    let fails = 1;
+    const save = vi.fn(() => (fails-- > 0 ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve({})));
+    open(save);
+    const ids = () => vi.mocked(apiModule.api).mock.calls.filter(([, o]) => o?.method === "POST").map(([, o]) => JSON.parse(String(o!.body)).id);
+    let sheet = await fill({ "Cardio exercise": "Walk" });
+    await userEvent.click(sheet.getByRole("button", { name: "Log cardio" }));
+    await waitFor(() => expect(sheet.getByRole("button", { name: "Log cardio" })).toBeEnabled());
+    await userEvent.click(sheet.getByRole("button", { name: "Log cardio" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cardio" })).toBeNull());
+    sheet = await fill({ "Cardio exercise": "Walk" });
+    await userEvent.click(sheet.getByRole("button", { name: "Log cardio" }));
+    await waitFor(() => expect(ids()).toHaveLength(3));
+    const [first, again, next] = ids();
+    expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(again).toBe(first);
+    expect(next).not.toBe(first);
+  });
+
   it("keeps the sheet and what was typed when the save fails", async () => {
     open(() => Promise.reject(new ApiError(500, "boom")));
     const sheet = await fill({ "Cardio exercise": "Treadmill", "Distance (mi)": "2.5" });

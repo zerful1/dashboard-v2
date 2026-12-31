@@ -16,7 +16,8 @@ export const nutritionApi = {
   updateEntry: (id: string, patch: DiaryEntryPatch) =>
     api<FoodLogEntry>(`/api/nutrition/diary/${id}`, json("PATCH", patch)),
   removeEntry: (id: string) => api<void>(`/api/nutrition/diary/${id}`, { method: "DELETE" }),
-  copyDay: (input: { from: string; to: string; ids?: string[] }) =>
+  /** `id` names this copy, so one sent twice is made once. */
+  copyDay: (input: { from: string; to: string; ids?: string[]; id: string }) =>
     api<FoodLogEntry[]>("/api/nutrition/diary/copy", json("POST", input)),
   undoCopy: (ids: string[]) => api<void>("/api/nutrition/diary/undo-copy", json("POST", { ids })),
   recents: () => api<RecentFood[]>("/api/nutrition/recents"),

@@ -3,6 +3,7 @@ import { cardioFacts, type CardioEntry } from "@dashboard/shared";
 import { Arrow } from "@/components/ui/Arrow";
 import { Button } from "@/components/ui/Button";
 import { useCardio } from "@/hooks/useCardio";
+import { useOneTap } from "@/hooks/useOneTap";
 import { cn } from "@/lib/cn";
 import { FOCUS } from "@/lib/focus";
 import { CardioSheet } from "./CardioSheet";
@@ -18,6 +19,9 @@ export function CardioSection({ dayType, date, here = false }: {
   const [adding, setAdding] = useState(false);
   // Counted, so each opening starts from what is saved.
   const [edit, setEdit] = useState<{ n: number; entry: CardioEntry; open: boolean } | null>(null);
+
+  // One for the list: the second half of a double tap lands on the next entry, moved up under the finger.
+  const oneTap = useOneTap();
 
   return (
     <>
@@ -40,7 +44,7 @@ export function CardioSection({ dayType, date, here = false }: {
           </button>
           <button
             type="button"
-            onClick={() => deleteCardio.mutate(e.id)}
+            onClick={() => oneTap() && deleteCardio.mutate(e.id)}
             aria-label={`Delete ${e.exercise}`}
             className="flex h-11 w-11 shrink-0 items-center justify-end pr-1 text-muted hover:text-negative"
           >

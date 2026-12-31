@@ -2,11 +2,15 @@ import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
 import { isoText } from "./sql";
 import type { CardioEntry } from "@dashboard/shared";
+import { Conflict } from "../errors";
 import { deleteFromSession, putBackSession, type SessionSnapshot } from "./sessions";
 
 const COLS = `id, user_id, session_id, exercise,
               distance_miles::float8 AS distance_miles, duration_minutes,
               speed::float8 AS speed, incline::float8 AS incline, calories_burned, ${isoText("created_at")}`;
+
+/** Sent again because its answer was lost: the entry already there is the answer. No row back means the id is another entry's. */
+const KEPT_ONCE = `ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id WHERE (c.user_id, c.exercise) = (EXCLUDED.user_id, EXCLUDED.exercise)`;
 
 export interface CardioFields {
   exercise: string;
@@ -29,12 +33,12 @@ export async function listCardio(userId: string, sessionId: string): Promise<Car
 export async function addCardio(
   userId: string,
   sessionId: string,
-  f: CardioFields,
+  f: CardioFields & { id?: string },
 ): Promise<CardioEntry> {
   const { rows } = await pool.query<CardioEntry>(
-    `INSERT INTO ${T.cardioEntries}
-       (user_id, session_id, exercise, distance_miles, duration_minutes, speed, incline, calories_burned)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${COLS}`,
+    `INSERT INTO ${T.cardioEntries} AS c
+       (user_id, session_id, exercise, distance_miles, duration_minutes, speed, incline, calories_burned, id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9::uuid, gen_random_uuid())) ${KEPT_ONCE} RETURNING ${COLS}`,
     [
       userId,
       sessionId,
@@ -44,9 +48,11 @@ export async function addCardio(
       f.speed,
       f.incline,
       f.calories_burned,
+      f.id ?? null,
     ],
   );
-  return rows[0]!;
+  if (!rows[0]) throw new Conflict();
+  return rows[0];
 }
 
 /** Undoes a delete under its old id, or a restore would add it again; created_at orders the list (null on old entries). */
@@ -58,15 +64,16 @@ export async function putBackCardio(
   return withTransaction(async (client) => {
     const sessionId = await putBackSession(client, userId, session);
     const { rows } = await client.query<CardioEntry>(
-      `INSERT INTO ${T.cardioEntries}
+      `INSERT INTO ${T.cardioEntries} AS c
          (user_id, session_id, exercise, distance_miles, duration_minutes, speed, incline, calories_burned, created_at, id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING ${COLS}`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ${KEPT_ONCE} RETURNING ${COLS}`,
       [
         userId, sessionId, f.exercise, f.distance_miles, f.duration_minutes, f.speed, f.incline, f.calories_burned,
         f.created_at, f.id,
       ],
     );
-    return rows[0]!;
+    if (!rows[0]) throw new Conflict();
+    return rows[0];
   });
 }
 

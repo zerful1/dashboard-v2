@@ -5,6 +5,7 @@ import { gymApi, type CardioInput } from "@/api/gym";
 import { announce } from "@/lib/announce";
 import { offerUndo } from "@/lib/undoToast";
 import { invalidateSessionReaders } from "./invalidate";
+import { useResend } from "./useResend";
 import { workoutDayKey, workoutDayQueryOptions, type WorkoutDay } from "./useWorkoutDay";
 
 /** One day's cardio, out of the same answer as its sets. */
@@ -18,8 +19,9 @@ export function useCardio(dayType: number, date: string) {
   // Adding the first entry makes the session and deleting the last takes it away, so every reader of sessions asks again.
   const onSettled = () => invalidateSessionReaders(qc);
 
+  const resend = useResend();
   const addCardio = useMutation({
-    mutationFn: (fields: CardioInput) => gymApi.addCardio(date, dayType, fields),
+    mutationFn: (fields: CardioInput) => resend([date, dayType, fields], (id) => gymApi.addCardio(date, dayType, { ...fields, id })),
     onSuccess: (_d, { exercise }) => announce(`${exercise} logged`),
     onSettled,
   });

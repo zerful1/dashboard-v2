@@ -92,7 +92,7 @@ const entryBody = z
     food: foodBody.optional(),
     // When it was eaten: a past day's food, or one that Undo puts back. Now, if absent.
     logged_at: isoInstant.optional(),
-    // Sent by Undo only: a restore knows an entry by its id, and would add one with a new id again.
+    // The one it had, from Undo: a restore knows an entry by nothing else. Else a new one, so a retry adds nothing twice.
     id: uuid.optional(),
   })
   .refine((b) => !(b.food_item_id && b.food), { message: "Send food_item_id or food, not both" });
@@ -103,7 +103,7 @@ const entryPatch = z
 
 const copyBody = z
   // `ids` copies part of the day, one meal; absent, all of it. Never empty, which would read as either.
-  .object({ from: isoDate, to: isoDate, ids: z.array(uuid).min(1).max(500).optional() })
+  .object({ from: isoDate, to: isoDate, ids: z.array(uuid).min(1).max(500).optional(), id: uuid.optional() })
   .refine((b) => b.from !== b.to, { message: "Pick a different day to copy from" });
 
 const dateQuery = z.object({ date: isoDate });
@@ -131,8 +131,8 @@ nutritionRouter.post("/diary", validate({ body: entryBody }), route(async (req, 
 }));
 
 nutritionRouter.post("/diary/copy", validate({ body: copyBody }), route(async (req, res) => {
-  const { from, to, ids } = req.body as z.infer<typeof copyBody>;
-  res.status(201).json(await copyDay(req.userId, from, to, ids));
+  const { from, to, ids, id } = req.body as z.infer<typeof copyBody>;
+  res.status(201).json(await copyDay(req.userId, from, to, ids, id));
 }));
 
 const undoCopyBody = z.object({ ids: z.array(uuid).min(1).max(500) });

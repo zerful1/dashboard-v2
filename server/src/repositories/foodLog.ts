@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
 import { dedupRecents } from "@dashboard/shared";
 import type { DayTotal, DiaryEntryInput, DiaryEntryPatch, FoodLogEntry, RecentFood } from "@dashboard/shared";
 import { listFoodItemsByIds, ownsFoodItem, upsertFoodItem } from "./foodItems";
 import { isoText, wordStarts } from "./sql";
+import { Conflict } from "../errors";
 
 const NUMERIC = ["quantity", "calories", "protein_g", "fat_g", "carbs_g", "fibre_g", "sugar_g", "sat_fat_g", "salt_g"] as const;
 const SNAPSHOT = ["calories", "protein_g", "fat_g", "carbs_g", "fibre_g", "sugar_g", "sat_fat_g", "salt_g"] as const;
@@ -35,11 +37,14 @@ export async function addEntry(userId: string, input: DiaryEntryInput): Promise<
       foodItemId = input.food_item_id;
     }
     const { rows } = await client.query<FoodLogEntry>(
-      `INSERT INTO ${T.foodLogEntries}
+      `INSERT INTO ${T.foodLogEntries} AS e
          (user_id, date, food_item_id, name, quantity, unit, calories, protein_g, fat_g, carbs_g,
           fibre_g, sugar_g, sat_fat_g, salt_g, logged_at, id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, COALESCE($15::timestamptz, now()),
                COALESCE($16::uuid, gen_random_uuid()))
+       -- Sent again because its answer was lost: the one already there is the answer.
+       ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id
+          WHERE (e.user_id, e.name, e.quantity) = (EXCLUDED.user_id, EXCLUDED.name, EXCLUDED.quantity)
        RETURNING ${ENTRY_COLS}`,
       [
         userId, input.date, foodItemId, input.name, input.quantity, input.unit,
@@ -48,7 +53,8 @@ export async function addEntry(userId: string, input: DiaryEntryInput): Promise<
         input.logged_at ?? null, input.id ?? null,
       ],
     );
-    return rows[0]!;
+    if (!rows[0]) throw new Conflict();
+    return rows[0];
   });
 }
 
@@ -84,15 +90,18 @@ export async function deleteEntries(userId: string, ids: string[]): Promise<numb
   return res.rowCount ?? 0;
 }
 
-/** Copies `from`'s entries (only `ids`, when given) to `to`, shifting logged_at by whole local days to keep times and order. */
-export async function copyDay(userId: string, from: string, to: string, ids?: string[]): Promise<FoodLogEntry[]> {
+/** Copies `from`'s entries (only `ids`, when given) to `to`, shifting logged_at by whole local days to keep times and order.
+ *  Each new id is worked out from `copyId` and the old one, so a copy sent again finds what it made the first time. */
+export async function copyDay(userId: string, from: string, to: string, ids?: string[], copyId: string = randomUUID()): Promise<FoodLogEntry[]> {
   const { rows } = await pool.query<FoodLogEntry>(
     `WITH tz AS (SELECT timezone AS z FROM ${T.profiles} WHERE user_id = $1),
      ins AS (
-       INSERT INTO ${T.foodLogEntries}
-         (user_id, date, logged_at, food_item_id, name, quantity, unit, calories, protein_g, fat_g, carbs_g,
+       INSERT INTO ${T.foodLogEntries} AS e
+         (id, user_id, date, logged_at, food_item_id, name, quantity, unit, calories, protein_g, fat_g, carbs_g,
           fibre_g, sugar_g, sat_fat_g, salt_g)
-       SELECT user_id, $3::date,
+       -- The two digits that make a hash read as a version 4 uuid, which is all the routes take.
+       SELECT overlay(overlay(md5($5 || id::text) PLACING '4' FROM 13) PLACING '8' FROM 17)::uuid,
+              user_id, $3::date,
               -- Whole local days in the user's timezone, so 08:00 stays 08:00
               -- across a clock change.
               ((logged_at AT TIME ZONE tz.z) + ($3::date - $2::date) * interval '1 day') AT TIME ZONE tz.z,
@@ -101,10 +110,11 @@ export async function copyDay(userId: string, from: string, to: string, ids?: st
          FROM ${T.foodLogEntries}, tz
         WHERE user_id = $1 AND date = $2::date
           AND ($4::uuid[] IS NULL OR id = ANY($4::uuid[]))
+       ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id WHERE e.user_id = EXCLUDED.user_id
        RETURNING *
      )
      SELECT ${ENTRY_COLS} FROM ins ORDER BY ins.logged_at, id`,
-    [userId, from, to, ids ?? null],
+    [userId, from, to, ids ?? null, copyId],
   );
   return rows;
 }
