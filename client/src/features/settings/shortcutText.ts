@@ -1,4 +1,5 @@
-import type { Goal, NutritionTarget, SplitConfig } from "@dashboard/shared";
+import type { Goal, NutritionTarget, SplitConfig, TimeOff } from "@dashboard/shared";
+import { dayMonth, rangeLabel } from "@/lib/dates";
 import { n0, plural } from "@/lib/number";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -24,6 +25,13 @@ export function goalsText(goals: Goal[]): string {
   const lifts = goals.filter((g) => g.kind === "lift").length;
   const parts = [weight && `${weight.target_kg} kg`, lifts > 0 && plural(lifts, "lift")].filter(Boolean);
   return parts.length ? parts.join(", ") : "Not set";
+}
+
+/** "4–11 Jan": the days off now, or the next ones booked. */
+export function timeOffText(off: TimeOff[], today: string): string {
+  const next = off.filter((o) => o.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date))[0];
+  if (!next) return "None booked";
+  return next.start_date === next.end_date ? dayMonth(next.start_date, today) : rangeLabel(next.start_date, next.end_date, today);
 }
 
 export function habitsText(n: number): string {

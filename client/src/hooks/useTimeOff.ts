@@ -41,6 +41,8 @@ export function useTimeOff() {
   });
   return {
     timeOff: query.data ?? NONE,
+    /** False while nothing has come, so a failure is never read as no time off. */
+    hasData: query.data !== undefined,
     // Not while it waits for a signal: a figure without it beats no figure. Nor once it has failed: a
     // later reader refetches, and pending again would take that reader off the screen, over and over.
     isPending: loadState(query).isPending && query.errorUpdateCount === 0,

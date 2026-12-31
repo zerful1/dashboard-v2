@@ -1,18 +1,22 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { TIME_OFF_REASON_MAX, type TimeOff } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { SheetAction, SheetBar } from "@/components/ui/SheetAction";
 import { useTimeOff } from "@/hooks/useTimeOff";
 import { useToday } from "@/hooks/useToday";
 import { dayMonth, rangeLabel } from "@/lib/dates";
 import { FOCUS } from "@/lib/focus";
 import { cn } from "@/lib/cn";
 
-/** Days away or ill. It takes the day's place in the panel, so the map stays in sight. */
+/** Days away or ill. On the map it takes the day's place in the panel, so the land stays in sight; Settings has it in a sheet. */
 export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string; off: TimeOff | null; wide: boolean; onClose: () => void }) {
   const { timeOff, save, remove } = useTimeOff();
+  // A sheet brings its own title, its Close and a bar for the action.
+  const inSheet = useContext(SheetBar) !== undefined;
+  const form = useId();
   const today = useToday();
   const [off, setOff] = useState(opened);
   const [from, setFrom] = useState(off?.start_date ?? date);
@@ -57,9 +61,9 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
   };
   const busy = save.isPending || remove.isPending;
   return (
-    <form onSubmit={submit} className="space-y-3 pb-2">
-      <h2 ref={heading} tabIndex={-1} className="place pt-1.5 text-[1.1875rem] tracking-[-0.02em] outline-hidden lg:text-[clamp(20px,1.5vw,27px)]">
-        Time off
+    <form id={form} onSubmit={submit} className="relative space-y-3 pb-2">
+      <h2 ref={heading} tabIndex={-1} className={inSheet ? "sr-only" : "place pt-1.5 text-[1.1875rem] tracking-[-0.02em] outline-hidden lg:text-[clamp(20px,1.5vw,27px)]"}>
+        {!inSheet ? "Time off" : off ? "Edit time off" : "Add time off"}
       </h2>
       <div className="grid grid-cols-2 gap-5">
         <Field label="From" htmlFor="off-from">
@@ -75,23 +79,27 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
       {clash && (
         <p role="alert" className="text-negative">{`Already off then: ${clash.reason ?? "Time off"}, ${span(clash)}`}</p>
       )}
-      <div className="flex items-center gap-[22px] pt-1">
-        <Button variant="ghost" type="button" onClick={onClose} className="text-muted decoration-dim">
-          Cancel
-        </Button>
-        {off && (
-          <Button variant="ghost" type="button" disabled={busy} onClick={() => remove.mutate(off, { onSuccess: onClose })} className="text-negative decoration-negative">
-            Remove
+      <div className={inSheet ? "contents" : "flex items-center gap-[22px] pt-1"}>
+        {!inSheet && (
+          <Button variant="ghost" onClick={onClose} className="text-muted decoration-dim">
+            Cancel
           </Button>
         )}
-        <Button type="submit" loading={save.isPending} disabled={busy} className="ml-auto min-w-[150px] flex-1 lg:min-h-[52px]">
-          Save
-        </Button>
+        <SheetAction>
+          {off && (
+            <Button variant="ghost" disabled={busy} onClick={() => remove.mutate(off, { onSuccess: onClose })} className="shrink-0 text-negative decoration-negative">
+              Remove
+            </Button>
+          )}
+          <Button type="submit" form={form} loading={save.isPending} disabled={busy} className={inSheet ? undefined : "ml-auto min-w-[150px] flex-1 lg:min-h-[52px]"}>
+            Save
+          </Button>
+        </SheetAction>
       </div>
       {others.length > 0 && (
         <div className="pt-2">
           <h3 className="lbl mb-1">{off ? "Other time off" : "All time off"}</h3>
-          <ul className="relative max-h-[22vh] overflow-y-auto lg:max-h-none">
+          <ul className={inSheet ? undefined : "relative max-h-[22vh] overflow-y-auto lg:max-h-none"}>
             {others.map((o) => (
               <li key={o.id} className="border-t border-raised">
                 <button type="button" disabled={busy} onClick={() => open(o)} className={cn("flex min-h-11 w-full items-center justify-between gap-4 py-2 text-left", FOCUS)}>
