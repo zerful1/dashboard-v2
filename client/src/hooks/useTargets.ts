@@ -3,6 +3,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { nutritionApi } from "@/api/nutrition";
 import { announce } from "@/lib/announce";
 import { loadState } from "@/lib/loadState";
+import { showAtOnce } from "@/lib/showAtOnce";
 import type { NutritionTarget, TargetInput } from "@dashboard/shared";
 
 export const targetsKey = (userId: string) => ["targets", userId] as const;
@@ -21,20 +22,17 @@ export function useTargets() {
 
   const addTarget = useMutation({
     mutationFn: nutritionApi.addTarget,
-    onMutate: async (input: TargetInput) => {
-      await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueryData<NutritionTarget[]>(key);
+    onMutate: (input: TargetInput) => {
       const optimistic: NutritionTarget = {
         ...input, id: `optimistic-${Date.now()}`, user_id: userId, created_at: new Date().toISOString(),
       };
-      qc.setQueryData<NutritionTarget[]>(key, [optimistic, ...(previous ?? [])]);
-      return { previous };
+      return showAtOnce<NutritionTarget[]>(qc, key, (list) => [optimistic, ...list]);
     },
     onSuccess: () => announce("Targets saved"),
-    onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+    onSettled: (_d, err, _v, shown) => {
+      shown?.settled(!err);
+      void qc.invalidateQueries({ queryKey: ["targets"] });
     },
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["targets"] }),
   });
 
   return {

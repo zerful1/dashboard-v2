@@ -76,6 +76,7 @@ describe("useWeights", () => {
       return entry("2026-09-22", 78.4) as never;
     });
     const { result } = renderHook(() => useWeights(), { wrapper: wrapper(fresh()) });
+    await waitFor(() => expect(result.current.isPending).toBe(false));
     act(() => result.current.saveWeight.mutate({ date: "2026-09-22", weight_kg: 78.4 }));
     await waitFor(() => expect(result.current.entries).toHaveLength(1));
     await new Promise((r) => setTimeout(r, 80));

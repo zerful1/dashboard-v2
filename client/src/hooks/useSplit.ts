@@ -4,6 +4,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
 import { announce } from "@/lib/announce";
 import { loadState } from "@/lib/loadState";
+import { showAtOnce } from "@/lib/showAtOnce";
 
 export const splitKey = (userId: string) => ["split", userId] as const;
 
@@ -21,17 +22,10 @@ export function useSplit() {
 
   const saveSplit = useMutation({
     mutationFn: gymApi.saveSplit,
-    onMutate: async (config: SplitConfig) => {
-      await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueryData<SplitConfig>(key);
-      qc.setQueryData(key, config);
-      return { previous };
-    },
+    onMutate: (config: SplitConfig) => showAtOnce<SplitConfig>(qc, key, () => config),
     onSuccess: () => announce("Split saved"),
-    onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
-    },
-    onSettled: () => {
+    onSettled: (_d, err, _v, shown) => {
+      shown?.settled(!err);
       void qc.invalidateQueries({ queryKey: key });
       // The weekly review's training target is counted from the split.
       void qc.invalidateQueries({ queryKey: ["insightsReview"] });

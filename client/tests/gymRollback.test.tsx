@@ -59,6 +59,28 @@ describe("a failed gym write after the day has changed", () => {
     expect(qc.getQueryData(workoutDayKey("u1", 1, A))).toEqual(DAY_A);
   });
 
+  // On a signal that stalls both are still on their way when both fail.
+  it.each(["logSet", "deleteSet"] as const)("%s, two at once, leaves the day as it was", async (which) => {
+    const { qc, wrapper } = setup();
+    const fails: (() => void)[] = [];
+    vi.mocked(apiModule.api).mockImplementation((_path, options) =>
+      new Promise((_done, reject) => (options?.method ?? "GET") !== "GET" && fails.push(() => reject(new ApiError(504, "Something went wrong")))));
+    const was = { ...DAY_A, sets: [aSet("a1", "sa"), { ...aSet("a2", "sa"), set_number: 2 }] };
+    qc.setQueryData(workoutDayKey("u1", 1, A), was);
+    const { result } = renderHook(() => useWorkoutDay(1, A), { wrapper });
+    for (const n of [0, 1]) {
+      act(() => {
+        if (which === "logSet") result.current.logSet.mutate({ exercise_name: "Squat", set_number: 3 + n, weight_kg: 105, reps: 5, is_bodyweight: false });
+        else result.current.deleteSet.mutate(was.sets[n]!.id);
+      });
+      await waitFor(() => expect(fails).toHaveLength(n + 1));
+    }
+    expect(result.current.sets).toHaveLength(which === "logSet" ? 4 : 0);
+    act(() => fails.forEach((fail) => fail()));
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
+    expect(qc.getQueryData(workoutDayKey("u1", 1, A))).toEqual(was);
+  });
+
   it("deleteCardio rolls back the day it deleted from", async () => {
     const { qc, wrapper, fail } = setup();
     qc.setQueryData(workoutDayKey("u1", 1, A), DAY_A);
