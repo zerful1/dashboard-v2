@@ -51,6 +51,27 @@ describe("sets", () => {
     expect(rows[0].reps).toBe(8);
   });
 
+  // Two screens open on one lift both offer set 1, and the second used to take the first one's place.
+  it("refuses a new set whose number is taken, but not the same one sent again", async () => {
+    const agent = await signedIn(alice);
+    const first = await agent.post("/api/workouts/sets").send(set({ is_new: true })).expect(201);
+    const again = await agent.post("/api/workouts/sets").send(set({ is_new: true })).expect(201);
+    expect(again.body.id).toBe(first.body.id);
+
+    const other = await agent.post("/api/workouts/sets").send(set({ is_new: true, weight_kg: 60 })).expect(409);
+    expect(other.body.message).toBe("Set 1 was already logged. This one isn't saved.");
+    const kept = await agent.get("/api/workouts/session?date=2026-08-16&day_type=1").expect(200);
+    expect(kept.body.sets).toMatchObject([{ weight_kg: 100, reps: 5 }]);
+  });
+
+  it("tells one side from another in a new set sent twice", async () => {
+    const agent = await signedIn(alice);
+    const sided = (left: number, right: number) => set({ is_new: true, reps: undefined, reps_left: left, reps_right: right });
+    await agent.post("/api/workouts/sets").send(sided(8, 10)).expect(201);
+    await agent.post("/api/workouts/sets").send(sided(8, 10)).expect(201);
+    await agent.post("/api/workouts/sets").send(sided(8, 9)).expect(409);
+  });
+
   it("keeps the weight added to a bodyweight set, and 0 for a plain one", async () => {
     const agent = await signedIn(alice);
     const res = await agent

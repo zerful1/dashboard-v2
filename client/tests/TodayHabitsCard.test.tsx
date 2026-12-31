@@ -148,7 +148,7 @@ describe("TodayHabitsCard", () => {
     expect(screen.getByRole("button", { name: "Put on retainer" })).toHaveAttribute("aria-pressed", "false");
   });
 
-  // The requests hang until both taps are in, as on wifi with no internet.
+  // Sent together, a tick and its untick can land the wrong way round. The requests hang, as on wifi with no internet.
   it("keeps a day undone when a tick and its untick both fail", async () => {
     const fail: (() => void)[] = [];
     mockApi(
@@ -158,16 +158,16 @@ describe("TodayHabitsCard", () => {
     const { qc } = renderCard();
     await userEvent.click(await screen.findByRole("button", { name: "Skincare" }));
     await userEvent.click(await screen.findByRole("button", { name: "Skincare" }));
-    await waitFor(() => expect(fail).toHaveLength(2));
+    await waitFor(() => expect(qc.isMutating()).toBe(2));
+    expect(fail).toHaveLength(1);
     fail[0]!();
-    await waitFor(() => expect(qc.isMutating()).toBe(1));
+    await waitFor(() => expect(fail).toHaveLength(2));
     fail[1]!();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
     expect(await screen.findByRole("button", { name: "Skincare" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByText(/streak/)?.textContent ?? "0-day streak").toBe("0-day streak");
   });
 
-  // The untick fails first, while the tick it undid is still on its way and then lands.
   it("keeps what the server took when only the later write fails", async () => {
     const answer: { ok: () => void; no: () => void }[] = [];
     mockApi(
@@ -177,10 +177,10 @@ describe("TodayHabitsCard", () => {
     const { qc } = renderCard();
     await userEvent.click(await screen.findByRole("button", { name: "Skincare" }));
     await userEvent.click(await screen.findByRole("button", { name: "Skincare" }));
+    await waitFor(() => expect(answer).toHaveLength(1));
+    answer[0]!.ok();
     await waitFor(() => expect(answer).toHaveLength(2));
     answer[1]!.no();
-    await waitFor(() => expect(qc.isMutating()).toBe(1));
-    answer[0]!.ok();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
     expect(await screen.findByRole("button", { name: "Skincare" })).toHaveAttribute("aria-pressed", "true");
   });

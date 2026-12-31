@@ -166,7 +166,7 @@ describe("HabitsPage", () => {
     await userEvent.click(screen.getByRole("textbox", { name: "Emoji (optional)" }));
     await userEvent.paste("📖");
     await userEvent.click(screen.getByRole("button", { name: "Add habit" }));
-    await waitFor(() => expect(calls.find((c) => c.key === "POST /api/habits")?.body).toEqual({ name: "Read", emoji: "📖", per_week: null }));
+    await waitFor(() => expect(calls.find((c) => c.key === "POST /api/habits")?.body).toEqual({ id: expect.any(String), name: "Read", emoji: "📖", per_week: null }));
   });
 
   it("adds a habit for some days a week", async () => {
@@ -179,7 +179,7 @@ describe("HabitsPage", () => {
     ]);
     await userEvent.selectOptions(often, "3 times a week");
     await userEvent.click(screen.getByRole("button", { name: "Add habit" }));
-    await waitFor(() => expect(calls.find((c) => c.key === "POST /api/habits")?.body).toEqual({ name: "Run", emoji: null, per_week: 3 }));
+    await waitFor(() => expect(calls.find((c) => c.key === "POST /api/habits")?.body).toEqual({ id: expect.any(String), name: "Run", emoji: null, per_week: 3 }));
   });
 
   it("changes how often in the edit row, and back to every day", async () => {
@@ -313,6 +313,22 @@ describe("HabitsPage", () => {
     await waitFor(() => expect(nameBox()).toHaveValue("Read"));
     expect(screen.getByRole("textbox", { name: "Emoji (optional)" })).toHaveValue("📖");
     expect(screen.getByRole("combobox", { name: "How often" })).toHaveDisplayValue("3 times a week");
+  });
+
+  // Its answer can be lost on the way back, and a habit added again would then be there twice.
+  it("sends a habit that failed again under the id it had", async () => {
+    let tries = 0;
+    const calls = mockApi(async () => [], async () => {
+      if (!tries++) throw new ApiError(0, "Timed out", "timeout");
+      return habit({ id: "new" });
+    });
+    renderPage();
+    await addOne();
+    await waitFor(() => expect(nameBox()).toHaveValue("Read"));
+    await userEvent.click(screen.getByRole("button", { name: "Add habit" }));
+    const sent = () => calls.filter((c) => c.key === "POST /api/habits").map((c) => (c.body as { id: string }).id);
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(new Set(sent()).size).toBe(1);
   });
 
   it("empties the form as it sends it, and leaves it empty once saved", async () => {

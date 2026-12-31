@@ -5,6 +5,7 @@ import { useToday } from "@/hooks/useToday";
 import { habitsApi, type HabitPatch } from "@/api/habits";
 import { announce } from "@/lib/announce";
 import { loadState } from "@/lib/loadState";
+import { useResend } from "./useResend";
 import { timeOffQueryOptions } from "./useTimeOff";
 
 type Snapshot = { previous?: HabitSummary[] };
@@ -17,7 +18,7 @@ const tickKey = ["tickHabit"];
 const orderKey = ["habitOrder"] as const;
 
 /** A habit's day with ticks in flight: what the server last confirmed for it. */
-type Run = { confirmed: boolean; pending: number; failed: boolean };
+type Run = { confirmed: boolean; pending: number; failed: boolean; sent: Promise<unknown> };
 /** By client, so Home and the Habits page share one run. */
 const tickRuns = new WeakMap<QueryClient, Map<string, Run>>();
 
@@ -90,10 +91,17 @@ export function useHabits() {
   const runKey = (v: Tick) => `${user?.id}|${v.id}|${v.date}`;
   const setDone = useMutation({
     mutationKey: tickKey,
-    mutationFn: (v: Tick) => habitsApi.setDone(v.id, v.date, v.done),
+    // One after the other for the same day: a tick and its untick sent together can land the wrong way round.
+    mutationFn: (v: Tick) => {
+      const send = () => habitsApi.setDone(v.id, v.date, v.done);
+      const run = runs.get(runKey(v))!;
+      const sent = run.sent.then(send, send);
+      run.sent = sent;
+      return sent;
+    },
     onMutate: async (v: Tick) => {
       // Before the first tick of a run, what is shown is what the server has.
-      const run = runs.get(runKey(v)) ?? { confirmed: !v.done, pending: 0, failed: false };
+      const run = runs.get(runKey(v)) ?? { confirmed: !v.done, pending: 0, failed: false, sent: Promise.resolve() };
       runs.set(runKey(v), run);
       run.pending++;
       await Promise.all([qc.cancelQueries({ queryKey: ["habitMonth"] }), qc.cancelQueries({ queryKey: key })]);
@@ -118,9 +126,10 @@ export function useHabits() {
       if (qc.isMutating({ mutationKey: tickKey }) === 1) refresh();
     },
   });
+  const resend = useResend();
   const add = useMutation(
     optimistic(
-      (v: Required<HabitPatch>) => habitsApi.add(v),
+      (v: Required<HabitPatch>) => resend(v, (id) => habitsApi.add({ ...v, id })),
       (list, v) => [
         ...list,
         { id: `optimistic-${list.length}`, user_id: user?.id ?? "", name: v.name, emoji: v.emoji, per_week: v.per_week,

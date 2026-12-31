@@ -51,6 +51,16 @@ describe("body weight", () => {
     expect(res.body[0].weight_kg).toBe(81.9);
   });
 
+  it("keeps the day's note when none is sent, and clears it for null", async () => {
+    const agent = request.agent(app);
+    await agent.post("/api/auth/register").send(alice);
+    const save = async (body: object) => (await agent.post("/api/weight").send({ date: "2026-08-15", weight_kg: 82, ...body }).expect(201)).body.notes;
+
+    expect(await save({ notes: "after a run" })).toBe("after a run");
+    expect(await save({ weight_kg: 81.5 })).toBe("after a run");
+    expect(await save({ notes: null })).toBeNull();
+  });
+
   it("rejects a malformed date and a non-positive weight", async () => {
     const agent = request.agent(app);
     await agent.post("/api/auth/register").send(alice);

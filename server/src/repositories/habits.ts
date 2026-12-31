@@ -1,5 +1,6 @@
 import { bestStreak, habitStreak, shiftISO, MAX_HABITS, type Habit, type HabitMonth, type HabitSummary } from "@dashboard/shared";
 import { pool, withTransaction } from "../db/pool";
+import { Conflict } from "../errors";
 import { T } from "../config";
 import { isoText, localDay } from "./sql";
 import { listTimeOff } from "./timeOff";
@@ -49,19 +50,24 @@ export async function addHabit(
   name: string,
   emoji: string | null,
   perWeek: number | null,
+  /** The browser's: sent again after its answer was lost, it is the same habit. */
+  id?: string,
 ): Promise<Habit | "full"> {
   const count = await pool.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM ${T.habits} WHERE user_id = $1`,
-    [userId],
+    `SELECT count(*)::int AS n FROM ${T.habits} WHERE user_id = $1 AND id IS DISTINCT FROM $2::uuid`,
+    [userId, id ?? null],
   );
   if (count.rows[0]!.n >= MAX_HABITS) return "full";
   const { rows } = await pool.query<Habit>(
-    `INSERT INTO ${T.habits} (user_id, name, emoji, per_week, sort_order)
-     VALUES ($1, $2, $3, $4, (SELECT coalesce(max(sort_order), 0) + 1 FROM ${T.habits} WHERE user_id = $1))
+    `INSERT INTO ${T.habits} AS h (user_id, name, emoji, per_week, sort_order, id)
+     VALUES ($1, $2, $3, $4, (SELECT coalesce(max(sort_order), 0) + 1 FROM ${T.habits} WHERE user_id = $1),
+             COALESCE($5::uuid, gen_random_uuid()))
+     ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id WHERE (h.user_id, h.name) = (EXCLUDED.user_id, EXCLUDED.name)
      RETURNING ${COLS}`,
-    [userId, name, emoji, perWeek],
+    [userId, name, emoji, perWeek, id ?? null],
   );
-  return rows[0]!;
+  if (!rows[0]) throw new Conflict();
+  return rows[0];
 }
 
 /** `emoji: null` clears it and `per_week: null` is every day; an absent field is left as it is. Null for another user's habit. */

@@ -85,6 +85,8 @@ const setBody = z
     reps_left: repsCount.optional(),
     reps_right: repsCount.optional(),
     is_bodyweight: z.boolean().default(false),
+    // The app says so of every set. Without it, as an older copy of the app sends, a set replaces the one with its number.
+    is_new: z.boolean().default(false),
   })
   .superRefine((b, ctx) => {
     const sides = [b.reps_left, b.reps_right].filter((v) => v !== undefined).length;
@@ -109,19 +111,20 @@ workoutsRouter.post("/sets", validate({ body: setBody }), route(async (req, res)
 
   const sides =
     b.reps_left !== undefined && b.reps_right !== undefined ? { left: b.reps_left, right: b.reps_right } : null;
-  res.status(201).json(
-    await upsertSet(req.userId, {
-      sessionId: session.id,
-      exerciseName: b.exercise_name,
-      setNumber: b.set_number,
-      weightKg: b.weight_kg,
-      // Validated above: `reps` is present exactly when the sides are not.
-      reps: sides ? Math.min(sides.left, sides.right) : b.reps!,
-      repsLeft: sides?.left ?? null,
-      repsRight: sides?.right ?? null,
-      isBodyweight: b.is_bodyweight,
-    }),
-  );
+  const set = await upsertSet(req.userId, {
+    sessionId: session.id,
+    exerciseName: b.exercise_name,
+    setNumber: b.set_number,
+    weightKg: b.weight_kg,
+    // Validated above: `reps` is present exactly when the sides are not.
+    reps: sides ? Math.min(sides.left, sides.right) : b.reps!,
+    repsLeft: sides?.left ?? null,
+    repsRight: sides?.right ?? null,
+    isBodyweight: b.is_bodyweight,
+    isNew: b.is_new,
+  });
+  if (!set) throw new Conflict(`Set ${b.set_number} was already logged. This one isn't saved.`);
+  res.status(201).json(set);
 }));
 
 const undoSetBody = z

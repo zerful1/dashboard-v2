@@ -19,7 +19,7 @@ const emoji = z.string().trim().max(HABIT_EMOJI_MAX, `Keep the emoji to ${HABIT_
 // Nullable as well as optional: the app sends `emoji: null` for "no emoji".
 // Null is every day.
 const perWeek = z.number().int().min(1).max(MAX_PER_WEEK).nullable();
-const addBody = z.object({ name, emoji: emoji.nullable().optional(), per_week: perWeek.optional() });
+const addBody = z.object({ id: uuid.optional(), name, emoji: emoji.nullable().optional(), per_week: perWeek.optional() });
 const patchBody = z
   .object({ name: name.optional(), emoji: emoji.nullable().optional(), per_week: perWeek.optional() })
   .refine((b) => b.name !== undefined || b.emoji !== undefined || b.per_week !== undefined, "Nothing to change");
@@ -45,7 +45,7 @@ habitsRouter.get("/:id/days", validate({ params: idParams, query: monthQuery }),
 
 habitsRouter.post("/", validate({ body: addBody }), route(async (req, res) => {
   const b = req.body as z.infer<typeof addBody>;
-  const habit = await addHabit(req.userId, b.name, b.emoji ?? null, b.per_week ?? null);
+  const habit = await addHabit(req.userId, b.name, b.emoji ?? null, b.per_week ?? null, b.id);
   if (habit === "full") throw new Conflict(`You can have up to ${MAX_HABITS} habits`);
   res.status(201).json(habit);
 }));

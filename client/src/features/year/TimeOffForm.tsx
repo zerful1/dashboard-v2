@@ -33,8 +33,11 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
   const span = (o: TimeOff) => (o.start_date === o.end_date ? dayMonth(o.start_date, today) : rangeLabel(o.start_date, o.end_date, today));
   const [start, end] = from <= to ? [from, to] : [to, from];
   const clash = others.find((o) => o.start_date <= end && o.end_date >= start);
+  // What was refused was the other days.
+  const moved = () => save.isError && save.reset();
   // Left behind, To would book every day between.
   const moveFrom = (day: string) => {
+    moved();
     setFrom(day);
     if (day > to) setTo(day);
   };
@@ -71,7 +74,7 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
           <Input ref={first} id="off-from" type="date" required value={from} onChange={(e) => moveFrom(e.target.value)} className="min-w-0 appearance-none text-[1.0625rem] font-semibold" />
         </Field>
         <Field label="To" htmlFor="off-to">
-          <Input id="off-to" type="date" required value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 appearance-none text-[1.0625rem] font-semibold" />
+          <Input id="off-to" type="date" required value={to} onChange={(e) => { moved(); setTo(e.target.value); }} className="min-w-0 appearance-none text-[1.0625rem] font-semibold" />
         </Field>
       </div>
       <Field label="What for, if you like" htmlFor="off-reason">

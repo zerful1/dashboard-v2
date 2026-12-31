@@ -26,12 +26,12 @@ export async function upsertWeight(
   input: WeightInput,
 ): Promise<BodyWeightEntry> {
   const { rows } = await pool.query<BodyWeightEntry>(
-    `INSERT INTO ${T.bodyWeight} (user_id, date, weight_kg, notes)
+    `INSERT INTO ${T.bodyWeight} AS w (user_id, date, weight_kg, notes)
      VALUES ($1, $2, $3, $4)
      ON CONFLICT (user_id, date)
-     DO UPDATE SET weight_kg = EXCLUDED.weight_kg, notes = EXCLUDED.notes
+     DO UPDATE SET weight_kg = EXCLUDED.weight_kg, notes = CASE WHEN $5 THEN EXCLUDED.notes ELSE w.notes END
      RETURNING ${COLS}`,
-    [userId, input.date, input.weight_kg, input.notes ?? null],
+    [userId, input.date, input.weight_kg, input.notes ?? null, input.notes !== undefined],
   );
   return rows[0]!;
 }

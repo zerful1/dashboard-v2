@@ -103,6 +103,20 @@ describe("useWeights", () => {
     });
   });
 
+  // Home's box has only a weight in it, and what it sends must not empty a note.
+  it("keeps the day's note when only a weight is saved", async () => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (_path: string, init?: RequestInit) => {
+      if (init?.method === "POST") return new Promise(() => {}) as never;
+      return [{ ...entry("2026-08-15", 82.1), notes: "after a run" }] as never;
+    });
+    const { result } = renderHook(() => useWeights(), { wrapper: wrapper(fresh()) });
+    await waitFor(() => expect(result.current.entries).toHaveLength(1));
+    act(() => result.current.saveWeight.mutate({ date: "2026-08-15", weight_kg: 81.4 }));
+    await waitFor(() => expect(result.current.entries[0]).toMatchObject({ weight_kg: 81.4, notes: "after a run" }));
+    act(() => result.current.saveWeight.mutate({ date: "2026-08-15", weight_kg: 81.4, notes: null }));
+    await waitFor(() => expect(result.current.entries[0]!.notes).toBeNull());
+  });
+
   it("rolls back the optimistic write when the save fails", async () => {
     const spy = vi.spyOn(apiModule, "api");
     spy.mockResolvedValueOnce([entry("2026-08-15", 82.1)]);

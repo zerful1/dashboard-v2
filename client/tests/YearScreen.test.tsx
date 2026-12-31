@@ -285,6 +285,18 @@ describe("time off", () => {
     expect(screen.getByLabelText("What for, if you like")).toHaveValue("Flu");
   });
 
+  // It went on saying "already time off" beside days that were free.
+  it.each(["From", "To"])("takes the refusal away once %s is changed", async (label) => {
+    mockApi({ refuse: true });
+    show();
+    await heading();
+    await userEvent.click(screen.getByRole("button", { name: "Add time off" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("alert");
+    fireEvent.change(screen.getByLabelText(label), { target: { value: "2026-08-28" } });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
   const ahead: TimeOff = { id: "off9", user_id: "u1", start_date: "2026-09-07", end_date: "2026-09-11", reason: "Spain", created_at: "" };
 
   it("lists a spell the map can't reach, to edit it", async () => {

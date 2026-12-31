@@ -36,12 +36,13 @@ export function useWeights() {
       const previous = qc.getQueryData<BodyWeightEntry[]>(key) ?? [];
 
       // POST upserts on (user_id, date): filter the day out and prepend, or one day briefly shows two rows.
+      const was = previous.find((e) => e.date === input.date);
       const optimistic: BodyWeightEntry = {
-        id: previous.find((e) => e.date === input.date)?.id ?? `optimistic-${input.date}`,
+        id: was?.id ?? `optimistic-${input.date}`,
         user_id: user?.id ?? "",
         date: input.date,
         weight_kg: input.weight_kg,
-        notes: input.notes ?? null,
+        notes: (input.notes === undefined ? was?.notes : input.notes) ?? null,
         created_at: new Date().toISOString(),
       };
 

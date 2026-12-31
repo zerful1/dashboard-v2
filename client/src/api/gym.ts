@@ -97,8 +97,9 @@ export const gymApi = {
     if (opts.since) p.set("since", opts.since);
     return api<SessionSummary[]>(`/api/workouts/sessions?${p}`);
   },
+  // `is_new`, or it would take the place of a set logged on another screen under the same number.
   logSet: (input: SetInput) =>
-    api<WorkoutSet>("/api/workouts/sets", { method: "POST", body: JSON.stringify(input) }),
+    api<WorkoutSet>("/api/workouts/sets", { method: "POST", body: JSON.stringify({ ...input, is_new: true }) }),
   deleteSet: (id: string) => api<void>(`/api/workouts/sets/${id}`, { method: "DELETE" }),
   undoDeleteSet: (session: WorkoutSession, s: WorkoutSet) =>
     api<WorkoutSet>("/api/workouts/sets/undo-delete", {

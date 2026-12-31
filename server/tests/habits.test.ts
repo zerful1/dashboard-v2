@@ -48,6 +48,21 @@ describe("habits", () => {
     expect(res.body.message).toBe("You can have up to 12 habits");
   });
 
+  // The browser names it, and sends it again under the same id when the answer was lost.
+  it("keeps one habit when it is sent twice, as the twelfth too, and gives nobody else's id away", async () => {
+    const agent = await signedIn(alice);
+    const id = "4b1f3c1e-6a53-4d0a-9d8e-0f6f2f1f7a11";
+    for (let i = 1; i <= 11; i++) await add(agent, `Habit ${i}`);
+    await agent.post("/api/habits").send({ id, name: "Read" }).expect(201);
+    const again = await agent.post("/api/habits").send({ id, name: "Read" }).expect(201);
+    expect(again.body.id).toBe(id);
+    expect(await list(agent)).toHaveLength(12);
+
+    const other = await signedIn(bob);
+    await other.post("/api/habits").send({ id, name: "Read" }).expect(409);
+    expect(await list(other)).toEqual([]);
+  });
+
   it("counts the streak back from today or yesterday, and lists only the last 7 days", async () => {
     const agent = await signedIn(alice);
     const h = await add(agent, "Skincare");

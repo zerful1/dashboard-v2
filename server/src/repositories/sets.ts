@@ -29,10 +29,11 @@ export interface SetInput {
   isBodyweight: boolean;
 }
 
-/** Insert or replace one set (UNIQUE makes it race-proof). */
-export async function upsertSet(userId: string, input: SetInput): Promise<WorkoutSet> {
+/** Insert or replace one set (UNIQUE makes it race-proof). Null for a new one whose number is taken by another: two screens can
+ *  both be on set 1. The same set sent again, its answer lost, is no other. */
+export async function upsertSet(userId: string, input: SetInput & { isNew?: boolean }): Promise<WorkoutSet | null> {
   const { rows } = await pool.query<WorkoutSet>(
-    `INSERT INTO ${T.workoutSets}
+    `INSERT INTO ${T.workoutSets} AS s
        (user_id, session_id, exercise_name, set_number, weight_kg, reps, reps_left, reps_right, is_bodyweight)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (session_id, exercise_name, set_number)
@@ -41,6 +42,8 @@ export async function upsertSet(userId: string, input: SetInput): Promise<Workou
                      reps_left = EXCLUDED.reps_left,
                      reps_right = EXCLUDED.reps_right,
                      is_bodyweight = EXCLUDED.is_bodyweight
+       WHERE NOT $10 OR (s.weight_kg, s.reps, s.reps_left, s.reps_right, s.is_bodyweight)
+             IS NOT DISTINCT FROM (EXCLUDED.weight_kg, EXCLUDED.reps, EXCLUDED.reps_left, EXCLUDED.reps_right, EXCLUDED.is_bodyweight)
      RETURNING ${COLS}`,
     [
       userId,
@@ -52,9 +55,10 @@ export async function upsertSet(userId: string, input: SetInput): Promise<Workou
       input.repsLeft ?? null,
       input.repsRight ?? null,
       input.isBodyweight,
+      input.isNew ?? false,
     ],
   );
-  return rows[0]!;
+  return rows[0] ?? null;
 }
 
 /** Takes the session with it when this was the last thing in it (deleteFromSession). */

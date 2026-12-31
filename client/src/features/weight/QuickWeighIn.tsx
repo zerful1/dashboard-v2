@@ -22,7 +22,7 @@ export function QuickWeighIn({ today, latest, existing, save }: {
     e.preventDefault();
     if (!kg.trim()) field.current?.focus();
     if (parsed === null) return;
-    save.mutate({ date: today, weight_kg: parsed, notes: existing?.notes ?? null }, { onSuccess: () => setKg("") });
+    save.mutate({ date: today, weight_kg: parsed }, { onSuccess: () => setKg("") });
   };
   return (
     <form onSubmit={submit} className="relative flex items-end gap-3.5">

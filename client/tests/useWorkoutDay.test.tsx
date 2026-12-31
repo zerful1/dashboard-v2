@@ -109,7 +109,8 @@ describe("useWorkoutDay", () => {
     expect(result.current.sets[0]).toMatchObject({ reps: 7, reps_left: 7, reps_right: 8 });
     const post = spy.mock.calls.find(([p, o]) => p === "/api/workouts/sets" && o?.method === "POST");
     const body = JSON.parse(String(post![1]!.body));
-    expect(body).toMatchObject({ reps_left: 7, reps_right: 8 });
+    // A new one: the server puts no set over another logged on a second screen.
+    expect(body).toMatchObject({ reps_left: 7, reps_right: 8, is_new: true });
     expect(body).not.toHaveProperty("reps");
   });
 
