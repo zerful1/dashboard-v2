@@ -232,8 +232,9 @@ export function GymPage() {
               </KeepRoom>
             ))}
 
-          {/* Hidden rather than gone on a desktop's other tabs, so a half-typed set waits there. */}
-          <div hidden={wide && !showLog} className="lg:sticky lg:top-14 lg:max-h-[calc(100dvh-160px)] lg:overflow-y-auto">
+          {/* Hidden rather than gone on a desktop's other tabs, so a half-typed set waits there. The padding is room for the
+              rings round what has the focus, which a box that scrolls cuts off. */}
+          <div hidden={wide && !showLog} className="lg:sticky lg:top-14 lg:-m-1 lg:max-h-[calc(100dvh-152px)] lg:overflow-y-auto lg:p-1">
             <ExerciseSheet
               panel={wide}
               date={date}

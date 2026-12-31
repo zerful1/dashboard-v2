@@ -67,7 +67,7 @@ function Result({
   const plates = load?.kind === "ok" ? load.plates : [];
   const size = cn("figure mt-3 text-[92px] lg:text-[150px]", paired && "short:text-[92px]");
   return (
-    <div className={cn(RESULT, paired && "short:pb-5", "xl:grid xl:grid-cols-[clamp(230px,21vw,330px)_minmax(0,1fr)] xl:items-end xl:gap-x-12")}>
+    <div className={cn(RESULT, paired && "short:pb-5", "xl:grid xl:grid-cols-[minmax(clamp(230px,21vw,330px),max-content)_minmax(0,1fr)] xl:items-end xl:gap-x-12")}>
       <div>
         <p className="lbl">{label}</p>
         {load === null && <p className={size}><NoFigure /></p>}
@@ -75,7 +75,7 @@ function Result({
         {load?.kind === "ok" && plates.length === 0 && <p className="mt-2">Just the machine</p>}
         {load?.kind === "ok" && plates.length > 0 && (
           <>
-            <p className={cn(size, "mb-1.5 font-[250]")}>
+            <p className={cn(size, "mb-1.5 font-[250] whitespace-nowrap")}>
               {kg(load.perSideKg)}
               <small className="text-[1.625rem] text-muted"> kg</small>
             </p>
