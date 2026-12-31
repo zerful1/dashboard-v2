@@ -71,11 +71,10 @@ export function InsightsPage() {
           </div>
         </Band>
       ) : (
-        <div className="mb-3">
-          <div className="flex items-center justify-between gap-2">
-            {dates}
-            {arrows}
-          </div>
+        // In large text the dates take the whole line, and the arrows go down beside the name.
+        <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
+          <div className="large-text:col-span-2">{dates}</div>
+          <div className="large-text:order-last">{arrows}</div>
           {name}
         </div>
       )}
