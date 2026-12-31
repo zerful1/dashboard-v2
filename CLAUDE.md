@@ -244,6 +244,10 @@ midnight Gym opens on yesterday while a workout begun then is under three hours 
 **A lift can be called anything, "constructor" included**, so a look-up by lift
 name is a `Map`, never a plain object.
 
+**A past week is held to a target only if every session in it is on today's split**, by
+`day_name` (`trainingTarget` in shared's `review.ts`). A week trained on an older split says
+"4 days" and not "4 of 5 days", since nothing records what that split asked for.
+
 **"Last time" is per exercise, across day types** (`/api/workouts/last-times`).
 Comparing against the last session of the same `day_type` reached into another
 split era, and showed nothing when that session skipped the exercise.
@@ -382,6 +386,10 @@ top slot (`useHomeDay`) waits for every source it reads, for the same reason.
 `exercisesQueryOptions` and `workoutDayQueryOptions` are the one definition of
 their query; a second reader spreads them and overrides only `enabled`. Two
 declarations of one key is how a cache entry ends up with two shapes.
+
+**The saved cache waits for writes.** Nothing is written to it while a write is on its
+way (`savesWhatIsSaved` in `lib/persister.ts`). A set shown early was saved with the rest,
+and after the app was closed it came back looking logged when it had never reached the server.
 
 **Two version constants**, neither discoverable from the code that depends on
 them, and independent of each other:
@@ -582,6 +590,9 @@ progress advice. `caution` (amber): over a target, or a warning. `negative`
 (red): an error or a destructive action. A weight trend is only ever `good` or
 white (`trendTone`): whether a weight is bad depends on the phase.
 
+**A slow rate is written to the hundredth** (`rateText`): under 0.2 kg a week, one decimal
+put the rate and the weeks to the goal at odds.
+
 **One weight rate.** Weight's rate line, Home's weight line and Insights' goal
 projection all come from `trendFit` in shared: least squares over the last 56
 days, at least 14 weigh-ins, "flat" under 0.05 kg a week. The composition line
@@ -715,7 +726,8 @@ under a mouse (`hold` in `keepFocus`). A closing sheet is `inert`: a toast gives
 back to what had it, which may be a row going away with the sheet.
 
 **A row or a grid of days is one stop for Tab**, with the arrow keys between the
-days (`alongRow`). A month of them was 31 presses for every habit.
+days (`alongRow`), Up and Down by a week in a grid. A month of them was 31 presses for
+every habit.
 
 **A date is a button with a mouse, and the box itself under a finger** (`DateOver`).
 The box lies unseen over the words, so by keyboard it was four stops that looked
@@ -770,8 +782,11 @@ black.
 leaves the page about 640 px, and a 1440 × 900 one 790. `short:` is a desktop
 window up to 820 px high, and there Gym's Add set, Home's one action, Food's Add and
 the charts in Weight and Stats, dates included, must be in view without scrolling. It comes after `xl:` in the built styles, so it wins over
-it. A page's content starts at `--top`, which it also sets, and ends `--end` above
-the window's edge. What stands beside a list is a `SidePanel`, which ends there
+it. Home has to fit whole, so it has two more: `snug:` up to 950 px, for a 1440 × 900
+screen's window, and `low:` up to 720 px. Measure it in all four states of the day,
+since a change to one block moves the others: weigh-in next, workout next, one under
+way, food next. A page's content starts at `--top`, which it also sets, and ends `--end`
+above the window's edge. What stands beside a list is a `SidePanel`, which ends there
 too.
 
 **A shared link's card names the production domain.** `og:image` and `og:url`
