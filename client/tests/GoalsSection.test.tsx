@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import type { Goal, Projection } from "@dashboard/shared";
+import { toLocalISO, type Goal, type Projection } from "@dashboard/shared";
 import { GoalsSection } from "../src/features/insights/GoalsSection";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
@@ -156,7 +156,7 @@ describe("GoalsSection", () => {
     await openSheet();
     await userEvent.type(await screen.findByLabelText("Target weight (kg)"), "74.5");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(calls).toContainEqual({ key: "PUT /api/goals/weight", body: { target_kg: 74.5 } });
+    expect(calls).toContainEqual({ key: "PUT /api/goals/weight", body: { target_kg: 74.5, today: toLocalISO() } });
   });
 
   it("adds a lift goal in the history's spelling", async () => {
@@ -166,7 +166,7 @@ describe("GoalsSection", () => {
     await userEvent.type(await screen.findByLabelText("Lift"), "lat pulldown");
     await userEvent.type(screen.getByLabelText("Target (kg)"), "75");
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(calls).toContainEqual({ key: "POST /api/goals/lifts", body: { exercise_name: "Lat Pulldown", target_kg: 75 } });
+    expect(calls).toContainEqual({ key: "POST /api/goals/lifts", body: { exercise_name: "Lat Pulldown", target_kg: 75, today: toLocalISO() } });
   });
 
   it("says why a target can't be saved, before anything is sent", async () => {
@@ -301,7 +301,7 @@ describe("GoalsSection", () => {
     await openSheet();
     await userEvent.type(screen.getByLabelText("Target weight (kg)"), "74.5");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(calls).toContainEqual({ key: "PUT /api/goals/weight", body: { target_kg: 74.5 } });
+    expect(calls).toContainEqual({ key: "PUT /api/goals/weight", body: { target_kg: 74.5, today: toLocalISO() } });
     // Wait for the save to finish (it clears the field), or a closing sheet is still open.
     await waitFor(() => expect(screen.getByLabelText("Target weight (kg)")).toHaveValue(""));
     expect(screen.getByRole("dialog", { name: "Goals" })).toBeInTheDocument();

@@ -1,7 +1,7 @@
 import { bestStreak, habitStreak, shiftISO, MAX_HABITS, type Habit, type HabitMonth, type HabitSummary } from "@dashboard/shared";
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
-import { isoText } from "./sql";
+import { isoText, localDay } from "./sql";
 import { listTimeOff } from "./timeOff";
 
 const COLS = `id, user_id, name, emoji, per_week, sort_order,
@@ -9,8 +9,8 @@ const COLS = `id, user_id, name, emoji, per_week, sort_order,
 
 /** Each habit with its streak and its days in the strip, both counted from the caller's `today`. */
 export async function listHabits(userId: string, today: string): Promise<HabitSummary[]> {
-  const habits = await pool.query<Habit>(
-    `SELECT ${COLS} FROM ${T.habits} h WHERE user_id = $1 ORDER BY sort_order, h.created_at`,
+  const habits = await pool.query<Habit & { created: string }>(
+    `SELECT ${COLS}, ${localDay("h.created_at")} AS created FROM ${T.habits} h WHERE user_id = $1 ORDER BY sort_order, h.created_at`,
     [userId],
   );
   // Every date up to today, not just the strip: a streak can run back months.
@@ -23,7 +23,7 @@ export async function listHabits(userId: string, today: string): Promise<HabitSu
   const from = shiftISO(today, -6);
   return habits.rows.map((h) => {
     const dates = days.rows.filter((d) => d.habit_id === h.id).map((d) => d.date);
-    return { ...h, streak: habitStreak(dates, h.per_week, today, off, h.created_at.slice(0, 10)), recent: dates.filter((d) => d >= from).sort() };
+    return { ...h, streak: habitStreak(dates, h.per_week, today, off, h.created), recent: dates.filter((d) => d >= from).sort() };
   });
 }
 
@@ -31,7 +31,7 @@ export async function listHabits(userId: string, today: string): Promise<HabitSu
 export async function habitMonth(userId: string, id: string, month: string, today: string): Promise<HabitMonth | null> {
   // The whole history, not the month: the best streak can be years back.
   const { rows } = await pool.query<{ per_week: number | null; created: string; dates: string[] }>(
-    `SELECT h.per_week, (h.created_at AT TIME ZONE 'UTC')::date::text AS created,
+    `SELECT h.per_week, ${localDay("h.created_at")} AS created,
             ARRAY(SELECT c.completed_date::text FROM ${T.habitCompletions} c
                    WHERE c.habit_id = h.id AND c.user_id = $1 AND c.completed_date <= $3::date
                    ORDER BY c.completed_date) AS dates

@@ -137,6 +137,22 @@ describe('weightGoalReached', () => {
     expect(weightGoalReached({ target_kg: 78, start_kg: null }, 79)).toBe(false)
     expect(weightGoalReached({ target_kg: 78, start_kg: null }, 78)).toBe(true)
   })
+
+  // Set at the weight itself, to stay there: it said "Reached" at any weight at all.
+  it('is reached at a weight meant to be kept only while it is kept, to half a kilo', () => {
+    const stay = { target_kg: 80, start_kg: 80 }
+    for (const kg of [80, 79.5, 80.5]) expect(weightGoalReached(stay, kg)).toBe(true)
+    for (const kg of [79.4, 80.6, 86]) expect(weightGoalReached(stay, kg)).toBe(false)
+  })
+
+  it('dates the way back to it, and says when the trend leads off', () => {
+    const back = projectGoal(weightGoal(80), line(20, 82, -0.5), TODAY)
+    expect(back).toMatchObject({ status: 'projected', ratePerWeek: expect.closeTo(-0.5) as number })
+    expect(projectGoal(weightGoal(80), line(20, 82, 0.5), TODAY).status).toBe('away')
+    expect(projectGoal(weightGoal(80), line(20, 80.1, 0.02), TODAY).status).toBe('reached')
+    expect(rateTone({ ratePerWeek: -0.5, current: 82 }, weightGoal(80))).toBe('good')
+    expect(rateTone({ ratePerWeek: 0.5, current: 82 }, weightGoal(80))).toBe('neutral')
+  })
 })
 
 // The rate line's colour rule, shared with the composition line.
@@ -177,8 +193,8 @@ describe("a lift goal's progress", () => {
   it('counts from the heaviest set, so a goal set today has come nowhere yet', () => {
     const p = projectGoal({ id: 'l', kind: 'lift', target_kg: 95, start_kg: 85 }, lifted, TODAY)
     expect(p).toMatchObject({ status: 'projected', current: 85 })
-    expect(goalProgress({ start_kg: 85, target_kg: 95 }, p)).toBe(0)
-    expect(goalProgress({ start_kg: 80, target_kg: 95 }, p)).toBeCloseTo(1 / 3)
+    expect(goalProgress({ kind: 'lift', start_kg: 85, target_kg: 95 }, p)).toBe(0)
+    expect(goalProgress({ kind: 'lift', start_kg: 80, target_kg: 95 }, p)).toBeCloseTo(1 / 3)
   })
 
   it('still dates the target from the trend', () => {
@@ -192,19 +208,25 @@ describe('goalProgress', () => {
   const at = (current: number): Projection => ({ goalId: 'g', status: 'projected', date: '2026-11-09', ratePerWeek: -0.4, current })
 
   it('is the share of the way from the start to the target, down or up', () => {
-    expect(goalProgress({ start_kg: 80, target_kg: 70 }, at(77.5))).toBeCloseTo(0.25)
-    expect(goalProgress({ start_kg: 60, target_kg: 80 }, at(70))).toBeCloseTo(0.5)
+    expect(goalProgress({ kind: 'weight', start_kg: 80, target_kg: 70 }, at(77.5))).toBeCloseTo(0.25)
+    expect(goalProgress({ kind: 'lift', start_kg: 60, target_kg: 80 }, at(70))).toBeCloseTo(0.5)
   })
 
   it('is empty behind the start, and full only when reached', () => {
-    expect(goalProgress({ start_kg: 80, target_kg: 70 }, at(82))).toBe(0)
-    expect(goalProgress({ start_kg: 60, target_kg: 80 }, at(81))).toBe(0.99)
-    expect(goalProgress({ start_kg: 60, target_kg: 80 }, { goalId: 'g', status: 'reached', current: 80 })).toBe(1)
+    expect(goalProgress({ kind: 'weight', start_kg: 80, target_kg: 70 }, at(82))).toBe(0)
+    expect(goalProgress({ kind: 'lift', start_kg: 60, target_kg: 80 }, at(81))).toBe(0.99)
+    expect(goalProgress({ kind: 'lift', start_kg: 60, target_kg: 80 }, { goalId: 'g', status: 'reached', current: 80 })).toBe(1)
+  })
+
+  // Back at 100 after a layoff, for a target of 120 lifted last year: 99% of a way that isn't there.
+  it('is unknown for a lift that started past its target', () => {
+    expect(goalProgress({ kind: 'lift', start_kg: 125, target_kg: 120 }, at(100))).toBeNull()
+    expect(goalProgress({ kind: 'lift', start_kg: 120, target_kg: 120 }, at(100))).toBeNull()
   })
 
   it('is unknown without a start or a current value', () => {
-    expect(goalProgress({ start_kg: null, target_kg: 70 }, at(77))).toBeNull()
-    expect(goalProgress({ start_kg: null, target_kg: 70 }, { goalId: 'g', status: 'reached', current: 70 })).toBeNull()
-    expect(goalProgress({ start_kg: 80, target_kg: 70 }, { goalId: 'g', status: 'not-enough-data', have: 2, need: 14 })).toBeNull()
+    expect(goalProgress({ kind: 'weight', start_kg: null, target_kg: 70 }, at(77))).toBeNull()
+    expect(goalProgress({ kind: 'weight', start_kg: null, target_kg: 70 }, { goalId: 'g', status: 'reached', current: 70 })).toBeNull()
+    expect(goalProgress({ kind: 'weight', start_kg: 80, target_kg: 70 }, { goalId: 'g', status: 'not-enough-data', have: 2, need: 14 })).toBeNull()
   })
 })

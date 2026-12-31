@@ -19,7 +19,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const today = toLocalISO();
 const habit: HabitSummary = {
-  id: "h1", user_id: "u1", name: "Skincare", emoji: null, per_week: null, sort_order: 1, created_at: "", streak: 0, recent: [],
+  id: "h1", user_id: "u1", name: "Skincare", emoji: null, per_week: null, sort_order: 1, created_at: "", created: "", streak: 0, recent: [],
 };
 
 /** The resting "not done" mark must be findable on black, outdoors. Habits and the week line use `muted`; the gym set keeps `dim`. */

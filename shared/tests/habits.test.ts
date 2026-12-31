@@ -5,7 +5,7 @@ import {
 import type { HabitSummary } from '../src/types'
 
 const habit = (streak: number, recent: string[]): HabitSummary => ({
-  id: 'h', user_id: 'u', name: 'Skincare', emoji: null, per_week: null, sort_order: 1, created_at: '', streak, recent,
+  id: 'h', user_id: 'u', name: 'Skincare', emoji: null, per_week: null, sort_order: 1, created_at: '', created: '', streak, recent,
 })
 
 describe('lastSevenDays', () => {
@@ -133,7 +133,7 @@ describe('months', () => {
 
 describe('weekText with time off', () => {
   // 2026-12-21 is a Monday.
-  const weekly = (recent: string[], created_at = '') => ({ recent, per_week: 3, created_at })
+  const weekly = (recent: string[], created = '') => ({ recent, per_week: 3, created })
   const off = (start_date: string, end_date: string) => [{ start_date, end_date }]
 
   it('caps the target at the days left after empty days off', () => {

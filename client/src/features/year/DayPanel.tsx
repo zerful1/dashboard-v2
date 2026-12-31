@@ -1,8 +1,9 @@
 import { Fragment } from "react";
-import { habitsOn, outranks, setCell, shiftISO, timeOffOn, type TimeOff, type WorkoutSet } from "@dashboard/shared";
+import { habitsOn, setCell, shiftISO, timeOffOn, type TimeOff, type WorkoutSet } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { NoFigure } from "@/components/ui/NoFigure";
 import { Step } from "@/components/ui/Step";
+import { topSet } from "@/features/gym/topSet";
 import { useHabits } from "@/hooks/useHabits";
 import { useSessionDetail } from "@/hooks/useSessionDetail";
 import type { useYear } from "@/hooks/useYear";
@@ -16,12 +17,7 @@ const LINK = "relative underline decoration-1 underline-offset-4 hover:decoratio
 
 /** The best set of each lift, in the order they were done. */
 function bestSets(sets: readonly WorkoutSet[]): WorkoutSet[] {
-  const best = new Map<string, WorkoutSet>();
-  for (const s of sets) {
-    const top = best.get(s.exercise_name);
-    if (!top || outranks(s, top)) best.set(s.exercise_name, s);
-  }
-  return [...best.values()];
+  return [...new Set(sets.map((s) => s.exercise_name))].map((name) => topSet(sets.filter((s) => s.exercise_name === name))!);
 }
 
 function BestSets({ sessionId }: { sessionId: string }) {
@@ -132,7 +128,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
           ) : (
             <>
               <h3 className="mb-[5px] text-[1.0625rem] leading-tight font-semibold font-stretch-expanded text-muted lg:text-xl">
-                {off ? (off.reason ?? "Time off") : date === today ? "Not trained yet" : "Rest"}
+                {off ? (off.reason ?? "Time off") : date === today ? "Not trained yet" : "No workout"}
               </h3>
               {off && <p className="text-muted">{off.start_date === off.end_date ? "Day off" : rangeLabel(off.start_date, off.end_date, today)}</p>}
             </>

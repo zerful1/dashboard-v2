@@ -1,7 +1,7 @@
 import type { Goal } from '../../types'
 import { daysBetweenISO, mondayOf, shiftISO } from '../date'
 import { linearTrend, trendPoint, trendTone } from '../trend'
-import { weightAverage } from '../weight'
+import { round1, weightAverage } from '../weight'
 
 export interface ProjectionPoint {
   date: string
@@ -59,9 +59,20 @@ export function trendFit(kind: Goal['kind'], points: ProjectionPoint[], today: s
   return { status: 'fit', ratePerWeek: line.slope * 7, current, onLine, slope: line.slope }
 }
 
-/** At or past the target, heading from the goal's start (or the trend, with none): one rule for "reached". */
+/** How near its target a goal to stay put counts as met: a 7-day average moves by a few hundred grams on its own. */
+export const HOLD_KG = 0.5
+
+/** Which way a weight goal points: from its start to its target, or from today's figure with no start. A goal set at the
+ *  weight itself is to stay there, so it points back once the weight has left it, and nowhere (0) while it hasn't. */
+function goalDirection(goal: Pick<Goal, 'target_kg' | 'start_kg'>, current: number): number {
+  if (goal.start_kg === null || goal.start_kg !== goal.target_kg) return Math.sign(goal.target_kg - (goal.start_kg ?? current))
+  // In tenths, as shown: 80.5 − 80 is a hair over half a kilo.
+  return Math.abs(round1(goal.target_kg - current)) <= HOLD_KG ? 0 : Math.sign(goal.target_kg - current)
+}
+
+/** At or past the target, or still at a weight meant to be kept: one rule for "reached". */
 export function weightGoalReached(goal: Pick<Goal, 'target_kg' | 'start_kg'>, current: number): boolean {
-  const direction = Math.sign(goal.target_kg - (goal.start_kg ?? current))
+  const direction = goalDirection(goal, current)
   return direction === 0 || (direction < 0 ? current <= goal.target_kg : current >= goal.target_kg)
 }
 
@@ -76,9 +87,11 @@ export function rateTone(
 
 /** How far from the goal's start to its target, 0 to 1; null when either end or the current value is unknown.
  *  Behind the start is 0, and only a reached goal is full. */
-export function goalProgress(goal: Pick<Goal, 'target_kg' | 'start_kg'>, p: Projection): number | null {
+export function goalProgress(goal: Pick<Goal, 'kind' | 'target_kg' | 'start_kg'>, p: Projection): number | null {
   if (goal.start_kg === null) return null
   if (p.status === 'reached') return 1
+  // A target lifted before: there is no way there from a start past it, and it would read as 99% done.
+  if (goal.kind === 'lift' && goal.start_kg >= goal.target_kg) return null
   if (p.status === 'not-enough-data' || goal.start_kg === goal.target_kg) return null
   const share = (p.current - goal.start_kg) / (goal.target_kg - goal.start_kg)
   // However close: 99.6% must not read as the whole way.
@@ -104,8 +117,7 @@ export function projectGoal(
   const { ratePerWeek, slope, current } = fit
   const target = goal.target_kg
 
-  // A weight goal points from its start to the target; with no start yet, from where the weight is now.
-  const direction = goal.kind === 'lift' ? 1 : Math.sign(target - (goal.start_kg ?? current))
+  const direction = goal.kind === 'lift' ? 1 : goalDirection(goal, current)
   const reached = goal.kind === 'weight' && weightGoalReached(goal, current)
   if (reached) return { goalId: goal.id, status: 'reached', current }
   if (isFlatRate(goal.kind, ratePerWeek)) return { goalId: goal.id, status: 'flat', ratePerWeek, current }

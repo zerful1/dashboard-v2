@@ -32,8 +32,8 @@ export function markDay(h: HabitSummary, date: string, done: boolean, today: str
 }
 
 /** How many habits there were to do on a day: those added by then, and never fewer than were done. */
-export function habitsOn(habits: readonly Pick<HabitSummary, 'created_at'>[], date: string, done: number): number {
-  return Math.max(done, habits.filter(h => h.created_at.slice(0, 10) <= date).length)
+export function habitsOn(habits: readonly Pick<HabitSummary, 'created'>[], date: string, done: number): number {
+  return Math.max(done, habits.filter(h => h.created <= date).length)
 }
 
 /** The month view's half of the same optimistic tick. `best` awaits the refetch. */
@@ -47,11 +47,11 @@ export function streakText(streak: number, perWeek: number | null): string {
   return `${streak}-${perWeek === null ? 'day' : 'week'} streak`
 }
 
-type Weekly = Pick<HabitSummary, 'recent' | 'per_week' | 'created_at'>
+type Weekly = Pick<HabitSummary, 'recent' | 'per_week' | 'created'>
 
 /** This week's target for a weekly habit, as the streak and the weekly review count it: no more than the days it can ask for. 0 for a daily one. */
 export function weekTarget(h: Weekly, today: string, off: readonly OffSpan[]): number {
-  return Math.min(h.per_week ?? 0, daysAsked(mondayOf(today), new Set(h.recent), off, h.created_at.slice(0, 10)))
+  return Math.min(h.per_week ?? 0, daysAsked(mondayOf(today), new Set(h.recent), off, h.created))
 }
 
 /** "2 of 3 this week", or "4 this week, aim 3" once past it; null for a daily habit. */

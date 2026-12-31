@@ -19,7 +19,7 @@ const today = toLocalISO();
 /** What a day's button on the road is called. */
 const onDay = (date: string, name = "Skincare") => `${name}, ${spokenDate(date)}`;
 const habit = (over: Partial<HabitSummary>): HabitSummary => ({
-  id: "h1", user_id: "u1", name: "Skincare", emoji: "🫧", per_week: null, sort_order: 1, created_at: "", streak: 0, recent: [], ...over,
+  id: "h1", user_id: "u1", name: "Skincare", emoji: "🫧", per_week: null, sort_order: 1, created_at: "", created: "", streak: 0, recent: [], ...over,
 });
 
 /** By method and path; every write answers at once. */

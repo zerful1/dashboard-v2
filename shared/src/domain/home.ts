@@ -1,4 +1,4 @@
-import type { WorkoutSession } from '../types'
+import type { SessionSummary, WorkoutSession } from '../types'
 import { mondayOf, shiftISO } from './date'
 import { type SplitConfig, getDayName, getTodayDayType } from './splitRotation'
 
@@ -99,13 +99,16 @@ export interface TodaysWorkout {
   label: string
 }
 
-/** A session logged today wins (the scheduled day's first, else newest) under its snapshotted name. */
+/** A session logged today wins under its snapshotted name: one with sets before one with cardio alone, then the scheduled
+ *  day's, then the newest. */
 export function todaysWorkout(
   scheduled: TodaysWorkout | null,
-  sessions: WorkoutSession[],
+  sessions: (WorkoutSession & Partial<Pick<SessionSummary, 'sets'>>)[],
   today: string,
 ): TodaysWorkout | null {
-  const logged = sessions.filter((s) => s.date === today)
+  const all = sessions.filter((s) => s.date === today)
+  const lifted = all.filter((s) => s.sets)
+  const logged = lifted.length > 0 ? lifted : all
   if (scheduled && logged.some((s) => s.day_type === scheduled.dayType)) return scheduled
   const newest = [...logged].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   if (newest) return { dayType: newest.day_type, label: newest.day_name }

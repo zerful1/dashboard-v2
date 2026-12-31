@@ -3,7 +3,7 @@ import { z } from "zod";
 import { LIMITS, MAX_LIFT_GOALS } from "@dashboard/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { exerciseName, idParams, isoInstant, within } from "../validation";
+import { exerciseName, idParams, isoDate, isoInstant, within } from "../validation";
 import { addLiftGoal, deleteGoal, listGoals, putBackGoal, setWeightGoal } from "../repositories/goals";
 import { Conflict, NotFound } from "../errors";
 import { route } from "./route";
@@ -13,21 +13,24 @@ export const goalsRouter = Router();
 goalsRouter.use(requireAuth);
 
 const targetKg = within(LIMITS.goalKg);
-const weightBody = z.object({ target_kg: targetKg });
+// The user's day, from which the start is counted. Optional: an app from before it was added sends none.
+const today = isoDate.optional();
+const weightBody = z.object({ target_kg: targetKg, today });
 
 goalsRouter.get("/", route(async (req, res) => {
   res.json(await listGoals(req.userId));
 }));
 
 goalsRouter.put("/weight", validate({ body: weightBody }), route(async (req, res) => {
-  res.json(await setWeightGoal(req.userId, (req.body as z.infer<typeof weightBody>).target_kg));
+  const b = req.body as z.infer<typeof weightBody>;
+  res.json(await setWeightGoal(req.userId, b.target_kg, b.today));
 }));
 
-const liftBody = z.object({ exercise_name: exerciseName, target_kg: targetKg });
+const liftBody = z.object({ exercise_name: exerciseName, target_kg: targetKg, today });
 
 goalsRouter.post("/lifts", validate({ body: liftBody }), route(async (req, res) => {
   const b = req.body as z.infer<typeof liftBody>;
-  const goal = await addLiftGoal(req.userId, b.exercise_name, b.target_kg);
+  const goal = await addLiftGoal(req.userId, b.exercise_name, b.target_kg, b.today);
   if (goal === "full") throw new Conflict(`You can have up to ${MAX_LIFT_GOALS} lift goals`);
   if (goal === "duplicate") throw new Conflict("That lift already has a goal");
   res.status(201).json(goal);

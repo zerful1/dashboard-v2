@@ -30,7 +30,7 @@ describe('monthPeaks', () => {
 
 describe('habitsOn', () => {
   it('counts the habits added by that day, and never fewer than were done', () => {
-    const habits = [{ created_at: '2026-01-10T09:00:00Z' }, { created_at: '2026-02-01T09:00:00Z' }]
+    const habits = [{ created: '2026-01-10' }, { created: '2026-02-01' }]
     expect(habitsOn(habits, '2026-01-10', 0)).toBe(1)
     expect(habitsOn(habits, '2026-02-01', 1)).toBe(2)
     expect(habitsOn(habits, '2026-01-01', 1)).toBe(1)

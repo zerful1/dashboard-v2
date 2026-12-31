@@ -23,6 +23,13 @@ describe('trendWeightChange', () => {
     expect(trendWeightChange(six, START, 28)).toBeNull()
   })
 
+  // Ten days in a row, losing a kilo: over four weeks that made three, and 700 kcal too many.
+  it('is null until the weigh-ins cover two weeks', () => {
+    const run = (days: number) => Array.from({ length: days }, (_, n) => ({ date: day(n), weight_kg: 80 - 0.1 * n }))
+    expect(trendWeightChange(run(13), START, 28)).toBeNull()
+    expect(trendWeightChange(run(14).reverse(), START, 28)).toBeCloseTo(-2.8)
+  })
+
   // The weight chart fits over POSITION; this must fit over DAYS, or a gap between weigh-ins skews the slope.
   it('fits kg per day, not per weigh-in, across a gap', () => {
     // Six daily weigh-ins losing 0.1 kg/day, then one three weeks later on the same line.

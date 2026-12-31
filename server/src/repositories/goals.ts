@@ -1,7 +1,7 @@
 import { pool } from "../db/pool";
 import { T } from "../config";
 import { isoText } from "./sql";
-import { MAX_LIFT_GOALS, type Goal, type ProjectionPoint } from "@dashboard/shared";
+import { MAX_LIFT_GOALS, PROJECTION_RULES, type Goal, type ProjectionPoint } from "@dashboard/shared";
 
 const COLS = `id, user_id, kind, exercise_name, target_kg::float8 AS target_kg,
               start_kg::float8 AS start_kg,
@@ -15,18 +15,20 @@ export async function listGoals(userId: string): Promise<Goal[]> {
   return rows;
 }
 
-/** One per user: setting it again replaces the target and re-reads the start, the average of the week up to the newest
- *  weigh-in: progress is counted in averages (trendFit), and a single weigh-in can sit half a kilo off them. */
-export async function setWeightGoal(userId: string, targetKg: number): Promise<Goal> {
+/** One per user: setting it again replaces the target and re-reads the start, the average of the last 7 days (the figure
+ *  progress is counted in, trendFit), or of the week up to the newest weigh-in when they hold none. */
+export async function setWeightGoal(userId: string, targetKg: number, today: string | null = null): Promise<Goal> {
   const { rows } = await pool.query<Goal>(
     `INSERT INTO ${T.goals} (user_id, kind, exercise_name, target_kg, start_kg)
      VALUES ($1, 'weight', NULL, $2,
-             (SELECT round(avg(weight_kg), 1) FROM ${T.bodyWeight}
-               WHERE user_id = $1 AND date > (SELECT max(date) - 7 FROM ${T.bodyWeight} WHERE user_id = $1)))
+             coalesce(
+               (SELECT round(avg(weight_kg), 1) FROM ${T.bodyWeight} WHERE user_id = $1 AND date > $3::date - 7 AND date <= $3),
+               (SELECT round(avg(weight_kg), 1) FROM ${T.bodyWeight}
+                 WHERE user_id = $1 AND date > (SELECT max(date) - 7 FROM ${T.bodyWeight} WHERE user_id = $1))))
      ON CONFLICT (user_id, kind, (coalesce(exercise_name, '')))
        DO UPDATE SET target_kg = EXCLUDED.target_kg, start_kg = EXCLUDED.start_kg
      RETURNING ${COLS}`,
-    [userId, targetKg],
+    [userId, targetKg, today],
   );
   return rows[0]!;
 }
@@ -39,10 +41,13 @@ export async function fillWeightGoalStart(userId: string, weightKg: number): Pro
   );
 }
 
+/** Its start is the best of the weeks a lift goal is judged by, or of any time when they hold none: from an old best, long
+ *  since lost, the way there would look nearly done. */
 export async function addLiftGoal(
   userId: string,
   exerciseName: string,
   targetKg: number,
+  today: string | null = null,
 ): Promise<Goal | "duplicate" | "full"> {
   const count = await pool.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM ${T.goals} WHERE user_id = $1 AND kind = 'lift'`,
@@ -52,11 +57,12 @@ export async function addLiftGoal(
   const { rows } = await pool.query<Goal>(
     `INSERT INTO ${T.goals} (user_id, kind, exercise_name, target_kg, start_kg)
      VALUES ($1, 'lift', $2, $3,
-             (SELECT max(weight_kg) FROM ${T.workoutSets}
-               WHERE user_id = $1 AND exercise_name = $2 AND NOT is_bodyweight))
+             (SELECT coalesce(max(w.weight_kg) FILTER (WHERE s.date > $4::date - ${PROJECTION_RULES.lift.windowDays} AND s.date <= $4), max(w.weight_kg))
+                FROM ${T.workoutSets} w JOIN ${T.workoutSessions} s ON s.id = w.session_id
+               WHERE w.user_id = $1 AND s.user_id = $1 AND w.exercise_name = $2 AND NOT w.is_bodyweight))
      ON CONFLICT (user_id, kind, (coalesce(exercise_name, ''))) DO NOTHING
      RETURNING ${COLS}`,
-    [userId, exerciseName, targetKg],
+    [userId, exerciseName, targetKg, today],
   );
   return rows[0] ?? "duplicate";
 }

@@ -124,7 +124,7 @@ export function useHabits() {
       (list, v) => [
         ...list,
         { id: `optimistic-${list.length}`, user_id: user?.id ?? "", name: v.name, emoji: v.emoji, per_week: v.per_week,
-          sort_order: list.length + 1, created_at: "", streak: 0, recent: [] },
+          sort_order: list.length + 1, created_at: "", created: today, streak: 0, recent: [] },
       ],
       (v) => `${v.name} added`,
     ),

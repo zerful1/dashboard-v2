@@ -197,6 +197,17 @@ describe("habits a number of times a week", () => {
     expect(res.body).toMatchObject({ best: 3, per_week: 2 });
   });
 
+  // 23:30 UTC on the Thursday is half past midnight on the Friday in London.
+  it("were added on the user's own day, in the list, the streak and the month", async () => {
+    const agent = await signedIn(alice);
+    const h = (await agent.post("/api/habits").send({ name: "Run", per_week: 5 }).expect(201)).body as Habit;
+    await pool.query(`UPDATE ${T.habits} SET created_at = '2026-10-01T23:30:00Z' WHERE id = $1`, [h.id]);
+    for (const d of ["2026-10-02", "2026-10-03", "2026-10-04"]) await mark(agent, h.id, d).expect(204);
+    expect((await list(agent))[0]).toMatchObject({ created: "2026-10-02", streak: 1 });
+    const res = await agent.get(`/api/habits/${h.id}/days?month=2026-10&today=2026-10-04`).expect(200);
+    expect(res.body.best).toBe(1);
+  });
+
   it("ask the first week only for the days since they were added", async () => {
     const agent = await signedIn(alice);
     const h = (await agent.post("/api/habits").send({ name: "Run", per_week: 5 }).expect(201)).body as Habit;

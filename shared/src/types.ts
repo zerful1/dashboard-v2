@@ -154,6 +154,8 @@ export interface TimeOff {
 
 /** GET /api/habits: a habit with what the screens show of it. */
 export interface HabitSummary extends Habit {
+  /** The user's own day it was added; `created_at` is in UTC. */
+  created: string;
   /** Consecutive days, or weeks for a habit with a `per_week`, up to now (habitStreak). */
   streak: number;
   /** Days done within the 7 days ending today, ascending. */

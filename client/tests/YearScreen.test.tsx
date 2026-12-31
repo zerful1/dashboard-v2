@@ -25,7 +25,7 @@ type Call = [path: string, method: string, body: unknown];
 /** By path, longest prefix first. Time off is kept, so a save shows in the refetch. */
 function mockApi({
   empty = false, down = "", refuse = false, spells = [holiday], records = [record("2026-08-21", "Lat Pulldown", 72.5, 70)],
-  sessions = [session], weights = [weighIn("2026-08-24", 80.3), weighIn("2026-08-10", 81), weighIn("2026-01-05", 88.7)],
+  sessions = [session], detail = [] as object[], weights = [weighIn("2026-08-24", 80.3), weighIn("2026-08-10", 81), weighIn("2026-01-05", 88.7)],
 } = {}) {
   let off = spells;
   const calls: Call[] = [];
@@ -43,9 +43,10 @@ function mockApi({
       off = [...off.filter((o) => o.id !== id), saved];
       return saved as never;
     }
+    if (path.startsWith("/api/workouts/session-detail")) return { sets: detail, cardio: [] } as never;
     if (path.startsWith("/api/insights/records")) return (empty ? [] : records) as never;
     if (path.startsWith("/api/year")) return (empty ? { sessions: [], food: [], habits: [] } : { sessions, food: [{ date: "2026-08-24", calories: 2034.4 }], habits: [{ date: "2026-08-24", done: 2 }] }) as never;
-    if (path.startsWith("/api/habits")) return Array.from({ length: 3 }, (_, i) => ({ id: `h${i}`, created_at: "2026-01-01T00:00:00Z", recent: [], streak: 0, per_week: null })) as never;
+    if (path.startsWith("/api/habits")) return Array.from({ length: 3 }, (_, i) => ({ id: `h${i}`, created: "2026-01-01", recent: [], streak: 0, per_week: null })) as never;
     if (path.startsWith("/api/weight")) return (empty ? [] : weights) as never;
     throw new Error(`unmocked path: ${path}`);
   });
@@ -144,6 +145,15 @@ describe("the year on the map", () => {
     expect(await heading()).toHaveTextContent(/^Mon 24 August\b/);
   });
 
+  // Added weight is not a weight lifted: 40 kg hung from the hips read as better than 30 kg on the machine.
+  it("shows each lift's best set as Gym does, a weighted one before a bodyweight one", async () => {
+    const set = (id: string, exercise_name: string, weight_kg: number, is_bodyweight = false) => ({ id, exercise_name, weight_kg, reps: 8, reps_left: null, reps_right: null, is_bodyweight });
+    mockApi({ detail: [set("1", "Dips", 40, true), set("2", "Row", 60), set("3", "Dips", 30), set("4", "Row", 65)] });
+    show(null, true);
+    const items = await screen.findAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual(["Dips30 × 8", "Row65 × 8"]);
+  });
+
   it("moves by a day or a week with the arrow keys, and stops at today", async () => {
     mockApi();
     show();
@@ -155,7 +165,7 @@ describe("the year on the map", () => {
     expect(screen.getByText("Not trained yet")).toBeInTheDocument();
     fireEvent.keyDown(map, { key: "ArrowDown" });
     expect(await heading()).toHaveTextContent("Tuesday 18 August");
-    expect(screen.getByText("Rest")).toBeInTheDocument();
+    expect(screen.getByText("No workout")).toBeInTheDocument();
     // Alt and Left goes back a page: the map leaves it alone.
     expect(fireEvent.keyDown(map, { key: "ArrowLeft", altKey: true })).toBe(true);
     expect(await heading()).toHaveTextContent("Tuesday 18 August");

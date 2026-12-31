@@ -1,5 +1,6 @@
 import { pool } from "../db/pool";
 import { T } from "../config";
+import { localDay } from "./sql";
 import { listTimeOff } from "./timeOff";
 import type { RecordSetRow, ReviewInputs } from "@dashboard/shared";
 
@@ -27,10 +28,8 @@ export async function reviewInputs(userId: string, from: string, to: string): Pr
       [userId, from, to],
     ),
     pool.query<ReviewInputs["habits"][number]>(
-      // The local day it was added: in UTC, one added just after a BST midnight would belong to the week before.
-      `SELECT h.id, h.name, h.emoji, h.per_week, (h.created_at AT TIME ZONE coalesce(p.timezone, 'UTC'))::date::text AS created
-         FROM ${T.habits} h LEFT JOIN ${T.profiles} p ON p.user_id = h.user_id
-        WHERE h.user_id = $1 ORDER BY h.sort_order, h.created_at`,
+      `SELECT h.id, h.name, h.emoji, h.per_week, ${localDay("h.created_at")} AS created
+         FROM ${T.habits} h WHERE h.user_id = $1 ORDER BY h.sort_order, h.created_at`,
       [userId],
     ),
     pool.query<ReviewInputs["habitDays"][number]>(

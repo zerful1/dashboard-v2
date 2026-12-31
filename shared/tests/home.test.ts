@@ -208,6 +208,15 @@ describe('todaysWorkout', () => {
     expect(todaysWorkout(LEGS, s, WED)).toEqual({ dayType: 2, label: 'Pull' })
   })
 
+  // Twenty minutes on the bike under Legs, then Push: the sets are the workout.
+  it('takes one with sets before one with cardio alone, planned or newer', () => {
+    const cardio = { ...at(WED, 1, 'Legs', '2026-08-26T18:00:00Z'), sets: 0 }
+    const push = { ...at(WED, 3, 'Push', '2026-08-26T07:00:00Z'), sets: 12 }
+    expect(todaysWorkout(LEGS, [cardio, push], WED)).toEqual({ dayType: 3, label: 'Push' })
+    expect(todaysWorkout(null, [cardio, push], WED)).toEqual({ dayType: 3, label: 'Push' })
+    expect(todaysWorkout(LEGS, [cardio], WED)).toEqual(LEGS)
+  })
+
   it('shows a session logged on a rest day, and nothing otherwise', () => {
     expect(todaysWorkout(null, [at(WED, 2, 'Pull', '2026-08-26T07:00:00Z')], WED)).toEqual({ dayType: 2, label: 'Pull' })
     expect(todaysWorkout(null, [], WED)).toBeNull()

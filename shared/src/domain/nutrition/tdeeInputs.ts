@@ -5,6 +5,9 @@ import { estimateTDEE } from './tdee'
 
 export const TDEE_WINDOW_DAYS = 28
 export const MIN_WEIGH_INS = 7
+/** The least days from the first weigh-in to the last. Half a kilo of water in a single week, taken for a trend, moves the
+ *  estimate by several hundred kcal. */
+export const MIN_WEIGH_IN_SPAN = 13
 
 export const ACTIVITY_FACTORS: Record<ActivityLevel, number> = {
   sedentary: 1.2,
@@ -33,6 +36,8 @@ export function trendWeightChange(
   windowDays: number,
 ): number | null {
   if (weights.length < MIN_WEIGH_INS) return null
+  const dates = weights.map((w) => w.date).sort()
+  if (daysBetweenISO(dates[0]!, dates[dates.length - 1]!) < MIN_WEIGH_IN_SPAN) return null
   const { slope } = linearTrend(
     weights.map((w) => ({ x: daysBetweenISO(windowStart, w.date), y: w.weight_kg })),
   )

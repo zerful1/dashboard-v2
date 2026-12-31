@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
+import { T } from "../src/config";
+import { pool } from "../src/db/pool";
 import { findUserByEmail } from "../src/repositories/users";
 import { addLiftGoal, deleteGoal, listGoals, liftPoints, putBackGoal, setWeightGoal, weightPoints } from "../src/repositories/goals";
 
@@ -25,6 +27,28 @@ describe("goals repository", () => {
     // 79.15, to the one decimal the screens give an average.
     expect(g).toMatchObject({ kind: "weight", exercise_name: null, target_kg: 74, start_kg: 79.2 });
     expect(await listGoals(id)).toHaveLength(1);
+  });
+
+  it("starts from the week up to today, which is the average the goal is judged by", async () => {
+    const { agent, id } = await signedIn(alice);
+    for (const [date, weight_kg] of [["2026-09-20", 84], ["2026-09-24", 82], ["2026-09-26", 81]] as const) {
+      await agent.post("/api/weight").send({ date, weight_kg });
+    }
+    expect(await setWeightGoal(id, 75, "2026-09-30")).toMatchObject({ start_kg: 81.5 });
+    expect(await setWeightGoal(id, 75, "2026-10-01")).toMatchObject({ start_kg: 81 });
+    // With none in that week, the week up to the newest.
+    expect(await setWeightGoal(id, 75, "2026-11-01")).toMatchObject({ start_kg: 82.3 });
+  });
+
+  it("starts a lift goal from the best of the weeks it is judged by, not from one long lost", async () => {
+    const { agent, id } = await signedIn(alice);
+    for (const [date, kg] of [["2026-01-10", 120], ["2026-09-01", 95], ["2026-09-20", 100]] as const) {
+      await agent.post("/api/workouts/sets").send({ date, day_type: 2, exercise_name: "Row", set_number: 1, weight_kg: kg, reps: 5, is_bodyweight: false });
+    }
+    expect(await addLiftGoal(id, "Row", 110, "2026-09-30")).toMatchObject({ start_kg: 100 });
+    await pool.query(`DELETE FROM ${T.goals} WHERE user_id = $1`, [id]);
+    // Nothing lately: the old best is all there is to go by.
+    expect(await addLiftGoal(id, "Row", 130, "2027-06-01")).toMatchObject({ start_kg: 120 });
   });
 
   it("starts a lift goal from the heaviest set ever, and refuses a duplicate or a sixth", async () => {
