@@ -229,7 +229,9 @@ and ignored is out of date.
 records. By the estimate alone, a heavier set for fewer reps was no best.
 
 **Home and Gym read today's workout from one query** (`useRecentSessions`), or
-they would name two. A picked date opens on the workout done that day.
+they would name two. A picked date opens on the workout done that day. After
+midnight Gym opens on yesterday while a workout begun then is under three hours old
+(`opensOn`), or its last sets become a second session.
 
 **A lift can be called anything, "constructor" included**, so a look-up by lift
 name is a `Map`, never a plain object.
@@ -315,7 +317,8 @@ average or target, but **anything logged on one still counts**. So a figure
 leaves out the days off with nothing logged (`emptyDaysOff`, and
 `plannedDays` for the split, in `shared/src/domain/timeOff.ts`). A new streak,
 average or weekly target must take time off too, or two screens disagree in the
-week after a holiday. Two spells can't overlap: the server answers 409, because
+week after a holiday. What a habit is asked for in a week, its first one included, is
+`daysAsked`, for its target and its streak alike. Two spells can't overlap: the server answers 409, because
 replacing one would delete it without asking.
 
 ---
@@ -391,7 +394,7 @@ own cache keeps health data on the disk past a sign-out.
 
 Offline reads come from the persisted query cache instead, purged at every
 identity change in `AuthProvider` (sign-in, registration, entering the demo,
-sign-out, and `/me` answering 401). `qc.clear()` empties memory only, so
+sign-out, deleting the account, and `/me` answering 401). `qc.clear()` empties memory only, so
 `persister.removeClient()` accompanies every one.
 
 **A session can end without anyone pressing sign-out**: it expires, or a
@@ -442,8 +445,17 @@ pauses a write and replays it on reconnect, so it looks saved and is lost if the
 app closes first. No hook should set its own `networkMode`. Tests use
 `createQueryClient()`, since a bare `new QueryClient()` lacks the rule. The
 toast says **"You're offline — not saved"** (`writeFailureMessage`), matching
-the banner, or **"Timed out — may not have saved"**, since a slow write can
-still land.
+the banner, or **"may not have saved"** whenever the write could have landed: a
+time-out, no answer at all, or a 502 to 504 from the host.
+
+**Something new carries an id the browser made** (`useResend`, for food, cardio
+and a copied day). Sent again within two minutes of a failure it has the same id,
+and the server keeps the one it has, or a lost answer would leave two. A new
+route that adds a row nothing else identifies needs the same.
+
+**The saved app is an HTML answer, and nothing else** (`sw.js`). A plain file such
+as `licences.txt`, opened as a page, was once saved as the app and opened in its
+place offline.
 
 ---
 
@@ -550,7 +562,9 @@ reads the same fit and takes its colour from `rateTone`, so a moving weight
 can't read green beside a white rate; a steady weight reads green only for its
 lifts. Agreement was chosen over a faster smoothed rate, so changing the method
 in one place makes screens contradict each other. The big figure above is the
-7-day average on purpose.
+7-day average on purpose, and a weight goal is reached when that average gets
+there, not the fitted line: "reached" beside a big figure still short of it read as
+a mistake.
 
 **No boxes, and no " · " between facts.** Space and hairlines group things;
 facts in a row are separated by a comma or a gap. `rounded-card` is for media
@@ -595,7 +609,9 @@ row to an `undo-delete` route (food: `POST /diary` with `logged_at`). Those
 routes insert and never replace, so a slot logged again since answers 409. A
 session that went with its last entry comes back under the `day_name` it had;
 the ordinary POST would name it from today's split. Food and cardio go back under
-their old id: a restore knows them by nothing else, and would add them twice.
+their old id: a restore knows them by nothing else, and would add them twice. An
+Undo that fails can be tried again, except after a 4xx, which is final, or a change
+of user.
 
 **An effect must not return what a scroll returns.** In newer Chrome
 `scrollIntoView` and `scrollTo` return a promise. React calls whatever an effect
@@ -615,11 +631,14 @@ breaks it. `Sheet` registers itself; an overlay that isn't a `Sheet` calls
 - Old figures still on the screen: one toast, `STALE`, however many queries failed.
 - A list's next page: the button that asked for it.
 - A write: a toast that always says whether it saved. Only a mutation may opt out,
-  with `meta: { errorToast: false }`, when its form shows the failure itself.
+  with `meta: { errorToast: false }`, when its form shows the failure itself. A wrong
+  password does, under its box.
 
 **Nothing already read may be pushed away.** A page's blocks stand in a
 `fill-down`, which hides whatever comes after one still waiting, and a block
-fetched again for another day keeps its height meanwhile (`KeepRoom`).
+fetched again for another day keeps its height meanwhile (`KeepRoom`). What would
+only move things a little is waited for once and for 0.6 s at most
+(`useShortWait`).
 
 **What a number may be is in `shared/src/limits.ts`, for both sides.** The server
 refuses with `within`, and the box says why before anything is sent
@@ -644,8 +663,16 @@ something whose button gave way to it. An effect that calls `focus()` for any of
 these fights them. A button that greys out hands the focus on and gets it back
 (`keepFocus`), and an arrow with nowhere left to go is `aria-disabled`, not
 disabled (`Step`). What only the screen shows, such as a set landing in its row, is
-also said (`announce`). A toast is read out already, so nothing it says is
-announced.
+also said (`announce`), and only once it has saved. A toast is read out already, so
+nothing it says is announced. A closing sheet is `inert`: a toast gives the focus
+back to what had it, which may be a row going away with the sheet.
+
+**A row or a grid of days is one stop for Tab**, with the arrow keys between the
+days (`alongRow`). A month of them was 31 presses for every habit.
+
+**A date is a button with a mouse, and the box itself under a finger** (`DateOver`).
+The box lies unseen over the words, so by keyboard it was four stops that looked
+alike, and a digit typed on one changed part of a date nobody could see.
 
 **An arrow key held with Alt, Ctrl or Cmd belongs to the browser**: Alt and Left is
 Back. A handler reads the key through `plainKey`, which answers "" for those.
@@ -686,7 +713,7 @@ widths with no navigation, and jsdom never evaluates media queries;
 for markup that truly differs. It answers false in jsdom, so a test sees the
 phone unless it stubs `matchMedia`. **A width is written in rem, never px**: large
 text set in the browser moves every width in rem, and one in px then drew a page
-half as each layout.
+half as each layout. A list whose rows have a set height takes it from `useRem`.
 
 **A box that scrolls has to be positioned** (`relative`). Otherwise the `sr-only`
 words in it are placed on the page and stretch it: Food ran on into 800 px of
@@ -694,8 +721,8 @@ black.
 
 **A laptop's window is short.** Under the browser's own bars a 1366 × 768 screen
 leaves the page about 640 px, and a 1440 × 900 one 790. `short:` is a desktop
-window up to 820 px high, and there Gym's Add set and Home's one action must be in
-view without scrolling. It comes after `xl:` in the built styles, so it wins over
+window up to 820 px high, and there Gym's Add set, Home's one action, Food's Add and
+the charts in Weight and Stats, dates included, must be in view without scrolling. It comes after `xl:` in the built styles, so it wins over
 it. A page's content starts at `--top`, which it also sets, and ends `--end` above
 the window's edge. What stands beside a list is a `SidePanel`, which ends there
 too.
@@ -773,6 +800,10 @@ else.
 npm run dev:api      # Express on :3001
 npm run dev:web      # RSBuild on :5173, proxying /api to :3001
 ```
+
+**The other two workspaces read `shared` as it was last built.** After a change in
+`shared/src`, run `npm run build -w @dashboard/shared`, or the app and its tests go on
+using the old code and nothing says so.
 
 The proxy gives the browser **one origin**. Without it the session cookie is
 cross-site and dropped, and nothing authenticated works locally.
