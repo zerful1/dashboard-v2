@@ -8,7 +8,7 @@ import { useLastTimes } from "@/hooks/useLastTimes";
 import { useGlide } from "@/hooks/useGlide";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useViewport } from "@/hooks/useViewport";
-import { isShort, isSideways } from "@/land/PlaceName";
+import { isLow, isShort, isSideways } from "@/land/PlaceName";
 import { useWide } from "@/hooks/useWide";
 import { longDate } from "@/lib/dates";
 import { kg1 } from "@/lib/number";
@@ -31,6 +31,8 @@ const ORDER = ["weigh-in", "workout", "food"] as const satisfies readonly HomeTo
 const DROP = { "weigh-in": 34, workout: 62, food: 44 } as const;
 /** The same on a short window, where the habits under them would run off its end. */
 const DROP_SHORT = { "weigh-in": 28, workout: 48, food: 36 } as const;
+/** And on the lowest (`low` in styles.css). */
+const DROP_LOW = { "weigh-in": 26, workout: 38, food: 27 } as const;
 const COLUMNS: Record<HomeTop, string> = { "weigh-in": "1.72fr 1fr 1fr", workout: ".82fr 1.72fr 1fr", food: ".82fr 1fr 1.72fr" };
 
 /** Today at a glance: the day is one road, and the next thing on it is huge and has the one white action. */
@@ -51,7 +53,8 @@ export function HomePage() {
   const [draft, setDraft] = useState({ date: today, kg: "" });
 
   const { top, weight, workout, food, week } = home;
-  const drop = isShort(view) ? DROP_SHORT : DROP;
+  const low = isLow(view);
+  const drop = low ? DROP_LOW : isShort(view) ? DROP_SHORT : DROP;
   const day = useRef<HTMLDivElement>(null);
   useGlide(day, home.isPending ? "" : `${top} ${wide}`);
 
@@ -81,7 +84,7 @@ export function HomePage() {
     if (k === "workout") {
       const width = wide ? Math.min(view.w, 1680) * (prominent ? 0.4 : 0.24) : Math.min(view.w, 640) - (prominent ? 54 : 128);
       // On a desktop no taller than the window can spare, as the other two figures are.
-      const most = prominent ? (wide ? Math.min(136, view.h * 0.144) : isSideways(view) ? 56 : 88) : wide ? 44 : 31;
+      const most = prominent ? (wide ? Math.min(136, view.h * (low ? 0.128 : 0.144)) : isSideways(view) ? 56 : 88) : wide ? 44 : 31;
       return <WorkoutSection workout={workout} prominent={prominent} wide={wide} room={{ width, most }} today={today} onRetry={retry} />;
     }
     return <FoodSection food={food} prominent={prominent} wide={wide} onAdd={openAdd} onRetry={retry} />;
@@ -121,7 +124,7 @@ export function HomePage() {
             ))}
           </div>
           {/* On the same columns, so the week stands under the food. */}
-          <div className="mt-[38px] grid items-center gap-x-[clamp(36px,4vw,72px)] short:mt-2" style={{ gridTemplateColumns: COLUMNS[top] }}>
+          <div className="mt-[38px] grid items-center gap-x-[clamp(36px,4vw,72px)] snug:mt-5 short:mt-2 low:mt-0" style={{ gridTemplateColumns: COLUMNS[top] }}>
             <div className="col-span-2 min-w-0">
               <TodayHabitsCard wide />
             </div>

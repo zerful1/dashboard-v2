@@ -44,7 +44,7 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
         placeholder={weighInHint(latest)}
         data-glide="kg"
         className={cn(
-          "figure block border-transparent font-[250] tracking-[-0.045em] -indent-[0.064em] text-[min(188px,48vw)] sideways:text-[30vh] h-[0.8em] leading-[0.8em] lg:h-[0.86em] lg:w-[2.05em] lg:text-[min(270px,35vh,19vw)] lg:leading-[0.86em] short:text-[min(33vh,19vw)]",
+          "figure block border-transparent font-[250] tracking-[-0.045em] -indent-[0.064em] text-[min(188px,48vw)] sideways:text-[30vh] h-[0.8em] leading-[0.8em] lg:h-[0.86em] lg:w-[2.05em] lg:text-[min(270px,35vh,19vw)] lg:leading-[0.86em] short:text-[min(33vh,19vw)] low:text-[min(28vh,19vw)]",
           // The last weigh-in is there to be read; the 0.0 of someone with none is only an empty box.
           latest !== null && "placeholder:text-muted",
         )}

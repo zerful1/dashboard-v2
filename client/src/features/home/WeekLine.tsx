@@ -12,7 +12,7 @@ export function WeekLine({ week, today }: {
   return (
     <section aria-label="This week">
       <div className="flex items-end gap-3.5 lg:gap-5">
-        <p aria-hidden="true" className="figure text-[52px] whitespace-nowrap lg:text-[72px]">
+        <p aria-hidden="true" className="figure text-[52px] whitespace-nowrap lg:text-[72px] low:text-[52px]">
           {week.logged}
           {week.target !== null && <span className="text-muted">/{week.target}</span>}
         </p>
@@ -39,7 +39,7 @@ export function WeekLine({ week, today }: {
           })}
         </div>
       </div>
-      <p aria-hidden="true" className="mt-2 text-muted">
+      <p aria-hidden="true" className="mt-2 text-muted low:mt-1">
         {sessions}
       </p>
     </section>

@@ -15,6 +15,8 @@ export const deskNameSize = (view: Viewport) => Math.min(view.w * 0.104, view.h 
 export const isSideways = (view: Viewport) => view.h < 500 && view.w > view.h;
 /** Whether a desktop window has as little height as the `short` styles in styles.css are for. */
 export const isShort = (view: Viewport) => view.h <= 820;
+/** A small laptop's (`low` there). */
+export const isLow = (view: Viewport) => view.h <= 720;
 
 /** The seven names at two screen sizes; past it the oldest goes. */
 const MOST = 16;

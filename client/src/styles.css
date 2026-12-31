@@ -2,8 +2,11 @@
 
 /* A phone on its side: too low for one thing under another. */
 @custom-variant sideways (@media (width < 64rem) and (height < 500px) and (orientation: landscape));
-/* A desktop window with little height: a laptop's, less the browser's own bars. */
+/* A desktop window with little height: a laptop's, less the browser's own bars. Home, the longest page that has to fit, asks
+   for less at two more heights: a 1440 x 900 screen's window, and a small laptop's. Each comes after the one it overrules. */
+@custom-variant snug (@media (width >= 64rem) and (height <= 950px));
 @custom-variant short (@media (width >= 64rem) and (height <= 820px));
+@custom-variant low (@media (width >= 64rem) and (height <= 720px));
 /* A phone with the browser's text at half as big again or more: so few rem across that a figure goes under its name. */
 @custom-variant large-text (@media (width < 18rem));
 

@@ -56,10 +56,10 @@ export function TodayHabitsCard({ wide = false }: { wide?: boolean }) {
                 aria-pressed={done}
                 disabled={isUnsaved(h)}
                 onClick={() => setDone.mutate({ id: h.id, date: today, done: !done })}
-                className="group flex min-h-[50px] w-full items-center gap-3.5 text-left leading-tight disabled:opacity-40 lg:min-h-16 lg:gap-4 short:min-h-12"
+                className="group flex min-h-[50px] w-full items-center gap-3.5 text-left leading-tight disabled:opacity-40 lg:min-h-16 lg:gap-4 short:min-h-12 low:min-h-10"
               >
                 <Tick done={done} data-leaf className="group-hover:border-accent" />
-                <span className="min-w-0 flex-1 py-1.5 [overflow-wrap:anywhere] short:py-0.5">
+                <span className="min-w-0 flex-1 py-1.5 [overflow-wrap:anywhere] short:py-0.5 low:py-0">
                   <span className="font-semibold">
                     {h.emoji && <span className="mr-1.5">{h.emoji}</span>}
                     {h.name}
