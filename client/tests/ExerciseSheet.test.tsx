@@ -98,6 +98,21 @@ describe("ExerciseSheet, logging", () => {
     expect(onLogSet).toHaveBeenCalledTimes(2);
   });
 
+  // With one row gone the rest grow, and the next cross came under the finger: set 3 went too, and Undo gave back only one.
+  it("deletes one set for a double tap on its cross", async () => {
+    mockCoaching(null);
+    let now = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { onDeleteSet } = renderSheet({ todaySets: [aSet(1), aSet(2)] });
+    await userEvent.click(screen.getByRole("button", { name: "Delete set 2" }));
+    now += 200;
+    await userEvent.click(screen.getByRole("button", { name: "Delete set 1" }));
+    expect(onDeleteSet.mock.calls).toEqual([["s2"]]);
+    now += 400;
+    await userEvent.click(screen.getByRole("button", { name: "Delete set 1" }));
+    expect(onDeleteSet).toHaveBeenLastCalledWith("s1");
+  });
+
   it("logs one set while Enter is held down", async () => {
     mockCoaching(null);
     const { onLogSet } = renderSheet({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
@@ -241,7 +256,7 @@ describe("ExerciseSheet, logging", () => {
       mockCoaching(null);
       const { update } = renderSheet({ last });
       await log("60");
-      update({ last, failedSet: { exercise_name: "Squat", weight_kg: 60, is_bodyweight: false, reps: 9 } });
+      update({ last, failedSet: { exercise_name: "Squat", set_number: 1, weight_kg: 60, is_bodyweight: false, reps: 9 } });
       expect(weight()).toHaveValue("60");
       expect(reps()).toHaveValue("9");
     });
@@ -400,17 +415,39 @@ describe("ExerciseSheet, last time", () => {
     await userEvent.type(reps(), "5");
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
     expect(reps()).toHaveValue("");
-    update({ failedSet: { exercise_name: "Bench Press", weight_kg: 60, is_bodyweight: false, reps: 5 } });
+    update({ failedSet: { exercise_name: "Bench Press", set_number: 1, weight_kg: 60, is_bodyweight: false, reps: 5 } });
     expect(reps()).toHaveValue("");
-    update({ failedSet: { exercise_name: "Squat", weight_kg: 100, is_bodyweight: false, reps: 5 } });
+    update({ failedSet: { exercise_name: "Squat", set_number: 1, weight_kg: 100, is_bodyweight: false, reps: 5 } });
     expect(reps()).toHaveValue("5");
+  });
+
+  // The answer was lost on the way back. The set stood in its row and in the boxes, and Add set would have logged it again.
+  it("takes the reps away again when the set turns out to be saved", async () => {
+    mockCoaching(null);
+    const { update } = renderSheet();
+    const failedSet = { exercise_name: "Squat", set_number: 1, weight_kg: 100, is_bodyweight: false, reps: 5 };
+    update({ failedSet });
+    expect(reps()).toHaveValue("5");
+    update({ failedSet, todaySets: [aSet(1)] });
+    expect(reps()).toHaveValue("");
+    // Deleted after that, it doesn't come back into the boxes a second time.
+    update({ failedSet, todaySets: [] });
+    expect(reps()).toHaveValue("");
+  });
+
+  it("gives nothing back when the list already has the set", async () => {
+    mockCoaching(null);
+    const { update } = renderSheet();
+    await userEvent.type(reps(), "8");
+    update({ failedSet: { exercise_name: "Squat", set_number: 1, weight_kg: 100, is_bodyweight: false, reps: 5 }, todaySets: [aSet(1)] });
+    expect(reps()).toHaveValue("8");
   });
 
   it("refills both sides when a set logged per side fails", async () => {
     mockCoaching(null);
     const { update } = renderSheet();
     await userEvent.click(sidesToggle());
-    update({ failedSet: { exercise_name: "Squat", weight_kg: 100, is_bodyweight: false, reps: { left: 7, right: 8 } } });
+    update({ failedSet: { exercise_name: "Squat", set_number: 1, weight_kg: 100, is_bodyweight: false, reps: { left: 7, right: 8 } } });
     expect(screen.getByLabelText("Left")).toHaveValue("7");
     expect(screen.getByLabelText("Right")).toHaveValue("8");
   });

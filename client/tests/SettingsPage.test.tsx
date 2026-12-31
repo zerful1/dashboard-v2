@@ -287,7 +287,7 @@ describe("SettingsPage", () => {
     expect(retry).not.toHaveClass("bg-accent");
 
     // Both halves matter: an error beside a permanent spinner would satisfy "an error is shown".
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading your profile" })).not.toBeInTheDocument();
     expect(retry).toBeInTheDocument();
 
     // And the retry is wired to a refetch rather than being decoration.
@@ -482,6 +482,9 @@ describe("SettingsPage, when the profile can't load", () => {
     failProfile(now);
     renderWith(client());
     expect(await screen.findByText("Couldn't load your profile")).toBeInTheDocument();
+    // Neither of these needs it.
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Download my data/ })).toBeInTheDocument();
     now.down = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("combobox", { name: "Timezone" })).toBeInTheDocument();

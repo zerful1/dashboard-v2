@@ -192,7 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       forgetIdentity();
       // A successful POST doesn't prove the cookie stuck; without this check the form loops back to /login.
       const me = await refreshAuth();
-      if (!me) throw new Error("Signed in, but the session did not stick on this device.");
+      if (!me) throw new ApiError(0, "Signed in, but the session did not stick on this device.");
     },
     [qc, refreshAuth, forgetIdentity],
   );
@@ -208,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void persister.removeClient();
       forgetIdentity();
       const me = await refreshAuth();
-      if (!me) throw new Error("Account created, but the session did not stick on this device.");
+      if (!me) throw new ApiError(0, "Account created, but the session did not stick on this device.");
     },
     [qc, refreshAuth, forgetIdentity],
   );
@@ -220,7 +220,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void persister.removeClient();
     forgetIdentity();
     const me = await refreshAuth();
-    if (!me) throw new Error("Opened the demo, but the session did not stick on this device.");
+    if (!me) throw new ApiError(0, "Opened the demo, but the session did not stick on this device.");
   }, [qc, refreshAuth, forgetIdentity]);
 
   const logout = useCallback(async () => {

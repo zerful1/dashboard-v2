@@ -109,7 +109,8 @@ export function todaysWorkout(
   const all = sessions.filter((s) => s.date === today)
   const lifted = all.filter((s) => s.sets)
   const logged = lifted.length > 0 ? lifted : all
-  if (scheduled && logged.some((s) => s.day_type === scheduled.dayType)) return scheduled
+  const planned = scheduled && logged.find((s) => s.day_type === scheduled.dayType)
+  if (planned) return { dayType: planned.day_type, label: planned.day_name }
   const newest = [...logged].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   if (newest) return { dayType: newest.day_type, label: newest.day_name }
   return scheduled

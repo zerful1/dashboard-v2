@@ -54,6 +54,18 @@ describe("LoginPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/^You're offline$/);
   });
 
+  // It said "No answer from the server", which had just answered.
+  it("says when the session didn't stick", async () => {
+    const spy = vi.spyOn(apiModule, "api");
+    spy.mockRejectedValueOnce(new ApiError(401, "Not authenticated"));
+    spy.mockResolvedValueOnce(undefined);
+    spy.mockRejectedValueOnce(new ApiError(401, "Not authenticated"));
+    renderPage();
+    await userEvent.type(await screen.findByLabelText(/email/i), "a@b.com");
+    await userEvent.type(screen.getByLabelText(/password/i), "password-1{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Signed in, but the session did not stick on this device.");
+  });
+
   it("disables the button while the request is in flight", async () => {
     const spy = vi.spyOn(apiModule, "api");
     spy.mockRejectedValueOnce(new ApiError(401, "Not authenticated"));

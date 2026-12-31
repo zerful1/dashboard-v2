@@ -4,6 +4,22 @@ import { numberIn, parseDecimal, refusal } from "@/lib/number";
 
 export type Reps = number | { left: number; right: number };
 
+/** An Add set that came to nothing, as far as this device knows. */
+export interface FailedSet {
+  exercise_name: string;
+  set_number: number;
+  weight_kg: number;
+  is_bodyweight: boolean;
+  reps: Reps;
+}
+
+const isSaved = (sets: WorkoutSet[], f: FailedSet) =>
+  sets.some(
+    (s) =>
+      s.exercise_name === f.exercise_name && s.set_number === f.set_number && s.weight_kg === f.weight_kg && s.is_bodyweight === f.is_bodyweight &&
+      (typeof f.reps === "number" ? s.reps_left === null && s.reps === f.reps : s.reps_left === f.reps.left && s.reps_right === f.reps.right),
+  );
+
 /** One box to write a number in. */
 export interface NumberBox {
   value: string;
@@ -28,7 +44,7 @@ export function useSetFields({ open, name, todaySets, lastSets, next, todayPendi
   lastSets: WorkoutSet[];
   next: number;
   todayPending: boolean;
-  failedSet: { exercise_name: string; weight_kg: number; is_bodyweight: boolean; reps: Reps } | null;
+  failedSet: FailedSet | null;
 }) {
   const defaults = sheetDefaults(todaySets, lastSets, next);
   // Added stands apart from the weight, so switching bodyweight on never carries an ordinary weight over.
@@ -57,15 +73,25 @@ export function useSetFields({ open, name, todaySets, lastSets, next, todayPendi
     ownKg.current = false;
   }, [open]);
 
+  // Only its answer was lost: the list, read again, has it.
+  const saved = failedSet !== null && isSaved(todaySets, failedSet);
+  const gaveBack = useRef<FailedSet | null>(null);
   // A failed Add set gives back what it held, only to the sheet it was typed in; once per failure.
   useEffect(() => {
-    if (!failedSet || failedSet.exercise_name !== name) return;
+    if (!failedSet || failedSet.exercise_name !== name || gaveBack.current === failedSet || saved) return;
+    gaveBack.current = failedSet;
     const { reps } = failedSet;
     // The weight too: it may have gone on to the next set's.
     putKg(failedSet);
     put(typeof reps === "number" ? { reps: String(reps) } : { left: String(reps.left), right: String(reps.right) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [failedSet]);
+  }, [failedSet, saved]);
+
+  // And takes it away again if it turns out to be saved, or a second press would log it as the next set.
+  useEffect(() => {
+    if (saved && gaveBack.current === failedSet) put({ reps: "", left: "", right: "" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as it turns up, and not as the same set is typed again
+  }, [saved]);
 
   // Weight starts from today's previous set, which can arrive late: on open and once they load, unless typed.
   useEffect(() => {

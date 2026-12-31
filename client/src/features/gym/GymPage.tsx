@@ -80,8 +80,8 @@ export function GymPage() {
   const failedSet = useMemo(() => {
     const v = logSet.isError ? logSet.variables : undefined;
     if (!v) return null;
-    const { exercise_name, weight_kg, is_bodyweight } = v;
-    return { exercise_name, weight_kg, is_bodyweight, reps: "reps" in v ? v.reps : { left: v.reps_left, right: v.reps_right } };
+    const { exercise_name, set_number, weight_kg, is_bodyweight } = v;
+    return { exercise_name, set_number, weight_kg, is_bodyweight, reps: "reps" in v ? v.reps : { left: v.reps_left, right: v.reps_right } };
   }, [logSet.isError, logSet.variables]);
 
   // Insights links to a lift's detail: Stats opens on it once, and any tab tap spends it.
@@ -132,8 +132,10 @@ export function GymPage() {
   const at = active ? listed.indexOf(active) : -1;
   const step = (e: Exercise | undefined) => (e ? { name: e.exercise_name, go: () => setPicked(e.id) } : null);
   const showLog = tab === "log" && !editMode;
+  // What was logged is listed all the same, but it isn't the day's list, so there is nothing to count it against.
+  const listFailed = exercisesFailed && exercises.length === 0;
   const count =
-    showLog && !setsPending && !setsFailed && listed.length > 0
+    showLog && !setsPending && !setsFailed && !listFailed && listed.length > 0
       ? { done: listed.filter((e) => logged.has(e.exercise_name)).length, of: listed.length }
       : null;
 
@@ -195,7 +197,7 @@ export function GymPage() {
 
         <div className={cn(showLog && "lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-[clamp(36px,4vw,72px)]")}>
           {tab === "log" &&
-            (exercisesFailed && listed.length === 0 ? (
+            (listFailed && listed.length === 0 ? (
               <Problem onRetry={() => void refetchExercises()}>Couldn&apos;t load this day&apos;s exercises</Problem>
             ) : (
               <KeepRoom waiting={exercisesPending || looking || settling} label="Loading the day">
@@ -218,8 +220,10 @@ export function GymPage() {
                   onAdd={(name) => addExercise.mutateAsync(name)}
                   historyNames={historyNames.data ?? []}
                 >
-                  {(setsFailed || lastFailed) && (
-                    <ProblemStop onRetry={retry}>{setsFailed ? "Couldn't load what you logged" : "Couldn't load last time"}</ProblemStop>
+                  {(listFailed || setsFailed || lastFailed) && (
+                    <ProblemStop onRetry={retry}>
+                      {listFailed ? "Couldn't load the rest of this day" : setsFailed ? "Couldn't load what you logged" : "Couldn't load last time"}
+                    </ProblemStop>
                   )}
                   <CardioSection dayType={dayType} date={date} here={!setsPending && !setsFailed && exercises.length > 0 && !next} />
                 </ExerciseList>

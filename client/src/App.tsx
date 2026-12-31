@@ -6,12 +6,13 @@ import { AuthProvider } from "@/auth/AuthProvider";
 import { Announcer } from "@/components/ui/Announcer";
 import { router } from "@/router";
 import { keepFocus } from "@/lib/keepFocus";
-import { MAX_AGE, persister } from "@/lib/persister";
+import { MAX_AGE, persister, savesWhatIsSaved } from "@/lib/persister";
 import { shouldPersistQuery } from "@/lib/persistFilter";
 import { createQueryClient } from "@/lib/queryClient";
 
 // Error presentation and query defaults live in lib/queryClient.ts.
 const queryClient = createQueryClient();
+const saver = savesWhatIsSaved(persister, queryClient);
 
 export function App() {
   useEffect(keepFocus, []);
@@ -19,7 +20,7 @@ export function App() {
     <PersistQueryClientProvider
       client={queryClient}
       persistOptions={{
-        persister,
+        persister: saver,
         maxAge: MAX_AGE,
         // Bump on ANY change to a cached query's shape, or the restored cache reaches components expecting the new one.
         buster: "v10",

@@ -50,12 +50,20 @@ export function SettingsPage() {
   const saving = useMutationState({ filters: { mutationKey: SAVE, status: "pending" }, select: (m) => m.state.variables as ProfilePatch });
   const { timezone, map_body = null }: ProfilePatch = Object.assign({}, profile, ...saving);
 
+  const signOut = (
+    <Button variant="ghost" className="no-underline" onClick={() => void logout()}>
+      Sign out
+    </Button>
+  );
+
   // Before the spinner, which would never end. A failed refresh keeps the profile it has.
   if (isError && !profile) {
     return (
       <div>
         <h1 className="sr-only">Settings</h1>
         <Problem onRetry={() => void refetch()}>Couldn&apos;t load your profile</Problem>
+        {/* These don't need it. */}
+        <YourDataCard beside={<ChangePassword />}>{signOut}</YourDataCard>
       </div>
     );
   }
@@ -95,9 +103,7 @@ export function SettingsPage() {
             </div>
           </div>
         </AppSection>
-        <Button variant="ghost" className="no-underline" onClick={() => void logout()}>
-          Sign out
-        </Button>
+        {signOut}
         <DeleteAccount />
       </YourDataCard>
     </div>

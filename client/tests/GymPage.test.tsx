@@ -377,6 +377,26 @@ describe("Gym, when part of the day fails to load", () => {
     expect(screen.queryByText("Couldn't load what you logged")).toBeNull();
   });
 
+  // Three lifts logged out of six read "3 / 3", a finished day.
+  it("counts nothing when the day's exercises didn't load, and says so over what was logged", async () => {
+    freeze();
+    const set = { id: "x1", user_id: "u1", session_id: "s9", exercise_name: "Curl", set_number: 1, weight_kg: 30, reps: 8, reps_left: null, reps_right: null, is_bodyweight: false };
+    const day = { id: "s9", user_id: "u1", date: TUE, day_type: 2, day_name: "Pull", notes: null, created_at: "", sets: [set], cardio: [] };
+    const state = { down: true };
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/exercises?") && state.down) throw new ApiError(500, "boom");
+      return (path.startsWith("/api/workouts/session?") ? day : ROUTES.find(([p]) => path.startsWith(p))![1]) as never;
+    });
+    renderPage();
+    expect(await screen.findByText("Couldn't load the rest of this day")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Curl/ })).toBeInTheDocument();
+    expect(screen.queryByText(/exercises done/)).toBeNull();
+    state.down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("1 of 2 exercises done")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load the rest of this day")).toBeNull();
+  });
+
   it("says one thing when both what was logged and last time failed, and asks for both again", async () => {
     freeze();
     const state = { down: true };

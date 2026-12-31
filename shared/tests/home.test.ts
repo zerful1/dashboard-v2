@@ -199,6 +199,11 @@ describe('todaysWorkout', () => {
     expect(todaysWorkout(LEGS, s, WED)).toEqual(LEGS)
   })
 
+  // Gym heads the day with the name it was begun under, so after a rename the two said different things.
+  it('keeps the name the day was begun under when the split has since renamed it', () => {
+    expect(todaysWorkout({ dayType: 1, label: 'Squat day' }, [at(WED, 1, 'Legs', '2026-08-26T07:00:00Z')], WED)).toEqual({ dayType: 1, label: 'Legs' })
+  })
+
   it('follows a session logged today for another day, under its own name', () => {
     expect(todaysWorkout(LEGS, [at(WED, 3, 'Push', '2026-08-26T07:00:00Z')], WED)).toEqual({ dayType: 3, label: 'Push' })
   })

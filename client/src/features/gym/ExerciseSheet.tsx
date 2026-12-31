@@ -16,7 +16,7 @@ import { CoachingCard } from "./CoachingCard";
 import { MachineNote } from "./MachineNote";
 import { NextSet } from "./NextSet";
 import { SetTable } from "./SetTable";
-import { useSetFields, type Reps } from "./useSetFields";
+import { useSetFields, type FailedSet, type Reps } from "./useSetFields";
 
 interface Props {
   exercise: Exercise | null;
@@ -30,7 +30,7 @@ interface Props {
   /** Today's sets failed to load: still unknown, and the sheet says why it waits. */
   todayFailed?: boolean;
   /** An Add set that failed to save: its reps go back in, if it was this exercise's. */
-  failedSet?: { exercise_name: string; weight_kg: number; is_bodyweight: boolean; reps: Reps } | null;
+  failedSet?: FailedSet | null;
   onClose: () => void;
   /** Answers once the set is saved. */
   onLogSet: (weightKg: number, reps: Reps, isBodyweight: boolean, setNumber: number) => Promise<unknown>;
@@ -104,6 +104,8 @@ export function ExerciseSheet({
   const nextBlock = useRef<HTMLDivElement>(null);
   const nextId = useId();
   const oneTap = useOneTap();
+  // Of its own: a set deleted and logged again at once is two things meant.
+  const oneDelete = useOneTap();
   // Said once and out loud: on the screen, the set landing in its row says it.
   const [said, setSaid] = useState("");
   const notes = useExerciseNotes();
@@ -144,6 +146,8 @@ export function ExerciseSheet({
     fields.logged();
   };
   const remove = (id: string) => {
+    // The rows grow as one goes, so the next cross comes under the second half of a double tap.
+    if (!oneDelete()) return;
     const gone = todaySets.find((s) => s.id === id);
     if (gone) fields.deleted(gone);
     onDeleteSet(id);
