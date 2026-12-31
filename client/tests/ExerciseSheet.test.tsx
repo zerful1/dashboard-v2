@@ -38,7 +38,7 @@ type Props = Parameters<typeof ExerciseSheet>[0];
 
 /** `update` re-renders with new props, as the page does when data arrives. */
 function renderSheet(props: Partial<Props> = {}) {
-  const onLogSet = vi.fn();
+  const onLogSet = vi.fn(async () => {});
   const onDeleteSet = vi.fn();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = (over: Partial<Props> = {}) => (
@@ -115,6 +115,17 @@ describe("ExerciseSheet, logging", () => {
     await userEvent.type(reps(), "9");
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
     expect(screen.getByRole("status")).toHaveTextContent("Set 1 logged, 72.5 × 9");
+  });
+
+  // Offline it was read out as logged, beside a toast saying it wasn't saved.
+  it("says nothing of a set that wasn't saved", async () => {
+    mockCoaching(null);
+    const { onLogSet } = renderSheet();
+    onLogSet.mockRejectedValueOnce(new Error("offline"));
+    await userEvent.type(weight(), "72.5");
+    await userEvent.type(reps(), "9{Enter}");
+    expect(onLogSet).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
   // Sent as they were, these came back as "Validation failed" with the number already gone.

@@ -240,14 +240,15 @@ describe("time off", () => {
     expect(screen.getByLabelText("To")).toHaveValue("2026-08-28");
   });
 
-  it("keeps the form open, with what was typed, when it is refused", async () => {
+  it("keeps the form open, with what was typed, when it is refused, and says why once", async () => {
     mockApi({ refuse: true });
     show();
     await heading();
     await userEvent.click(screen.getByRole("button", { name: "Add time off" }));
     await userEvent.type(screen.getByLabelText("What for, if you like"), "Flu");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Some of those days are already time off"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Some of those days are already time off");
+    expect(toast.error).not.toHaveBeenCalled();
     expect(screen.getByLabelText("What for, if you like")).toHaveValue("Flu");
   });
 

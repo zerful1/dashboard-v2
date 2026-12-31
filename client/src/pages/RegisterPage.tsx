@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { PASSWORD_MIN_LENGTH } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { ApiError } from "@/lib/api";
+import { failureMessage } from "@/lib/queryClient";
 import { AuthShell } from "@/layout/AuthShell";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -30,7 +31,7 @@ export function RegisterPage() {
       void navigate("/", { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.details) setFieldErrors(err.details);
-      setError(err instanceof ApiError ? err.message : "Could not create that account");
+      setError(failureMessage(err));
     } finally {
       setBusy(false);
     }

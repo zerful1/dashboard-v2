@@ -42,6 +42,18 @@ describe("LoginPage", () => {
     expect(alert).not.toHaveTextContent(/no account|not found|unknown/i);
   });
 
+  // "Could not sign in" read like a wrong password.
+  it("says there is no signal", async () => {
+    const spy = vi.spyOn(apiModule, "api");
+    spy.mockRejectedValueOnce(new ApiError(401, "Not authenticated"));
+    spy.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    renderPage();
+    await userEvent.type(await screen.findByLabelText(/email/i), "a@b.com");
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await userEvent.type(screen.getByLabelText(/password/i), "password-1{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^You're offline$/);
+  });
+
   it("disables the button while the request is in flight", async () => {
     const spy = vi.spyOn(apiModule, "api");
     spy.mockRejectedValueOnce(new ApiError(401, "Not authenticated"));

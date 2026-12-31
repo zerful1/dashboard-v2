@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { PASSWORD_MIN_LENGTH } from "@dashboard/shared";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { failureMessage } from "@/lib/queryClient";
 import { AuthShell } from "@/layout/AuthShell";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -42,7 +43,7 @@ export function ResetPasswordPage() {
       // Every session was invalidated server-side, so sign in fresh.
       void navigate("/login", { replace: true });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reset your password");
+      setError(failureMessage(err));
     } finally {
       setBusy(false);
     }

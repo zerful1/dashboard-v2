@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { customToChoice, FOOD_SEARCH_MAX, hitToChoice, recentChoice, type FoodChoice } from "@dashboard/shared";
 import { ApiError } from "@/lib/api";
+import { failureMessage } from "@/lib/queryClient";
 import type { DiaryEntryInput, FoodHit, FoodLogUnit, RecentFood } from "@dashboard/shared";
 import { announce } from "@/lib/announce";
 import { cn } from "@/lib/cn";
@@ -8,6 +9,7 @@ import { n0, plural } from "@/lib/number";
 import { Dots } from "@/components/ui/Dots";
 import { buttonClass } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Problem } from "@/components/ui/Problem";
 import { SheetAction, SheetBar } from "@/components/ui/SheetAction";
 import { Tabs } from "@/components/ui/Tabs";
 import { Spinner } from "@/components/ui/Spinner";
@@ -285,8 +287,7 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
       if (ask === latest.current) onPick(choice);
     } catch (err) {
       if (ask !== latest.current) return;
-      const failed = err instanceof ApiError && err.status === 404 ? "Open Food Facts has no nutrition for that product"
-        : err instanceof ApiError ? err.message : "Product lookup is unavailable right now";
+      const failed = err instanceof ApiError && err.status === 404 ? "Open Food Facts has no nutrition for that product" : failureMessage(err);
       setLookup({ id: h.externalId, failed });
       announce(failed);
     }
@@ -295,7 +296,7 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
   const mine = logged.data ?? [];
   const have = new Set(mine.map(({ item }) => item && foodKey(item.external_source, item.external_id)));
   const hits = (search.data?.hits ?? []).filter((h) => !have.has(foodKey(h.source, h.externalId)));
-  const failed = search.isError && (search.error instanceof ApiError && search.error.status === 429 ? search.error.message : "Search failed. Try again.");
+  const failed = search.isError && (search.error instanceof ApiError && search.error.status === 429 ? search.error.message : "Search failed");
   const searching = online && debounced.trim().length >= 2;
   const found = mine.length + hits.length;
   // The list fills in without a word, so its end is said.
@@ -319,7 +320,7 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
           </FoodRow>
         ))}
         {search.isPending && <Spinner label="Searching" />}
-        {failed && <Note>{failed}</Note>}
+        {failed && <Problem onRetry={() => void search.refetch()}>{failed}</Problem>}
         {search.data?.warnings?.map((w) => (
           <p key={w} className="pt-2 text-[0.8125rem] text-caution">
             {w}
@@ -442,7 +443,7 @@ function RecentTab({ q, setQ, onPick }: { q: string; setQ: (q: string) => void; 
   const recents = useRecents();
   if (recents.isPending) return <Spinner label="Loading recent foods" />;
   // Not on isError: a failed refresh keeps the foods it had.
-  if (!recents.data) return <Note>Couldn't load your recent foods</Note>;
+  if (!recents.data) return <Problem onRetry={() => void recents.refetch()}>Couldn&apos;t load your recent foods</Problem>;
   if (recents.data.length === 0) return <Note>Foods you log will appear here.</Note>;
   const filterable = recents.data.length > FILTER_ABOVE;
   const rows = filterable ? recents.data.filter((r) => matches(r.entry.name, q)) : recents.data;

@@ -6,6 +6,13 @@ import { MAX_AGE } from "@/lib/persister";
 /** A refresh that failed over figures already on the screen, which look as good as new. */
 export const STALE = "Couldn't refresh — showing saved data";
 
+/** Why a request came to nothing: the server's own words, or that there were none. */
+export function failureMessage(err: unknown): string {
+  if (err instanceof ApiError) return err.message;
+  // onlineManager only changes on events, so check navigator.onLine (trustworthy when false) here too.
+  return !onlineManager.isOnline() || navigator.onLine === false ? "You're offline" : "No answer from the server";
+}
+
 /** A failed write's message: always whether it saved. Offline it matches the banner. Forms render errors inline. */
 export function writeFailureMessage(err: unknown): string {
   // api() timed out: a slow write can still land, so not "not saved"; the refetch on settle shows which.
@@ -13,10 +20,12 @@ export function writeFailureMessage(err: unknown): string {
   // The server's words for no session (errors.ts); a wrong password is a 401 too, with words of its own.
   if (err instanceof ApiError && err.status === 401 && err.message === "Not authenticated") return "You're signed out — not saved";
   // The server's own words for a fault it didn't foresee say nothing of the save, which its transaction undid.
-  if (err instanceof ApiError) return err.status === 500 ? "Something went wrong — not saved" : err.message;
-  // onlineManager only changes on events, so check navigator.onLine (trustworthy when false) here too.
-  if (!onlineManager.isOnline() || navigator.onLine === false) return "You're offline — not saved";
-  return "Couldn't reach the server — not saved";
+  if (err instanceof ApiError && err.status === 500) return "Something went wrong — not saved";
+  // Above that it is the host in front of the server that gave up, perhaps after the save.
+  if (err instanceof ApiError) return err.status > 500 ? "Something went wrong — may not have saved" : err.message;
+  const why = failureMessage(err);
+  // Cut off on the way there or on the way back: only the second was saved, and it can't be told from here.
+  return why === "You're offline" ? `${why} — not saved` : `${why} — may not have saved`;
 }
 
 export function createQueryClient(): QueryClient {

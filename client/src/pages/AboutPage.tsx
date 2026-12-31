@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
-import { ApiError } from "@/lib/api";
+import { failureMessage } from "@/lib/queryClient";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Decor } from "@/components/ui/Decor";
 import { FormError } from "@/components/ui/FormError";
@@ -59,7 +59,7 @@ export function AboutPage() {
       // Pushed, not replaced as the login page does: Back returns here.
       void navigate("/");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not open the demo");
+      setError(failureMessage(err));
     } finally {
       setDemoBusy(false);
     }

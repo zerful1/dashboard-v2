@@ -8,12 +8,12 @@ import { SheetAction } from "@/components/ui/SheetAction";
 import { FormError } from "@/components/ui/FormError";
 import { ApiError } from "@/lib/api";
 import { plural } from "@/lib/number";
-import { writeFailureMessage } from "@/lib/queryClient";
+import { failureMessage, writeFailureMessage } from "@/lib/queryClient";
 import { cantSend, missingParts, packBody, readDownload, staysLine, total, type PackedBody } from "./restoreFile";
 
 /** The toast's own words, since both mutations opt out; offline and timeout read as elsewhere in the app. */
-const message = (err: Error) =>
-  err instanceof ApiError && err.status === 403 ? "The demo can't restore downloads." : writeFailureMessage(err);
+const message = (err: Error, words: (err: Error) => string) =>
+  err instanceof ApiError && err.status === 403 ? "The demo can't restore downloads." : words(err);
 
 /** "Weigh-ins 2" or "18 sets" as its figure and its word, singular for one. */
 function figureAndWord(part: string): [string, string] {
@@ -66,7 +66,8 @@ function RestoreBody({ onDone }: { onDone: () => void }) {
     preview.mutate(body);
   }
 
-  const error = restore.error ?? preview.error;
+  // Only the second saves anything, so only its failure says whether it did.
+  const error = restore.error ? message(restore.error, writeFailureMessage) : preview.error && message(preview.error, failureMessage);
   const parts = preview.data && missingParts(preview.data.added);
   const stays = preview.data && staysLine(preview.data.kept);
 
@@ -83,7 +84,11 @@ function RestoreBody({ onDone }: { onDone: () => void }) {
           accept="application/json,.json"
           // A restore still running would finish after a new pick and close the sheet on a file it never sent.
           disabled={restore.isPending}
-          onChange={(e) => void onPick(e.target.files?.[0])}
+          onChange={(e) => {
+            void onPick(e.target.files?.[0]);
+            // Or the same file, picked again after a failure, is no change.
+            e.target.value = "";
+          }}
           className="peer sr-only"
         />
         <label
@@ -99,7 +104,7 @@ function RestoreBody({ onDone }: { onDone: () => void }) {
 
       {refused && <FormError>{refused}</FormError>}
       {preview.isPending && <p className="text-muted">Checking the file…</p>}
-      {error && <FormError>{message(error)}</FormError>}
+      {error && <FormError>{error}</FormError>}
 
       {parts && parts.length === 0 && (
         <p className="text-muted">{stays ? `${stays}. Everything else in this file is already here.` : "Everything in this file is already here."}</p>

@@ -24,7 +24,7 @@ const FLAPJACK = {
   fat_per_serving: 11, carbs_per_serving: 33, kcal_per_100g: null, protein_per_100g: null, fat_per_100g: null,
   carbs_per_100g: null, fibre_per_100g: null, sugar_per_100g: null, sat_fat_per_100g: null, salt_per_100g: null,
   fibre_per_serving: null, sugar_per_serving: null, sat_fat_per_serving: null, salt_per_serving: null,
-  is_favourite: false, external_source: "manual", external_id: null, created_at: "",
+  external_source: "manual", external_id: null, created_at: "",
 } as FoodItem;
 
 /** A camera that "sees" `codes`, or refuses. Returns the track's stop spy. */

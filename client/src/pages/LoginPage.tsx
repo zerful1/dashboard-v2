@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
 import { ApiError } from "@/lib/api";
+import { failureMessage } from "@/lib/queryClient";
 import { AuthShell } from "@/layout/AuthShell";
 import { Arrow } from "@/components/ui/Arrow";
 import { Button, buttonClass } from "@/components/ui/Button";
@@ -47,7 +48,7 @@ export function LoginPage() {
       void navigate(next, { replace: true });
     } catch (err) {
       // The API gives one message for wrong password and unknown email on purpose; don't be more helpful.
-      if (!(err instanceof ApiError && err.details && refuse(err.details))) setError(err instanceof ApiError ? err.message : "Could not sign in");
+      if (!(err instanceof ApiError && err.details && refuse(err.details))) setError(failureMessage(err));
     } finally {
       setBusy(false);
     }
@@ -60,7 +61,7 @@ export function LoginPage() {
       await enterDemo();
       void navigate(next, { replace: true });
     } catch (err) {
-      setDemoError(err instanceof ApiError ? err.message : "Could not open the demo");
+      setDemoError(failureMessage(err));
     } finally {
       setDemoBusy(false);
     }

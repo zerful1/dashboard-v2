@@ -35,5 +35,5 @@ export function useRecents() {
     queryFn: nutritionApi.recents,
     enabled: !!user,
   });
-  return { data: query.data, isPending: loadState(query).isPending };
+  return { data: query.data, isPending: loadState(query).isPending, refetch: query.refetch };
 }

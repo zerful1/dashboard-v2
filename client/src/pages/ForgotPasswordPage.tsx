@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { RESET_TTL_MINUTES } from "@dashboard/shared";
 import { ApiError, api } from "@/lib/api";
+import { failureMessage } from "@/lib/queryClient";
 import { AuthShell } from "@/layout/AuthShell";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -35,9 +36,10 @@ export function ForgotPasswordPage() {
     } catch (err) {
       // No answer, or too many asked for, is the same for any address. Any other fault could be one that only a real
       // account meets, so it reads as sent.
-      if (!(err instanceof ApiError)) setError("Couldn't reach the server. Nothing was sent.");
-      else if (err.code === "timeout") setError("Timed out. Check your email before you try again.");
-      else if (err.status === 429) setError(err.message);
+      const why = failureMessage(err);
+      if (why === "You're offline") setError(`${why}. Nothing was sent.`);
+      else if (!(err instanceof ApiError) || err.code === "timeout") setError(`${why}. Check your email before you try again.`);
+      else if (err.status === 429) setError(why);
       else setSent(true);
     } finally {
       setBusy(false);

@@ -53,8 +53,9 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(request)
         .then((res) => {
-          // Only a REAL shell: fetch() resolves on a 500, and offline cannot replace a bad one.
-          if (res.ok && !res.redirected) {
+          // Only a REAL shell: fetch() resolves on a 500, a link can open a plain file such as licences.txt, and offline
+          // cannot replace a bad one.
+          if (res.ok && !res.redirected && (res.headers.get('content-type') || '').includes('text/html')) {
             const copy = res.clone();
             caches.open(CACHE).then((c) => c.put('/index.html', copy));
           }

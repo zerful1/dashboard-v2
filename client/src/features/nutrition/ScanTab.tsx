@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { hitToChoice, itemToChoice, type FoodChoice } from "@dashboard/shared";
+import { BARCODE, hitToChoice, itemToChoice, type FoodChoice } from "@dashboard/shared";
 import { nutritionApi } from "@/api/nutrition";
 import { ApiError } from "@/lib/api";
+import { failureMessage } from "@/lib/queryClient";
 import { useOnline } from "@/hooks/useOnline";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -9,7 +10,6 @@ import { Input } from "@/components/ui/Input";
 import { Spinner } from "@/components/ui/Spinner";
 import { useBarcodeCamera, type CameraState } from "./useBarcodeCamera";
 
-const CODE = /^\d{8,14}$/;
 const CAMERA_TEXT: Record<CameraState, string> = {
   starting: "Starting the camera…",
   scanning: "Point the camera at a barcode.",
@@ -77,14 +77,14 @@ export function ScanTab({ onFound, onAddYourself, ignore = null }: {
     } catch (err) {
       if (ask !== latest.current) return;
       if (err instanceof ApiError && err.status === 404) setStatus({ kind: "missing", code });
-      else setStatus({ kind: "failed", message: err instanceof ApiError ? err.message : "Product lookup is unavailable right now" });
+      else setStatus({ kind: "failed", message: failureMessage(err) });
     }
   }
 
   function submitTyped(e: FormEvent) {
     e.preventDefault();
     const code = typed.trim();
-    if (CODE.test(code)) void lookUp(code);
+    if (BARCODE.test(code)) void lookUp(code);
   }
 
   if (!online) return <p className="pt-[18px] text-muted">Scanning needs a connection.</p>;
@@ -114,7 +114,7 @@ export function ScanTab({ onFound, onAddYourself, ignore = null }: {
             <Input id={codeId} inputMode="numeric" value={typed} onChange={(e) => setTyped(e.target.value)} />
           </Field>
         </div>
-        <Button type="submit" variant="ghost" disabled={!CODE.test(typed.trim())}>Look up</Button>
+        <Button type="submit" variant="ghost" disabled={!BARCODE.test(typed.trim())}>Look up</Button>
       </form>
     </div>
   );

@@ -27,6 +27,8 @@ export function useTimeOff() {
   };
   const save = useMutation({
     mutationFn: ({ id, ...o }: TimeOffInput & { id?: string }) => (id ? timeOffApi.update(id, o) : timeOffApi.add(o)),
+    // The form says why, under its boxes.
+    meta: { errorToast: false },
     onSuccess: (saved) => keep((list) => [...list.filter((o) => o.id !== saved.id), saved].sort((a, b) => a.start_date.localeCompare(b.start_date))),
     onSettled,
   });

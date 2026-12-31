@@ -9,6 +9,7 @@ import { useTimeOff } from "@/hooks/useTimeOff";
 import { useToday } from "@/hooks/useToday";
 import { dayMonth, rangeLabel } from "@/lib/dates";
 import { FOCUS } from "@/lib/focus";
+import { writeFailureMessage } from "@/lib/queryClient";
 import { cn } from "@/lib/cn";
 
 /** Days away or ill. On the map it takes the day's place in the panel, so the land stays in sight; Settings has it in a sheet. */
@@ -31,7 +32,7 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
   const others = timeOff.filter((o) => o.id !== off?.id).reverse();
   const span = (o: TimeOff) => (o.start_date === o.end_date ? dayMonth(o.start_date, today) : rangeLabel(o.start_date, o.end_date, today));
   const [start, end] = from <= to ? [from, to] : [to, from];
-  const clash = save.isError ? others.find((o) => o.start_date <= end && o.end_date >= start) : undefined;
+  const clash = others.find((o) => o.start_date <= end && o.end_date >= start);
   // Left behind, To would book every day between.
   const moveFrom = (day: string) => {
     setFrom(day);
@@ -76,8 +77,8 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
       <Field label="What for, if you like" htmlFor="off-reason">
         <Input id="off-reason" maxLength={TIME_OFF_REASON_MAX} autoComplete="off" placeholder="Holiday" value={reason} onChange={(e) => setReason(e.target.value)} className="text-[1.0625rem] font-semibold" />
       </Field>
-      {clash && (
-        <p role="alert" className="text-negative">{`Already off then: ${clash.reason ?? "Time off"}, ${span(clash)}`}</p>
+      {save.isError && (
+        <p role="alert" className="text-negative">{clash ? `Already off then: ${clash.reason ?? "Time off"}, ${span(clash)}` : writeFailureMessage(save.error)}</p>
       )}
       <div className={inSheet ? "contents" : "flex items-center gap-[22px] pt-1"}>
         {!inSheet && (

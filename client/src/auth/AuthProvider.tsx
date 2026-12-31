@@ -30,6 +30,8 @@ interface AuthContextValue {
   enterDemo: () => Promise<void>;
   /** Never rejects: a failed sign-out still ends the session here and toasts. */
   logout: () => Promise<void>;
+  /** The account is gone, and its session with it: nothing of it stays on this device. */
+  accountDeleted: () => void;
   /** Re-runs `/me` and returns the resolved user (null if signed out or failed), since state lags a render. */
   refreshAuth: () => Promise<AuthUser | null>;
 }
@@ -235,7 +237,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, sessionError, login, register, enterDemo, logout, refreshAuth }}
+      value={{ user, loading, sessionError, login, register, enterDemo, logout, accountDeleted: endSession, refreshAuth }}
     >
       {children}
     </AuthContext.Provider>

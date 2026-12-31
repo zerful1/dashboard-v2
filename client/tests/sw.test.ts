@@ -127,10 +127,19 @@ describe("service worker", () => {
   });
 
   it("caches a successful navigation as the offline shell", async () => {
-    const { listeners, cache } = loadWorker();
+    const { listeners, cache } = loadWorker({
+      response: () => new Response("<!doctype html>", { headers: { "content-type": "text/html; charset=utf-8" } }),
+    });
     const respondWith = fire(listeners, "https://app.test/gym", { mode: "navigate" });
     await settle(respondWith);
     expect(cache.put).toHaveBeenCalledWith("/index.html", expect.anything());
+  });
+
+  it("does NOT cache a plain file opened from a link as the offline shell", async () => {
+    // After a look at the licences, every page offline was the licences.
+    const { listeners, cache } = loadWorker({ response: () => new Response("MIT", { headers: { "content-type": "text/plain" } }) });
+    await settle(fire(listeners, "https://app.test/licences.txt", { mode: "navigate" }));
+    expect(cache.put).not.toHaveBeenCalled();
   });
 
   it("does NOT cache an error page as the offline shell", async () => {

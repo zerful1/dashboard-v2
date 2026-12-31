@@ -51,8 +51,13 @@ describe("a failed save says whether it saved", () => {
     expect(await toastFor(new ApiError(500, "Something went wrong"))).toBe("Something went wrong — not saved");
   });
 
+  // Vercel's own answer when it gave up on the server, whose write may have gone through.
+  it.each([502, 504])("when the host answers %i in its place", async (status) => {
+    expect(await toastFor(new ApiError(status, "Something went wrong"))).toBe("Something went wrong — may not have saved");
+  });
+
   it("when the server can't be reached", async () => {
-    expect(await toastFor(new TypeError("Failed to fetch"))).toBe("Couldn't reach the server — not saved");
+    expect(await toastFor(new TypeError("Failed to fetch"))).toBe("No answer from the server — may not have saved");
   });
 });
 

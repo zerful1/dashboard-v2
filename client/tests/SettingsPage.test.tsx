@@ -5,8 +5,10 @@ import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react
 import { MemoryRouter } from "react-router-dom";
 import { SettingsPage } from "../src/pages/SettingsPage";
 import { AuthProvider } from "../src/auth/AuthProvider";
+import { readSavedUser } from "../src/auth/savedUser";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
+import { pressEnter } from "./pressEnter";
 
 /** As a person does: the list is whole once the box is opened. */
 async function pickZone(zone: string) {
@@ -73,8 +75,7 @@ function mockWithDelete(summary: unknown = SUMMARY, profile = PROFILE, { slow = 
     if (path === "/api/profile" && (init?.method ?? "GET") === "GET") return kept as never;
     if (path === "/api/profile" && init?.method === "DELETE") {
       calls.push({ path, init });
-      // Never resolves: onSuccess would assign window.location, which jsdom cannot do.
-      return new Promise(() => {}) as never;
+      return undefined as never;
     }
     throw new Error(`unexpected ${init?.method ?? "GET"} ${path}`);
   });
@@ -129,6 +130,18 @@ describe("SettingsPage account deletion", () => {
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]!.init?.method).toBe("DELETE");
     expect(JSON.parse(String(calls[0]!.init?.body))).toEqual({ password: "hunter2" });
+  });
+
+  // The app opened again on the deleted account's data, and stayed on it until the server had answered.
+  it("leaves nothing of the account on this device", async () => {
+    mockWithDelete();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPage();
+    const sheet = await openDelete();
+    expect(readSavedUser()?.email).toBe("a@b.com");
+    await userEvent.type(screen.getByLabelText(/confirm with your password/i), "hunter2");
+    await userEvent.click(sheet.getByRole("button", { name: "Delete account" }));
+    await waitFor(() => expect(readSavedUser()).toBeNull());
   });
 
   it("asks on Enter too", async () => {
@@ -199,6 +212,61 @@ describe("SettingsPage password", () => {
     await waitFor(() => expect(screen.queryByLabelText("New password")).toBeNull());
     const sent = calls.find((c) => c.path === "/api/auth/change-password")!;
     expect(JSON.parse(String(sent.init!.body))).toEqual({ currentPassword: "old-one", newPassword: "a-new-password-1" });
+  });
+});
+
+// Each went by as a toast over the sheet, and nothing then said why the button had done nothing.
+describe("SettingsPage, a password that is refused", () => {
+  const fails = (at: string, err: Error) => {
+    mockWithDelete();
+    const answer = vi.mocked(apiModule.api).getMockImplementation()!;
+    let down = true;
+    vi.mocked(apiModule.api).mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path !== at || !init?.method || init.method === "GET" || !down) return answer(path, init);
+      down = false;
+      throw err;
+    });
+  };
+
+  it("says so under the box, with the focus back in it, until it goes through", async () => {
+    fails("/api/auth/change-password", new ApiError(401, "Current password is incorrect", "unauthorized"));
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Change password" }));
+    const box = screen.getByLabelText("Current password");
+    await userEvent.type(screen.getByLabelText("New password"), "a-new-password-1");
+    await userEvent.type(box, "wrong");
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Change password" }));
+    await waitFor(() => expect(box).toHaveAccessibleDescription("Current password is incorrect"));
+    expect(box).toBeInvalid();
+    expect(box).toHaveFocus();
+    await userEvent.type(box, "right");
+    pressEnter();
+    await waitFor(() => expect(screen.queryByLabelText("New password")).toBeNull());
+  });
+
+  it("says it of an account to delete too, and forgets it on Close", async () => {
+    fails("/api/profile", new ApiError(401, "Password is incorrect", "unauthorized"));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPage();
+    await openDelete();
+    const box = screen.getByLabelText(/confirm with your password/i);
+    await userEvent.type(box, "wrong{Enter}");
+    await waitFor(() => expect(box).toHaveAccessibleDescription("Password is incorrect"));
+    expect(readSavedUser()?.email).toBe("a@b.com");
+    await closeSheet();
+    await openDelete();
+    expect(screen.getByLabelText(/confirm with your password/i)).not.toBeInvalid();
+  });
+
+  it("doesn't blame the password when the request never got there", async () => {
+    fails("/api/auth/change-password", new TypeError("Failed to fetch"));
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Change password" }));
+    await userEvent.type(screen.getByLabelText("New password"), "a-new-password-1");
+    await userEvent.type(screen.getByLabelText("Current password"), "right");
+    pressEnter();
+    expect(await screen.findByRole("alert")).toHaveTextContent("No answer from the server — may not have saved");
+    expect(screen.getByLabelText("Current password")).not.toBeInvalid();
   });
 });
 

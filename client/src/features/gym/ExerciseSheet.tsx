@@ -31,7 +31,8 @@ interface Props {
   /** An Add set that failed to save: its reps go back in, if it was this exercise's. */
   failedSet?: { exercise_name: string; reps: Reps } | null;
   onClose: () => void;
-  onLogSet: (weightKg: number, reps: Reps, isBodyweight: boolean, setNumber: number) => void;
+  /** Answers once the set is saved. */
+  onLogSet: (weightKg: number, reps: Reps, isBodyweight: boolean, setNumber: number) => Promise<unknown>;
   onDeleteSet: (id: string) => void;
   /** The exercises before and after this one, one tap away. */
   previous?: Neighbour | null;
@@ -120,12 +121,16 @@ export function ExerciseSheet({
   const canLog = !!ready && !todayPending && !full;
   const submit = () => {
     if (!canLog || !exercise || !oneTap()) return;
-    onLogSet(ready.kg, ready.reps, ready.isBodyweight, n);
-    fields.keepAdded();
-    fields.clearReps();
     const { reps } = ready;
     const sides = typeof reps === "number" ? { reps } : { reps: 0, reps_left: reps.left, reps_right: reps.right };
-    setSaid(`Set ${n} logged, ${setCell({ weight_kg: ready.kg, is_bodyweight: ready.isBodyweight, ...sides })}`);
+    const words = `Set ${n} logged, ${setCell({ weight_kg: ready.kg, is_bodyweight: ready.isBodyweight, ...sides })}`;
+    onLogSet(ready.kg, ready.reps, ready.isBodyweight, n).then(
+      () => setSaid(words),
+      // The toast says that one.
+      () => {},
+    );
+    fields.keepAdded();
+    fields.clearReps();
   };
   const remove = (id: string) => {
     fields.keepAdded();

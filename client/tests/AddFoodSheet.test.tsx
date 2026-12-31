@@ -76,7 +76,7 @@ describe("AddFoodSheet", () => {
   it.each([
     ["how many it found", SEARCH, "2 foods found"],
     ["that nothing matches", { hits: [] }, "No matches"],
-    ["that it failed", null, "Search failed. Try again."],
+    ["that it failed", null, "Search failed"],
   ])("says aloud %s, as the list fills in without a word", async (_what, answer, words) => {
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
       if (!path.startsWith("/api/food/search")) return [] as never;
@@ -92,7 +92,7 @@ describe("AddFoodSheet", () => {
   // "Try again" is the wrong advice to someone searching too fast.
   it.each([
     [new ApiError(429, "Too many searches. Try again in a few minutes."), "Too many searches. Try again in a few minutes."],
-    [new ApiError(500, "Something went wrong"), "Search failed. Try again."],
+    [new ApiError(500, "Something went wrong"), "Search failed"],
   ])("says why a search failed (%#)", async (err, says) => {
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
       if (path.startsWith("/api/food/search")) throw err;
@@ -101,6 +101,27 @@ describe("AddFoodSheet", () => {
     renderSheet();
     await userEvent.type(await screen.findByLabelText("Search foods"), "oats");
     expect(await screen.findByText(says)).toBeInTheDocument();
+  });
+
+  // "Try again" had nothing to try with: only another word searched again.
+  it.each([
+    ["a search", "Search failed", "/api/food/search", "Oat bar"],
+    ["the recent foods", "Couldn't load your recent foods", "/api/nutrition/recents", "Oats, rolled"],
+  ])("tries %s again on Retry", async (what, says, fails, found) => {
+    mockApi();
+    const answers = vi.mocked(apiModule.api).getMockImplementation()!;
+    let down = true;
+    vi.mocked(apiModule.api).mockImplementation(async (path: string, init?: RequestInit) => {
+      if (down && path.startsWith(fails)) throw new ApiError(500, "boom");
+      return answers(path, init) as never;
+    });
+    renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: what === "a search" ? "Search" : "Recent" }));
+    if (what === "a search") await userEvent.type(screen.getByLabelText("Search foods"), "oats");
+    expect(await screen.findByText(says)).toBeInTheDocument();
+    down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(found)).toBeInTheDocument();
   });
 
   it("takes a search no longer than the server will look for", async () => {

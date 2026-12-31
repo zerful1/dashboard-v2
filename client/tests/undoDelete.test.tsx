@@ -185,6 +185,33 @@ describe("Undo after a delete", () => {
     expect(await screen.findByText("That day has a new weigh-in, so the old one stays deleted")).toBeInTheDocument();
     await new Promise((done) => setTimeout(done, 80));
     expect(document.querySelector("#announcer")).toBeEmptyDOMElement();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  // The toast went when it was pressed, and what it would have brought back went with it.
+  it("can be tried again when it failed, until it has worked", async () => {
+    let fails = 1;
+    const { posts } = mockApi({ undo: () => { if (fails-- > 0) throw new TypeError("Failed to fetch"); return {}; } });
+    renderWith(<WeightRow />);
+    await userEvent.click(await screen.findByText("bin weight"));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Weigh-in not restored")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(document.querySelector("#announcer")).toHaveTextContent("Weigh-in restored"));
+    const [first, second] = posts();
+    expect(second).toEqual(first);
+  });
+
+  it("isn't offered again to whoever signs in next", async () => {
+    let answer = () => {};
+    mockApi({ undo: () => new Promise((_, no) => (answer = () => no(new TypeError("Failed to fetch")))) });
+    renderWith(<WeightRow />);
+    await userEvent.click(await screen.findByText("bin weight"));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    act(() => dismissUndos());
+    await act(async () => answer());
+    expect(await screen.findByText("No answer from the server — may not have saved")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("puts food back in its place in the day at once, and takes it out again if that fails", async () => {

@@ -186,8 +186,17 @@ describe("RestoreSheet", () => {
     vi.mocked(restoreApi.preview).mockRejectedValue(new TypeError("Failed to fetch"));
     renderSheet();
     await pick();
-    expect(await screen.findByRole("alert")).toHaveTextContent("You're offline — not saved");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^You're offline$/);
     vi.restoreAllMocks();
+  });
+
+  // The browser says nothing when the file in the box is picked again, so the only way on was to close the sheet.
+  it("takes the same file again after a failure", async () => {
+    vi.mocked(restoreApi.preview).mockRejectedValue(new ApiError(500, "Something went wrong"));
+    renderSheet();
+    await pick();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+    expect((screen.getByLabelText(/Your download/) as HTMLInputElement).value).toBe("");
   });
 
   it("says a timed-out restore may not have saved", async () => {

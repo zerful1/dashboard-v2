@@ -25,11 +25,12 @@ const cardio: CardioEntry = {
   speed: null, incline: null, calories_burned: null, created_at: null,
 };
 const noop = () => {};
+const saved = async () => {};
 
 /** They were about 21px, and jsdom has no layout, so the size is read off the class: 11 is 44px. */
 describe("Gym's delete buttons are at least 44px", () => {
   it.each([
-    ["Delete set 1", ["size-11"], <ExerciseSheet key="s" exercise={exercise} todaySets={[set]} last={null} onClose={noop} onLogSet={noop} onDeleteSet={noop} />],
+    ["Delete set 1", ["size-11"], <ExerciseSheet key="s" exercise={exercise} todaySets={[set]} last={null} onClose={noop} onLogSet={saved} onDeleteSet={noop} />],
     ["Delete Treadmill", ["h-11", "w-11"], <CardioSection key="c" date="2026-08-16" dayType={1} />],
     ["Delete Squat", ["h-11", "w-11"], (
       <DndContext key="e"><SortableContext items={["e1"]}>

@@ -247,16 +247,15 @@ export function GymPage() {
               onClose={() => setPicked(null)}
               previous={at > 0 ? step(listed[at - 1]) : null}
               next={at >= 0 ? step(listed[at + 1]) : null}
-              onLogSet={(weightKg, reps, isBodyweight, setNumber) => {
-                if (!active) return;
-                logSet.mutate({
-                  exercise_name: active.exercise_name,
+              onLogSet={(weightKg, reps, isBodyweight, setNumber) =>
+                logSet.mutateAsync({
+                  exercise_name: active!.exercise_name,
                   set_number: setNumber,
                   weight_kg: weightKg,
                   is_bodyweight: isBodyweight,
                   ...(typeof reps === "number" ? { reps } : { reps_left: reps.left, reps_right: reps.right }),
-                });
-              }}
+                })
+              }
               onDeleteSet={(id) => deleteSet.mutate(id)}
             />
           </div>
