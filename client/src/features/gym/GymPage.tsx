@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getDayName, type Exercise, type WorkoutSession } from "@dashboard/shared";
 import { useSplit } from "@/hooks/useSplit";
@@ -52,15 +52,9 @@ export function GymPage() {
   const today = useToday();
   const { dayType, date, isPending: dayPending, looking, selectDay, selectDate, jumpTo } = useGymDay(split, splitPending || splitFailed, today);
 
-  // Home's Start/Continue may name a swapped day; applied once on arrival.
+  // Home's Start/Continue may name a swapped day.
   const location = useLocation();
-  const sentDay = (location.state as { gymDay?: number } | null)?.gymDay;
-  const arrived = useRef(false);
-  useEffect(() => {
-    if (arrived.current || sentDay === undefined) return;
-    arrived.current = true;
-    jumpTo(sentDay, today);
-  }, [sentDay, jumpTo, today]);
+  useSent<number>("gymDay", (day) => jumpTo(day, today));
   const { exercises, isPending: exercisesPending, isError: exercisesFailed, refetch: refetchExercises, addExercise, deleteExercise, reorder, renameExercise } =
     useExercises(dayType);
   const { session, sets, isPending: setsPending, failed: setsFailed, logSet, deleteSet } = useWorkoutDay(dayType, date);

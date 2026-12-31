@@ -24,8 +24,7 @@ const LONG_BREAK_MS = 3 * 60 * 60 * 1000;
 
 /** The date the page opens on: today, or yesterday while a workout begun late last evening is still going. A look at another
  *  page builds this one afresh once the day has changed, and the rest of the workout would go on the new day. */
-function opensOn(newest: WorkoutSession | undefined): string {
-  const today = toLocalISO();
+function opensOn(newest: WorkoutSession | undefined, today: string): string {
   if (!newest || newest.date !== shiftISO(today, -1)) return today;
   const begun = new Date(newest.created_at);
   // Begun on its own date: one written down today for yesterday isn't still going.
@@ -42,7 +41,7 @@ export function useGymDay(
 ): GymDay {
   const recent = useRecentSessions();
   const newest = recent.sessions ?? [];
-  const [date, setDate] = useState(() => opensOn(newest[0]));
+  const [date, setDate] = useState(() => opensOn(newest[0], today));
   /** The day held on a date: one picked by hand, or one that had something logged. */
   const [held, setHeld] = useState<Record<string, { dayType: number; stays: boolean }>>({});
   const hold = (on: string, dayType: number, stays: boolean) => setHeld((all) => ({ ...all, [on]: { dayType, stays } }));
@@ -89,7 +88,7 @@ export function useGymDay(
   const dayType = kept ?? logged ?? (slot === "rest" ? (before ?? split.days[0]?.day_type ?? 1) : slot);
 
   const goTo = (d: string) => {
-    onToday.current = d === toLocalISO();
+    onToday.current = d === today;
     setDate(d);
   };
   return {

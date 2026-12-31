@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
 import { act, render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { DEFAULT_SPLIT } from "@dashboard/shared";
 import { GymPage } from "../src/features/gym/GymPage";
 import { prettyDate } from "../src/lib/dates";
@@ -119,6 +119,24 @@ describe("Gym's header", () => {
     renderPage(1);
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Legs"));
     expect(screen.getByLabelText(/change date/i)).toHaveValue(TUE);
+  });
+
+  // The history entry kept it, so a reload two days later opened Gym on that day again.
+  it("takes the day Home sent once: a reload opens on the split's own", async () => {
+    freeze();
+    mockByPath();
+    let state: unknown = "unread";
+    const Entry = () => ((state = useLocation().state), null);
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/gym", state: { gymDay: 1 } }]}>
+        <QueryClientProvider client={createQueryClient()}>
+          <GymPage />
+          <Entry />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Legs"));
+    expect(state).toBeNull();
   });
 
   it("offers Back to today only on another date, and it returns to today", async () => {
