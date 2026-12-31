@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { setCell, type WorkoutProgress, type WorkoutSet } from "@dashboard/shared";
 import { buttonClass } from "@/components/ui/Button";
 import { Arrow } from "@/components/ui/Arrow";
+import { DayName } from "@/components/ui/DayName";
 import { Problem } from "@/components/ui/Problem";
 import { topSet } from "@/features/gym/topSet";
 import { useLastTimes } from "@/hooks/useLastTimes";
@@ -53,7 +54,7 @@ export function WorkoutSection({ workout, prominent = false, wide = false, room,
       className={cn("place w-max max-w-full", prominent ? "-ml-[0.055em] font-black tracking-[-0.045em] leading-[0.88]" : "tracking-[-0.02em]")}
       style={{ fontSize: fitWord(workout.label, room.width, room.most) }}
     >
-      {workout.label}
+      <DayName name={workout.label} />
     </h2>
   );
   const start = (

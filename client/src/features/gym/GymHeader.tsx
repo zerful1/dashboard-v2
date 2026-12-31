@@ -2,6 +2,9 @@ import { cn } from "@/lib/cn";
 import { FOCUS } from "@/lib/focus";
 import { Band } from "@/components/ui/Band";
 import { DateEyebrow } from "@/components/ui/DateEyebrow";
+import { DayName } from "@/components/ui/DayName";
+import { useViewport } from "@/hooks/useViewport";
+import { fitWord, LETTER } from "@/lib/fitWord";
 
 /** The date and the day, each the control that changes it, and how much of the day is done. */
 export function GymHeader({
@@ -25,14 +28,18 @@ export function GymHeader({
 }) {
   // Back to today, beside the date, is the warning that sets will land on another day.
   const eyebrow = <DateEyebrow date={date} today={today} onDate={onDate} />;
-  const lastWord = dayName.lastIndexOf(" ") + 1;
+  const { w } = useViewport();
+  // A phone's room for the name: beside the count, and with the arrow after its last word.
+  const room = Math.min(w, 640) - 40 - 26 - (count ? 24 + 17 * `${count.done} / ${count.of}`.length : 0);
+  const size = Math.max(20, fitWord(dayName, room, dayName.length > 9 ? 32 : 44));
+  const lastWord = Math.max(dayName.lastIndexOf(" "), dayName.lastIndexOf("/")) + 1;
   const arrow = (
     <svg width="14" height="9" viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className={wide ? "shrink-0" : "ml-3 inline-block align-middle"}>
       <path d="M1 1.5l5 5 5-5" />
     </svg>
   );
   const day = (
-    <h1 className={cn("place min-w-0 leading-none tracking-[-0.035em]", wide ? "text-[1.75rem] xl:text-4xl" : dayName.length > 9 ? "text-[32px]" : "text-[44px]")}>
+    <h1 className={cn("place min-w-0 leading-none tracking-[-0.035em]", wide && "text-[1.75rem] xl:text-4xl")} style={wide ? undefined : { fontSize: size }}>
       <button
         type="button"
         onClick={onPickDay}
@@ -48,8 +55,8 @@ export function GymHeader({
         ) : (
           // After the last word, on whichever line that is. A word too long for a line has to be able to break.
           <span className="[overflow-wrap:anywhere]">
-            {dayName.slice(0, lastWord)}
-            <span className={cn(dayName.length - lastWord < 10 && "whitespace-nowrap")}>
+            <DayName name={dayName.slice(0, lastWord)} />
+            <span className={cn((dayName.length - lastWord) * size * LETTER <= room && "whitespace-nowrap")}>
               {dayName.slice(lastWord)}
               {arrow}
             </span>

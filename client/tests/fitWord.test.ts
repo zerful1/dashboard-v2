@@ -11,6 +11,12 @@ describe("a day's name in its place", () => {
     expect(fitWord("Shoulders", 339, 88)).toBe(52);
   });
 
+  // "Shoulders/Arms" was one word of fourteen letters, and a phone broke it inside "Arms".
+  it("may break after a slash", () => {
+    expect(fitWord("Shoulders/Arms", 339, 88)).toBe(fitWord("Shoulders/ Arms", 339, 88));
+    expect(fitWord("Shoulders/Arms", 339, 88)).toBeGreaterThan(fitWord("ShouldersxArms", 339, 88));
+  });
+
   // Six short words took six lines at full size, and Start workout was under the screen.
   it("never takes more height than two lines at full size", () => {
     const size = fitWord("Legs and abs and a bit of arms", 339, 88);

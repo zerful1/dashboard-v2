@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { habitsOn, setCell, shiftISO, timeOffOn, type TimeOff, type WorkoutSet } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
+import { DayName } from "@/components/ui/DayName";
 import { NoFigure } from "@/components/ui/NoFigure";
 import { Step } from "@/components/ui/Step";
 import { topSet } from "@/features/gym/topSet";
@@ -73,7 +74,8 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
   const heading = date === today ? "Today" : wide ? spoken.replace(/^(...)\w+/, "$1") : spoken;
   // Said with the date: going from day to day, only the heading is read out.
   const holds = [weighIn && `${kg1(weighIn.weight_kg)} kg`, ...sessions.map((s) => s.day_name), off && (off.reason ?? "Time off")].filter(Boolean).join(", ");
-  const unit = "ml-1 text-lg font-[450] tracking-normal text-muted";
+  // No taller than the figure it follows, or the map over it moves from a day with one to a day without.
+  const unit = "ml-1 text-lg leading-0 font-[450] tracking-normal text-muted";
   return (
     <div className={panel}>
       <div className="flex items-center justify-between lg:gap-1.5">
@@ -118,7 +120,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
                   <Fragment key={session.id}>
                     {i > 0 && (i === sessions.length - 1 ? " and " : ", ")}
                     <button type="button" className={cn(LINK, "text-left")} onClick={() => onOpen("/gym", date === today ? undefined : { session })}>
-                      {session.day_name}
+                      <DayName name={session.day_name} />
                     </button>
                   </Fragment>
                 ))}
@@ -144,7 +146,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
             ) : (
               <>
                 {n0(kcal)}
-                <small className={cn(unit, "text-base lg:text-[1.375rem]")}>kcal</small>
+                <small className={cn(unit, "text-base leading-0 lg:text-[1.375rem]")}>kcal</small>
               </>
             )}
           </p>
