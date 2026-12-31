@@ -45,7 +45,9 @@ sorts by that text.
 **`toLocalISO()` is for the client, `todayISO(timeZone)` for the server.** A
 deployed server is UTC for everyone, so server-side work must be handed the
 user's `profiles.timezone`. `toLocalISO()` on the server is right in local
-development and wrong in production, the worst way for it to be wrong.
+development and wrong in production, the worst way for it to be wrong. The day
+something was saved is the user's own too: `localDay` (`sql.ts`), never the first ten
+characters of `created_at`, which are UTC's.
 
 **One clock per page.** A page that keeps `useToday()` hands that today to its
 children rather than letting them call `toLocalISO()` again, and to shared rules
@@ -200,6 +202,10 @@ refuses any schema not ending in `_dev`; `tests/setup.ts` refuses anything but
 `app_test` and a non-test `NODE_ENV`. A misconfigured environment then cannot
 reach real data. New writing scripts get the same treatment.
 
+**`food_items.is_favourite` is unused**, and so are its index
+(`food_items_user_fav_idx`) and `cofid_foods_name_idx`, which no search can use.
+Drop them with the next dropping migration; they aren't worth one of their own.
+
 **`importV1.ts` is a historical record, not live code.** It produced the
 migrated data and cannot run again, since the tables it reads are gone. Leave
 its private copies of `V1_USER` and `JUNK_SET_RULE` and its mentions of the
@@ -239,6 +245,14 @@ name is a `Map`, never a plain object.
 **"Last time" is per exercise, across day types** (`/api/workouts/last-times`).
 Comparing against the last session of the same `day_type` reached into another
 split era, and showed nothing when that session skipped the exercise.
+
+**The advice on a lift is from the sessions before the day being logged**
+(`before` on `/coaching`). Counting the day's own sets, one warm-up set of eight
+said to go up in weight.
+
+**While today repeats last time's weights, the box goes on to the next of them**
+(`carriesOn` in shared), or a lift done at 60, 80 and 100 is offered 60 three
+times.
 
 **A machine note belongs to an exercise name** (`exercise_notes`), as goals and
 sets do, so one note holds on every day and survives a pruned template. A rename
@@ -564,7 +578,9 @@ lifts. Agreement was chosen over a faster smoothed rate, so changing the method
 in one place makes screens contradict each other. The big figure above is the
 7-day average on purpose, and a weight goal is reached when that average gets
 there, not the fitted line: "reached" beside a big figure still short of it read as
-a mistake.
+a mistake. A goal set at the weight itself is to stay there: it is met within half a
+kilo (`HOLD_KG`) and points back otherwise. A lift goal starts from the best of the 12
+weeks it is judged by, since from an old best the way there looked nearly done.
 
 **No boxes, and no " · " between facts.** Space and hairlines group things;
 facts in a row are separated by a comma or a gap. `rounded-card` is for media
