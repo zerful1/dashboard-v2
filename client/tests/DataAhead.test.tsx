@@ -16,12 +16,13 @@ afterEach(() => {
 });
 
 /** What the app has asked for once it has been open a while on Home, on Wednesday 12 Aug 2026. */
-async function asked(qc = createQueryClient()): Promise<string[]> {
-  vi.useFakeTimers({ now: new Date(2026, 7, 12, 12) });
+async function asked(qc = createQueryClient(), { day = 12, answers = {} as Record<string, unknown> } = {}): Promise<string[]> {
+  vi.useFakeTimers({ now: new Date(2026, 7, day, 12) });
   const paths: string[] = [];
   vi.spyOn(apiModule, "api").mockImplementation((path: string) => {
     paths.push(path);
-    return (path === "/api/split" ? Promise.resolve(DEFAULT_SPLIT) : new Promise(() => {})) as never;
+    const [, answer] = Object.entries({ "/api/split": DEFAULT_SPLIT, ...answers }).find(([p]) => path.startsWith(p)) ?? [];
+    return (answer === undefined ? new Promise(() => {}) : Promise.resolve(answer)) as never;
   });
   render(
     <QueryClientProvider client={qc}>
@@ -30,6 +31,8 @@ async function asked(qc = createQueryClient()): Promise<string[]> {
   );
   expect(paths).toEqual([]);
   await act(() => vi.advanceTimersByTimeAsync(2000));
+  // What an answer leads to is asked for once React has drawn it, which waits for the end of an act.
+  for (let i = 0; i < 2; i++) await act(() => vi.advanceTimersByTimeAsync(50));
   return paths;
 }
 
@@ -53,6 +56,20 @@ describe("DataAhead", () => {
         "/api/workouts/day-names",
         // The year's map.
         "/api/year?from=2025-01-01&to=2026-08-12",
+      ]),
+    );
+  });
+
+  // Home shows no workout then, so its exercises were never asked for, and Gym couldn't open with no signal.
+  it("asks for the day Gym opens on, also on a rest day", async () => {
+    const legs = { id: "s1", user_id: "u1", date: "2026-08-12", day_type: 1, day_name: "Legs", notes: null, created_at: "2026-08-12T17:00:00.000Z" };
+    const squat = { id: "e1", user_id: "u1", day_type: 1, exercise_name: "Squat", sort_order: 1 };
+    const paths = await asked(createQueryClient(), { day: 13, answers: { "/api/workouts/sessions": [legs], "/api/exercises?day_type=1": [squat] } });
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        "/api/exercises?day_type=1",
+        "/api/workouts/session?date=2026-08-13&day_type=1",
+        "/api/workouts/last-times?before=2026-08-13&name=Squat",
       ]),
     );
   });
