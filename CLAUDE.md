@@ -462,10 +462,20 @@ toast says **"You're offline — not saved"** (`writeFailureMessage`), matching
 the banner, or **"may not have saved"** whenever the write could have landed: a
 time-out, no answer at all, or a 502 to 504 from the host.
 
-**Something new carries an id the browser made** (`useResend`, for food, cardio
-and a copied day). Sent again within two minutes of a failure it has the same id,
+**Something new carries an id the browser made** (`useResend`, for food, cardio,
+a copied day and a habit). Sent again within two minutes of a failure it has the same id,
 and the server keeps the one it has, or a lost answer would leave two. A new
-route that adds a row nothing else identifies needs the same.
+route that adds a row nothing else identifies needs the same. A set has its number
+instead, and goes with `is_new`: two screens can both be on set 1, so the server
+answers 409 to a second one unless it is the same set sent again. Home's weigh-in
+sends no `notes`, which leaves the day's note alone; only `null` clears it.
+
+**A page waits three seconds for the network, then the saved app opens** (`page` in
+`sw.js`), and it opens over the host's 5xx too. A signal that stalls gives no
+answer and no failure, and the installed app stood blank for most of a minute.
+The late answer is saved for next time, with the code it starts with saved first.
+So an older app can be running while the newer one's code arrives, and the warm-up
+drops nothing until the page is on the newest.
 
 **The saved app is an HTML answer, and nothing else** (`sw.js`). A plain file such
 as `licences.txt`, opened as a page, was once saved as the app and opened in its
@@ -593,7 +603,10 @@ read. **`raised` is borders and gridlines only**, never data.
 
 **Words are sized in rem**, or they stay small for someone who has set large text
 in the browser. The exception is words inside a drawing, which would run into
-each other: `tests/textSize.test.ts` lists those files.
+each other: `tests/textSize.test.ts` lists those files. `large-text:` is a phone
+with that text at one and a half times or more, where a row lets its figure go
+under its name. A figure and its unit are joined by a space that doesn't break
+(`\u00a0`), so a test that compares the words needs one too.
 
 **Words over the land need a clear ground, and get it two ways.** On a phone
 they carry a black halo (`land-words`; `no-halo` where the ground is already
@@ -680,7 +693,8 @@ these fights them. A button that greys out hands the focus on and gets it back
 (`keepFocus`), and an arrow with nowhere left to go is `aria-disabled`, not
 disabled (`Step`). What only the screen shows, such as a set landing in its row, is
 also said (`announce`), and only once it has saved. A toast is read out already, so
-nothing it says is announced. A closing sheet is `inert`: a toast gives the focus
+nothing it says is announced. Its time stops while the focus is in it, as it does
+under a mouse (`hold` in `keepFocus`). A closing sheet is `inert`: a toast gives the focus
 back to what had it, which may be a row going away with the sheet.
 
 **A row or a grid of days is one stop for Tab**, with the arrow keys between the
