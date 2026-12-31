@@ -703,7 +703,8 @@ refuses with `within`, and the box says why before anything is sent
 note is there too, and its box takes `maxLength` from it.
 
 **Enter works in every sheet with boxes**: each is a form, with its button linked
-by `form` because the button stands in the sheet's bar. `Button` is
+by `form` because the button stands in the sheet's bar. Never by a key handler: Rename closed
+as the key went down, and the rest of the same press opened it again from the button behind. `Button` is
 `type="button"` unless told otherwise. user-event looks for the button only inside
 the form, so a test presses Enter through `pressEnter`.
 
@@ -723,7 +724,8 @@ disabled (`Step`). What only the screen shows, such as a set landing in its row,
 also said (`announce`), and only once it has saved. A toast is read out already, so
 nothing it says is announced. Its time stops while the focus is in it, as it does
 under a mouse (`hold` in `keepFocus`). A closing sheet is `inert`: a toast gives the focus
-back to what had it, which may be a row going away with the sheet.
+back to what had it, which may be a row going away with the sheet. The first Tab after an Undo or Retry comes up goes to
+it, and the next one back, since toasts stand at the end of the page.
 
 **A row or a grid of days is one stop for Tab**, with the arrow keys between the
 days (`alongRow`), Up and Down by a week in a grid. A month of them was 31 presses for
@@ -757,6 +759,11 @@ the whole page sideways for it; Chromium doesn't, so no desktop check sees it.
 (`touch-action: manipulation` at `:where()` specificity), since a zoomed page
 pans too; pinch zoom stays, so never lock the viewport.
 `tests/viewportFit.test.ts` pins both.
+
+**A phone's side margin is `px-side`, never `px-5`,** on anything that goes from edge to edge.
+Held sideways, an iPhone keeps the first 59 px for its camera, and 590 read as 90. iOS takes no
+notice of `orientation` in the manifest. No desktop browser shows it, but Chromium does over CDP
+(`Emulation.setSafeAreaInsetsOverride`).
 
 **iOS 26 and later blur the top of an installed app** (Liquid Glass's scroll edge
 effect), and no meta tag or CSS property turns it off. WebKit leaves the blur out
