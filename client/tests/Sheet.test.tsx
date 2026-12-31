@@ -74,7 +74,7 @@ describe("Sheet focus", () => {
     expect(screen.getByText("behind")).not.toHaveFocus();
   });
 
-  it("leaves Tab alone in a toast over the sheet, so its Undo can be reached", async () => {
+  it("lets Tab reach what a toast over the sheet offers", async () => {
     const user = userEvent.setup();
     render(
       <>
@@ -86,6 +86,15 @@ describe("Sheet focus", () => {
     );
     await user.click(screen.getByText("open"));
     screen.getByRole("list").focus();
+    await user.tab();
+    expect(screen.getByText("Undo")).toHaveFocus();
+    // Alt+T is a shortcut few know: Tab alone gets there too, after Close, and on round to the sheet.
+    await user.tab();
+    expect(screen.getByLabelText("first")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByText("Undo")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(closeButton()).toHaveFocus();
     await user.tab();
     expect(screen.getByText("Undo")).toHaveFocus();
   });

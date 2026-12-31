@@ -70,21 +70,20 @@ export function Sheet({ open, onClose, title, children }: Props) {
       );
       const first = stops[0];
       const last = stops[stops.length - 1];
-      const at = document.activeElement;
-      // A toast over the sheet (Alt+T) keeps its focus, or the keyboard could never reach its Undo.
-      if (at?.closest("[data-sonner-toaster]")) return;
+      const at = document.activeElement as HTMLElement;
+      // What a toast over the sheet offers comes after the sheet's own, or a deleted set's Undo is out of reach.
+      const offers = [...document.querySelectorAll<HTMLElement>("[data-sonner-toaster] button")];
+      const round = [...stops, ...offers];
+      const i = round.indexOf(at);
       if (!first || !last) {
         // Nothing to move to: stay on the sheet rather than fall behind it.
         e.preventDefault();
-      } else if (!panel.current.contains(at) || at === panel.current) {
+      } else if (offers.includes(at) || at === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        round.at((i + (e.shiftKey ? -1 : 1)) % round.length)!.focus();
+      } else if (at === root || !(root.contains(at) || at.closest("[data-sonner-toaster]"))) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();
-      } else if (e.shiftKey && at === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && at === last) {
-        e.preventDefault();
-        first.focus();
       }
     };
     document.addEventListener("keydown", onKey);
