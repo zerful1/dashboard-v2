@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { Arrow } from "@/components/ui/Arrow";
+import { Elbow } from "@/components/ui/Elbow";
 import { Problem } from "@/components/ui/Problem";
 import { cn } from "@/lib/cn";
 import { n0 } from "@/lib/number";
@@ -76,7 +77,8 @@ export function FoodSection({ food, prominent = false, wide = false, onAdd, onRe
         {number("-ml-[0.07em] text-[min(172px,44vw)] sideways:text-[26vh] font-[250] tracking-[-0.05em]")}
         <div data-glide="food">
           <div className="mt-4 mb-2 flex items-center justify-between">
-            <span aria-hidden="true" className="text-lg">
+            <span aria-hidden="true" className="relative pl-[34px] text-lg">
+              <Elbow up={6} />
               {unit}
             </span>
             {add}

@@ -24,11 +24,14 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
   onDelete: (id: string) => void;
 }) {
   const sets = rows.flatMap((r) => [r.last, r.today].flatMap((s) => (s ? [setCell(s)] : [])));
-  const broken = sets.some((s) => s.length > ONE_LINE);
-  const longest = Math.max(1, ...sets.flatMap((s) => linesOf(s, broken).map((l) => l.length)));
+  const broken = sets.filter((s) => s.length > ONE_LINE);
+  // Beside one on two lines, another goes on one if it is no wider than those.
+  const most = broken.length ? Math.max(...broken.flatMap(halves).map((l) => l.length)) : ONE_LINE;
+  const linesOf = (s: string) => (s.length > most ? halves(s) : [s]);
+  const longest = Math.max(1, ...sets.flatMap(linesOf).map((l) => l.length));
   const room = last ? `(100cqw - ${RIDGE + CROSS}px) / 2` : `(100cqw - ${RIDGE + CROSS}px)`;
   // One size for the whole table, as large as its longest set allows: side by side, two sizes read as two weights.
-  const type = { "--set": `min(${Math.min(40, broken ? Math.floor(height * 0.46) : 40)}px, ${room} / ${(longest * EM).toFixed(2)})` } as CSSProperties;
+  const type = { "--set": `min(${Math.min(40, broken.length ? Math.floor(height * 0.46) : 40)}px, ${room} / ${(longest * EM).toFixed(2)})` } as CSSProperties;
   return (
     <div className="[container-type:inline-size]">
       <table className="w-full table-fixed border-collapse" style={type}>
@@ -63,7 +66,7 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
               </th>
               {last && (
                 <td className={cn("figure p-0 text-(length:--set) leading-none font-[400]", row.last && row.n === next ? "text-text" : "text-muted")}>
-                  {row.last ? <Lines of={linesOf(setCell(row.last), broken)} /> : "—"}
+                  {row.last ? <Lines of={linesOf(setCell(row.last))} /> : "—"}
                 </td>
               )}
               {i === 0 && (
@@ -73,7 +76,7 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
               )}
               <td className="figure p-0 text-(length:--set) leading-none font-[400]">
                 {row.today ? (
-                  <Today n={row.n} id={row.today.id} lines={linesOf(setCell(row.today), broken)} onDelete={onDelete} />
+                  <Today n={row.n} id={row.today.id} lines={linesOf(setCell(row.today))} onDelete={onDelete} />
                 ) : (
                   <span className="text-muted">—</span>
                 )}
@@ -86,10 +89,10 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
   );
 }
 
-/** "30 × 8", or "30 ×" and "L10 R10". */
-function linesOf(set: string, broken: boolean): string[] {
+/** "30 ×" and "L10 R10". */
+function halves(set: string): string[] {
   const cut = set.indexOf("×") + 1;
-  return broken ? [set.slice(0, cut), set.slice(cut + 1)] : [set];
+  return [set.slice(0, cut), set.slice(cut + 1)];
 }
 
 function Lines({ of }: { of: string[] }) {

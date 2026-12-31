@@ -356,13 +356,13 @@ describe("ExerciseSheet, last time", () => {
   });
 
   // On a phone "32.5 × L10 R10" pushed its own cross off the screen.
-  it("writes the reps under the weight when a set is too long for its half, on every row", () => {
+  it("writes the reps under the weight when a set is too long for its half, and only then", () => {
     mockCoaching(null);
     const sides = (n: number) => aSet(n, { weight_kg: 32.5, reps: 10, reps_left: 10, reps_right: 10 });
     renderSheet({ last: lastTime([aSet(1, { weight_kg: 30, reps: 8 })]), todaySets: [sides(1)] });
     const lines = (td: Element) => [...td.querySelectorAll("span.block")].map((s) => s.textContent);
     const cells = [...screen.getByRole("table").querySelectorAll("td.figure")];
-    expect(cells.slice(0, 2).map(lines)).toEqual([["30 ×", "8"], ["32.5 ×", "L10 R10"]]);
+    expect(cells.slice(0, 2).map(lines)).toEqual([["30 × 8"], ["32.5 ×", "L10\u00a0R10"]]);
     // Read out as one set all the same.
     expect(cells[1]).toHaveTextContent("32.5 × L10 R10");
   });

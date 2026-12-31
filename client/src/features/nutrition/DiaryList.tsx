@@ -22,6 +22,9 @@ export function macrosOf(e: Pick<FoodLogEntry, "protein_g" | "carbs_g" | "fat_g"
   return `${Math.round(e.protein_g)}\u00a0g protein, ${Math.round(e.carbs_g)}\u00a0g carbs, ${Math.round(e.fat_g)}\u00a0g fat`;
 }
 
+/** Two lines may not hold all of the name, and would cut off the amount after it. */
+const isLong = (e: FoodLogEntry) => e.name.length + amountOf(e).length > 56;
+
 export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSelect: (e: FoodLogEntry) => void }) {
   if (entries.length === 0) return <EmptyRoad />;
   const groups = groupByMeal(entries);
@@ -51,9 +54,10 @@ export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSe
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 [overflow-wrap:anywhere] large-text:line-clamp-none">
                   {/* Its own way round: an Arabic name put the figure and its "g" at two ends. */}
-                  <bdi>{e.name}</bdi> <span className="text-[0.8125rem] text-muted">{amountOf(e)}</span>
+                  <bdi>{e.name}</bdi> {!isLong(e) && <span className="text-[0.8125rem] text-muted">{amountOf(e)}</span>}
                 </span>
                 <span className="tnum flex flex-wrap gap-x-3 text-[0.8125rem] text-muted">
+                  {isLong(e) && <span>{amountOf(e)}</span>}
                   <span>{timeOf(e.logged_at)}</span>
                   <span>{macrosOf(e)}</span>
                 </span>
@@ -82,7 +86,8 @@ const STOPS: [Meal, number, number][] = [
 function EmptyRoad() {
   return (
     <div>
-      <p className="text-muted">Nothing logged</p>
+      {/* The stops say it to the eye. */}
+      <p className="sr-only">Nothing logged</p>
       <div aria-hidden="true" className="relative mt-3 h-[204px]">
         <svg width="140" height="204" className="absolute top-0 left-0 overflow-visible text-muted">
           <path d={`M19 -8L${STOPS.map(([, x, y]) => `${x} ${y}`).join("L")}`} fill="none" stroke="currentColor" strokeDasharray="5 5" />

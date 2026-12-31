@@ -111,6 +111,16 @@ describe("DiaryList", () => {
     expect(screen.getByRole("button", { name: /Oats/ })).toBeDisabled();
   });
 
+  // After a name of 90 letters it was cut off with the end of the name.
+  it("writes how much there was where a long name can't cut it off", () => {
+    const name = "Slow-cooked beef and ale stew with suet dumplings, buttered cabbage and mash";
+    render(<DiaryList entries={[entry({ id: "e1", name }), entry({ id: "e2" })]} onSelect={() => {}} />);
+    const [long, short] = [screen.getByText(name), screen.getByText("Oats")].map((n) => n.closest(".line-clamp-2")!);
+    expect(long).not.toHaveTextContent("60 g");
+    expect(long!.parentElement).toHaveTextContent(/60 g/);
+    expect(short).toHaveTextContent("Oats 60 g");
+  });
+
   it("says so when nothing is logged", () => {
     render(<DiaryList entries={[]} onSelect={() => {}} />);
     expect(screen.getByText("Nothing logged")).toBeInTheDocument();

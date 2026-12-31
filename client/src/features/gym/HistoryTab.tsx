@@ -118,7 +118,8 @@ export function HistoryTab({ onEditInLog, open = null }: {
           <section aria-label="Last 12 weeks">
             <div className="mb-5 flex items-end gap-3.5">
               <p className="figure -ml-1 text-[104px] font-[250] lg:text-[150px]">{grid.perWeek.toFixed(1)}</p>
-              <p className="pb-0.5">
+              {/* All the room there is: as wide as its words, Safari broke it in two for want of a hundredth of a pixel. */}
+              <p className="flex-1 pb-0.5">
                 a week
                 <br />
                 {/* One string: words in pieces each lay their halo over the end of the one before. */}

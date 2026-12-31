@@ -4,9 +4,9 @@ import { bodyweightLabel } from "./bodyweight";
 type ShownSet = Pick<WorkoutSet, "weight_kg" | "reps" | "is_bodyweight"> &
   Partial<Pick<WorkoutSet, "reps_left" | "reps_right">>;
 
-/** Both sides when the set has them; summaries pass the counted reps alone. */
+/** Both sides when the set has them, never one to a line; summaries pass the counted reps alone. */
 function repsText(s: ShownSet) {
-  return s.reps_left != null && s.reps_right != null ? `L${s.reps_left} R${s.reps_right}` : `${s.reps}`;
+  return s.reps_left != null && s.reps_right != null ? `L${s.reps_left}\u00a0R${s.reps_right}` : `${s.reps}`;
 }
 
 /** "80 × 8", "BW × 10", "BW+10 × 8", "30 × L10 R10": a set in a table whose column already says kg. */

@@ -1,6 +1,7 @@
 import { useRef, type FormEvent } from "react";
 import { shiftISO } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
+import { Elbow } from "@/components/ui/Elbow";
 import { Input } from "@/components/ui/Input";
 import { Refused, refusedBy } from "@/components/ui/Refused";
 import { prettyDate } from "@/lib/dates";
@@ -80,9 +81,7 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
       {field}
       <div className="mt-4 flex items-start justify-between">
         <p className="relative pl-[34px]">
-          <svg width="26" height="26" aria-hidden="true" className="absolute -top-3.5 left-0 overflow-visible">
-            <path d="M3 -2V12L14 27H26" fill="none" className="stroke-muted" />
-          </svg>
+          <Elbow up={2} />
           <b className="block font-bold">Weigh-in</b>
           <span className="text-muted">{last}</span>
         </p>
