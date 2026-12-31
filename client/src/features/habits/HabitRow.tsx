@@ -146,6 +146,7 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
                 // In px like the rest of the road, or a larger text size runs the circles together.
                 long ? "size-[20px]" : "size-[24px]",
                 "z-[1] transition-[color,background-color,transform] group-hover:border-accent group-active:scale-75",
+                done && !now && "group-hover:outline-1 group-hover:outline-offset-[3px] group-hover:outline-muted group-hover:outline-solid",
                 now && "border-accent outline-1 outline-offset-[3px] outline-dim outline-solid",
               )}
             />

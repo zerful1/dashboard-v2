@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useOpenSheet } from "@/lib/openSheets";
-import { cn } from "@/lib/cn";
 import { focusBack, wayBack } from "@/lib/focusBack";
 import { lastTap } from "@/lib/lastTap";
 import { useMotionSafe } from "@/lib/motion";
@@ -137,7 +136,11 @@ export function Sheet({ open, onClose, title, children }: Props) {
         style={{ "--from": from } as CSSProperties}
       >
         <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-[max(14px,env(safe-area-inset-top))] pb-6 lg:px-9 lg:pt-[30px]">
-          <h2 className={cn("place pb-3 text-balance [overflow-wrap:anywhere] lg:pr-12 lg:pb-[22px]", heading.length > 20 ? "text-[1.4375rem] lg:text-[1.75rem]" : "text-[34px] lg:text-[40px]")}>
+          {/* As large as fits on one line, down to a size where two are better. */}
+          <h2
+            className="place pb-3 text-[length:clamp(1.4375rem,var(--fits),2.125rem)] text-balance [overflow-wrap:anywhere] [--fits:calc((100vw-40px)/var(--ems))] lg:pr-12 lg:pb-[22px] lg:text-[length:clamp(1.75rem,var(--fits),2.5rem)] lg:[--fits:calc((min(540px,48vw)-120px)/var(--ems))]"
+            style={{ "--ems": heading.length * 0.7 } as CSSProperties}
+          >
             {heading}
           </h2>
           <SheetBar.Provider value={bar}>{inside}</SheetBar.Provider>

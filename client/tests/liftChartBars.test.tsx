@@ -121,6 +121,15 @@ describe("LiftChart's rep bars and readout", () => {
     expect(scale(container)).toEqual(["10", "0"]);
   });
 
+  // Directly under "Best, 60 × 10, 15 Oct" it said the same again.
+  it("says a day already named above only once it is picked", () => {
+    const { container } = render(<LiftChart unit="kg" points={points} today={TODAY} best="2026-10-15" />);
+    expect(container.querySelector("p")).toHaveClass("invisible");
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
+    expect(container.querySelector("p")).not.toHaveClass("invisible");
+    expect(readout(container)).toBe("60 × 1015 Oct, new high");
+  });
+
   // Reps are the height of the ground here, so a bar for them as well would say it twice.
   it("draws a bodyweight-only lift as its reps climbing, named at both ends", () => {
     const bw = [day("2026-10-01", 0, 10, true, true), day("2026-10-08", 0, 12, true, true)];

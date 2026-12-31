@@ -22,6 +22,24 @@ function renderList(exercises: Exercise[] = [ex("Lat Pulldown")]) {
 const box = () => screen.getByLabelText("New exercise name");
 const suggestions = () => screen.queryByRole("list", { name: "Suggestions" });
 
+describe("the road", () => {
+  // From a heavy last lift it runs back to the edge, and went through the first cardio's name.
+  it("says where the stop after the exercises has its words clear of it", () => {
+    const after = (weight_kg: number) => {
+      const set: WorkoutSet = { id: "s", session_id: "w", user_id: "u1", exercise_name: "Shrug", set_number: 1, weight_kg, reps: 8, reps_left: null, reps_right: null, is_bodyweight: false };
+      const { getByText, unmount } = render(
+        <ExerciseList exercises={[ex("Shrug")]} sets={[set]} lastTimes={new Map()} editMode={false} historyNames={[]}
+          onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={vi.fn()}><p>Cardio</p></ExerciseList>,
+      );
+      const px = parseFloat(getByText("Cardio").parentElement!.style.getPropertyValue("--after"));
+      unmount();
+      return px;
+    };
+    expect(after(5)).toBe(42);
+    expect(after(140)).toBeGreaterThan(70);
+  });
+});
+
 describe("ExerciseList suggestions", () => {
   // Any case, so "t bar" finds "T Bar Row".
   it("suggests names from history as you type, and adds one on tap", async () => {

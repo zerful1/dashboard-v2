@@ -75,7 +75,7 @@ function Trained({ detail, today }: { detail: LiftDetail; today: string }) {
 
       {detail.chartAll && <p className="lbl mt-3.5">All history</p>}
       <div className="mt-3.5">
-        <LiftChart points={detail.points} unit={!detail.bodyweightOnly ? "kg" : detail.addedWeight ? "added" : "reps"} today={today} allHistory={detail.chartAll} />
+        <LiftChart points={detail.points} unit={!detail.bodyweightOnly ? "kg" : detail.addedWeight ? "added" : "reps"} today={today} allHistory={detail.chartAll} best={best?.date} />
       </div>
 
       <section aria-label="Recent sessions" className="mt-6">

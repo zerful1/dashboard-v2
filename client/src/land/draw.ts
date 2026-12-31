@@ -300,7 +300,8 @@ export function drawWholeMap(land: Land, boxes: readonly Box[], view: Size, plan
   const thin: Lines = [];
   const heavy: Lines = [];
   const marks: { kg: number; l: number[] }[] = [];
-  const names = boxes.map((b) => [b.x * s - 40, b.y * s - 10, b.x * s + 130, b.y * s + 120] as const);
+  // A tablet's page is wide enough for its whole name, longer than a phone's.
+  const names = boxes.map((b) => [b.x * s - 40, b.y * s - 10, b.x * s + Math.max(130, view.w * s), b.y * s + 120] as const);
   ctx.save();
   ctx.translate(ox, oy);
   ctx.save();

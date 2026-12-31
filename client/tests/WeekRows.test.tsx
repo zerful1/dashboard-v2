@@ -75,6 +75,8 @@ describe("WeekRows", () => {
     render(<WeekRows review={review({ current: numbers({ food: { daysLogged: 0, avgKcal: null, avgProteinG: null } }) })} goalKg={null} />);
     expect(screen.getByText("No food logged")).toBeInTheDocument();
     expect(screen.queryByText(/0 kcal/)).toBeNull();
+    // Nor a dash and seven stubs, which looked like a drawing that had failed.
+    expect(screen.getByRole("region", { name: "Food" })).toHaveTextContent(/^No food logged$/);
   });
 
   it("colours the weight change green toward the goal, and white away from it", () => {

@@ -367,12 +367,15 @@ export function LiftChart({
   unit,
   today,
   allHistory = false,
+  best,
 }: {
   points: LiftChartPoint[];
   /** "added": a bodyweight lift's added kg. */
   unit: "kg" | "added" | "reps";
   today: string;
   allHistory?: boolean;
+  /** The day of the best set already named above: said again only once a day is picked. */
+  best?: string;
 }) {
   const [box, size] = useSize<HTMLDivElement>({ w: 350, h: 300 });
   const [picked, setPicked] = useState<number | null>(null);
@@ -401,7 +404,7 @@ export function LiftChart({
 
   return (
     <div>
-      <p className="flex flex-wrap items-baseline gap-x-2.5">
+      <p className={cn("flex flex-wrap items-baseline gap-x-2.5", picked === null && points[shown]!.date === best && "invisible")}>
         <b className="place text-[17px] lg:text-[21px]">{set}</b>
         <span className="text-muted">{rest}</span>
       </p>

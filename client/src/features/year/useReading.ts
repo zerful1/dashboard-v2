@@ -3,7 +3,7 @@ import { shiftISO } from "@dashboard/shared";
 import type { Zoom } from "@/layout/MapTabs";
 import { plainKey } from "@/lib/plainKey";
 import { GUTTER, type Maps } from "./useMaps";
-import { dayAt, within, type YearMap } from "./yearMap";
+import { dayAt, spot, within, type YearMap } from "./yearMap";
 
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 7, ArrowDown: -7, PageUp: 28, PageDown: -28 };
 
@@ -70,7 +70,21 @@ export function useReading(map: YearMap, picked: string, { far, sheet, size, fol
     pick(under(e, sheet, size.nearW, size.row));
   };
 
-  return { pick, onKeys, drag, onSheetClick };
+  /** The day under a mouse, marked without drawing the map again. */
+  const mark = useRef<HTMLSpanElement>(null);
+  const hover = {
+    onPointerMove: (e: PointerEvent) => {
+      if (!mark.current || e.pointerType !== "mouse") return;
+      const { col, row } = spot(map, under(e, sheet, size.nearW, size.row));
+      mark.current.style.transform = `translate(${GUTTER + (col * size.nearW) / 7}px,${row * size.row}px)`;
+      mark.current.hidden = false;
+    },
+    onPointerLeave: () => {
+      if (mark.current) mark.current.hidden = true;
+    },
+  };
+
+  return { pick, onKeys, drag, onSheetClick, mark, hover };
 }
 
 export type Reading = ReturnType<typeof useReading>;

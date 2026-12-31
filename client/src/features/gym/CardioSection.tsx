@@ -26,7 +26,7 @@ export function CardioSection({ dayType, date, here = false }: {
   return (
     <>
       {entries.map((e) => (
-        <div key={e.id} className="relative flex min-h-[64px] items-center gap-2 pl-11">
+        <div key={e.id} className="relative flex min-h-[64px] items-center gap-2 pl-[max(2.75rem,var(--after,0px))]">
           <svg data-node="passed" aria-hidden="true" width="15" height="15" className="absolute top-1/2 left-[10.5px] -translate-y-1/2 text-accent">
             <circle cx="7.5" cy="7.5" r="7.5" fill="currentColor" />
           </svg>
@@ -55,7 +55,7 @@ export function CardioSection({ dayType, date, here = false }: {
         </div>
       ))}
 
-      <div className="relative flex min-h-[64px] items-center pl-11">
+      <div className={cn("relative flex min-h-[64px] items-center", entries.length > 0 ? "pl-[max(2.75rem,var(--after,0px))]" : "pl-11")}>
         <i
           data-node={here ? "here" : "ahead"}
           aria-hidden="true"

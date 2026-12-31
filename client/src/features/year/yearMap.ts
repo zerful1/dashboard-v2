@@ -84,3 +84,9 @@ export function monthStarts(map: YearMap): { date: string; col: number; row: num
   for (let d = map.first; d <= map.today; d = shiftISO(d, 1)) if (d.endsWith("-01")) out.push({ date: d, ...spot(map, d) });
   return out;
 }
+
+/** Where each month's name goes down a map this tall. The oldest is kept on it, and left out if that runs it into the next. */
+export function monthLabels(map: YearMap, h: number): { date: string; at: number }[] {
+  const labels = monthStarts(map).map(({ date, row }) => ({ date, at: Math.min((row + 0.5) * (h / map.weeks), h - 8) }));
+  return labels.filter((l, i) => i > 0 || !labels[1] || l.at - labels[1].at >= 14);
+}

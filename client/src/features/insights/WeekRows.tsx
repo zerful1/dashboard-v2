@@ -11,18 +11,15 @@ const days = (dates: string[]) => {
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
 };
 
-/** The empty "—": decoration, so dim (CLAUDE.md). */
-const Dash = () => <span className="text-dim">—</span>;
-
 /** A desktop's figures stand in a column this wide, left of the seven days. */
 const COLUMNS = "lg:grid lg:grid-cols-[min(270px,30%)_minmax(0,1fr)]";
 
 function Row({ label, figure, facts, spoken, strip }: { label: string; figure: ReactNode; facts: ReactNode; spoken: string; strip: ReactNode }) {
   return (
     <section aria-label={label} className={`${COLUMNS} lg:items-center`}>
-      <div className="relative flex items-end justify-between gap-3 lg:block lg:pr-6">
+      <div className="relative flex items-end justify-between gap-3 sm:justify-start sm:gap-5 lg:block lg:pr-6">
         <div className="figure shrink-0 text-[46px] lg:text-[clamp(56px,5.2vw,76px)] short:text-[56px]">{figure}</div>
-        <div className="tnum min-w-0 text-right text-sm leading-tight lg:mt-2.5 lg:text-left">{facts}</div>
+        <div className="tnum min-w-0 text-right text-sm leading-tight sm:text-left lg:mt-2.5">{facts}</div>
         {/* What the strip shows, in words; empty when the facts already say it. */}
         {spoken && <p className="sr-only">{spoken}</p>}
       </div>
@@ -30,6 +27,13 @@ function Row({ label, figure, facts, spoken, strip }: { label: string; figure: R
     </section>
   );
 }
+
+/** Nothing that week: only the words. A dash, a flat line and seven stubs looked like a drawing that had failed. */
+const Nothing = ({ label, children }: { label: string; children: string }) => (
+  <section aria-label={label} className="relative">
+    <p className="w-fit bg-bg py-1 pr-3 text-muted">{children}</p>
+  </section>
+);
 
 /** Last week's training, food and weight down seven shared days. */
 export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: number | null }) {
@@ -74,36 +78,30 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
           spoken={trained.length ? `Trained ${days(trained)}` : "No training"}
           strip={<TrainingDots days={review.days} />}
         />
-        <Row
-          label="Food"
-          figure={
-            c.food.avgKcal === null ? (
-              <Dash />
-            ) : (
-              <span data-tone={avgOver ? "over" : undefined} className={avgOver ? "text-caution" : undefined}>{n0(c.food.avgKcal)}</span>
-            )
-          }
-          facts={
-            c.food.avgKcal === null || c.food.avgProteinG === null ? (
-              <p>No food logged</p>
-            ) : (
+        {c.food.avgKcal === null || c.food.avgProteinG === null ? (
+          <Nothing label="Food">No food logged</Nothing>
+        ) : (
+          <Row
+            label="Food"
+            figure={<span data-tone={avgOver ? "over" : undefined} className={avgOver ? "text-caution" : undefined}>{n0(c.food.avgKcal)}</span>}
+            facts={
               <>
                 <p>{t ? `kcal average of ${n0(t.calories)}` : "kcal average"}</p>
                 <p className="text-muted">{`${n0(c.food.avgProteinG)}${t ? ` of ${n0(t.proteinG)}` : ""} g protein`}</p>
                 <p className="text-muted">{`${plural(c.food.daysLogged, "day")} logged`}</p>
               </>
-            )
-          }
-          spoken={over.length ? `Over target on ${days(over)}` : t && c.food.daysLogged ? "No day over target" : ""}
-          strip={<FoodBars days={review.days} />}
-        />
-        <Row
-          label="Weight"
-          figure={now === null ? <Dash /> : kg1(now)}
-          facts={
-            now === null ? (
-              <p>No weigh-ins</p>
-            ) : (
+            }
+            spoken={over.length ? `Over target on ${days(over)}` : t ? "No day over target" : ""}
+            strip={<FoodBars days={review.days} />}
+          />
+        )}
+        {now === null ? (
+          <Nothing label="Weight">No weigh-ins</Nothing>
+        ) : (
+          <Row
+            label="Weight"
+            figure={kg1(now)}
+            facts={
               <>
                 <p>kg average</p>
                 {before !== null && (
@@ -116,11 +114,11 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
                 )}
                 <p className="text-muted">{plural(c.weight.weighIns, "weigh-in")}</p>
               </>
-            )
-          }
-          spoken={weighed.length ? `Weighed in on ${days(weighed)}` : ""}
-          strip={<WeightLine days={review.days} />}
-        />
+            }
+            spoken={`Weighed in on ${days(weighed)}`}
+            strip={<WeightLine days={review.days} />}
+          />
+        )}
       </div>
 
       <div className={`${COLUMNS} relative mt-1`}>

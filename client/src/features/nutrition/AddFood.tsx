@@ -373,7 +373,7 @@ function Note({ children }: { children: ReactNode }) {
   return <p className="pt-[18px] pb-2.5 text-muted">{children}</p>;
 }
 
-/** A line to search on, with a drawn magnifier. It stays in sight over the list below it. */
+/** A line to search on, with a drawn magnifier. It stays in sight over the list below it, a little clear of the first row's focus ring. */
 function FindLine({ ref, label, value, onChange }: {
   ref?: Ref<HTMLInputElement>;
   label: string;
@@ -385,7 +385,7 @@ function FindLine({ ref, label, value, onChange }: {
   return (
     <div
       className={cn(
-        "sticky z-10 flex items-center gap-3 border-b border-dim bg-bg text-muted focus-within:border-accent focus-within:text-text focus-within:shadow-[0_1px_0_var(--color-accent)]",
+        "sticky z-10 mb-1 flex items-center gap-3 border-b border-dim bg-bg text-muted focus-within:border-accent focus-within:text-text focus-within:shadow-[0_1px_0_var(--color-accent)]",
         // Up over the room a sheet has above its title, where the list would show. A desktop has the sheet's cross there too, so
         // the line stops level with it, with black above.
         inSheet ? "-top-3.5 lg:-top-3 lg:mt-1.5 lg:pr-12 lg:before:absolute lg:before:inset-x-0 lg:before:bottom-full lg:before:h-[18px] lg:before:bg-bg" : "top-0",
@@ -423,7 +423,7 @@ function FoodRow({ name, detail, problem, onClick, children }: {
   children: ReactNode;
 }) {
   return (
-    <button type="button" onClick={onClick} className="flex min-h-[49px] w-full items-baseline py-[13px] text-left hover:bg-accent/5">
+    <button type="button" onClick={onClick} className="flex min-h-[49px] w-full scroll-mt-14 items-baseline py-[13px] text-left hover:bg-accent/5">
       <span className="min-w-0 [overflow-wrap:anywhere]">
         {/* Apart, so each is read as its own word. */}
         <bdi>{name}</bdi> <span className="text-[0.8125rem] text-muted">{detail}</span>

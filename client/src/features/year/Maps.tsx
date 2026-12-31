@@ -6,7 +6,7 @@ import { monthShort } from "@/lib/dates";
 import { drawYear } from "./drawYear";
 import type { Reading } from "./useReading";
 import { GUTTER, type Maps } from "./useMaps";
-import { monthStarts, type YearMap } from "./yearMap";
+import { monthLabels, type YearMap } from "./yearMap";
 
 /** Four corners round a day. */
 function Corners({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
@@ -27,12 +27,11 @@ function Land({ map, w, h, near }: { map: YearMap; w: number; h: number; near: b
     const canvas = drawYear(map, w, h, near);
     if (canvas) host.current.replaceChildren(canvas);
   }, [map, w, h, near]);
-  const row = h / map.weeks;
   return (
     <div aria-hidden="true" className="pointer-events-none">
       <div ref={host} className="absolute top-0" style={{ left: GUTTER }} />
-      {monthStarts(map).map((m) => (
-        <span key={m.date} className={cn("absolute left-2.5 -translate-y-1/2 text-[13px] leading-none text-muted", !near && "lg:left-0")} style={{ top: Math.min((m.row + 0.5) * row, h - 8) }}>
+      {monthLabels(map, h).map((m) => (
+        <span key={m.date} className={cn("absolute left-2.5 -translate-y-1/2 text-[13px] leading-none text-muted", !near && "lg:left-0")} style={{ top: m.at }}>
           {monthShort(m.date)}
         </span>
       ))}
@@ -75,7 +74,7 @@ export function FarMap({ map, maps: { far, frame, size, at }, reading: { onKeys,
 }
 
 /** The closer survey: the same land a few weeks at a time, scrolled up and down. */
-export function WeeksMap({ map, maps: { near, sheet, size, at, showFrame }, reading: { onKeys, onSheetClick }, wide, zoom }: Props) {
+export function WeeksMap({ map, maps: { near, sheet, size, at, showFrame }, reading: { onKeys, onSheetClick, mark, hover }, wide, zoom }: Props) {
   return (
     <div
       ref={near}
@@ -87,8 +86,9 @@ export function WeeksMap({ map, maps: { near, sheet, size, at, showFrame }, read
       onScroll={showFrame}
       className={cn("absolute inset-x-0 top-6 bottom-0 touch-pan-y touch-pinch-zoom overflow-x-hidden overflow-y-auto overscroll-contain outline-offset-[-3px] [scrollbar-width:none]", !wide && zoom === "year" && "invisible")}
     >
-      <div ref={sheet} className="relative cursor-pointer" style={{ height: size.nearH }} onClick={onSheetClick}>
+      <div ref={sheet} className="relative cursor-pointer" style={{ height: size.nearH }} onClick={onSheetClick} {...hover}>
         <Land map={map} w={size.nearW} h={size.nearH} near />
+        <span ref={mark} hidden aria-hidden="true" className="pointer-events-none absolute top-0 left-0 bg-accent/10" style={{ width: size.nearW / 7, height: size.row }} />
         <Corners x={GUTTER + ((at.col + 0.5) * size.nearW) / 7} y={(at.row + 0.5) * size.row - 9} w={size.nearW / 7 - 2} h={size.row - 18} />
       </div>
     </div>

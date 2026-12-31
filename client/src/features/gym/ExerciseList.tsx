@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -50,7 +50,7 @@ interface Props {
   onEdit?: () => void;
   /** Leaves edit mode. */
   onDone?: () => void;
-  /** The stops after the exercises. */
+  /** The stops after the exercises, on the road's near side. `--after` is where the words of the first are clear of it. */
   children?: ReactNode;
 }
 
@@ -103,7 +103,8 @@ export function ExerciseList({
   const scale = Math.min(wide ? 1.6 : 1.12, (wide ? 184 : 112) / Math.max(1, ...kg));
   const east = kg.map((v) => Math.round(18 + v * scale));
   // On its way to a stop further east the road leans over this one's words, by two fifths of the way where they end.
-  const words = east.map((x, i) => Math.round(Math.max(x + 24, x + 12 + 0.4 * (Math.max(x, east[i - 1] ?? 0, east[i + 1] ?? 0) - x))));
+  const wordsAt = (x: number, ...beside: number[]) => Math.round(Math.max(x + 24, x + 12 + 0.4 * (Math.max(x, ...beside) - x)));
+  const words = east.map((x, i) => wordsAt(x, east[i - 1] ?? 0, east[i + 1] ?? 0));
 
   // Pointer covers mouse and touch; the keyboard keeps reordering open to anyone without either.
   const sensors = useSensors(
@@ -151,7 +152,7 @@ export function ExerciseList({
     const unweighed = lastUnknown && !kg.some(Boolean);
     return (
       // The road runs behind the stops' words, so they carry the halo on a desktop too.
-      <div className={cn("relative lg:halo", unweighed && "hold-back")}>
+      <div className={cn("relative lg:halo", unweighed && "hold-back")} style={{ "--after": `${wordsAt(18, east.at(-1) ?? 0)}px` } as CSSProperties}>
         <GymRoad />
         {rows}
         {exercises.length === 0 && (

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { shiftISO } from "@dashboard/shared";
 import { drawYear } from "../src/features/year/drawYear";
-import { dayAt, monthStarts, spot, yearMap, yearStart } from "../src/features/year/yearMap";
+import { dayAt, monthLabels, monthStarts, spot, yearMap, yearStart } from "../src/features/year/yearMap";
 
 // A Wednesday; its week starts on 21 December.
 const TODAY = "2026-12-23";
@@ -42,6 +42,16 @@ describe("the year as land", () => {
     const map = mapOf({ timeOff: [off("2026-12-20", "2027-01-05"), off("2024-01-01", "2024-01-09")] })!;
     expect(map.off).toHaveLength(1);
     expect(dayAt(map, map.off[0]!.to % 7, map.weeks - 1 - Math.floor(map.off[0]!.to / 7))).toBe(TODAY);
+  });
+
+  // On a 320 px phone the oldest, held on the map, stood on the one before it.
+  it("leaves out the oldest month's name where it would run into the next", () => {
+    // The first of January is in the bottom row then.
+    const map = mapOf({ today: "2026-12-31" })!;
+    expect(monthLabels(map, 700)).toHaveLength(12);
+    const small = monthLabels(map, 215);
+    expect(small.map((m) => m.date.slice(5, 7))).toEqual(["02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]);
+    small.slice(1).forEach((m, i) => expect(small[i]!.at - m.at).toBeGreaterThan(12));
   });
 
   it("names every month that starts on it", () => {

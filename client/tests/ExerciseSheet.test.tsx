@@ -334,6 +334,15 @@ describe("ExerciseSheet, last time", () => {
     expect(row(4).getByText("—")).toBeInTheDocument();
   });
 
+  // Past last time's sets the bright one was a dash, with nothing to beat.
+  it("lights last time's set to beat, and never a dash", () => {
+    mockCoaching(null);
+    const { update } = renderSheet({ last: lastTime([aSet(1), aSet(2, { reps: 7 })]), todaySets: [aSet(1)] });
+    expect(row(2).getByText("100 × 7").closest("td")).toHaveClass("text-text");
+    update({ last: lastTime([aSet(1)]), todaySets: [aSet(1)] });
+    expect(row(2).getAllByText("—")[0]!.closest("td")).toHaveClass("text-muted");
+  });
+
   // 210 × 9 stood larger than the 210 × 11 over it, as if it were the best of them.
   it("writes every set in one size, the one its longest needs", () => {
     mockCoaching(null);

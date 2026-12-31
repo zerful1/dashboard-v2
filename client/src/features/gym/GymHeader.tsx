@@ -25,6 +25,12 @@ export function GymHeader({
 }) {
   // Back to today, beside the date, is the warning that sets will land on another day.
   const eyebrow = <DateEyebrow date={date} today={today} onDate={onDate} />;
+  const lastWord = dayName.lastIndexOf(" ") + 1;
+  const arrow = (
+    <svg width="14" height="9" viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className={wide ? "shrink-0" : "ml-3 inline-block align-middle"}>
+      <path d="M1 1.5l5 5 5-5" />
+    </svg>
+  );
   const day = (
     <h1 className={cn("place min-w-0 leading-none tracking-[-0.035em]", wide ? "text-[1.75rem] xl:text-4xl" : dayName.length > 9 ? "text-[32px]" : "text-[44px]")}>
       <button
@@ -34,10 +40,21 @@ export function GymHeader({
         aria-label={`Training day: ${dayName}`}
         className={cn("inline-flex min-h-14 max-w-full items-center gap-3 rounded-sm text-left decoration-2 underline-offset-[6px] hover:underline", FOCUS)}
       >
-        <span className={cn("[overflow-wrap:anywhere]", wide && "max-w-[36vw] truncate")}>{dayName}</span>
-        <svg width="14" height="9" viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className="shrink-0">
-          <path d="M1 1.5l5 5 5-5" />
-        </svg>
+        {wide ? (
+          <>
+            <span className="max-w-[36vw] truncate">{dayName}</span>
+            {arrow}
+          </>
+        ) : (
+          // After the last word, on whichever line that is. A word too long for a line has to be able to break.
+          <span className="[overflow-wrap:anywhere]">
+            {dayName.slice(0, lastWord)}
+            <span className={cn(dayName.length - lastWord < 10 && "whitespace-nowrap")}>
+              {dayName.slice(lastWord)}
+              {arrow}
+            </span>
+          </span>
+        )}
       </button>
     </h1>
   );

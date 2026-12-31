@@ -14,7 +14,6 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   "features/gym/MachineNote.tsx": { count: 1, why: "Save while it saves: a disabled button" },
   "features/weight/PeriodList.tsx": { count: 1, why: "the — for no change, and for a week with nothing yet" },
   "features/weight/QuickWeighIn.tsx": { count: 1, why: "the 0.0 in an empty box, before any weigh-in" },
-  "features/insights/WeekRows.tsx": { count: 1, why: "the — figure for a row with nothing that week" },
 };
 
 function files(dir: string): string[] {

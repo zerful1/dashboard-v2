@@ -62,7 +62,7 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
                 <span className="sr-only">Set {row.n}</span>
               </th>
               {last && (
-                <td className={cn("figure p-0 text-(length:--set) leading-none font-[400]", row.n === next ? "text-text" : "text-muted")}>
+                <td className={cn("figure p-0 text-(length:--set) leading-none font-[400]", row.last && row.n === next ? "text-text" : "text-muted")}>
                   {row.last ? <Lines of={linesOf(setCell(row.last), broken)} /> : "—"}
                 </td>
               )}
