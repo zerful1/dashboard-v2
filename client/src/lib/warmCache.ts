@@ -22,7 +22,7 @@ export async function warmOfflineCache({ fetch: fetchFn, caches: store }: Deps =
 
     const cache = await store.open(OFFLINE_CACHE);
     for (const url of wanted) {
-      if (await cache.match(url)) continue;
+      if (await cache.match(url, { ignoreVary: true })) continue;
       const asset = await fetchFn(url);
       // Never a missing file answered with the app's HTML, which would be cached as the chunk.
       const type = asset.headers.get("content-type") ?? "";

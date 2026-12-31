@@ -60,6 +60,7 @@ export function TrailHeader({ at, mapOpen, onMap, onGo }: { at: string | null; m
         type="button"
         onClick={onMap}
         aria-label={mapOpen ? "Close your year" : "Your year on the map"}
+        title={mapOpen ? "Close your year" : "Your year on the map"}
         aria-expanded={mapOpen}
         className={cn("absolute top-5 right-2 z-10 grid h-11 w-11 place-items-center transition-colors hover:text-text", mapOpen ? "text-text" : "text-muted")}
       >

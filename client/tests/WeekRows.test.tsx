@@ -28,8 +28,8 @@ describe("WeekRows", () => {
   it("reads training as days of the target, with sets, volume and its change", () => {
     render(<WeekRows review={review()} goalKg={null} />);
     const row = screen.getByRole("region", { name: "Training" });
-    // "4 of 5" large, "days" for a screen reader.
     expect(row).toHaveTextContent("4 of 5 days");
+    expect(within(row).getByText("days")).not.toHaveClass("sr-only");
     expect(within(row).getByText("38 sets, 9,120 kg")).toBeInTheDocument();
     expect(within(row).getByText("+6% volume")).toBeInTheDocument();
     expect(screen.getByText("Trained Monday, Tuesday, Thursday and Friday")).toBeInTheDocument();

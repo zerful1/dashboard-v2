@@ -153,6 +153,13 @@ describe("service worker", () => {
     expect(cache.put).toHaveBeenCalledTimes(1);
   });
 
+  // A font is asked for in another way than it was saved, and a host's "Vary: Origin" then hid it offline.
+  it("finds a saved asset by its name alone", async () => {
+    const { listeners, caches } = loadWorker();
+    await settle(fire(listeners, "https://app.test/static/font/mona.abc.woff2"));
+    expect(caches.match).toHaveBeenCalledWith(expect.objectContaining({ url: "https://app.test/static/font/mona.abc.woff2" }), { ignoreVary: true });
+  });
+
   it("does NOT cache the app's HTML under an asset's name", async () => {
     // A host answering a missing /static/ file with the shell and a 200 would have it saved as that chunk.
     const { listeners, cache } = loadWorker({

@@ -62,12 +62,12 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
             trainingTarget > 0 ? (
               <>
                 {c.training.days} of {trainingTarget}
-                <span className="sr-only"> days</span>
+                <span className="ml-2 font-stretch-normal text-sm font-normal tracking-normal text-muted"> days</span>
               </>
             ) : (
               <>
                 {c.training.days}
-                <span className="ml-2 text-sm font-normal tracking-normal text-muted">{noun(c.training.days, "day")}</span>
+                <span className="ml-2 font-stretch-normal text-sm font-normal tracking-normal text-muted">{noun(c.training.days, "day")}</span>
               </>
             )
           }

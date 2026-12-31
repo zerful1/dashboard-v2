@@ -30,7 +30,8 @@ self.addEventListener('fetch', (e) => {
   // Hashed build output: the filename changes with the content, so a hit is never stale.
   if (url.pathname.startsWith('/static/')) {
     e.respondWith(
-      caches.match(request).then(
+      // Hashed, so the name alone says which file it is. A host's "Vary: Origin" would hide a saved font.
+      caches.match(request, { ignoreVary: true }).then(
         (hit) =>
           hit ||
           fetch(request).then((res) => {
