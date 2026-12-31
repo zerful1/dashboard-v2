@@ -10,7 +10,7 @@ import { n0, numberIn, refusal } from "@/lib/number";
 import { brandLabel } from "./brandLabel";
 import { LABEL_ROWS } from "./LabelStrip";
 import { macrosOf } from "./DiaryList";
-import { instantOn } from "./meals";
+import { clockOf, instantOn } from "./meals";
 import { tooMuch } from "./tooMuch";
 
 /** One tap instead of typing: the usual amounts of each unit. */
@@ -32,7 +32,7 @@ export function AmountStep({
   date: string;
   /** The amount last logged, when the food has been eaten before, and the serving it was of. */
   initial?: { quantity: number; unit: FoodLogUnit; serving?: number };
-  /** "HH:MM", for a past day's food only. It asks when it was eaten, or it would go under whichever meal it is now. */
+  /** "HH:MM" for a past day's food, which has to say when it was eaten. Today's starts at the time now, and is only sent if changed. */
   startTime?: string;
   onAdd: (input: DiaryEntryInput) => void;
   onBack: () => void;
@@ -54,9 +54,9 @@ export function AmountStep({
   const effectiveUnit: FoodLogUnit = unit === "g" && !canWeigh ? "serving" : unit;
   const [raw, setRaw] = useState(() => String(initial?.quantity ?? (effectiveUnit === "g" ? 100 : 1)));
 
-  // The clock's until it is touched, and not asked at all if the day open changes to today.
+  // The clock's until it is touched.
   const [typedTime, setTypedTime] = useState<string | null>(null);
-  const time = startTime === undefined ? undefined : (typedTime ?? startTime);
+  const time = typedTime ?? startTime ?? clockOf(new Date().toISOString());
 
   const form = useId();
   // One add per step: the exit animation keeps this clickable, so a double tap would log twice.
@@ -80,7 +80,7 @@ export function AmountStep({
         e.preventDefault();
         if (!ready || time === "" || added.current) return;
         added.current = true;
-        onAdd(time === undefined ? ready : { ...ready, logged_at: instantOn(date, time) });
+        onAdd(typedTime === null && startTime === undefined ? ready : { ...ready, logged_at: instantOn(date, time) });
       }}
     >
       <div className="flex items-baseline justify-between gap-3">
@@ -119,17 +119,30 @@ export function AmountStep({
         </select>
       )}
 
-      <Field label={effectiveUnit === "g" ? "Amount (g)" : "Servings"} htmlFor="amount" error={why}>
-        <Input
-          ref={box}
-          id="amount"
-          inputMode="decimal"
-          autoComplete="off"
-          value={raw}
-          onChange={(e) => setRaw(e.target.value)}
-          className="figure h-[72px] text-[64px] font-[275] short:h-[60px] short:text-[52px]"
-        />
-      </Field>
+      {/* The time beside the amount: under it all, a short window hid it behind Add. Its width is set, as Safari's own is 260 px. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-x-5">
+        <Field label={effectiveUnit === "g" ? "Amount (g)" : "Servings"} htmlFor="amount" error={why}>
+          <Input
+            ref={box}
+            id="amount"
+            inputMode="decimal"
+            autoComplete="off"
+            value={raw}
+            onChange={(e) => setRaw(e.target.value)}
+            className="figure h-[72px] text-[64px] font-[275] short:h-[60px] short:text-[52px]"
+          />
+        </Field>
+        <Field label="Time" htmlFor="amount-time">
+          {/* No native look: iOS gives a time field its own width, past the sheet's edge. */}
+          <Input
+            id="amount-time"
+            type="time"
+            value={time}
+            onChange={(e) => setTypedTime(e.target.value)}
+            className="figure h-[72px] min-w-0 appearance-none pt-7 text-[1.75rem] font-[350] short:h-[60px] short:pt-5"
+          />
+        </Field>
+      </div>
 
       <div className="-mx-2.5 flex flex-wrap gap-1">
         {QUICK[effectiveUnit].map((a) => (
@@ -168,13 +181,6 @@ export function AmountStep({
         <Button variant="ghost" className="text-muted decoration-dim hover:text-text" onClick={onFixLabel}>
           Fix the label
         </Button>
-      )}
-
-      {time !== undefined && (
-        <Field label="Time" htmlFor="amount-time">
-          {/* No native look: iOS gives a time field its own width, past the sheet's edge. */}
-          <Input id="amount-time" type="time" value={time} onChange={(e) => setTypedTime(e.target.value)} className="min-w-0 appearance-none" />
-        </Field>
       )}
 
       <SheetAction pinned>

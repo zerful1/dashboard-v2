@@ -841,12 +841,30 @@ describe("AddFoodSheet, on a day gone by", () => {
     }
   });
 
-  it("asks nothing on the day itself, and leaves the time to the server", async () => {
+  it("starts from the time now on the day itself, and leaves it to the server", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 8, 23, 16, 5) });
+    try {
+      mockApi();
+      const addEntry = renderSheet();
+      await userEvent.click(await screen.findByText("Oats, rolled"));
+      expect(screen.getByLabelText("Time")).toHaveValue("16:05");
+      await userEvent.click(screen.getByRole("button", { name: "Add" }));
+      expect(addEntry.mutate.mock.calls[0]![0]).not.toHaveProperty("logged_at");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Lunch, logged at four. What comes after it is a snack, not more lunch.
+  it("sends a time given on the day itself, and starts the next food from now again", async () => {
+    const time = clock();
     mockApi();
     const addEntry = renderSheet();
-    await userEvent.click(await screen.findByText("Oats, rolled"));
-    expect(screen.queryByLabelText("Time")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(addEntry.mutate.mock.calls[0]![0]).not.toHaveProperty("logged_at");
+    await addAt("13:00");
+    expect(addEntry.mutate).toHaveBeenLastCalledWith(expect.objectContaining({ logged_at: at("13:00") }));
+    time.pass(400);
+    await addAt();
+    expect(addEntry.mutate).toHaveBeenCalledTimes(2);
+    expect(addEntry.mutate.mock.calls[1]![0]).not.toHaveProperty("logged_at");
   });
 });

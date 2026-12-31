@@ -137,7 +137,8 @@ export function AddFood({
     } else addEntry.mutate(input);
     ignoreTapsUntil.current = performance.now() + DOUBLE_TAP_MS;
     setAdded(input.name);
-    if (input.logged_at) setPastTime(clockOf(input.logged_at));
+    // Not today's: the next food is most likely being eaten now.
+    if (past && input.logged_at) setPastTime(clockOf(input.logged_at));
     setChosen(null);
     // That barcode belonged to the food just added.
     setCustomBarcode(null);
