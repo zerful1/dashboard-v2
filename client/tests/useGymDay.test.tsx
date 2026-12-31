@@ -349,6 +349,20 @@ describe("useGymDay across midnight", () => {
     expect(result.current.dayType).toBe(3);
   });
 
+  // Another page and back past midnight builds this one afresh, and the rest of the workout went on the new day.
+  it("opens on last night's workout while it is still going, and only then", () => {
+    const lateMonday = (begun: Date): WorkoutSession[] => [{ ...trained(5)[0]!, created_at: begun.toISOString() }];
+    const opened = (sessions: WorkoutSession[]) => {
+      const { result } = renderHook(() => useDay(DEFAULT_SPLIT, false, sessions));
+      return [result.current.date, result.current.dayType];
+    };
+    freeze(new Date(2026, 7, 11, 0, 20));
+    expect(opened(lateMonday(new Date(2026, 7, 10, 22, 45)))).toEqual(["2026-08-10", 5]);
+    // Over for hours, or written down after midnight for the day before.
+    expect(opened(lateMonday(new Date(2026, 7, 10, 18, 0)))).toEqual(["2026-08-11", 2]);
+    expect(opened(lateMonday(new Date(2026, 7, 11, 0, 10)))).toEqual(["2026-08-11", 2]);
+  });
+
   // The day was read off the clock and the date wasn't, so the next answer put Tuesday's exercises under Monday's date.
   it("keeps the day it is logging when the answers come again past midnight", () => {
     freeze(new Date(2026, 7, 10, 23, 50));

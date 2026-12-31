@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getTodayDayType, todaysWorkout, toLocalISO, type SplitConfig } from "@dashboard/shared";
+import { getTodayDayType, shiftISO, todaysWorkout, toLocalISO, type SplitConfig, type WorkoutSession } from "@dashboard/shared";
 import { useRecentSessions } from "@/hooks/useRecentSessions";
 import { useYearDays } from "@/hooks/useYearDays";
 import { loadState } from "@/lib/loadState";
@@ -22,6 +22,16 @@ export interface GymDay {
 /** Away this long, the page starts over on the new day, so a workout past midnight stays one session. */
 const LONG_BREAK_MS = 3 * 60 * 60 * 1000;
 
+/** The date the page opens on: today, or yesterday while a workout begun late last evening is still going. A look at another
+ *  page builds this one afresh once the day has changed, and the rest of the workout would go on the new day. */
+function opensOn(newest: WorkoutSession | undefined): string {
+  const today = toLocalISO();
+  if (!newest || newest.date !== shiftISO(today, -1)) return today;
+  const begun = new Date(newest.created_at);
+  // Begun on its own date: one written down today for yesterday isn't still going.
+  return toLocalISO(begun) === newest.date && Date.now() - begun.getTime() < LONG_BREAK_MS ? newest.date : today;
+}
+
 /** Which day and date the gym page logs against. */
 export function useGymDay(
   split: SplitConfig,
@@ -30,7 +40,9 @@ export function useGymDay(
   /** The page's own. */
   today: string,
 ): GymDay {
-  const [date, setDate] = useState(() => toLocalISO());
+  const recent = useRecentSessions();
+  const newest = recent.sessions ?? [];
+  const [date, setDate] = useState(() => opensOn(newest[0]));
   /** The day held on a date: one picked by hand, or one that had something logged. */
   const [held, setHeld] = useState<Record<string, { dayType: number; stays: boolean }>>({});
   const hold = (on: string, dayType: number, stays: boolean) => setHeld((all) => ({ ...all, [on]: { dayType, stays } }));
@@ -53,8 +65,6 @@ export function useGymDay(
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
-  const recent = useRecentSessions();
-  const newest = recent.sessions ?? [];
   // Those go back about a month. The year's map has the rest, and the device has mostly saved it already.
   const older = date < today && newest.length > 0 && date <= newest.at(-1)!.date;
   const year = useYearDays(today, older);

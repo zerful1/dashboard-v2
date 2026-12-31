@@ -14,6 +14,7 @@ export const isUnsaved = (h: HabitSummary) => h.id.startsWith("optimistic-");
 
 /** Shared by Home and the Habits page, so ticks made on either count as one run. */
 const tickKey = ["tickHabit"];
+const orderKey = ["habitOrder"] as const;
 
 /** A habit's day with ticks in flight: what the server last confirmed for it. */
 type Run = { confirmed: boolean; pending: number; failed: boolean };
@@ -149,12 +150,18 @@ export function useHabits() {
       (id, before) => `${before.find((h) => h.id === id)?.name ?? "Habit"} deleted`,
     ),
   );
-  const reorder = useMutation(
-    optimistic(
+  const reorder = useMutation({
+    ...optimistic(
       (ids: string[]) => habitsApi.reorder(ids),
       (list, ids) => ids.map((id) => list.find((h) => h.id === id)).filter((h): h is HabitSummary => !!h),
     ),
-  );
+    // One at a time, in order, and only the last one refetches, as with the exercises (useExercises).
+    mutationKey: orderKey,
+    scope: { id: orderKey[0] },
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: orderKey }) === 1) refresh();
+    },
+  });
 
   return {
     habits: query.data ?? [],

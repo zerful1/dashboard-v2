@@ -408,6 +408,37 @@ describe("HabitsPage", () => {
     expect(await screen.findByRole("button", { name: onDay(today, "Read") })).toBeDisabled();
   });
 
+  // Two quick moves could land the other way round and leave the server on the older order.
+  it("sends one move at a time, in order", async () => {
+    const calls = mockApi(async () => [habit({}), habit({ id: "h2", name: "Put on retainer", sort_order: 2 })]);
+    const answers = vi.mocked(apiModule.api).getMockImplementation()!;
+    const land: (() => void)[] = [];
+    vi.mocked(apiModule.api).mockImplementation(async (path: string, init?: RequestInit) => {
+      const answer = await answers(path, init);
+      if (path === "/api/habits/reorder") await new Promise<void>((yes) => land.push(yes));
+      return answer as never;
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const sent = () => calls.filter((c) => c.key === "POST /api/habits/reorder").length;
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    fireEvent.click(screen.getByRole("button", { name: "Move Skincare down" }));
+    vi.mocked(performance.now).mockReturnValue(2000);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Move Skincare up" })).toHaveAttribute("aria-disabled", "false"));
+    fireEvent.click(screen.getByRole("button", { name: "Move Skincare up" }));
+    await waitFor(() => expect(land).toHaveLength(1));
+    await new Promise((done) => setTimeout(done, 60));
+    expect(sent()).toBe(1);
+    const reads = () => calls.filter((c) => c.key.startsWith("GET /api/habits")).length;
+    const before = reads();
+    land[0]!();
+    await waitFor(() => expect(sent()).toBe(2));
+    // Read again now, the list would show the first move only.
+    expect(reads()).toBe(before);
+    land[1]!();
+    await waitFor(() => expect(reads()).toBe(before + 1));
+  });
+
   it("doesn't reorder while a new habit is still saving", async () => {
     mockApi(async () => [habit({})], () => new Promise(() => {}));
     renderPage();
