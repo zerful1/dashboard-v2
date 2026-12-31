@@ -133,7 +133,7 @@ describe('months', () => {
 
 describe('weekText with time off', () => {
   // 2026-12-21 is a Monday.
-  const weekly = (recent: string[]) => ({ recent, per_week: 3 })
+  const weekly = (recent: string[], created_at = '') => ({ recent, per_week: 3, created_at })
   const off = (start_date: string, end_date: string) => [{ start_date, end_date }]
 
   it('caps the target at the days left after empty days off', () => {
@@ -142,6 +142,19 @@ describe('weekText with time off', () => {
 
   it('leaves a day off that was ticked in the week', () => {
     expect(weekText(weekly(['2026-12-23']), '2026-12-24', off('2026-12-23', '2026-12-27'))).toBe('1 of 3 this week')
+  })
+
+  it('and at the days left after it was added', () => {
+    expect(weekText(weekly(['2026-12-26'], '2026-12-26T09:00:00.000Z'), '2026-12-26')).toBe('1 of 2 this week')
+    expect(weekText(weekly(['2026-12-26'], '2026-12-01T09:00:00.000Z'), '2026-12-26')).toBe('1 of 3 this week')
+  })
+
+  it('moves the streak on the tick that meets the lowered target', () => {
+    const h = { ...habit(1, ['2026-12-21']), per_week: 3 }
+    expect(markDay(h, '2026-12-22', true, '2026-12-22', off('2026-12-23', '2026-12-27')).streak).toBe(2)
+    expect(markDay(h, '2026-12-22', true, '2026-12-22').streak).toBe(1)
+    // Off from Monday on, a first tick asks no more of the week than itself.
+    expect(markDay({ ...h, recent: [] }, '2026-12-22', true, '2026-12-22', off('2026-12-21', '2026-12-27')).streak).toBe(2)
   })
 
   it('says a week wholly off is off', () => {

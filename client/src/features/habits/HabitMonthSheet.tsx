@@ -60,7 +60,7 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
   const monday = mondayOf(today);
   const label = monthLabel(`${month}-01`, today);
   const week = weekText(habit, today, off);
-  const target = habit.per_week === null ? 0 : weekTarget(habit.per_week, habit.recent, today, off);
+  const target = weekTarget(habit, today, off);
   const unit = habit.per_week === null ? "day" : "week";
   const best = habitBest(habit, data);
 

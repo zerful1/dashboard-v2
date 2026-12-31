@@ -5,7 +5,7 @@ import { timeOffApi, type TimeOffInput } from "@/api/timeOff";
 import { loadState } from "@/lib/loadState";
 import { offerUndo } from "@/lib/undoToast";
 
-const timeOffQueryOptions = (userId: string | undefined) =>
+export const timeOffQueryOptions = (userId: string | undefined) =>
   queryOptions({
     queryKey: ["timeOff", userId ?? "anon"],
     queryFn: timeOffApi.list,

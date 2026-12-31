@@ -76,6 +76,16 @@ describe('habitStreak', () => {
     expect(habitStreak(['2026-05-03', '2026-05-04'], 2, TODAY)).toBe(0)
   })
 
+  it("asks a habit's first week only for the days from when it was added", () => {
+    // Added on Friday 2 October: three a week, with three days of it left.
+    const days = ['2026-10-02', '2026-10-03', '2026-10-04']
+    expect(habitStreak(days, 5, '2026-10-05', [], '2026-10-02')).toBe(1)
+    expect(habitStreak(days, 5, '2026-10-05', [], '2026-08-01')).toBe(0)
+    expect(bestStreak(days, 5, '2026-10-05', [], '2026-10-02')).toBe(1)
+    // A tick for the Monday before says it had begun by then.
+    expect(habitStreak(['2026-09-28', ...days.slice(1)], 5, '2026-10-05', [], '2026-10-02')).toBe(0)
+  })
+
   it('ignores days still to come', () => {
     expect(habitStreak(['2026-05-08', '2026-05-10'], 2, TODAY)).toBe(0)
   })

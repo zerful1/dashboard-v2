@@ -4,7 +4,7 @@ import { rowSum } from '../nutrition/rowSum'
 import { weightAverage } from '../weight'
 import { latestActiveTarget } from '../nutrition/queries'
 import type { SplitConfig } from '../splitRotation'
-import { emptyDaysOff, plannedDays, type OffSpan } from '../timeOff'
+import { daysAsked, plannedDays, type OffSpan } from '../timeOff'
 
 /** The rows a review reads, for a span covering the week and the one before it. */
 export interface ReviewInputs {
@@ -109,13 +109,13 @@ export function reviewDays(inputs: ReviewInputs, monday: string, targets: Nutrit
   })
 }
 
-/** Each habit's days in the week from `monday`. One not yet added by then, or a week wholly off, isn't a miss: only ticks put it in. */
+/** Each habit's days in the week from `monday`, out of the days that asked for it. One not yet added by then, or a week wholly off, isn't a miss: only ticks put it in. */
 export function reviewHabits(inputs: ReviewInputs, monday: string): ReviewHabit[] {
   const sunday = shiftISO(monday, 6)
   return inputs.habits.flatMap((h) => {
     const ticks = new Set(inputs.habitDays.filter((d) => d.habit_id === h.id && d.date >= monday && d.date <= sunday).map((d) => d.date))
     const done = ticks.size
-    const days = 7 - emptyDaysOff(inputs.timeOff, monday, sunday, ticks)
+    const days = daysAsked(monday, ticks, inputs.timeOff, h.created)
     if (done === 0 && (h.created > sunday || days === 0)) return []
     return [{ id: h.id, name: h.name, emoji: h.emoji, done, target: Math.min(h.per_week ?? 7, days) }]
   })

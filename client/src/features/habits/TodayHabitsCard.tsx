@@ -8,7 +8,7 @@ import { Node } from "@/features/home/Node";
 /** A weekly habit shows its count until the week is met, then its streak: there isn't room for both. */
 function note(h: HabitSummary, today: string, off: readonly TimeOff[]): string {
   if (h.per_week !== null) {
-    const target = weekTarget(h.per_week, h.recent, today, off);
+    const target = weekTarget(h, today, off);
     if (target === 0 || doneThisWeek(h, today) < target) return weekText(h, today, off) ?? "";
   }
   return h.streak > 0 ? streakText(h.streak, h.per_week) : "";

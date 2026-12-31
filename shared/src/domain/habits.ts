@@ -1,5 +1,5 @@
 import { daysBetweenISO, mondayOf, shiftISO, weekdayIndex } from './date'
-import { emptyDaysOff, type OffSpan } from './timeOff'
+import { daysAsked, type OffSpan } from './timeOff'
 import type { HabitMonth, HabitSummary } from '../types'
 
 /** The strip's days: the 7 ending `today`, oldest first. */
@@ -18,12 +18,15 @@ export function doneThisWeek(h: Pick<HabitSummary, 'recent'>, today: string): nu
 
 /** Optimistic summary after marking `date`. Only today's tick, or for a weekly habit one that meets or
  *  unmeets this week, moves the streak; the rest awaits the refetch. */
-export function markDay(h: HabitSummary, date: string, done: boolean, today: string): HabitSummary {
+export function markDay(h: HabitSummary, date: string, done: boolean, today: string, off: readonly OffSpan[] = []): HabitSummary {
   // The month view marks days older than the strip, which the summary doesn't hold.
   if (date > today || date < shiftISO(today, -6)) return h
   if (h.recent.includes(date) === done) return h
   const recent = done ? [...h.recent, date].sort() : h.recent.filter(d => d !== date)
-  const met = (r: string[]) => (h.per_week === null ? r.includes(today) : doneThisWeek({ recent: r }, today) >= h.per_week)
+  const met = (r: string[]) => {
+    const n = doneThisWeek({ recent: r }, today)
+    return h.per_week === null ? r.includes(today) : n > 0 && n >= weekTarget({ ...h, recent: r }, today, off)
+  }
   const streak = Math.max(0, h.streak + Number(met(recent)) - Number(met(h.recent)))
   return { ...h, recent, streak }
 }
@@ -44,16 +47,17 @@ export function streakText(streak: number, perWeek: number | null): string {
   return `${streak}-${perWeek === null ? 'day' : 'week'} streak`
 }
 
-/** This week's target for a weekly habit, as the weekly review counts it: no more than the days left after empty days off. */
-export function weekTarget(perWeek: number, recent: readonly string[], today: string, off: readonly OffSpan[]): number {
-  const monday = mondayOf(today)
-  return Math.min(perWeek, 7 - emptyDaysOff(off, monday, shiftISO(monday, 6), new Set(recent)))
+type Weekly = Pick<HabitSummary, 'recent' | 'per_week' | 'created_at'>
+
+/** This week's target for a weekly habit, as the streak and the weekly review count it: no more than the days it can ask for. 0 for a daily one. */
+export function weekTarget(h: Weekly, today: string, off: readonly OffSpan[]): number {
+  return Math.min(h.per_week ?? 0, daysAsked(mondayOf(today), new Set(h.recent), off, h.created_at.slice(0, 10)))
 }
 
 /** "2 of 3 this week", or "4 this week, aim 3" once past it; null for a daily habit. */
-export function weekText(h: Pick<HabitSummary, 'recent' | 'per_week'>, today: string, off: readonly OffSpan[] = []): string | null {
+export function weekText(h: Weekly, today: string, off: readonly OffSpan[] = []): string | null {
   if (h.per_week === null) return null
-  const target = weekTarget(h.per_week, h.recent, today, off)
+  const target = weekTarget(h, today, off)
   if (target === 0) return 'Off this week'
   const done = doneThisWeek(h, today)
   return done > target ? `${done} this week, aim ${target}` : `${done} of ${target} this week`

@@ -5,6 +5,7 @@ import { useToday } from "@/hooks/useToday";
 import { habitsApi, type HabitPatch } from "@/api/habits";
 import { announce } from "@/lib/announce";
 import { loadState } from "@/lib/loadState";
+import { timeOffQueryOptions } from "./useTimeOff";
 
 type Snapshot = { previous?: HabitSummary[] };
 
@@ -79,7 +80,8 @@ export function useHabits() {
   type Tick = { id: string; date: string; done: boolean };
   /** Writes one tick into the list, and into the month view when that month is loaded. */
   const mark = (v: Tick, done: boolean) => {
-    qc.setQueryData<HabitSummary[]>(key, (list) => list?.map((h) => (h.id === v.id ? markDay(h, v.date, done, today) : h)));
+    const off = qc.getQueryData(timeOffQueryOptions(user?.id).queryKey);
+    qc.setQueryData<HabitSummary[]>(key, (list) => list?.map((h) => (h.id === v.id ? markDay(h, v.date, done, today, off) : h)));
     qc.setQueryData<HabitMonth>(monthKey(user?.id, v.id, v.date.slice(0, 7), today), (m) => m && markMonthDay(m, v.date, done));
   };
   const runs = tickRuns.get(qc) ?? new Map<string, Run>();

@@ -36,7 +36,7 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
   onOpen: () => void;
 }) {
   const week = weekText(habit, today, off);
-  const target = habit.per_week === null ? 0 : weekTarget(habit.per_week, habit.recent, today, off);
+  const target = weekTarget(habit, today, off);
   const streak = habit.streak > 0 ? streakText(habit.streak, habit.per_week) : null;
   const best = habitBest(habit, month);
   const isDone = (d: string) => habit.recent.includes(d) || !!month?.days.includes(d);

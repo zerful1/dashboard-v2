@@ -20,6 +20,14 @@ export function emptyDaysOff(off: readonly OffSpan[], from: string, to: string, 
   return n
 }
 
+/** How many days of the week from `monday` ask for a habit: not the empty days off, nor the days before it was added. */
+export function daysAsked(monday: string, ticks: ReadonlySet<string>, off: readonly OffSpan[], created: string): number {
+  // A tick for a day before it was added says it had begun by then. An older week than either asks for all it can.
+  const began = [created, ...ticks].sort()[0]!
+  const since = began > shiftISO(monday, 6) ? monday : began
+  return [0, 1, 2, 3, 4, 5, 6].map((i) => shiftISO(monday, i)).filter((d) => ticks.has(d) || (d >= since && !timeOffOn(off, d))).length
+}
+
 /** Which days of `today`'s week ask for a session, Monday first: the split's training days, less days off not trained on. */
 export function plannedDays(split: SplitConfig, today: string, off: readonly OffSpan[], trained: ReadonlySet<string>): boolean[] {
   const monday = mondayOf(today)

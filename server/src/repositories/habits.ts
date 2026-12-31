@@ -23,15 +23,15 @@ export async function listHabits(userId: string, today: string): Promise<HabitSu
   const from = shiftISO(today, -6);
   return habits.rows.map((h) => {
     const dates = days.rows.filter((d) => d.habit_id === h.id).map((d) => d.date);
-    return { ...h, streak: habitStreak(dates, h.per_week, today, off), recent: dates.filter((d) => d >= from).sort() };
+    return { ...h, streak: habitStreak(dates, h.per_week, today, off, h.created_at.slice(0, 10)), recent: dates.filter((d) => d >= from).sort() };
   });
 }
 
 /** One habit's days in `month` ('YYYY-MM') up to `today`, with its best streak. Null for another user's habit. */
 export async function habitMonth(userId: string, id: string, month: string, today: string): Promise<HabitMonth | null> {
   // The whole history, not the month: the best streak can be years back.
-  const { rows } = await pool.query<{ per_week: number | null; dates: string[] }>(
-    `SELECT h.per_week,
+  const { rows } = await pool.query<{ per_week: number | null; created: string; dates: string[] }>(
+    `SELECT h.per_week, (h.created_at AT TIME ZONE 'UTC')::date::text AS created,
             ARRAY(SELECT c.completed_date::text FROM ${T.habitCompletions} c
                    WHERE c.habit_id = h.id AND c.user_id = $1 AND c.completed_date <= $3::date
                    ORDER BY c.completed_date) AS dates
@@ -41,7 +41,7 @@ export async function habitMonth(userId: string, id: string, month: string, toda
   const h = rows[0];
   if (!h) return null;
   const off = await listTimeOff(userId);
-  return { days: h.dates.filter((d) => d.startsWith(month)), best: bestStreak(h.dates, h.per_week, today, off), per_week: h.per_week };
+  return { days: h.dates.filter((d) => d.startsWith(month)), best: bestStreak(h.dates, h.per_week, today, off, h.created), per_week: h.per_week };
 }
 
 export async function addHabit(

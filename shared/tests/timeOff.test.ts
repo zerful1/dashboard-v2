@@ -44,6 +44,15 @@ describe('time off and a weekly streak', () => {
     expect(bestStreak(done, 2, TODAY, [off('2026-12-09')])).toBe(2)
     expect(habitStreak([...done, '2026-12-07', '2026-12-08'], 2, TODAY, [off('2026-12-09')])).toBe(3)
   })
+
+  // The row said "2 of 2 this week", and the week was then left out of the streak.
+  it('a week that met the target its days off left it counts', () => {
+    const days = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-21', '2026-12-22']
+    const rest = [off('2026-12-23', '2026-12-27')]
+    expect(habitStreak(days, 3, TODAY, rest)).toBe(2)
+    expect(bestStreak(days, 3, TODAY, rest)).toBe(2)
+    expect(habitStreak(days.slice(0, 4), 3, TODAY, rest)).toBe(1)
+  })
 })
 
 describe('time off and the week', () => {

@@ -156,6 +156,15 @@ describe('reviewHabits', () => {
     expect(reviewHabits(inputs, '2026-09-14')).toEqual([])
   })
 
+  it('asks nothing of the days before it was added, in the week it was', () => {
+    const inputs = {
+      ...empty,
+      habits: [habit('Floss', { created: '2026-09-24' }), habit('Run', { per_week: 5, created: '2026-09-24' })],
+      habitDays: [...on('Floss', '2026-09-24', '2026-09-25', '2026-09-26', '2026-09-27'), ...on('Run', '2026-09-26')],
+    }
+    expect(reviewHabits(inputs, '2026-09-21').map((h) => [h.id, h.done, h.target])).toEqual([['Floss', 4, 4], ['Run', 1, 4]])
+  })
+
   it('keeps an earlier week the habit was ticked in', () => {
     const inputs = { ...empty, habits: [habit('Stretch', { created: '2026-10-05' })], habitDays: on('Stretch', '2026-09-22') }
     expect(reviewHabits(inputs, '2026-09-21').map((h) => h.done)).toEqual([1])

@@ -1,5 +1,5 @@
 import { mondayOf, shiftISO } from './date'
-import { emptyDaysOff, timeOffOn, type OffSpan } from './timeOff'
+import { daysAsked, emptyDaysOff, timeOffOn, type OffSpan } from './timeOff'
 
 /** Time off: a day off with nothing done neither breaks a run nor adds to it, and a week holding one can't break it. */
 type Skip = (date: string) => boolean
@@ -39,25 +39,26 @@ function longestRun(dates: string[], step: number, skip: Skip): number {
   return best
 }
 
-/** The Mondays of the weeks with at least `perWeek` days done, nothing after `today`. */
-function weeksMet(completedDates: string[], perWeek: number, today: string): string[] {
+/** The Mondays of the weeks that met the target their row showed (weekTarget), nothing after `today`. */
+function weeksMet(completedDates: string[], perWeek: number, today: string, off: readonly OffSpan[], created: string): string[] {
+  const ticks = new Set(completedDates)
   const counts = new Map<string, number>()
   for (const d of completedDates) {
     if (d > today) continue
     const monday = mondayOf(d)
     counts.set(monday, (counts.get(monday) ?? 0) + 1)
   }
-  return [...counts].filter(([, n]) => n >= perWeek).map(([monday]) => monday)
+  return [...counts].filter(([monday, n]) => n >= Math.min(perWeek, daysAsked(monday, ticks, off, created))).map(([monday]) => monday)
 }
 
-/** Days in a row for a daily habit (`perWeek` null), else Monday-to-Sunday weeks in a row that met it. */
-export function habitStreak(completedDates: string[], perWeek: number | null, today: string, off: readonly OffSpan[] = []): number {
+/** Days in a row for a daily habit (`perWeek` null), else Monday-to-Sunday weeks in a row that met it. `created`: the day it was added. */
+export function habitStreak(completedDates: string[], perWeek: number | null, today: string, off: readonly OffSpan[] = [], created = ''): number {
   if (perWeek === null) return calculateStreak(completedDates, today, off)
-  return runTo(weeksMet(completedDates, perWeek, today), mondayOf(today), 7, weekOff(off, new Set(completedDates)))
+  return runTo(weeksMet(completedDates, perWeek, today, off, created), mondayOf(today), 7, weekOff(off, new Set(completedDates)))
 }
 
 /** The longest habitStreak there has been, over the whole history. */
-export function bestStreak(completedDates: string[], perWeek: number | null, today: string, off: readonly OffSpan[] = []): number {
-  if (perWeek !== null) return longestRun(weeksMet(completedDates, perWeek, today), 7, weekOff(off, new Set(completedDates)))
+export function bestStreak(completedDates: string[], perWeek: number | null, today: string, off: readonly OffSpan[] = [], created = ''): number {
+  if (perWeek !== null) return longestRun(weeksMet(completedDates, perWeek, today, off, created), 7, weekOff(off, new Set(completedDates)))
   return longestRun(completedDates.filter(d => d <= today), 1, dayOff(off))
 }
