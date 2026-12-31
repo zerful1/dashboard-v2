@@ -88,6 +88,31 @@ describe("machine note", () => {
     expect(screen.queryByLabelText("Machine note")).not.toBeInTheDocument();
   });
 
+  // Close and Next threw away a note that was never saved, without a word.
+  it("is saved on going to the next exercise with the field still open", async () => {
+    const saved = mockApi();
+    const { go } = show();
+    await userEvent.click(await line(/Seat 4/));
+    await userEvent.type(screen.getByLabelText("Machine note"), "{End}, wide");
+    go("Leg Curl");
+    await waitFor(() => expect(saved).toEqual([{ exercise_name: "Hack Squat", note: "Seat 4, pin 7, wide" }]));
+    go("Hack Squat");
+    expect(await line(/Seat 4, pin 7, wide/)).toBeInTheDocument();
+  });
+
+  it("is let be on leaving it unchanged or emptied: only Save takes a note away", async () => {
+    const saved = mockApi();
+    const { go } = show();
+    await userEvent.click(await line(/Seat 4/));
+    go("Leg Curl");
+    go("Hack Squat");
+    await userEvent.click(await line(/Seat 4/));
+    await userEvent.clear(screen.getByLabelText("Machine note"));
+    go("Leg Curl");
+    await line(/Add a machine note/);
+    expect(saved).toEqual([]);
+  });
+
   it("Escape leaves the field without saving or closing the sheet", async () => {
     const saved = mockApi();
     const { onClose } = show();
@@ -98,13 +123,15 @@ describe("machine note", () => {
     expect(saved).toEqual([]);
   });
 
-  it("keeps what was typed when the save fails, and says so", async () => {
+  it("keeps what was typed when the save fails, and says so, and tries once more on leaving it", async () => {
     mockApi({ refuse: true });
-    show();
+    const { go } = show();
     await userEvent.click(await line(/Seat 4/));
     await userEvent.type(screen.getByLabelText("Machine note"), ", wide{Enter}");
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
     expect(screen.getByLabelText("Machine note")).toHaveValue("Seat 4, pin 7, wide");
+    go("Leg Curl");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
   });
 
   it("never offers to add one over notes that didn't load, but says so and tries again", async () => {

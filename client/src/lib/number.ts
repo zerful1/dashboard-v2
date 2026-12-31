@@ -28,6 +28,9 @@ export const noun = (n: number, one: string, many = `${one}s`) => (n === 1 ? one
 /** "1 set", "3 sets". */
 export const plural = (n: number, one: string, many?: string) => `${n} ${noun(n, one, many)}`;
 
+/** "Wed", "Wed and Sun", "Wed, Sat and Sun". */
+export const listed = (words: string[]) => [words.slice(0, -1).join(", "), ...words.slice(-1)].filter(Boolean).join(" and ");
+
 /** A body weight as it is written everywhere: "80.1". toFixed alone gives 80.05 as 80.0, beside its own average of 80.1. */
 export const kg1 = (kg: number) => round1(kg).toFixed(1);
 

@@ -38,10 +38,10 @@ function mockApi(hint: Omit<TdeeHint, "short_days"> & { short_days?: number }, p
   return calls;
 }
 
-function renderSheet(addTarget = { mutate: vi.fn(), isPending: false }) {
+function renderSheet(addTarget = { mutate: vi.fn(), isPending: false }, targets = [cut]) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <TargetsSheet open onClose={() => {}} today="2026-09-23" targets={[cut]} addTarget={addTarget as never} />
+      <TargetsSheet open onClose={() => {}} today="2026-09-23" targets={targets} addTarget={addTarget as never} />
     </QueryClientProvider>,
   );
   return addTarget;
@@ -63,6 +63,21 @@ describe("TargetsSheet", () => {
       { effective_from: "2026-09-23", goal_mode: "cut", calories: 2300, protein_g: 180, fat_g: 93, carbs_g: 210 },
       { onSuccess: expect.any(Function) },
     );
+  });
+
+  // The button stayed grey and never said what it was waiting for.
+  it("names the macros still to fill in, once the calories are", async () => {
+    mockApi({ formula: null, adaptive: null, days_logged: 0 });
+    renderSheet(undefined, []);
+    expect(screen.queryByText(/Fill in/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Calories (kcal)"), "2200");
+    expect(screen.getByText("Fill in protein, carbs and fat to save")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Protein (g)"), "170");
+    expect(screen.getByText("Fill in carbs and fat to save")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Carbs (g)"), "210");
+    await userEvent.type(screen.getByLabelText("Fat (g)"), "75");
+    expect(screen.getByText("Macros add up to 2,195 kcal")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save targets" })).toBeEnabled();
   });
 
   // Two forms in one sheet: Enter among the body details must not save the targets.
@@ -166,7 +181,7 @@ describe("TargetsSheet", () => {
   it("turns the macro sum amber only when more than 10% from the calories", async () => {
     mockApi({ formula: null, adaptive: null, days_logged: 0 });
     renderSheet();
-    const sum = () => screen.getByText(/^Macros add up to/);
+    const sum = () => screen.getByText(/^(Macros add up to|Fill in)/);
     expect(sum()).toHaveClass("text-muted");
     await type("Protein (g)", "100");
     await type("Carbs (g)", "100");

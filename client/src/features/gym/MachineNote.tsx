@@ -23,6 +23,16 @@ export function MachineNote({ exercise, notes, isLoading, save }: { exercise: st
     wrote.current = editing;
   }, [editing]);
 
+  // Closing, or going on to the next exercise, saves what was typed. An emptied box is let be: only Save takes a note away.
+  const leave = useRef(() => {});
+  useEffect(() => {
+    leave.current = () => {
+      const next = text?.trim();
+      if (next && next !== note && !save.isPending) save.mutate({ exercise_name: exercise, note: next });
+    };
+  });
+  useEffect(() => () => leave.current(), []);
+
   // Not known is not none: saying "Add" over a note that didn't load would invite writing over it.
   if (!notes) {
     return isLoading ? (

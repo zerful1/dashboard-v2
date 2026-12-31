@@ -13,7 +13,7 @@ import { FormError } from "@/components/ui/FormError";
 import { Problem } from "@/components/ui/Problem";
 import { cn } from "@/lib/cn";
 import { writeFailureMessage } from "@/lib/queryClient";
-import { kg1, n0, numberIn, refusal } from "@/lib/number";
+import { kg1, listed, n0, numberIn, refusal } from "@/lib/number";
 import { useProfile } from "@/hooks/useProfile";
 import { useTdeeHint } from "@/hooks/useTdeeHint";
 import type { useTargets } from "@/hooks/useTargets";
@@ -88,6 +88,8 @@ export function TargetsSheet({
     carbs_g: numberIn(carbs, LIMITS.targetCarbs),
   };
   const valid = Object.values(values).every((v) => v !== null);
+  // The macros are asked for, where Custom food's are not, so an empty one is named once the calories are in.
+  const missing = kcal.trim() ? [["protein", protein], ["carbs", carbs], ["fat", fat]].filter(([, v]) => !v!.trim()).map(([name]) => name!) : [];
   const fromMacros = 4 * (values.protein_g ?? 0) + 4 * (values.carbs_g ?? 0) + 9 * (values.fat_g ?? 0);
   // Whole numbers, so exactly 10% away is not "more than". Judged once every box is filled, not while typing.
   const macrosOff = valid && Math.abs(fromMacros - values.calories!) * 10 > values.calories!;
@@ -140,7 +142,7 @@ export function TargetsSheet({
           <NumberField id="t-fat" label="Fat" unit="g" value={fat} onChange={(v) => change({ fat: v })} limit={LIMITS.targetFat} {...MACRO} />
         </div>
         <p className={cn("tnum", macrosOff ? "text-caution" : "text-muted")}>
-          Macros add up to {n0(fromMacros)} kcal
+          {missing.length > 0 ? `Fill in ${listed(missing)} to save` : `Macros add up to ${n0(fromMacros)} kcal`}
         </p>
         <SheetAction>
           <Button type="submit" form={form} disabled={!valid} loading={addTarget.isPending}>

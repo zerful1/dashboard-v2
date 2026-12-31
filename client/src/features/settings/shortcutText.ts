@@ -1,11 +1,8 @@
 import type { Goal, NutritionTarget, SplitConfig, TimeOff } from "@dashboard/shared";
 import { dayMonth, rangeLabel } from "@/lib/dates";
-import { n0, plural } from "@/lib/number";
+import { listed, n0, plural } from "@/lib/number";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-/** "Wed", "Wed and Sun", "Wed, Sat and Sun". */
-const listed = (words: string[]) => [words.slice(0, -1).join(", "), ...words.slice(-1)].filter(Boolean).join(" and ");
 
 /** "5 days, rest Wed and Sun": the week's training days, and its rest days by name. */
 export function splitText(split: SplitConfig): string {

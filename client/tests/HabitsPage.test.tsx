@@ -491,6 +491,19 @@ describe("a habit's month", () => {
     expect(streaks()).toEqual(["1 day streak", "9 best streak"]);
   });
 
+  it("says there is no streak now, or none yet if there never was one", async () => {
+    freeze();
+    let answer!: () => void;
+    const asked = new Promise<void>((yes) => (answer = yes));
+    mockMonth({ habit: { streak: 0, recent: [] }, month: () => asked.then(() => ({ days: ["2026-10-02"], best: 9, per_week: null })) });
+    renderPage();
+    const sheet = await open();
+    expect(sheet.getByText("No streak yet")).toBeInTheDocument();
+    answer();
+    expect(await sheet.findByText("No streak now")).toBeInTheDocument();
+    expect(streaks()).toEqual(["9 best streak"]);
+  });
+
   it("steps back through the months, and never past this one", async () => {
     freeze();
     const calls = mockMonth({ month: async (m) => ({ days: m === "2026-09" ? ["2026-09-30"] : [], best: 1, per_week: null }) });

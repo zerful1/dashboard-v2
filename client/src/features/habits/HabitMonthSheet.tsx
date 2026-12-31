@@ -67,8 +67,8 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
   return (
     <div>
       {/* A fixed height, so the arrows stay put when the best arrives. */}
-      <div className="mt-3 flex min-h-[104px] items-end gap-[34px] lg:mt-1 lg:min-h-[140px]">
-        {habit.streak > 0 ? <Streak count={habit.streak} words={`${unit} streak`} /> : <p className="text-muted">No streak yet</p>}
+      <div className="mt-3 flex min-h-[104px] items-end gap-[34px] lg:mt-1 lg:min-h-[140px] short:min-h-[96px]">
+        {habit.streak > 0 ? <Streak count={habit.streak} words={`${unit} streak`} /> : <p className="text-muted">{best > 0 ? "No streak now" : "No streak yet"}</p>}
         {best > 0 && <Streak count={best} words="best streak" quiet />}
       </div>
       {week && (
