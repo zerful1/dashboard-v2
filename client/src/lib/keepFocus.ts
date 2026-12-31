@@ -5,12 +5,15 @@ let way: HTMLElement[] = [];
 export const lastFocus = (): HTMLElement | null => way[0] ?? null;
 
 /**
- * When what had the focus is taken off the page (a deleted row, a button that gives way), the browser drops the focus to the
- * top of the document, and Tab starts again from the menu. This gives it to the nearest thing around it that is still there.
+ * When what had the focus is taken off the page (a deleted row, a button that gives way) or greys out, the browser drops the
+ * focus to the top of the document, and Tab starts again from the menu. This gives it to the nearest thing around it that can
+ * take it, and back to a button that is only grey while it saves.
  */
 export function keepFocus(): () => void {
   way = [];
+  let greyed: { button: HTMLElement; stand: Element | null } | null = null;
   const came = ({ target }: FocusEvent) => {
+    if (target !== greyed?.stand) greyed = null;
     // Not a toast's button: Undo goes, and the place to go back to is the one before it.
     if (target instanceof HTMLElement && !target.closest("[data-sonner-toaster]")) way = wayBack(target);
   };
@@ -19,12 +22,20 @@ export function keepFocus(): () => void {
     if (relatedTarget === null) queueMicrotask(() => target === way[0] && way[0]?.isConnected && document.hasFocus() && (way = []));
   };
   const check = () => {
-    if (way[0] && !way[0].isConnected && document.activeElement === document.body) focusBack(way);
+    const at = document.activeElement;
+    if (greyed && at === greyed.stand && !greyed.button.matches(":disabled")) return greyed.button.focus({ preventScroll: true });
+    const had = way[0];
+    if (!had) return;
+    // A grey button keeps the focus until the browser next draws.
+    const grey = had.matches(":disabled");
+    if (at !== document.body && !(grey && at === had)) return;
+    if (grey || !had.isConnected) focusBack(way);
+    if (grey) greyed = { button: had, stand: document.activeElement };
   };
   const watch = new MutationObserver(check);
   document.addEventListener("focusin", came);
   document.addEventListener("focusout", left);
-  watch.observe(document.body, { childList: true, subtree: true });
+  watch.observe(document.body, { childList: true, subtree: true, attributeFilter: ["disabled"] });
   return () => {
     document.removeEventListener("focusin", came);
     document.removeEventListener("focusout", left);

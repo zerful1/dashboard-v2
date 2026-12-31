@@ -22,6 +22,11 @@ import { HabitMonthSheet } from "./HabitMonthSheet";
 /** Narrower than this, a month of days is too tight to press. */
 const MONTH_FROM = 1280;
 const NOTHING_TYPED: HabitDraft = { name: "", emoji: "", perWeek: null };
+/** Editing starts at its heading. The button that starts it is under the list, a screen or more below. */
+const startsHere = (heading: HTMLElement | null) => {
+  takesFocus(heading);
+  heading?.scrollIntoView?.({ block: "center" });
+};
 
 /** The Habits tab: each habit's streak and last 7 days (the whole month where there is room), its month, and editing. */
 export function HabitsPage() {
@@ -62,7 +67,7 @@ export function HabitsPage() {
 
   const editHead = editing && habits.length > 0 && (
     <>
-      <h2 ref={takesFocus} tabIndex={-1} className="place text-[34px] leading-none outline-hidden">
+      <h2 ref={startsHere} tabIndex={-1} className="place text-[34px] leading-none outline-hidden">
         Edit
       </h2>
       <Button variant="ghost" onClick={() => setEditing(false)}>

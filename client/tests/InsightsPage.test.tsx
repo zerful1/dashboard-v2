@@ -95,12 +95,12 @@ describe("Insights: the week", () => {
     const calls = mockApi();
     renderPage();
     const next = await screen.findByRole("button", { name: "Next week" });
-    expect(next).toBeDisabled();
+    expect(next).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("button", { name: "Previous week" }));
     expect(await screen.findByText("14–20 Sep")).toBeInTheDocument();
     expect(screen.getByText("Week")).toBeInTheDocument();
     expect(calls).toContain("/api/insights/review?week=2026-09-14");
-    expect(screen.getByRole("button", { name: "Next week" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Next week" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("has the week before ready, so stepping back shows it at once", async () => {

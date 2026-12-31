@@ -130,10 +130,18 @@ describe("the year on the map", () => {
   });
 
   // A long weekday beside the two arrows is wider than the panel.
+  // Going from day to day only the date was read out, which on its own says nothing.
+  it("says with the date what the day holds", async () => {
+    mockApi();
+    show();
+    await waitFor(async () => expect(await heading()).toHaveTextContent(/^Monday 24 August, 80\.3 kg, Pull$/));
+    expect((await heading()).querySelector(".sr-only")).toHaveTextContent("80.3 kg, Pull");
+  });
+
   it("shortens the weekday on a desktop, however wide", async () => {
     mockApi();
     show(null, true);
-    expect(await heading()).toHaveTextContent(/^Mon 24 August$/);
+    expect(await heading()).toHaveTextContent(/^Mon 24 August\b/);
   });
 
   it("moves by a day or a week with the arrow keys, and stops at today", async () => {
@@ -143,7 +151,7 @@ describe("the year on the map", () => {
     const map = screen.getByRole("application", { name: /whole year/i });
     fireEvent.keyDown(map, { key: "ArrowUp" });
     expect(await heading()).toHaveTextContent("Today");
-    expect(screen.getByRole("button", { name: "Day after" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Day after" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Not trained yet")).toBeInTheDocument();
     fireEvent.keyDown(map, { key: "ArrowDown" });
     expect(await heading()).toHaveTextContent("Tuesday 18 August");

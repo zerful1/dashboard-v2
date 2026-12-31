@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { stripDates, type StripDay, type WeekStrip as Strip } from "@dashboard/shared";
+import { Step } from "@/components/ui/Step";
 import { prettyDate, rangeLabel, spokenDate } from "@/lib/dates";
 import { FOCUS } from "@/lib/focus";
 import { cn } from "@/lib/cn";
@@ -134,31 +135,15 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
       )}
       <div className="mt-1 flex items-center justify-between gap-2">
         <p className="tnum flex flex-wrap gap-x-4 text-muted">
-          <span id={labelId}>{label}</span>{" "}
+          <span id={labelId} aria-live="polite">{label}</span>{" "}
           {strip && !failed && strip.over !== null && <span>{strip.over === 0 ? "none over" : `${strip.over} over`}</span>}{" "}
           {strip && !failed && strip.avg !== null && <span>avg {n0(strip.avg)}</span>}
         </p>
         <div className="-mr-3 flex shrink-0">
-          <Week label="Previous week" d="M9 1L1 9l8 8" onClick={onPrev} />
-          <Week label="Next week" d="M1 1l8 8-8 8" onClick={onNext} disabled={end >= today} />
+          <Step label="Previous week" back onClick={onPrev} />
+          <Step label="Next week" end={end >= today} onClick={onNext} />
         </div>
       </div>
     </section>
-  );
-}
-
-function Week({ label, d, onClick, disabled }: { label: string; d: string; onClick: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      disabled={disabled}
-      className={cn("grid h-11 w-11 place-items-center text-muted hover:text-text disabled:opacity-30", FOCUS)}
-    >
-      <svg aria-hidden="true" width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="1.7">
-        <path d={d} />
-      </svg>
-    </button>
   );
 }

@@ -8,6 +8,7 @@ import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useSize } from "@/hooks/useSize";
 import { useViewport } from "@/hooks/useViewport";
 import { cn } from "@/lib/cn";
+import { adrift } from "@/lib/focusBack";
 import { useMotionSafe } from "@/lib/motion";
 import { standing } from "./body";
 import { FULL } from "./drawMuscles";
@@ -113,7 +114,7 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
   const action = useRef<HTMLButtonElement>(null);
   const saved = useRef(false);
   useEffect(() => {
-    if (saved.current && !saving && document.activeElement === document.body) action.current?.focus({ preventScroll: true });
+    if (saved.current && !saving && adrift()) action.current?.focus({ preventScroll: true });
     saved.current = saving;
   }, [saving]);
   const [host, { w }] = useSize<HTMLDivElement>({ w: 353, h: 0 });

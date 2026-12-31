@@ -186,7 +186,7 @@ describe("NutritionPage, the last 7 days", () => {
     freeze("2026-09-23");
     const calls = mockApi();
     renderPage();
-    expect(await screen.findByRole("button", { name: "Next week" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Next week" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("button", { name: "Previous week" }));
     expect(await screen.findByRole("group", { name: "10–16 Sep" })).toBeInTheDocument();
     await waitFor(() => expect(asked(calls, "GET /api/nutrition/days?from=2026-09-10&to=2026-09-16")).toBe(true));
@@ -196,7 +196,7 @@ describe("NutritionPage, the last 7 days", () => {
     await userEvent.click(screen.getByRole("button", { name: "Next week" }));
     expect(await screen.findByRole("group", { name: "Last 7 days" })).toBeInTheDocument();
     expect(bar(/^Wednesday 23 September/)).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Next week" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next week" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("stops › at today from a week that doesn't line up with it", async () => {
@@ -285,7 +285,7 @@ describe("NutritionPage, the last 7 days", () => {
     await waitFor(() => expect(asked(calls, "GET /api/nutrition/diary?date=2026-09-24")).toBe(true));
     await waitFor(() => expect(asked(calls, "GET /api/nutrition/days?from=2026-09-18&to=2026-09-24")).toBe(true));
     expect(screen.getByLabelText(/change date/i)).toHaveValue("2026-09-24");
-    expect(screen.getByRole("button", { name: "Next week" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next week" })).toHaveAttribute("aria-disabled", "true");
   });
 
   // The eyebrow read its own clock, so after midnight Back to today asked for a day the page still called tomorrow.

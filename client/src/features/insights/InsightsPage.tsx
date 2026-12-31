@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { mondayOf, shiftISO } from "@dashboard/shared";
 import { Band } from "@/components/ui/Band";
 import { KeepRoom } from "@/components/ui/KeepRoom";
 import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
+import { Step } from "@/components/ui/Step";
 import { useWide } from "@/hooks/useWide";
 import { useToday } from "@/hooks/useToday";
 import { useGoals } from "@/hooks/useGoals";
@@ -50,22 +50,12 @@ export function InsightsPage() {
 
   const arrows = (
     <div className="flex items-center">
-      <button type="button" aria-label="Previous week" onClick={() => setWeek(shiftISO(week, -7))} className="grid h-12 w-11 place-items-center">
-        <ChevronLeft size={22} strokeWidth={1.5} />
-      </button>
-      <button
-        type="button"
-        aria-label="Next week"
-        disabled={week >= latest}
-        onClick={() => setWeek(shiftISO(week, 7))}
-        className="grid h-12 w-11 place-items-center disabled:opacity-30"
-      >
-        <ChevronRight size={22} strokeWidth={1.5} />
-      </button>
+      <Step label="Previous week" back onClick={() => setWeek(shiftISO(week, -7))} className="h-12 text-text" />
+      <Step label="Next week" end={week >= latest} onClick={() => setWeek(shiftISO(week, 7))} className="h-12 text-text" />
     </div>
   );
   const name = <h2 className="lbl">{week === latest ? "Last week" : "Week"}</h2>;
-  const dates = <p className="place tnum text-[26px] lg:text-[28px] xl:text-4xl">{rangeLabel(week, shiftISO(week, 6), today)}</p>;
+  const dates = <p aria-live="polite" className="place tnum text-[26px] lg:text-[28px] xl:text-4xl">{rangeLabel(week, shiftISO(week, 6), today)}</p>;
 
   const weekBlock = (
     <section key="week" aria-label="The week" className="min-w-0 lg:col-span-4">

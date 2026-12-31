@@ -11,7 +11,7 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   "features/gym/ExerciseSheet.tsx": { count: 1, why: "the previous or next arrow with nowhere to go: a disabled icon" },
   "features/nutrition/WeekStrip.tsx": { count: 1, why: "the — under a day with nothing logged" },
   "features/gym/MachineNote.tsx": { count: 1, why: "Save while it saves: a disabled button" },
-  "features/year/DayPanel.tsx": { count: 3, why: "the — for no weigh-in or no food, and a day arrow with nowhere to go: a disabled icon" },
+  "features/year/DayPanel.tsx": { count: 1, why: "the — for no weigh-in or no food" },
   "features/weight/PeriodList.tsx": { count: 1, why: "the — for no change, and for a week with nothing yet" },
   "features/weight/QuickWeighIn.tsx": { count: 1, why: "the 0.0 in an empty box, before any weigh-in" },
   "features/weight/WeightHeadline.tsx": { count: 1, why: "the — figure with no weigh-in in 7 days" },

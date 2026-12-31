@@ -122,7 +122,7 @@ describe("WeekStrip", () => {
     const props = renderStrip();
     await userEvent.click(bar(/^Tuesday 6 October/));
     expect(props.onOpen).toHaveBeenCalledWith("2026-10-06");
-    expect(screen.getByRole("button", { name: "Next week" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next week" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("button", { name: "Previous week" }));
     expect(props.onPrev).toHaveBeenCalled();
   });

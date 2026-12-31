@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { habitsOn, outranks, setCell, shiftISO, timeOffOn, type TimeOff, type WorkoutSet } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
+import { Step } from "@/components/ui/Step";
 import { useHabits } from "@/hooks/useHabits";
 import { useSessionDetail } from "@/hooks/useSessionDetail";
 import type { useYear } from "@/hooks/useYear";
@@ -11,14 +12,6 @@ import { TimeOffForm } from "./TimeOffForm";
 import type { YearMap } from "./yearMap";
 
 const LINK = "relative underline decoration-1 underline-offset-4 hover:decoration-2 after:absolute after:-inset-x-3.5 after:-inset-y-[15px]";
-
-function Chevron({ back }: { back?: boolean }) {
-  return (
-    <svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d={back ? "M9 1L1 9l8 8" : "M1 1l8 8-8 8"} />
-    </svg>
-  );
-}
 
 /** The best set of each lift, in the order they were done. */
 function bestSets(sets: readonly WorkoutSet[]): WorkoutSet[] {
@@ -81,6 +74,8 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
 
   const spoken = spokenDate(date);
   const heading = date === today ? "Today" : wide ? spoken.replace(/^(...)\w+/, "$1") : spoken;
+  // Said with the date: going from day to day, only the heading is read out.
+  const holds = [weighIn && `${kg1(weighIn.weight_kg)} kg`, ...sessions.map((s) => s.day_name), off && (off.reason ?? "Time off")].filter(Boolean).join(", ");
   const nothing = <span className="text-dim">—</span>;
   const unit = "ml-1 text-lg font-[450] tracking-normal text-muted";
   return (
@@ -88,14 +83,11 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
       <div className="flex items-center justify-between lg:gap-1.5">
         <h2 aria-live="polite" className="place min-w-0 text-[19px] tracking-[-0.02em] lg:text-[clamp(20px,1.5vw,27px)]">
           {heading}
+          {holds && <span className="sr-only">, {holds}</span>}
         </h2>
         <div className="-mr-3.5 flex shrink-0 lg:mr-0">
-          <button type="button" aria-label="Day before" disabled={date <= map.first} onClick={() => onDay(shiftISO(date, -1))} className="grid h-11 w-11 place-items-center disabled:text-dim">
-            <Chevron back />
-          </button>
-          <button type="button" aria-label="Day after" disabled={date >= today} onClick={() => onDay(shiftISO(date, 1))} className="grid h-11 w-11 place-items-center disabled:text-dim">
-            <Chevron />
-          </button>
+          <Step label="Day before" back end={date <= map.first} onClick={() => onDay(shiftISO(date, -1))} className="text-text" />
+          <Step label="Day after" end={date >= today} onClick={() => onDay(shiftISO(date, 1))} className="text-text" />
         </div>
       </div>
 

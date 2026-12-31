@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { takesFocus } from "../src/lib/focusBack";
 import { keepFocus } from "../src/lib/keepFocus";
 
 /** Observers report once the current work is done. */
@@ -70,5 +71,73 @@ describe("keepFocus, when what had the focus is taken off the page", () => {
     el("undo").remove();
     await settled();
     expect(document.querySelector("ul")).toHaveFocus();
+  });
+});
+
+// A browser drops the focus of a button that greys out, as Save does while it saves: Tab then began again at the menu.
+describe("keepFocus, when what has the focus greys out", () => {
+  let stop: () => void;
+  beforeEach(() => {
+    document.body.innerHTML = `<form><input id="box"><button id="save">Save</button></form><h2 id="opened" tabindex="-1">Opened</h2>`;
+    stop = keepFocus();
+  });
+  afterEach(() => {
+    stop();
+    document.body.innerHTML = "";
+  });
+  const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const grey = async (off: boolean) => {
+    el<HTMLButtonElement>("save").disabled = off;
+    await settled();
+  };
+
+  it("gives it to what the button is in, and back once it can be pressed again", async () => {
+    el("save").focus();
+    await grey(true);
+    expect(document.querySelector("form")).toHaveFocus();
+    await grey(false);
+    expect(el("save")).toHaveFocus();
+  });
+
+  it("doesn't take it back from someone who has moved on, or pressed on nothing", async () => {
+    el("save").focus();
+    await grey(true);
+    el("box").focus();
+    await grey(false);
+    expect(el("box")).toHaveFocus();
+    el("save").focus();
+    await grey(true);
+    document.querySelector("form")!.blur();
+    await grey(false);
+    expect(document.body).toHaveFocus();
+  });
+
+  it("forgets the button once someone has moved on, though they end up back where it was put", async () => {
+    el("save").focus();
+    await grey(true);
+    el("box").focus();
+    await grey(false);
+    el("box").remove();
+    await settled();
+    document.body.append("a row that comes in");
+    await settled();
+    expect(document.querySelector("form")).toHaveFocus();
+  });
+
+  it("leaves it alone when another button greys out", async () => {
+    el("box").focus();
+    await grey(true);
+    expect(el("box")).toHaveFocus();
+  });
+
+  // Edit greys out or goes, and what it opened says its own name.
+  it("lets what a button opened have it from there, but not from where someone put it", async () => {
+    el("save").focus();
+    await grey(true);
+    takesFocus(el("opened"));
+    expect(el("opened")).toHaveFocus();
+    el("box").focus();
+    takesFocus(el("opened"));
+    expect(el("box")).toHaveFocus();
   });
 });

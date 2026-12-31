@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager, QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -47,7 +47,10 @@ function client(): QueryClient {
 const renderPage = () => render(<QueryClientProvider client={client()}><HabitsPage /></QueryClientProvider>);
 const keys = (calls: { key: string }[]) => calls.map((c) => c.key);
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("HabitsPage", () => {
   // A plain title, as on Weight and Insights.
@@ -80,6 +83,17 @@ describe("HabitsPage", () => {
     expect(await rows()).toHaveLength(2);
     // Edit is gone and stood under the list, so the next Tab would have left the page.
     expect(screen.getByRole("heading", { name: "Edit" })).toHaveFocus();
+  });
+
+  // Edit is under the list and its boxes are at the top of it, which with a few habits was off a phone's screen.
+  it("brings the start of the list into view when editing", async () => {
+    const seen: [Element, unknown][] = [];
+    Element.prototype.scrollIntoView = function (this: Element, how?: unknown) { seen.push([this, how]); };
+    onTestFinished(() => void delete (Element.prototype as Partial<Element>).scrollIntoView);
+    mockApi(async () => [habit({})]);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(seen).toEqual([[screen.getByRole("heading", { name: "Edit" }), { block: "center" }]]);
   });
 
   it("toggles a day in the strip: PUT when it wasn't done, DELETE when it was", async () => {
@@ -370,6 +384,21 @@ describe("HabitsPage", () => {
     );
   });
 
+  // There is no keyboard to put away on a desktop, and leaving the box lost the place in the list.
+  it.each([
+    ["stays in the box on a desktop", true],
+    ["leaves it on a phone, which puts the keyboard away", false],
+  ])("Enter %s", async (_does, wide) => {
+    if (wide) vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    const calls = mockApi(async () => [habit({})]);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const field = screen.getByRole("textbox", { name: "Name for Skincare" });
+    await userEvent.type(field, "!{Enter}");
+    await waitFor(() => expect(keys(calls)).toContain("PATCH /api/habits/h1"));
+    expect(document.activeElement === field).toBe(wide);
+  });
+
   // A just-added habit has no server id yet, and any action on it failed with 'Validation failed'.
   it("holds a just-added habit's controls until the server has saved it", async () => {
     mockApi(async () => [], () => new Promise(() => {}));
@@ -467,14 +496,14 @@ describe("a habit's month", () => {
     const calls = mockMonth({ month: async (m) => ({ days: m === "2026-09" ? ["2026-09-30"] : [], best: 1, per_week: null }) });
     renderPage();
     const sheet = await open();
-    expect(sheet.getByRole("button", { name: "Next month" })).toBeDisabled();
+    expect(sheet.getByRole("button", { name: "Next month" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(sheet.getByRole("button", { name: "Previous month" }));
     const grid = within(await sheet.findByRole("group", { name: "September" }));
     expect(grid.getByRole("button", { name: "Wednesday 30 September" })).toHaveAttribute("aria-pressed", "true");
     expect(calls).toContain("GET /api/habits/h1/days?month=2026-09&today=2026-10-14");
     await userEvent.click(sheet.getByRole("button", { name: "Next month" }));
     expect(await sheet.findByRole("group", { name: "October" })).toBeInTheDocument();
-    expect(sheet.getByRole("button", { name: "Next month" })).toBeDisabled();
+    expect(sheet.getByRole("button", { name: "Next month" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("goes from the month to editing", async () => {

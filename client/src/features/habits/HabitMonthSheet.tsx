@@ -6,6 +6,7 @@ import { ScaleBar } from "@/components/ui/ScaleBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { Spinner } from "@/components/ui/Spinner";
+import { Step } from "@/components/ui/Step";
 import { useHabitMonth } from "@/hooks/useHabits";
 import { cn } from "@/lib/cn";
 import { monthLabel, spokenDate } from "@/lib/dates";
@@ -62,7 +63,6 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
   const target = habit.per_week === null ? 0 : weekTarget(habit.per_week, habit.recent, today, off);
   const unit = habit.per_week === null ? "day" : "week";
   const best = habitBest(habit, data);
-  const arrow = "grid h-11 w-11 place-items-center text-muted hover:text-text disabled:opacity-30";
 
   return (
     <div>
@@ -80,16 +80,8 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
 
       <div className="mt-6 mb-2 flex items-center">
         <h3 aria-live="polite" className="place mr-auto text-[19px]">{label}</h3>
-        <button type="button" aria-label="Previous month" onClick={() => step(-1)} className={arrow}>
-          <svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <path d="M9 1L1 9l8 8" />
-          </svg>
-        </button>
-        <button type="button" aria-label="Next month" disabled={month >= latest} onClick={() => step(1)} className={arrow}>
-          <svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <path d="M1 1l8 8-8 8" />
-          </svg>
-        </button>
+        <Step label="Previous month" back onClick={() => step(-1)} />
+        <Step label="Next month" end={month >= latest} onClick={() => step(1)} />
       </div>
 
       {data ? (

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { MoveButtons } from "@/components/ui/MoveButtons";
 import type { HabitPatch } from "@/api/habits";
+import { useWide } from "@/hooks/useWide";
 import { PerWeekSelect } from "./PerWeekSelect";
 
 const ICON = "grid h-11 w-11 shrink-0 place-items-center text-muted hover:text-text disabled:opacity-30";
@@ -29,6 +30,7 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
   const name = typedName ?? habit.name;
   const emoji = typedEmoji ?? habit.emoji ?? "";
   const [asking, setAsking] = useState(false);
+  const wide = useWide();
   const cross = useRef<HTMLButtonElement>(null);
 
   // Saved on leaving a field, so tapping Done (which takes focus first) keeps an edit; blank restores the old name.
@@ -46,12 +48,12 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
       setEmoji((now) => (now === typedEmoji ? null : now));
     });
   }
-  // Enter, or a phone keyboard's Done, leaves the field, which saves it.
-  const blurOnEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      e.currentTarget.blur();
-    }
+  // Enter saves it where it is. A phone's Done leaves the field as well, which saves it and puts the keyboard away.
+  const saveOnEnter = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (wide) save();
+    else e.currentTarget.blur();
   };
   function keep() {
     flushSync(() => setAsking(false));
@@ -76,9 +78,9 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
         <>
           <div className="flex gap-2.5">
             <Input aria-label={`Emoji for ${habit.name}`} value={emoji} maxLength={HABIT_EMOJI_MAX} disabled={locked}
-              onChange={(e) => setEmoji(e.target.value)} onBlur={save} onKeyDown={blurOnEnter} className="w-[58px] shrink-0 text-center" />
+              onChange={(e) => setEmoji(e.target.value)} onBlur={save} onKeyDown={saveOnEnter} className="w-[58px] shrink-0 text-center" />
             <Input aria-label={`Name for ${habit.name}`} value={name} maxLength={HABIT_NAME_MAX} disabled={locked} enterKeyHint="done"
-              onChange={(e) => setName(e.target.value)} onBlur={save} onKeyDown={blurOnEnter} className="min-w-0 flex-1 font-bold" />
+              onChange={(e) => setName(e.target.value)} onBlur={save} onKeyDown={saveOnEnter} className="min-w-0 flex-1 font-bold" />
           </div>
           <div className="mt-1 flex items-center">
             <PerWeekSelect label={`How often for ${habit.name}`} value={habit.per_week} disabled={locked}
