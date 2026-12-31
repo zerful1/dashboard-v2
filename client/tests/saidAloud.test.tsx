@@ -72,7 +72,7 @@ describe("what a write says once it has landed", () => {
     ["the split", "Split saved"],
     ["the targets", "Targets saved"],
     ["a target weight", "Target weight 75 kg"],
-    ["a lift goal", "Row goal added"],
+    ["a lift goal", "Row goal 80 kg"],
     ["a habit added", "Read added"],
     ["a habit changed", "Saved"],
     ["a habit deleted", "Skincare deleted"],

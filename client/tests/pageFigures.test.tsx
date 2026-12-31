@@ -13,8 +13,9 @@ vi.mock("@/auth/AuthProvider", () => ({
 }));
 
 /** By path, longest prefix first; a path in `down` answers 500. */
-function mockApi(down: string[]) {
+function mockApi(down: string[], more: [string, unknown][] = []) {
   const routes: [string, unknown][] = [
+    ...more,
     ["/api/split", DEFAULT_SPLIT],
     ["/api/weight", [{ id: "w", user_id: "u1", date: "2026-08-27", weight_kg: 80, notes: null, created_at: "" }]],
   ];
@@ -30,11 +31,11 @@ function Said() {
   return <p>{Object.entries(figures).map(([at, f]) => `${at} ${f!.value} ${f!.word};`).join(" ")}</p>;
 }
 
-async function figures(down: string[]) {
+async function figures(down: string[], more?: [string, unknown][]) {
   // Thursday: a rest day in the default split.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 7, 27, 12));
-  mockApi(down);
+  mockApi(down, more);
   const qc = createQueryClient();
   qc.setDefaultOptions({ queries: { retry: false } });
   render(
@@ -61,6 +62,17 @@ describe("the map's figures", () => {
   });
 
   // The default split stands in for one that failed, and food is the top slot's last resort.
+  // "Food next" stood there however far over the day already was.
+  it("say how the week goes once the day's calories are eaten", async () => {
+    const said = await figures([], [
+      ["/api/nutrition/targets", [{ id: "t", user_id: "u1", effective_from: "2026-08-01", mode: "maintain", calories: 2000, protein_g: 150, carbs_g: 200, fat_g: 60, created_at: "" }]],
+      ["/api/nutrition/diary", [{ id: "e", user_id: "u1", date: "2026-08-27", logged_at: "2026-08-27T11:00:00.000Z", food_item_id: null, name: "Feast", quantity: 1, unit: "serving", calories: 2100, protein_g: 100, carbs_g: 200, fat_g: 90, fibre_g: null, sugar_g: null, sat_fat_g: null, salt_g: null }]],
+    ]);
+    expect(said).toContain("/nutrition 100 kcal over;");
+    expect(said).toMatch(/\/ 0 of \d this week;/);
+    expect(said).not.toContain("next");
+  });
+
   it("claim neither when the split and the food couldn't load", async () => {
     const said = await figures(["/api/split", "/api/nutrition"]);
     expect(said).not.toContain("/gym");

@@ -32,7 +32,6 @@ goalsRouter.post("/lifts", validate({ body: liftBody }), route(async (req, res) 
   const b = req.body as z.infer<typeof liftBody>;
   const goal = await addLiftGoal(req.userId, b.exercise_name, b.target_kg, b.today);
   if (goal === "full") throw new Conflict(`You can have up to ${MAX_LIFT_GOALS} lift goals`);
-  if (goal === "duplicate") throw new Conflict("That lift already has a goal");
   res.status(201).json(goal);
 }));
 

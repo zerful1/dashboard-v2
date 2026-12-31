@@ -161,7 +161,7 @@ export function HistoryTab({ onEditInLog, open = null }: {
           </p>
         )}
         {!onDay && hasMore && (
-          <Button type="button" variant="subtle" onClick={() => void loadMore()} disabled={isFetchingMore} className="-ml-2.5">
+          <Button variant="quiet" onClick={() => void loadMore()} disabled={isFetchingMore}>
             {isFetchingMore ? "Loading…" : moreFailed ? "Couldn't load more. Retry" : "Load more"}
           </Button>
         )}

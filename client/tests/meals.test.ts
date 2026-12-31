@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { FoodLogEntry } from "@dashboard/shared";
-import { clockOf, groupByMeal, instantOn, mealAt } from "../src/features/nutrition/meals";
+import { clockOf, groupByMeal, instantOn, mealAt, timeLabel } from "../src/features/nutrition/meals";
 import { brandLabel } from "../src/features/nutrition/brandLabel";
 
 /** Built from local parts, so these hold in any timezone. */
@@ -23,6 +23,12 @@ describe("mealAt", () => {
     [23, 59, 59, "Dinner"],
   ])("puts %i:%i:%i in the right meal", (h, m, s, meal) => {
     expect(mealAt(at(h, m, s))).toBe(meal);
+  });
+});
+
+describe("timeLabel", () => {
+  it("names the meal a time puts the food in, and none for an empty box", () => {
+    expect(["09:12", "11:00", "16:59", "19:30", ""].map(timeLabel)).toEqual(["Time, breakfast", "Time, lunch", "Time, snacks", "Time, dinner", "Time"]);
   });
 });
 

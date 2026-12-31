@@ -14,12 +14,12 @@ async function signedIn(who: typeof alice) {
 }
 
 describe("goals endpoints", () => {
-  it("sets the weight goal, adds lift goals, and refuses a sixth or a duplicate", async () => {
+  it("sets the weight goal, adds lift goals, changes one, and refuses a sixth", async () => {
     const agent = await signedIn(alice);
     expect((await agent.put("/api/goals/weight").send({ target_kg: 75 }).expect(200)).body).toMatchObject({ kind: "weight", target_kg: 75 });
     await agent.post("/api/goals/lifts").send({ exercise_name: "Lat Pulldown", target_kg: 75 }).expect(201);
-    const dup = await agent.post("/api/goals/lifts").send({ exercise_name: "Lat Pulldown", target_kg: 80 }).expect(409);
-    expect(dup.body.message).toMatch(/already/i);
+    const changed = await agent.post("/api/goals/lifts").send({ exercise_name: "Lat Pulldown", target_kg: 80 }).expect(201);
+    expect(changed.body).toMatchObject({ exercise_name: "Lat Pulldown", target_kg: 80 });
     for (const name of ["A", "B", "C", "D"]) await agent.post("/api/goals/lifts").send({ exercise_name: name, target_kg: 50 }).expect(201);
     const full = await agent.post("/api/goals/lifts").send({ exercise_name: "E", target_kg: 50 }).expect(409);
     expect(full.body.message).toBe("You can have up to 5 lift goals");

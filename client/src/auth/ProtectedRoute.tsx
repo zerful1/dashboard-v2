@@ -13,7 +13,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   if (loading) {
     return (
       // Where a page's own wait stands, so the two are one.
-      <div className="px-5 pt-28 lg:px-(--m)">
+      <div className="px-5 pt-28 sideways:pt-18 lg:px-(--m)">
         <Spinner label="Checking your session" />
       </div>
     );

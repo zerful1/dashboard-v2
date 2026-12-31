@@ -1,10 +1,16 @@
+import { Fragment, type CSSProperties } from "react";
 import { setCell, type LastTime, type SheetRow } from "@dashboard/shared";
 import { prettyDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { SetRidge } from "./SetRidge";
 
-/** One size for the whole table, as large as its longest set allows: side by side, two sizes read as two weights. */
-const size = (longest: number) => (longest <= 7 ? "text-[min(40px,10vw)]" : longest <= 9 ? "text-[min(32px,8vw)]" : "text-[min(25px,6.4vw)]");
+/** The ridge's column, and the room the cross has at the end of today's. */
+const RIDGE = 68;
+const CROSS = 44;
+/** Past this many characters ("30 × L10 R10") the reps go under the weight. */
+const ONE_LINE = 10;
+/** The widest a character is, in ems: the figures are all one width. */
+const EM = 0.41;
 
 /** Last time beside the day being logged, set by set. */
 export function SetTable({ rows, day, next, last, height, onDelete }: {
@@ -17,67 +23,91 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
   height: number;
   onDelete: (id: string) => void;
 }) {
-  const type = size(Math.max(...rows.flatMap((r) => [r.last, r.today].map((s) => (s ? setCell(s).length : 0)))));
+  const sets = rows.flatMap((r) => [r.last, r.today].flatMap((s) => (s ? [setCell(s)] : [])));
+  const broken = sets.some((s) => s.length > ONE_LINE);
+  const longest = Math.max(1, ...sets.flatMap((s) => linesOf(s, broken).map((l) => l.length)));
+  const room = last ? `(100cqw - ${RIDGE + CROSS}px) / 2` : `(100cqw - ${RIDGE + CROSS}px)`;
+  // One size for the whole table, as large as its longest set allows: side by side, two sizes read as two weights.
+  const type = { "--set": `min(${Math.min(40, broken ? Math.floor(height * 0.46) : 40)}px, ${room} / ${(longest * EM).toFixed(2)})` } as CSSProperties;
   return (
-    <table className="w-full table-fixed border-collapse">
-      <colgroup>
-        <col className="w-px" />
-        {last && <col />}
-        <col className="w-[68px]" />
-        <col />
-      </colgroup>
-      <thead>
-        <tr className="text-left text-[0.9375rem]">
-          <th scope="col" className="p-0">
-            <span className="sr-only">Set</span>
-          </th>
-          {last && (
-            <th scope="col" className="p-0 text-left font-normal whitespace-nowrap text-muted">
-              <span className="sr-only">Last </span>
-              {prettyDate(last.date)}
-            </th>
-          )}
-          <th aria-hidden="true" />
-          <th scope="col" className="p-0 text-left font-normal whitespace-nowrap">
-            {day}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, i) => (
-          <tr key={row.n} style={{ height }}>
-            <th scope="row" className="p-0">
-              <span className="sr-only">Set {row.n}</span>
+    <div className="[container-type:inline-size]">
+      <table className="w-full table-fixed border-collapse" style={type}>
+        <colgroup>
+          <col className="w-px" />
+          {last && <col style={{ width: `calc(${room})` }} />}
+          <col style={{ width: RIDGE }} />
+          <col />
+        </colgroup>
+        <thead>
+          <tr className="text-left text-[0.9375rem]">
+            <th scope="col" className="p-0">
+              <span className="sr-only">Set</span>
             </th>
             {last && (
-              <td className={cn("figure p-0 leading-none font-[400] whitespace-nowrap", type, row.n === next ? "text-text" : "text-muted")}>
-                {row.last ? setCell(row.last) : "—"}
-              </td>
+              <th scope="col" className="p-0 text-left font-normal whitespace-nowrap text-muted">
+                <span className="sr-only">Last </span>
+                {prettyDate(last.date)}
+              </th>
             )}
-            {i === 0 && (
-              <td aria-hidden="true" rowSpan={rows.length} className="relative p-0">
-                <SetRidge rows={rows} next={next} row={height} />
-              </td>
-            )}
-            <td className={cn("figure p-0 leading-none font-[400]", type)}>
-              {row.today ? (
-                <Today n={row.n} id={row.today.id} text={setCell(row.today)} onDelete={onDelete} />
-              ) : (
-                <span className="text-muted">—</span>
-              )}
-            </td>
+            <th aria-hidden="true" />
+            <th scope="col" className="p-0 text-left font-normal whitespace-nowrap">
+              {day}
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={row.n} style={{ height }}>
+              <th scope="row" className="p-0">
+                <span className="sr-only">Set {row.n}</span>
+              </th>
+              {last && (
+                <td className={cn("figure p-0 text-(length:--set) leading-none font-[400]", row.n === next ? "text-text" : "text-muted")}>
+                  {row.last ? <Lines of={linesOf(setCell(row.last), broken)} /> : "—"}
+                </td>
+              )}
+              {i === 0 && (
+                <td aria-hidden="true" rowSpan={rows.length} className="relative p-0">
+                  <SetRidge rows={rows} next={next} row={height} />
+                </td>
+              )}
+              <td className="figure p-0 text-(length:--set) leading-none font-[400]">
+                {row.today ? (
+                  <Today n={row.n} id={row.today.id} lines={linesOf(setCell(row.today), broken)} onDelete={onDelete} />
+                ) : (
+                  <span className="text-muted">—</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
+/** "30 × 8", or "30 ×" and "L10 R10". */
+function linesOf(set: string, broken: boolean): string[] {
+  const cut = set.indexOf("×") + 1;
+  return broken ? [set.slice(0, cut), set.slice(cut + 1)] : [set];
+}
+
+function Lines({ of }: { of: string[] }) {
+  return of.map((line, i) => (
+    <Fragment key={i}>
+      {i > 0 && " "}
+      <span className="block whitespace-nowrap">{line}</span>
+    </Fragment>
+  ));
+}
+
 /** A set logged today. Only the cross deletes it: a set is easy to brush with a thumb. */
-function Today({ n, id, text, onDelete }: { n: number; id: string; text: string; onDelete: (id: string) => void }) {
+function Today({ n, id, lines, onDelete }: { n: number; id: string; lines: string[]; onDelete: (id: string) => void }) {
   return (
     <div className="flex items-center">
-      <span className="whitespace-nowrap">{text}</span>
+      <span>
+        <Lines of={lines} />
+      </span>
       <button
         type="button"
         onClick={() => onDelete(id)}

@@ -36,7 +36,7 @@ export function useGoals() {
   const addLift = useMutation({
     mutationFn: ({ exercise_name, target_kg }: { exercise_name: string; target_kg: number }) =>
       insightsApi.addLiftGoal(exercise_name, target_kg),
-    ...after((v: { exercise_name: string }) => `${v.exercise_name} goal added`),
+    ...after((v: { exercise_name: string; target_kg: number }) => `${v.exercise_name} goal ${v.target_kg} kg`),
   });
   const undoRemove = useMutation({ mutationFn: insightsApi.undoRemoveGoal, onSettled: read });
   const remove = useMutation({

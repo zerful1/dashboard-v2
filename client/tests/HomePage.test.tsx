@@ -165,6 +165,8 @@ describe("HomePage, today at a glance", () => {
     await userEvent.click(screen.getByRole("button", { name: "Log" }));
     expect(calls.find((c) => c.key === "POST /api/weight")?.body).toEqual({ date: WED, weight_kg: 80.6 });
     expect(await screen.findByRole("link", { name: /start workout/i })).toBeInTheDocument();
+    // Beside the day's first stop: the weight itself is now below the habits, where a slip in typing it went unseen.
+    expect(screen.getByRole("link", { name: "80.6\u00a0kg" })).toHaveAttribute("href", "/weight");
   });
 
   it("logs a weight typed with a comma, and refuses one with letters in it", async () => {

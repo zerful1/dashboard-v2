@@ -47,9 +47,11 @@ describe("ExerciseList suggestions", () => {
     expect(onAdd).toHaveBeenCalledWith("Cable Curl");
   });
 
-  it("takes a name no longer than can be saved", () => {
+  it("takes a name no longer than can be saved, and as it was typed", () => {
     renderList();
     expect(box()).toHaveAttribute("maxlength", String(EXERCISE_NAME_MAX));
+    // Autocorrect made another lift of a name it didn't know.
+    expect(box()).toHaveAttribute("autocorrect", "off");
   });
 
   it("leaves out names already on the day", async () => {
@@ -58,11 +60,41 @@ describe("ExerciseList suggestions", () => {
     expect(suggestions()).toBeNull();
   });
 
+  // They came in under the box, behind a phone's keyboard.
+  it("brings the suggestions into view as they appear, and not at every letter", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderList();
+    await userEvent.type(box(), "row");
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.contexts[0]).toBe(suggestions());
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
   it("shows nothing until something is typed, and at most five", async () => {
     renderList([]);
     expect(suggestions()).toBeNull();
     await userEvent.type(box(), "r");
     expect(within(suggestions()!).getAllByRole("button")).toHaveLength(5);
+  });
+});
+
+describe("the road beside the stops", () => {
+  // It ran through "BW+5 × 12" on its way to a heavier lift.
+  it("leaves the road room beside a stop's words when the next one is far to the east", () => {
+    const at = (kg: number) => ({ date: "2026-09-01", sets: [{ id: "s", session_id: "x", user_id: "u1", exercise_name: "", set_number: 1, weight_kg: kg, reps: 8, is_bodyweight: false, reps_left: null, reps_right: null } as WorkoutSet] });
+    render(
+      <ExerciseList exercises={[ex("Curl", 0), ex("Squat", 1), ex("Row", 2)]} sets={[]} lastTimes={new Map([["Curl", at(10)], ["Squat", at(100)], ["Row", at(90)]]) as never} editMode={false}
+        historyNames={[]} onOpen={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onRename={vi.fn()} onAdd={vi.fn()} />,
+    );
+    const stop = (name: string) => {
+      const row = screen.getByRole("button", { name: new RegExp(`^${name}`) });
+      return [parseInt(row.querySelector<HTMLElement>("[data-node]")!.style.left), parseInt(row.querySelector<HTMLElement>("[style*=margin-left]")!.style.marginLeft)];
+    };
+    const [[curl, curlWords], [squat, squatWords]] = [stop("Curl"), stop("Squat")] as [[number, number], [number, number]];
+    // The road has gone two fifths of the way by the foot of Curl's words.
+    expect(curlWords).toBeGreaterThan(curl + (squat - curl) * 0.4 + 8);
+    expect(squatWords).toBe(squat + 24);
   });
 });
 

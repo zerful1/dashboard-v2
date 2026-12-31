@@ -203,6 +203,8 @@ describe("TargetsSheet", () => {
     expect(screen.getByRole("button", { name: "Save targets" })).toBeDisabled();
   });
 
+  const estimate = () => screen.getByText("An estimate, not medical advice.").parentElement!.textContent;
+
   it("shows the estimate from the user's own data instead of the formula once it exists", async () => {
     mockApi({
       formula: { kcal: 2759, weight_kg: 80, age: 30 },
@@ -211,14 +213,15 @@ describe("TargetsSheet", () => {
     });
     renderSheet();
     await waitFor(() => expect(screen.getByText("≈ 2,650 kcal maintenance")).toBeInTheDocument());
-    expect(screen.getByText(/last 21 logged days and 18 weigh-ins/)).toBeInTheDocument();
+    expect(estimate()).toMatch(/last 21 logged days and 18 weigh-ins/);
     expect(screen.queryByText(/Estimated from your height/)).not.toBeInTheDocument();
   });
 
   it("says which days the estimate leaves out", async () => {
     mockApi({ formula: null, adaptive: { kcal: 2597, days_logged: 20, weigh_ins: 22 }, days_logged: 20, short_days: 4 });
     renderSheet();
-    expect(await screen.findByText(/^From your last 20 logged days and 22 weigh-ins\. 4 days with under half your usual calories are left out\.$/)).toBeInTheDocument();
+    await screen.findByText("22 weigh-ins");
+    expect(estimate()).toBe("From your last 20 logged days and 22 weigh-ins. 4\u00a0days with under half your usual calories are left out. An estimate, not medical advice.");
     expect(screen.queryByText(/as a full day/)).toBeNull();
   });
 

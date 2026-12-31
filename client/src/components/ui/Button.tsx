@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "selected" | "ghost" | "subtle" | "danger";
+type Variant = "primary" | "selected" | "ghost" | "subtle" | "quiet" | "danger";
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
@@ -24,6 +24,8 @@ const VARIANTS: Record<Variant, string> = {
   ghost: `${WORD} font-semibold text-text decoration-text hover:underline hover:decoration-2 disabled:text-muted disabled:decoration-dim`,
   // Dismiss and unchosen set items; no fill even when disabled, as a grey block would pass for selected.
   subtle: "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 font-medium text-muted hover:text-text disabled:bg-transparent disabled:opacity-50",
+  // An action that waits at the edge of what it belongs to: Change, Load more.
+  quiet: "inline-flex min-h-11 min-w-11 items-center gap-2 font-medium text-muted underline decoration-dim underline-offset-[6px] hover:text-text disabled:opacity-50",
   danger: "inline-flex min-h-14 items-center justify-center gap-2 border border-negative px-5 font-bold text-negative disabled:border-edge disabled:text-muted",
 };
 

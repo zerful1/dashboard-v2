@@ -51,15 +51,19 @@ describe("goals repository", () => {
     expect(await addLiftGoal(id, "Row", 130, "2027-06-01")).toMatchObject({ start_kg: 120 });
   });
 
-  it("starts a lift goal from the heaviest set ever, and refuses a duplicate or a sixth", async () => {
+  it("starts a lift goal from the heaviest set ever, replaces its target, and refuses a sixth", async () => {
     const { agent, id } = await signedIn(alice);
     for (const [date, kg] of [["2026-08-01", 60], ["2026-09-01", 66]] as const) {
       await agent.post("/api/workouts/sets").send({ date, day_type: 2, exercise_name: "Lat Pulldown", set_number: 1, weight_kg: kg, reps: 8, is_bodyweight: false });
     }
     expect(await addLiftGoal(id, "Lat Pulldown", 75)).toMatchObject({ kind: "lift", start_kg: 66, target_kg: 75 });
-    expect(await addLiftGoal(id, "Lat Pulldown", 80)).toBe("duplicate");
+    const first = (await listGoals(id))[0]!;
+    expect(await addLiftGoal(id, "Lat Pulldown", 80)).toMatchObject({ id: first.id, start_kg: 66, target_kg: 80 });
     for (const name of ["A", "B", "C", "D"]) await addLiftGoal(id, name, 50);
     expect(await addLiftGoal(id, "E", 50)).toBe("full");
+    // All five taken, one of them can still be changed.
+    expect(await addLiftGoal(id, "Lat Pulldown", 82.5)).toMatchObject({ target_kg: 82.5 });
+    expect(await listGoals(id)).toHaveLength(5);
   });
 
   it("reads projection points: weigh-ins, and each date's heaviest set", async () => {

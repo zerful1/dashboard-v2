@@ -24,6 +24,8 @@ interface Props {
   lastUnknown?: boolean;
   /** How far east the stop sits, in px: heavier lifts further. */
   x?: number;
+  /** Where its words start, clear of the road to the stops either side. */
+  words?: number;
   /** The next one to do. */
   next?: boolean;
   /** The one in the desktop's panel; undefined on a phone, where a stop opens a sheet. */
@@ -43,6 +45,7 @@ export function ExerciseRow({
   onMove,
   lastUnknown = false,
   x = 18,
+  words = x + 24,
   next = false,
   selected,
 }: Props) {
@@ -87,7 +90,7 @@ export function ExerciseRow({
       />
       <span
         className={cn("relative min-w-0 flex-1 lg:halo", selected ? "halo-tint-10" : "lg:group-hover:halo-tint-5")}
-        style={{ marginLeft: x + 24 }}
+        style={{ marginLeft: words }}
       >
         <span
           className={cn(

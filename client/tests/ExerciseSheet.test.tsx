@@ -326,7 +326,21 @@ describe("ExerciseSheet, last time", () => {
     renderSheet({ last: lastTime([at(1, 11), at(2, 9)]), todaySets: [at(1, 9)] });
     const cells = [...screen.getByRole("table").querySelectorAll("td.figure")];
     expect(cells.map((td) => td.textContent!.replace(/\s/g, " "))).toEqual(["210 × 11", "210 × 9", "210 × 9", "—"]);
-    expect(new Set(cells.map((td) => /text-\[min\((\d+)px/.exec(td.className)?.[1]))).toEqual(new Set(["32"]));
+    for (const td of cells) expect(td).toHaveClass("text-(length:--set)");
+    // Half the table beside the ridge and the cross, over the eight characters of "210 × 11".
+    expect(screen.getByRole("table").style.getPropertyValue("--set")).toBe("min(40px, (100cqw - 112px) / 2 / 3.28)");
+  });
+
+  // On a phone "32.5 × L10 R10" pushed its own cross off the screen.
+  it("writes the reps under the weight when a set is too long for its half, on every row", () => {
+    mockCoaching(null);
+    const sides = (n: number) => aSet(n, { weight_kg: 32.5, reps: 10, reps_left: 10, reps_right: 10 });
+    renderSheet({ last: lastTime([aSet(1, { weight_kg: 30, reps: 8 })]), todaySets: [sides(1)] });
+    const lines = (td: Element) => [...td.querySelectorAll("span.block")].map((s) => s.textContent);
+    const cells = [...screen.getByRole("table").querySelectorAll("td.figure")];
+    expect(cells.slice(0, 2).map(lines)).toEqual([["30 ×", "8"], ["32.5 ×", "L10 R10"]]);
+    // Read out as one set all the same.
+    expect(cells[1]).toHaveTextContent("32.5 × L10 R10");
   });
 
   it("shows a deleted set as a gap, to be filled next, with the sets after it still below", () => {
@@ -716,7 +730,7 @@ describe("ExerciseSheet, left / right", () => {
   it("shows both sides of a set logged that way", () => {
     mockCoaching(null);
     renderSheet({ todaySets: [sidedSet()] });
-    expect(row(1).getByText("100 × L7 R8")).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /^Set 1/ })).toHaveTextContent("100 × L7 R8");
   });
 });
 

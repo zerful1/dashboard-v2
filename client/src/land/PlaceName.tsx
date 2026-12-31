@@ -11,6 +11,8 @@ import type { Viewport } from "@/hooks/useViewport";
 const MARGIN = 20;
 /** The size of a desktop page's name; --ts in styles.css is the same sum. */
 export const deskNameSize = (view: Viewport) => Math.min(view.w * 0.104, view.h * 0.172, 172);
+/** A phone on its side, as `sideways` in styles.css has it: too low for a name or a figure at its full size. */
+export const isSideways = (view: Viewport) => view.h < 500 && view.w > view.h;
 /** Whether a desktop window has as little height as the `short` styles in styles.css are for. */
 export const isShort = (view: Viewport) => view.h <= 820;
 
@@ -117,7 +119,9 @@ function placed(name: string, view: Viewport, wide: boolean) {
     const size = deskNameSize(view);
     return { size, track: 0.05, x: 0, base: 32 + size * 0.73 };
   }
-  return { size: Math.min(sizeToFit(name, view.w - 2 * MARGIN, 0.06), 104), track: 0.06, x: MARGIN, base: 92 };
+  // Half as high on a phone on its side, where it took a quarter of the screen.
+  const flat = isSideways(view);
+  return { size: Math.min(sizeToFit(name, view.w - 2 * MARGIN, 0.06), flat ? 52 : 104), track: 0.06, x: MARGIN, base: flat ? 52 : 92 };
 }
 
 /** How long the open page has to itself, and the rest between two names. */

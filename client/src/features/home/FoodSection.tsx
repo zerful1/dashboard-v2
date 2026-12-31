@@ -73,7 +73,7 @@ export function FoodSection({ food, prominent = false, wide = false, onAdd, onRe
   if (prominent) {
     return (
       <>
-        {number("-ml-[0.07em] text-[min(172px,44vw)] font-[250] tracking-[-0.05em]")}
+        {number("-ml-[0.07em] text-[min(172px,44vw)] sideways:text-[26vh] font-[250] tracking-[-0.05em]")}
         <div data-glide="food">
           <div className="mt-4 mb-2 flex items-center justify-between">
             <span aria-hidden="true" className="text-lg">

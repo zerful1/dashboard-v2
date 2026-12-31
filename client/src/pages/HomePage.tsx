@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { HomeTop } from "@dashboard/shared";
 import { useToday } from "@/hooks/useToday";
 import { useHomeDay } from "@/hooks/useHomeDay";
@@ -7,9 +8,10 @@ import { useLastTimes } from "@/hooks/useLastTimes";
 import { useGlide } from "@/hooks/useGlide";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useViewport } from "@/hooks/useViewport";
-import { isShort } from "@/land/PlaceName";
+import { isShort, isSideways } from "@/land/PlaceName";
 import { useWide } from "@/hooks/useWide";
 import { longDate } from "@/lib/dates";
+import { kg1 } from "@/lib/number";
 import { cn } from "@/lib/cn";
 import { Band } from "@/components/ui/Band";
 import { Problem } from "@/components/ui/Problem";
@@ -79,7 +81,7 @@ export function HomePage() {
     if (k === "workout") {
       const width = wide ? Math.min(view.w, 1680) * (prominent ? 0.4 : 0.24) : view.w - (prominent ? 54 : 128);
       // On a desktop no taller than the window can spare, as the other two figures are.
-      const most = prominent ? (wide ? Math.min(136, view.h * 0.144) : 88) : wide ? 44 : 31;
+      const most = prominent ? (wide ? Math.min(136, view.h * 0.144) : isSideways(view) ? 56 : 88) : wide ? 44 : 31;
       return <WorkoutSection workout={workout} prominent={prominent} wide={wide} room={{ width, most }} today={today} onRetry={retry} />;
     }
     return <FoodSection food={food} prominent={prominent} wide={wide} onAdd={openAdd} onRetry={retry} />;
@@ -132,6 +134,12 @@ export function HomePage() {
           {ORDER.filter((k) => k !== top && passed[k] && k !== "food").map((k, i) => (
             <Node key={k} state="passed" className="left-[calc(100%+1px)]" style={{ top: -36 + i * 26 }} />
           ))}
+          {/* Beside its stop: the rest of the weight is below the habits, where a slip in typing it went unseen. */}
+          {top !== "weigh-in" && passed["weigh-in"] && (
+            <Link to="/weight" className="tnum absolute -top-9 right-3 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-end font-medium">
+              {`${kg1(weight.summary.latest!)}\u00a0kg`}
+            </Link>
+          )}
           {/* Clear of the road, which runs down beside it. */}
           <div data-item={top} className="relative pr-3.5">
             {!(top === "food" && food.isError) && <Node state="here" className="-top-5 left-[calc(100%+1px)]" />}

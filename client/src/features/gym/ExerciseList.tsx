@@ -10,7 +10,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { EXERCISE_NAME_MAX, type Exercise, type LastTime, type WorkoutSet } from "@dashboard/shared";
+import { type Exercise, type LastTime, type WorkoutSet } from "@dashboard/shared";
 import { Arrow } from "@/components/ui/Arrow";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -18,7 +18,8 @@ import { sayMoved } from "@/components/ui/MoveButtons";
 import { useOneTap } from "@/hooks/useOneTap";
 import { useWide } from "@/hooks/useWide";
 import { cn } from "@/lib/cn";
-import { canonicalName, suggestNames } from "@/lib/exerciseNames";
+import { canonicalName, LIFT_BOX, suggestNames } from "@/lib/exerciseNames";
+import { intoView } from "@/lib/intoView";
 import { takesFocus } from "@/lib/focusBack";
 import { ExerciseRow } from "./ExerciseRow";
 import { GymRoad } from "./GymRoad";
@@ -100,6 +101,9 @@ export function ExerciseList({
     return top && !top.is_bodyweight ? top.weight_kg : 0;
   });
   const scale = Math.min(wide ? 1.6 : 1.12, (wide ? 184 : 112) / Math.max(1, ...kg));
+  const east = kg.map((v) => Math.round(18 + v * scale));
+  // On its way to a stop further east the road leans over this one's words, by two fifths of the way where they end.
+  const words = east.map((x, i) => Math.round(Math.max(x + 24, x + 12 + 0.4 * (Math.max(x, east[i - 1] ?? 0, east[i + 1] ?? 0) - x))));
 
   // Pointer covers mouse and touch; the keyboard keeps reordering open to anyone without either.
   const sensors = useSensors(
@@ -129,7 +133,8 @@ export function ExerciseList({
       lastUnknown={lastUnknown}
       todaySets={today.get(e.exercise_name) ?? []}
       editMode={editMode}
-      x={Math.round(18 + kg[i]! * scale)}
+      x={east[i]}
+      words={words[i]}
       next={e.id === next?.id}
       selected={wide ? e.id === selectedId : undefined}
       onOpen={() => onOpen(e)}
@@ -214,7 +219,7 @@ export function ExerciseList({
           <Input
             id={addId}
             placeholder="Exercise name"
-            maxLength={EXERCISE_NAME_MAX}
+            {...LIFT_BOX}
             value={newName}
             aria-label="New exercise name"
             onChange={(e) => setNewName(e.target.value)}
@@ -227,7 +232,7 @@ export function ExerciseList({
           </Button>
         </div>
         {suggestions.length > 0 && (
-          <ul aria-label="Suggestions" className="mt-2 flex flex-wrap gap-x-6">
+          <ul ref={intoView} aria-label="Suggestions" className="mt-2 flex flex-wrap gap-x-6">
             {suggestions.map((n) => (
               <li key={n}>
                 <Button variant="ghost" onClick={() => add(n)} className="text-left">

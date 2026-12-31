@@ -811,7 +811,7 @@ describe("AddFoodSheet, on a day gone by", () => {
   const at = (time: string) => new Date(`2026-09-23T${time}:00`).toISOString();
   const addAt = async (time?: string) => {
     await userEvent.click(await screen.findByText("Oats, rolled"));
-    if (time) fireEvent.change(screen.getByLabelText("Time"), { target: { value: time } });
+    if (time) fireEvent.change(screen.getByLabelText(/^Time/), { target: { value: time } });
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
   };
 
@@ -833,8 +833,8 @@ describe("AddFoodSheet, on a day gone by", () => {
       mockApi();
       renderSheet(undefined, true);
       await userEvent.click(await screen.findByText("Oats, rolled"));
-      expect(screen.getByLabelText("Time")).toHaveValue("16:05");
-      fireEvent.change(screen.getByLabelText("Time"), { target: { value: "" } });
+      expect(screen.getByLabelText(/^Time/)).toHaveValue("16:05");
+      fireEvent.change(screen.getByLabelText(/^Time/), { target: { value: "" } });
       expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
     } finally {
       vi.useRealTimers();
@@ -847,7 +847,7 @@ describe("AddFoodSheet, on a day gone by", () => {
       mockApi();
       const addEntry = renderSheet();
       await userEvent.click(await screen.findByText("Oats, rolled"));
-      expect(screen.getByLabelText("Time")).toHaveValue("16:05");
+      expect(screen.getByLabelText(/^Time/)).toHaveValue("16:05");
       await userEvent.click(screen.getByRole("button", { name: "Add" }));
       expect(addEntry.mutate.mock.calls[0]![0]).not.toHaveProperty("logged_at");
     } finally {

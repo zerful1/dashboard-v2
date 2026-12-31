@@ -173,6 +173,13 @@ describe("a page change", () => {
       vi.useRealTimers();
     });
 
+    // It took a quarter of the screen, and the page's one button was under the menu.
+    it("is half as high on a phone on its side", () => {
+      const sizeIn = (view: { w: number; h: number }) =>
+        parseFloat(render(<StandInLand><PlaceName name="Gym" index={2} view={view} wide={false} /></StandInLand>).container.querySelector<HTMLElement>("[style*=font-size]")!.style.fontSize);
+      expect([sizeIn({ w: 852, h: 393 }), sizeIn({ w: 844, h: 1180 })]).toEqual([52, 104]);
+    });
+
     // About stayed hollow in Safari, which had the picture ready before the effect looked for it.
     it("is filled in when the picture is made just after the name is drawn", async () => {
       const lines = drawn({ url: null, made: Promise.resolve() });

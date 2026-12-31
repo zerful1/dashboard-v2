@@ -9,7 +9,7 @@ import { Refused } from "@/components/ui/Refused";
 import { n0, numberIn, refusal } from "@/lib/number";
 import type { useDiary } from "@/hooks/useDiary";
 import { macrosOf } from "./DiaryList";
-import { clockOf, instantOn } from "./meals";
+import { clockOf, instantOn, timeLabel } from "./meals";
 import { tooMuch } from "./tooMuch";
 
 export function EditEntrySheet({
@@ -101,7 +101,7 @@ export function EditEntrySheet({
         ) : (
           !why && <p className="text-muted">Enter an amount</p>
         )}
-        <Field label="Time" htmlFor="edit-time">
+        <Field label={timeLabel(time)} htmlFor="edit-time">
           {/* No native look: iOS gives a time field its own width, past the sheet's edge. */}
           <Input id="edit-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="min-w-0 appearance-none" />
         </Field>

@@ -41,17 +41,17 @@ export async function fillWeightGoalStart(userId: string, weightKg: number): Pro
   );
 }
 
-/** Its start is the best of the weeks a lift goal is judged by, or of any time when they hold none: from an old best, long
- *  since lost, the way there would look nearly done. */
+/** One per lift: setting it again replaces the target, as the weight goal does. Its start is the best of the weeks it is
+ *  judged by, or of any time when they hold none: from an old best, long since lost, the way there would look nearly done. */
 export async function addLiftGoal(
   userId: string,
   exerciseName: string,
   targetKg: number,
   today: string | null = null,
-): Promise<Goal | "duplicate" | "full"> {
+): Promise<Goal | "full"> {
   const count = await pool.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM ${T.goals} WHERE user_id = $1 AND kind = 'lift'`,
-    [userId],
+    `SELECT count(*)::int AS n FROM ${T.goals} WHERE user_id = $1 AND kind = 'lift' AND exercise_name <> $2`,
+    [userId, exerciseName],
   );
   if (count.rows[0]!.n >= MAX_LIFT_GOALS) return "full";
   const { rows } = await pool.query<Goal>(
@@ -60,11 +60,12 @@ export async function addLiftGoal(
              (SELECT coalesce(max(w.weight_kg) FILTER (WHERE s.date > $4::date - ${PROJECTION_RULES.lift.windowDays} AND s.date <= $4), max(w.weight_kg))
                 FROM ${T.workoutSets} w JOIN ${T.workoutSessions} s ON s.id = w.session_id
                WHERE w.user_id = $1 AND s.user_id = $1 AND w.exercise_name = $2 AND NOT w.is_bodyweight))
-     ON CONFLICT (user_id, kind, (coalesce(exercise_name, ''))) DO NOTHING
+     ON CONFLICT (user_id, kind, (coalesce(exercise_name, '')))
+       DO UPDATE SET target_kg = EXCLUDED.target_kg, start_kg = EXCLUDED.start_kg
      RETURNING ${COLS}`,
     [userId, exerciseName, targetKg, today],
   );
-  return rows[0] ?? "duplicate";
+  return rows[0]!;
 }
 
 /** Undo: a removed goal, with the start it had. Null when one has been set in its place since, or the lifts are full. */

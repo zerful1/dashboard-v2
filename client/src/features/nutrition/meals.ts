@@ -16,11 +16,13 @@ export interface MealGroup {
   kcal: number;
 }
 
+const mealOf = (hour: number): Meal => [...STARTS].reverse().find((s) => hour >= s.from)?.meal ?? "Breakfast";
+
 /** The meal an instant falls in, by the device's clock. */
-export function mealAt(iso: string): Meal {
-  const hour = new Date(iso).getHours();
-  return [...STARTS].reverse().find((s) => hour >= s.from)?.meal ?? "Breakfast";
-}
+export const mealAt = (iso: string): Meal => mealOf(new Date(iso).getHours());
+
+/** "Time, dinner": the clock decides the meal, so the box for one says which. */
+export const timeLabel = (time: string): string => (time ? `Time, ${mealOf(Number(time.slice(0, 2))).toLowerCase()}` : "Time");
 
 /** Milliseconds since local midnight, by the clock on the wall. */
 function clockMs(iso: string): number {

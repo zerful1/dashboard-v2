@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { latestActiveTarget, LIMITS } from "@dashboard/shared";
@@ -161,11 +161,11 @@ const NOT_BELIEVABLE =
 
 /** What the estimate leaves out, or nothing. */
 const leftOut = (n: number) =>
-  n === 0 ? "" : ` ${n === 1 ? "1 day with under half your usual calories is" : `${n} days with under half your usual calories are`} left out.`;
+  n === 0 ? "" : ` ${n === 1 ? "1\u00a0day with under half your usual calories is" : `${n}\u00a0days with under half your usual calories are`} left out.`;
 
 function HintCard({ hint, failed }: { hint: TdeeHint | undefined; failed: boolean }) {
   let headline: string | null = null;
-  let detail: string;
+  let detail: ReactNode;
   // Say why an estimate is hidden rather than promising "after 14 logged days" to someone already past 14.
   const pastFourteen = hint !== undefined && hint.days_logged >= 14;
   if (!hint) {
@@ -173,7 +173,11 @@ function HintCard({ hint, failed }: { hint: TdeeHint | undefined; failed: boolea
     detail = "Estimating…";
   } else if (hint.adaptive) {
     headline = `≈ ${n0(hint.adaptive.kcal)} kcal maintenance`;
-    detail = `From your last ${hint.adaptive.days_logged} logged days and ${hint.adaptive.weigh_ins} weigh-ins.`;
+    detail = (
+      <>
+        From your last {hint.adaptive.days_logged} logged days and <span className="whitespace-nowrap">{hint.adaptive.weigh_ins} weigh-ins</span>.
+      </>
+    );
   } else if (hint.formula) {
     headline = `≈ ${n0(hint.formula.kcal)} kcal maintenance`;
     detail =
@@ -190,7 +194,10 @@ function HintCard({ hint, failed }: { hint: TdeeHint | undefined; failed: boolea
     <div>
       {headline && <p className="tnum font-semibold">{headline}</p>}
       <p className="text-muted">
-        <span>{detail + leftOut(hint?.short_days ?? 0)}</span> <span>An estimate, not medical advice.</span>
+        <span>
+          {detail}
+          {leftOut(hint?.short_days ?? 0)}
+        </span> <span>An estimate, not medical advice.</span>
       </p>
     </div>
   );

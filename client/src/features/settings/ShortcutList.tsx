@@ -20,8 +20,9 @@ function Words({ name, value }: { name: string; value: string }) {
   return (
     <>
       <span className="place max-w-[45%] shrink-0 large-text:max-w-full text-base group-hover:underline xl:text-[1.1875rem]">{name}</span>{" "}
-      <Dots />
-      {value && <span className="tnum ml-auto min-w-0 text-right text-[0.9375rem] font-stretch-[88%] xl:text-[1.0625rem]">{value}</span>}
+      {/* On the narrowest phones a value takes two lines, and a stub of dots would hang between. */}
+      <Dots className="max-[22.5rem]:hidden" />
+      {value && <span className="tnum ml-auto min-w-0 text-right max-[22.5rem]:pl-3 text-[0.9375rem] font-stretch-[88%] xl:text-[1.0625rem]">{value}</span>}
     </>
   );
 }

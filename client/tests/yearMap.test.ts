@@ -95,6 +95,15 @@ describe("the names on the whole year", () => {
     expect(said["Machine Shoulder Press 50"]![2]).toBeLessThan(said["Curl 50"]![2] - 15);
   });
 
+  it("keeps clear of the corners round the day it opens on", () => {
+    // Yesterday, in the top row: the name of a record the day before it would run across them.
+    const yesterday = shiftISO(TODAY, -1);
+    const [from, to, y] = names(393, [[shiftISO(TODAY, -2), "Curl"]])["Curl 50"]!;
+    const col = (new Date(`${yesterday}T12:00:00Z`).getUTCDay() + 6) % 7;
+    const x = ((col + 0.5) * 393) / 7;
+    expect(to <= x - 13 || from >= x + 13 || y - 7 >= 26).toBe(true);
+  });
+
   it("goes over the peak when the day beside it has taken the room under both", () => {
     const said = names(260, [["2026-09-10", "Machine Shoulder Press"], ["2026-09-11", "Machine Preacher Curl"]]);
     expect(said["Machine Preacher Curl 50"]![2] - said["Machine Shoulder Press 50"]![2]).toBe(30);

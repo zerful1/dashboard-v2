@@ -10,7 +10,7 @@ import { n0, numberIn, refusal } from "@/lib/number";
 import { brandLabel } from "./brandLabel";
 import { LABEL_ROWS } from "./LabelStrip";
 import { macrosOf } from "./DiaryList";
-import { clockOf, instantOn } from "./meals";
+import { clockOf, instantOn, timeLabel } from "./meals";
 import { tooMuch } from "./tooMuch";
 
 /** One tap instead of typing: the usual amounts of each unit. */
@@ -132,7 +132,7 @@ export function AmountStep({
             className="figure h-[72px] text-[64px] font-[275] short:h-[60px] short:text-[52px]"
           />
         </Field>
-        <Field label="Time" htmlFor="amount-time">
+        <Field label={timeLabel(time)} htmlFor="amount-time">
           {/* No native look: iOS gives a time field its own width, past the sheet's edge. */}
           <Input
             id="amount-time"

@@ -100,6 +100,11 @@ export function drawYear(map: YearMap, w: number, h: number, near: boolean): HTM
   const words: Word[] = [];
   const taken: Area[] = [];
   const tips = map.peaks.map((p): Area => [X(p.i) - 5, Y(p.i) - 6, X(p.i) + 5, Y(p.i) + 6]);
+  // Clear of the corners round the day it opens on, too.
+  if (!near) {
+    const [x, y] = [X(last - 1), Math.min(h - 13, Math.max(13, Y(last - 1)))];
+    tips.push([x - 13, y - 13, x + 13, y + 13]);
+  }
   const write = (apart: number) => {
     words.length = taken.length = 0;
     const place = (text: string, size: number, weight: number, tries: ((width: number) => [x: number, y: number])[]) => {

@@ -99,7 +99,7 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
             {f && (
               // Up to the next page's, or a day's name runs over the figure beside it.
               <span className="absolute left-3 [overflow-wrap:anywhere]" style={{ top: 22 + 92 * plan.s, width: (boxes[1]!.x - boxes[0]!.x) * plan.s - 24 }}>
-                <span className={cn("figure block tracking-normal", /^\d/.test(f.value) ? "text-[30px] whitespace-nowrap" : "line-clamp-2 text-[min(1.5rem,6.4vw)] leading-[0.95]")}>{f.value}</span>
+                <span className={cn("figure block tracking-normal", /^\d/.test(f.value) ? "text-[30px] whitespace-nowrap" : "line-clamp-2 text-[min(1.5rem,6.4vw)] leading-[1.15]")}>{f.value}</span>
                 <span className="mt-1 line-clamp-2 text-[min(0.875rem,4.2vw)] leading-tight text-muted">{f.word}</span>
               </span>
             )}

@@ -46,7 +46,7 @@ export function RecordList({ title, events, empty }: { title: string; events: Re
             })}
           </ul>
           {!all && ordered.length > SHOWN && (
-            <Button variant="subtle" className="px-0 underline decoration-dim underline-offset-[6px]" onClick={() => setAll(true)}>
+            <Button variant="quiet" onClick={() => setAll(true)}>
               {ordered.length - SHOWN} more
             </Button>
           )}

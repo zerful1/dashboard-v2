@@ -16,7 +16,7 @@ function renderSheet({ update = fake(), remove = fake(), onClose = vi.fn() } = {
   render(<EditEntrySheet entry={oats} onClose={onClose} update={update as never} remove={remove as never} />);
   return { update, remove, onClose };
 }
-const setTime = (value: string) => fireEvent.change(screen.getByLabelText("Time"), { target: { value } });
+const setTime = (value: string) => fireEvent.change(screen.getByLabelText(/^Time/), { target: { value } });
 
 describe("EditEntrySheet", () => {
   it("previews the new amount with its macros, and saves only the amount", async () => {
@@ -42,7 +42,8 @@ describe("EditEntrySheet", () => {
 
   it("saves a new time on the entry's own date, without its amount", async () => {
     const { update } = renderSheet();
-    expect(screen.getByLabelText("Time")).toHaveValue("07:10");
+    // The clock decides the meal, so the label says which.
+    expect(screen.getByLabelText("Time, breakfast")).toHaveValue("07:10");
     setTime("12:30");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(update.mutate.mock.calls[0]![0]).toEqual({ id: "e1", logged_at: new Date(2026, 8, 23, 12, 30).toISOString() });

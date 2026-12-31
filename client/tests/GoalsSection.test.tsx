@@ -191,9 +191,43 @@ describe("GoalsSection", () => {
     renderSection();
     await openSheet();
     const sheet = within(await screen.findByRole("dialog", { name: "Goals" }));
-    expect(sheet.getByRole("button", { name: "Remove E goal" }).parentElement).toHaveTextContent("Etarget 75 kg");
+    expect(sheet.getByRole("button", { name: "Remove E goal" }).parentElement).toHaveTextContent("E75 kg");
     expect(screen.queryByLabelText("Lift")).toBeNull();
     expect(screen.getByText("5 of 5 lift goals")).toBeInTheDocument();
+  });
+
+  // It answered "That lift already has a goal", and the way round was to remove it and type the name again.
+  it("changes a lift's target in place, with every goal taken too", async () => {
+    const lifts = ["A", "B", "C", "D", "Lat Pulldown"].map((n, i) => goal({ id: `l${i}`, kind: "lift", exercise_name: n }));
+    const calls = mockApi(lifts, []);
+    renderSection();
+    await openSheet();
+    await userEvent.click(await screen.findByRole("button", { name: "Change Lat Pulldown goal, 75 kg" }));
+    const target = screen.getByLabelText("Target (kg)");
+    expect(target).toHaveFocus();
+    expect(target).toHaveValue("75");
+    expect(screen.queryByText("5 of 5 lift goals")).toBeNull();
+    await userEvent.clear(target);
+    await userEvent.type(target, "80");
+    await userEvent.click(within(screen.getByLabelText("Lift").closest("form")!).getByRole("button", { name: "Save" }));
+    expect(calls.find((c) => c.key === "POST /api/goals/lifts")?.body).toMatchObject({ exercise_name: "Lat Pulldown", target_kg: 80 });
+  });
+
+  it("takes a goal's own lift typed in any case as a change, and nothing new past the fifth", async () => {
+    const lifts = ["A", "B", "C", "D", "Squat"].map((n, i) => goal({ id: `l${i}`, kind: "lift", exercise_name: n }));
+    const calls = mockApi(lifts, []);
+    renderSection();
+    await openSheet();
+    await userEvent.click(await screen.findByRole("button", { name: "Change Squat goal, 75 kg" }));
+    const lift = screen.getByLabelText("Lift");
+    const form = within(lift.closest("form")!);
+    await userEvent.type(lift, "s");
+    expect(form.getByRole("button", { name: "Add" })).toBeDisabled();
+    expect(screen.getByText("5 of 5 lift goals")).toBeInTheDocument();
+    await userEvent.clear(lift);
+    // Cleared, the form has nothing to do and goes.
+    expect(screen.queryByLabelText("Lift")).toBeNull();
+    expect(calls.filter((c) => c.key.startsWith("POST"))).toEqual([]);
   });
 
   it("removes a lift goal", async () => {
@@ -216,7 +250,7 @@ describe("GoalsSection", () => {
     await waitFor(() => expect(sent()).toEqual(["PUT /api/goals/weight", "POST /api/goals/lifts"]));
   });
 
-  // The second tap was refused as "That lift already has a goal", and the boxes stayed filled as if nothing had saved.
+  // The second tap was once refused, and the boxes stayed filled as if nothing had saved.
   it("adds a goal once for a double tap, then empties the boxes", async () => {
     let answer!: () => void;
     const calls = mockApi([], [], new Promise((done) => (answer = done)));

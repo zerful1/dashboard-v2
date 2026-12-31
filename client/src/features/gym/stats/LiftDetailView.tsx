@@ -96,7 +96,7 @@ function Trained({ detail, today }: { detail: LiftDetail; today: string }) {
           </div>
         ))}
         {!all && detail.sessions.length > RECENT && (
-          <Button type="button" variant="subtle" onClick={() => setAll(true)} className="-ml-2.5">
+          <Button variant="quiet" onClick={() => setAll(true)}>
             Show all
           </Button>
         )}
