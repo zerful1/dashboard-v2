@@ -21,7 +21,7 @@ export function WeekLine({ week, today }: {
             const date = shiftISO(monday, i);
             const planned = week.planned?.[i] ?? true;
             return (
-              <li key={date} aria-hidden="true" className={cn("grid justify-items-center gap-1.5 text-[13px]", date !== today && "text-muted")}>
+              <li key={date} aria-hidden="true" className={cn("grid justify-items-center gap-1.5 text-[0.8125rem]", date !== today && "text-muted")}>
                 <span
                   data-part="mark"
                   className={cn(

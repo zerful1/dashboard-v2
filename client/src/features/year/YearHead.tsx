@@ -47,12 +47,12 @@ export function YearHead({ name, today, year, column, width, most, editing, onFl
       </div>
       <div className="text-right text-sm leading-none whitespace-nowrap lg:mt-3 lg:flex lg:gap-6 lg:text-left">
         <p>
-          <span className="figure text-[27px] font-[350] lg:text-[34px]">{summary.workouts}</span>{" "}
+          <span className="figure text-[1.6875rem] font-[350] lg:text-[34px]">{summary.workouts}</span>{" "}
           <span className="text-muted">{noun(summary.workouts, "workout")}</span>
         </p>
         {summary.change !== null && (
           <p className="mt-[9px] lg:mt-0">
-            <span className="figure text-[27px] font-[350] lg:text-[34px]">{signed(summary.change, 1)}</span>{" "}
+            <span className="figure text-[1.6875rem] font-[350] lg:text-[34px]">{signed(summary.change, 1)}</span>{" "}
             <span className="text-muted">kg</span>
           </p>
         )}

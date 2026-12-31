@@ -17,7 +17,7 @@ export function PerWeekSelect({ label, value, disabled, bare, onChange, classNam
     <span className={cn("relative block", className)}>
       {/* A bare select is as wide as the chosen words, not the longest option: this holds their width (field-sizing is too new). */}
       {bare && (
-        <span aria-hidden="true" className="invisible block min-h-12 overflow-hidden pr-7 text-base font-semibold whitespace-nowrap pointer-coarse:text-[16px]">
+        <span aria-hidden="true" className="invisible block min-h-12 overflow-hidden pr-7 text-base font-semibold whitespace-nowrap pointer-coarse:text-[1rem]">
           {words(value)}
         </span>
       )}

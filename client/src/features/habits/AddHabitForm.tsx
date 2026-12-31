@@ -25,7 +25,7 @@ export function AddHabitForm({ first, draft, onDraft, onAdd }: {
 
   return (
     <form onSubmit={submit} noValidate>
-      <h2 className="place text-[19px]">{first ? "Your first habit" : "Add a habit"}</h2>
+      <h2 className="place text-[1.1875rem]">{first ? "Your first habit" : "Add a habit"}</h2>
       {first && <p className="mt-1.5 text-muted">Add a habit, then tick it off from Home.</p>}
       <div className="mt-4 flex gap-2.5">
         <label className="w-[58px] shrink-0">

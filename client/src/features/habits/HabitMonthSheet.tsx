@@ -79,7 +79,7 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
       )}
 
       <div className="mt-6 mb-2 flex items-center">
-        <h3 aria-live="polite" className="place mr-auto text-[19px]">{label}</h3>
+        <h3 aria-live="polite" className="place mr-auto text-[1.1875rem]">{label}</h3>
         <Step label="Previous month" back onClick={() => step(-1)} />
         <Step label="Next month" end={month >= latest} onClick={() => step(1)} />
       </div>

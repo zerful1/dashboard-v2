@@ -57,7 +57,7 @@ function Step({ to, label, d }: { to: Neighbour | null; label: string; d: string
       aria-disabled={!to || undefined}
       aria-label={to ? `${label} exercise: ${to.name}` : `No ${label.toLowerCase()} exercise`}
       onClick={() => to?.go()}
-      className={cn("grid h-16 w-12 shrink-0 place-items-center border border-edge lg:h-14", to ? "hover:bg-raised" : "cursor-default text-dim")}
+      className={cn("grid h-16 w-[48px] shrink-0 place-items-center border border-edge lg:h-14", to ? "hover:bg-raised" : "cursor-default text-dim")}
     >
       <svg width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <path d={d} />
@@ -196,7 +196,7 @@ export function ExerciseSheet({
           <div className={panel ? "mt-4 flex gap-2.5" : "contents"}>
             {!panel && <Step to={previous} label="Previous" d="M8 1L1 8l7 7" />}
             {/* The one white action here. */}
-            <Button onClick={submit} disabled={!canLog} className={cn("min-w-0 flex-1 px-2 max-[359px]:px-1 max-[359px]:text-[15px]", !panel && "min-h-16")}>
+            <Button onClick={submit} disabled={!canLog} className={cn("min-w-0 flex-1 px-2 max-[359px]:px-1 max-[359px]:text-[0.9375rem]", !panel && "min-h-16")}>
               {`${fields.isBodyweight ? "Add BW set" : "Add set"}${todayPending || full ? "" : ` ${n}`}`}
             </Button>
             {panel && <Step to={previous} label="Previous" d="M8 1L1 8l7 7" />}

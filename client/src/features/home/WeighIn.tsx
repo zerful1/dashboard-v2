@@ -62,7 +62,7 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
   if (wide) {
     return (
       <form onSubmit={submit}>
-        <h2 className="place text-xl xl:text-[22px]">Weigh-in</h2>
+        <h2 className="place text-xl xl:text-[1.375rem]">Weigh-in</h2>
         <div className="mt-1.5 mb-4">{field}</div>
         <div className="flex items-center gap-[26px]">
           {log}

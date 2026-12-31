@@ -61,7 +61,7 @@ function Trained({ detail, today }: { detail: LiftDetail; today: string }) {
           )}
         </div>
         {badge ? (
-          <p className={cn("tnum text-[26px] whitespace-nowrap font-stretch-75% lg:text-4xl", TONE[badge.tone])}>{badge.text}</p>
+          <p className={cn("tnum text-[1.625rem] whitespace-nowrap font-stretch-75% lg:text-4xl", TONE[badge.tone])}>{badge.text}</p>
         ) : (
           <p className="tnum text-xl whitespace-nowrap text-muted font-stretch-75%">Last {dayMonth(lastDate, today)}</p>
         )}
@@ -79,7 +79,7 @@ function Trained({ detail, today }: { detail: LiftDetail; today: string }) {
 
       <section aria-label="Recent sessions" className="mt-6">
         <div className="flex items-baseline justify-between gap-3 pb-2">
-          <h3 className="place text-[19px]">Recent sessions</h3>
+          <h3 className="place text-[1.1875rem]">Recent sessions</h3>
           <span className="lbl tnum">{detail.sessions.length} in all</span>
         </div>
         {(all ? detail.sessions : detail.sessions.slice(0, RECENT)).map((s) => (

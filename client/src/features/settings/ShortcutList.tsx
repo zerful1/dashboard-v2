@@ -35,9 +35,9 @@ export function ShortcutList({ today }: { today: string }) {
         {rows.map((r) => (
           <li key={r.name}>
             <Link to={r.to} className="group flex min-h-[54px] items-baseline py-[15px] lg:min-h-[60px] lg:py-[18px]">
-              <span className="place text-base whitespace-nowrap group-hover:underline xl:text-[19px]">{r.name}</span>{" "}
+              <span className="place max-w-[45%] shrink-0 text-base group-hover:underline xl:text-[1.1875rem]">{r.name}</span>{" "}
               <Dots />
-              {r.value && <span className="tnum min-w-0 text-right text-[15px] font-stretch-[88%] xl:text-[17px]">{r.value}</span>}
+              {r.value && <span className="tnum min-w-0 text-right text-[0.9375rem] font-stretch-[88%] xl:text-[1.0625rem]">{r.value}</span>}
             </Link>
           </li>
         ))}

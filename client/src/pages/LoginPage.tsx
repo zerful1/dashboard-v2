@@ -83,7 +83,7 @@ export function LoginPage() {
         <span className="flex w-full items-baseline">
           <span className="font-medium">About this project</span>
           <Dots />
-          <span className="figure text-[19px] leading-none font-medium">How it&apos;s built</span>
+          <span className="figure text-[1.1875rem] leading-none font-medium">How it&apos;s built</span>
         </span>
       </Link>
 

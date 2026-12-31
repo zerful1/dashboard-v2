@@ -88,7 +88,7 @@ export function AmountStep({
           <h3 ref={name} tabIndex={-1} className="text-lg leading-tight font-bold outline-hidden">
             {choice.name}
           </h3>
-          {choice.brand && <p className="text-[13px] text-muted">{brandLabel(choice.brand)}</p>}
+          {choice.brand && <p className="text-[0.8125rem] text-muted">{brandLabel(choice.brand)}</p>}
         </div>
         <Button variant="ghost" className="justify-end" onClick={onBack}>
           Back
@@ -150,7 +150,7 @@ export function AmountStep({
         <>
           <div>
             <p className="figure text-[34px]">{`${n0(ready.calories)} kcal`}</p>
-            <p className="tnum mt-2 text-[15px]">{macrosOf(ready)}</p>
+            <p className="tnum mt-2 text-[0.9375rem]">{macrosOf(ready)}</p>
           </div>
           {/* The label nutrients, unknown as "—", never as 0. */}
           <p className="tnum text-sm text-muted">

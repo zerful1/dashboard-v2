@@ -50,14 +50,14 @@ export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSe
             >
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 [overflow-wrap:anywhere]">
-                  <span>{e.name}</span> <span className="text-[13px] text-muted">{amountOf(e)}</span>
+                  <span>{e.name}</span> <span className="text-[0.8125rem] text-muted">{amountOf(e)}</span>
                 </span>
-                <span className="tnum flex flex-wrap gap-x-3 text-[13px] text-muted">
+                <span className="tnum flex flex-wrap gap-x-3 text-[0.8125rem] text-muted">
                   <span>{timeOf(e.logged_at)}</span>
                   <span>{macrosOf(e)}</span>
                 </span>
               </span>
-              <span className="figure text-[19px] font-normal tracking-normal">{n0(e.calories)}</span>
+              <span className="figure text-[1.1875rem] font-normal tracking-normal">{n0(e.calories)}</span>
             </button>
           ))}
         </section>

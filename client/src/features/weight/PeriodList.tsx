@@ -61,7 +61,7 @@ export function PeriodDays({ row, entries, today, onSelect, big = false }: {
       >
         <span className="text-muted">{listDate(e.date, today)}</span>
         <span className={big ? "figure text-[32px] font-[350]" : "tnum"}>{kg1(e.weight_kg)} kg</span>
-        {e.notes && <span className={cn("text-sm text-muted wrap-anywhere", big ? "col-start-2 mt-1.5 text-[15px]" : "col-span-2")}>{e.notes}</span>}
+        {e.notes && <span className={cn("text-sm text-muted wrap-anywhere", big ? "col-start-2 mt-1.5 text-[0.9375rem]" : "col-span-2")}>{e.notes}</span>}
       </button>
     ));
 }
@@ -87,7 +87,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
 
   return (
     <div>
-      <h2 className="place mb-2.5 text-[19px]">{kind === "week" ? "Weeks" : "Months"}</h2>
+      <h2 className="place mb-2.5 text-[1.1875rem]">{kind === "week" ? "Weeks" : "Months"}</h2>
       <div className="relative grid grid-cols-[112px_minmax(0,1fr)_46px] lg:grid-cols-[150px_minmax(0,1fr)_60px]" aria-hidden="true">
         <div ref={road} className="col-start-2" />
       </div>
@@ -142,16 +142,16 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
                           <span key={k} data-part="mark" className={cn("h-[5px] w-[5px] rounded-full", d === "weighed" ? "bg-accent" : "border border-dim")} />
                         ),
                       )
-                    : <span className="-mt-1 text-[13px] text-muted">{weighIns(row.weighIns)}</span>}
+                    : <span className="-mt-1 text-[0.8125rem] text-muted">{weighIns(row.weighIns)}</span>}
                 </span>
               </span>
               <span className="relative h-full">
                 {line}
-                <span className="figure absolute text-[23px] font-normal [-webkit-text-stroke:7px_var(--color-bg)] [paint-order:stroke_fill]" style={{ left: x + 10, top: ROW / 2, transform: "translateY(-50%)", lineHeight: 1 }}>
+                <span className="figure absolute text-[1.4375rem] font-normal [-webkit-text-stroke:7px_var(--color-bg)] [paint-order:stroke_fill]" style={{ left: x + 10, top: ROW / 2, transform: "translateY(-50%)", lineHeight: 1 }}>
                   {row.average === null ? <Dash /> : kg1(row.average)}
                 </span>
               </span>
-              <span data-tone={tone ?? undefined} className={cn("tnum text-right text-sm lg:text-[15px]", tone === "good" && "text-good")}>
+              <span data-tone={tone ?? undefined} className={cn("tnum text-right text-sm lg:text-[0.9375rem]", tone === "good" && "text-good")}>
                 {row.current ? <span className="text-muted">so far</span> : row.change === null ? <Dash /> : signed(row.change, 1)}
               </span>
             </button>

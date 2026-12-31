@@ -48,7 +48,7 @@ export function TrailHeader({ at, mapOpen, onMap, onGo }: { at: string | null; m
                   className="absolute left-1/2 h-2.5 w-2.5 -translate-1/2 rounded-full border-[1.4px] border-muted bg-bg transition-colors group-data-going:border-accent group-data-going:bg-accent"
                   style={{ top: roadY(i) }}
                 />
-                <span data-label={to} className="figure pt-[19px] text-[15px] font-[450] tracking-normal whitespace-nowrap xl:text-[17px]">
+                <span data-label={to} className="figure pt-[19px] text-[0.9375rem] font-[450] tracking-normal whitespace-nowrap xl:text-[1.0625rem]">
                   {f ? (to === "/weight" ? `${f.value} kg` : to === "/gym" ? f.value : `${f.value} ${f.word.replace("kcal ", "")}`) : ""}
                 </span>
               </NavLink>

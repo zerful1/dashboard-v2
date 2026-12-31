@@ -58,19 +58,19 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
   const busy = save.isPending || remove.isPending;
   return (
     <form onSubmit={submit} className="space-y-3 pb-2">
-      <h2 ref={heading} tabIndex={-1} className="place pt-1.5 text-[19px] tracking-[-0.02em] outline-hidden lg:text-[clamp(20px,1.5vw,27px)]">
+      <h2 ref={heading} tabIndex={-1} className="place pt-1.5 text-[1.1875rem] tracking-[-0.02em] outline-hidden lg:text-[clamp(20px,1.5vw,27px)]">
         Time off
       </h2>
       <div className="grid grid-cols-2 gap-5">
         <Field label="From" htmlFor="off-from">
-          <Input ref={first} id="off-from" type="date" required value={from} onChange={(e) => moveFrom(e.target.value)} className="min-w-0 appearance-none text-[17px] font-semibold" />
+          <Input ref={first} id="off-from" type="date" required value={from} onChange={(e) => moveFrom(e.target.value)} className="min-w-0 appearance-none text-[1.0625rem] font-semibold" />
         </Field>
         <Field label="To" htmlFor="off-to">
-          <Input id="off-to" type="date" required value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 appearance-none text-[17px] font-semibold" />
+          <Input id="off-to" type="date" required value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 appearance-none text-[1.0625rem] font-semibold" />
         </Field>
       </div>
       <Field label="What for, if you like" htmlFor="off-reason">
-        <Input id="off-reason" maxLength={TIME_OFF_REASON_MAX} autoComplete="off" placeholder="Holiday" value={reason} onChange={(e) => setReason(e.target.value)} className="text-[17px] font-semibold" />
+        <Input id="off-reason" maxLength={TIME_OFF_REASON_MAX} autoComplete="off" placeholder="Holiday" value={reason} onChange={(e) => setReason(e.target.value)} className="text-[1.0625rem] font-semibold" />
       </Field>
       {clash && (
         <p role="alert" className="text-negative">{`Already off then: ${clash.reason ?? "Time off"}, ${span(clash)}`}</p>

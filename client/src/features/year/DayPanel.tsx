@@ -29,9 +29,9 @@ function BestSets({ sessionId }: { sessionId: string }) {
   return (
     <ul className="mb-7">
       {bestSets(data.sets).map((s) => (
-        <li key={s.exercise_name} className="flex items-center justify-between gap-4 border-t border-raised py-[9px] text-[15px] leading-tight font-semibold">
+        <li key={s.exercise_name} className="flex items-center justify-between gap-4 border-t border-raised py-[9px] text-[0.9375rem] leading-tight font-semibold">
           <span>{s.exercise_name}</span>
-          <span className="figure text-[23px] leading-none font-[450] whitespace-nowrap">{setCell(s)}</span>
+          <span className="figure text-[1.4375rem] leading-none font-[450] whitespace-nowrap">{setCell(s)}</span>
         </li>
       ))}
     </ul>
@@ -81,7 +81,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
   return (
     <div className={panel}>
       <div className="flex items-center justify-between lg:gap-1.5">
-        <h2 aria-live="polite" className="place min-w-0 text-[19px] tracking-[-0.02em] lg:text-[clamp(20px,1.5vw,27px)]">
+        <h2 aria-live="polite" className="place min-w-0 text-[1.1875rem] tracking-[-0.02em] lg:text-[clamp(20px,1.5vw,27px)]">
           {heading}
           {holds && <span className="sr-only">, {holds}</span>}
         </h2>
@@ -103,7 +103,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
               nothing
             )}
           </p>
-          <p className="mt-[5px] text-muted lg:mt-3 lg:text-[17px]">
+          <p className="mt-[5px] text-muted lg:mt-3 lg:text-[1.0625rem]">
             {weighIn ? (
               <button type="button" className={LINK} onClick={() => onOpen("/weight", { weighIn })}>
                 Weigh-in
@@ -117,7 +117,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
         <div className="min-w-0 lg:mb-3.5">
           {sessions.length > 0 ? (
             <>
-              <h3 className="place mb-[5px] text-[19px] tracking-[-0.02em] [overflow-wrap:anywhere] lg:text-[27px]">
+              <h3 className="place mb-[5px] text-[1.1875rem] tracking-[-0.02em] [overflow-wrap:anywhere] lg:text-[1.6875rem]">
                 {sessions.map((session, i) => (
                   <Fragment key={session.id}>
                     {i > 0 && (i === sessions.length - 1 ? " and " : ", ")}
@@ -131,7 +131,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
             </>
           ) : (
             <>
-              <h3 className="mb-[5px] text-[17px] leading-tight font-semibold font-stretch-expanded text-muted lg:text-xl">
+              <h3 className="mb-[5px] text-[1.0625rem] leading-tight font-semibold font-stretch-expanded text-muted lg:text-xl">
                 {off ? (off.reason ?? "Time off") : date === today ? "Not trained yet" : "Rest"}
               </h3>
               {off && <p className="text-muted">{off.start_date === off.end_date ? "Day off" : rangeLabel(off.start_date, off.end_date, today)}</p>}
@@ -148,7 +148,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
             ) : (
               <>
                 {n0(kcal)}
-                <small className={cn(unit, "text-base lg:text-[22px]")}>kcal</small>
+                <small className={cn(unit, "text-base lg:text-[1.375rem]")}>kcal</small>
               </>
             )}
           </p>
@@ -164,7 +164,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
         </div>
       </div>
 
-      <div className="flex min-h-11 items-center justify-between gap-3.5 text-sm lg:flex-wrap lg:text-[15px]">
+      <div className="flex min-h-11 items-center justify-between gap-3.5 text-sm lg:flex-wrap lg:text-[0.9375rem]">
         {peak ? (
           <p className="flex min-w-0 flex-1 items-baseline gap-[9px] leading-tight">
             <svg width="13" height="11" viewBox="0 0 13 11" fill="currentColor" aria-hidden="true" className="shrink-0">

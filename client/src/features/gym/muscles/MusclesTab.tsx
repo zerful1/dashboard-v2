@@ -104,7 +104,7 @@ function Behind({ top, muscle, weeks, map, days, own, today, onLift }: {
           >
             <span className={LIFT}>{l.name}</span>
             {half && <span className="lbl tnum shrink-0">{half}</span>}
-            <span className="figure min-w-[22px] text-right text-[23px]">{parts[i]}</span>
+            <span className="figure min-w-[22px] text-right text-[1.4375rem]">{parts[i]}</span>
           </button>
         );
       })}
@@ -116,7 +116,7 @@ function Behind({ top, muscle, weeks, map, days, own, today, onLift }: {
       ))}
       {stacks.some((n) => n > 0) ? (
         <div className="border-t border-raised pt-4 pb-3">
-          <h3 className="place pb-4 text-[19px]">{COUNTED_WEEKS} weeks</h3>
+          <h3 className="place pb-4 text-[1.1875rem]">{COUNTED_WEEKS} weeks</h3>
           <WeekStacks weeks={stacks} lit={weeks} today={today} />
         </div>
       ) : (

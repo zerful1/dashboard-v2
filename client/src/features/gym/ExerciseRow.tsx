@@ -92,14 +92,14 @@ export function ExerciseRow({
         <span
           className={cn(
             "block leading-tight [overflow-wrap:anywhere]",
-            next ? "text-[21px] font-extrabold font-stretch-[115%]" : "text-[17px] font-bold",
+            next ? "text-[1.3125rem] font-extrabold font-stretch-[115%]" : "text-[1.0625rem] font-bold",
           )}
         >
           {exercise.exercise_name}
         </span>
         {top ? (
           <span className="mt-1 flex flex-wrap items-baseline gap-x-3">
-            <span className={cn("figure text-[27px] leading-none font-[350]", done ? "text-text" : "text-muted")}>{figure}</span>
+            <span className={cn("figure text-[1.6875rem] leading-none font-[350]", done ? "text-text" : "text-muted")}>{figure}</span>
             {done && <span className="lbl">{count}</span>}
           </span>
         ) : (
@@ -137,7 +137,7 @@ function EditRow({ exercise, onDelete, onRename, first, last, onMove }: Pick<Pro
       <button
         type="button"
         onClick={onRename}
-        className="min-h-11 min-w-0 flex-1 py-2 text-left text-[17px] leading-tight font-bold [overflow-wrap:anywhere]"
+        className="min-h-11 min-w-0 flex-1 py-2 text-left text-[1.0625rem] leading-tight font-bold [overflow-wrap:anywhere]"
       >
         <span className="underline decoration-dim decoration-dotted underline-offset-[6px]">{exercise.exercise_name}</span>
       </button>

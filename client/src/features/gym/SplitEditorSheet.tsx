@@ -31,7 +31,7 @@ export function SplitEditorSheet({ open, onClose }: { open: boolean; onClose: ()
 
   return (
     <Sheet open={open} onClose={onClose} title="Edit split">
-      <h3 className="place text-[19px]">Training days</h3>
+      <h3 className="place text-[1.1875rem]">Training days</h3>
       {draft.days.map((d, i) => {
         const why = whyNot(labels[i]!);
         const whyId = `split-day-${d.day_type}-why`;
@@ -64,7 +64,7 @@ export function SplitEditorSheet({ open, onClose }: { open: boolean; onClose: ()
         Add day
       </Button>
 
-      <h3 className="place mt-[30px] mb-1 text-[19px]">Weekly rotation</h3>
+      <h3 className="place mt-[30px] mb-1 text-[1.1875rem]">Weekly rotation</h3>
       {WEEKDAYS.map((wd, i) => {
         const slot = draft.week[i] ?? "rest";
         const rest = slot === "rest";

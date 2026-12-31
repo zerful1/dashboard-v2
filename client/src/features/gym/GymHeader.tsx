@@ -26,7 +26,7 @@ export function GymHeader({
   // Back to today, beside the date, is the warning that sets will land on another day.
   const eyebrow = <DateEyebrow date={date} today={today} onDate={onDate} />;
   const day = (
-    <h1 className={cn("place min-w-0 leading-none tracking-[-0.035em]", wide ? "text-[28px] xl:text-4xl" : dayName.length > 9 ? "text-[32px]" : "text-[44px]")}>
+    <h1 className={cn("place min-w-0 leading-none tracking-[-0.035em]", wide ? "text-[1.75rem] xl:text-4xl" : dayName.length > 9 ? "text-[32px]" : "text-[44px]")}>
       <button
         type="button"
         onClick={onPickDay}

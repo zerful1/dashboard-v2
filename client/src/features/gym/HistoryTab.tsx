@@ -30,7 +30,7 @@ function Counts({ session: s }: { session: SessionSummary }) {
   if (kg <= 0) return <span className="lbl tnum">{`${plural(s.lifts, "lift")}, ${plural(s.sets, "set")}`}</span>;
   return (
     <>
-      <span className="figure block text-[25px] leading-none font-normal">{n0(kg)}</span>
+      <span className="figure block text-[1.5625rem] leading-none font-normal">{n0(kg)}</span>
       <span className="lbl tnum mt-1 block whitespace-nowrap">{`kg, ${plural(s.sets, "set")}`}</span>
     </>
   );
@@ -58,7 +58,7 @@ function SessionRow({ session: s, today, current, onOpen }: {
         {date.slice(gap)}
       </span>
       <span className="min-w-0">
-        <span className="place block text-[19px] underline-offset-4 [overflow-wrap:anywhere] group-hover:lg:underline">{s.day_name}</span>
+        <span className="place block text-[1.1875rem] underline-offset-4 [overflow-wrap:anywhere] group-hover:lg:underline">{s.day_name}</span>
         {s.volume_kg > 0 && (
           <span className="mt-2 block overflow-hidden">
             <Ticks value={s.volume_kg} each={KG_PER_TICK} />

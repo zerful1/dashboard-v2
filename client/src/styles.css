@@ -63,7 +63,7 @@
   body {
     @apply bg-bg text-text font-sans antialiased;
     margin: 0;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.35;
   }
 
@@ -242,7 +242,7 @@
   justify-content: center;
   gap: 12px;
   padding-inline: 24px;
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-stretch: 112%;
   font-weight: 750;
   line-height: 1.1;
@@ -328,6 +328,6 @@
   input:not(.figure),
   select:not(.figure),
   textarea {
-    font-size: 16px;
+    font-size: max(16px, 1rem);
   }
 }

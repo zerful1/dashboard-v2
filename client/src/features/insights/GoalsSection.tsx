@@ -71,7 +71,7 @@ export function GoalsSection({ today, historyNames }: { today: string; historyNa
     <section>
       {/* As high as its button from the start, or the title would drop when that comes. */}
       <div className="flex min-h-11 items-center justify-between gap-3">
-        <h2 className="place text-[19px]">Goals</h2>
+        <h2 className="place text-[1.1875rem]">Goals</h2>
         {g.hasData && (
           <Button variant="subtle" className="justify-end px-0 underline decoration-dim underline-offset-[6px]" onClick={() => setOpen(true)}>
             {g.goals.length ? "Change" : "Set goals"}

@@ -27,7 +27,7 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
         <col />
       </colgroup>
       <thead>
-        <tr className="text-left text-[15px]">
+        <tr className="text-left text-[0.9375rem]">
           <th scope="col" className="p-0">
             <span className="sr-only">Set</span>
           </th>

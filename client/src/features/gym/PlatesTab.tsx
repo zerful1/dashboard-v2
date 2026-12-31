@@ -15,7 +15,7 @@ const usable = (n: number | null): n is number => n !== null && n >= 0 && n <= 1
 function Closest({ load }: { load: Extract<Load, { kind: "ok" }> }) {
   if (load.offByKg === 0) return null;
   return (
-    <p className="mt-2 text-[15px] text-caution xl:col-span-2">
+    <p className="mt-2 text-[0.9375rem] text-caution xl:col-span-2">
       Closest you can load: {kg(load.loadedKg)} kg, {kg(Math.abs(load.offByKg))} kg{" "}
       {load.offByKg < 0 ? "under" : "over"}
     </p>
@@ -25,7 +25,7 @@ function Closest({ load }: { load: Extract<Load, { kind: "ok" }> }) {
 /** One side in words, like plates counted together: "2 × 20, 1.25 each side". */
 function PlateWords({ plates }: { plates: number[] }) {
   return (
-    <div className="text-[17px]">
+    <div className="text-[1.0625rem]">
       <ul aria-label="Plates each side" className="inline font-bold">
         {[...new Set(plates)].map((p) => {
           const n = plates.filter((q) => q === p).length;
@@ -69,7 +69,7 @@ function Result({
           <>
             <p className="figure mt-3 mb-1.5 text-[92px] font-[250] lg:text-[150px]">
               {kg(load.perSideKg)}
-              <small className="text-[26px] text-muted"> kg</small>
+              <small className="text-[1.625rem] text-muted"> kg</small>
             </p>
             {total && <p className="lbl mt-3">{kg(load.perSideKg * 2)} kg of plates</p>}
           </>
@@ -205,7 +205,7 @@ export function PlatesTab() {
               variant={mode === key ? "selected" : "subtle"}
               aria-pressed={mode === key}
               onClick={() => setMode(key)}
-              className="px-0 text-[19px]"
+              className="px-0 text-[1.1875rem]"
             >
               {text}
             </Button>
@@ -244,7 +244,7 @@ export function PlatesTab() {
                   <p className="text-muted">{youKg === buddyKg ? "Same weight" : "Same plates for both"}, nothing to swap</p>
                 ) : (
                   <>
-                    <p className="place text-[19px]">To swap</p>
+                    <p className="place text-[1.1875rem]">To swap</p>
                     <p className="mt-1">Take off or add {swap.outer.map(kg).join(", ")} each side</p>
                   </>
                 )}
@@ -254,7 +254,7 @@ export function PlatesTab() {
         )}
       </div>
       <div className="mt-[30px]">
-        <h2 id={platesLabelId} className="place text-[19px]">
+        <h2 id={platesLabelId} className="place text-[1.1875rem]">
           Plates at your gym
         </h2>
         <div role="group" aria-labelledby={platesLabelId} className="mt-2 grid max-w-[480px] grid-cols-7 items-end">

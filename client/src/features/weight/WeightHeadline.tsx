@@ -22,7 +22,7 @@ const TONE_CLASS = { good: "text-good", caution: "text-caution", neutral: "text-
 export function WeightAverage({ average }: { average: number | null }) {
   return (
     <div>
-      <p className="text-[17px]">7-day average</p>
+      <p className="text-[1.0625rem]">7-day average</p>
       {/* Keyed on the value, so a new one arrives again. */}
       <p key={average ?? "none"} className="figure arrive mt-3 -ml-[0.07em] text-[min(164px,42vw)] font-[250] tracking-[-0.05em] whitespace-nowrap lg:text-[min(230px,29vh)]">
         {average === null ? (
@@ -44,8 +44,8 @@ export function WeightFacts({ summary, today, goal, goalsFailed, composition, co
   const stale = summary.average7 === null;
   const aim = goal && goalLine(goal, summary.points, today, stale);
   return (
-    <div className="lg:text-[17px]">
-      <p className="tnum text-[19px] leading-tight font-bold font-stretch-[110%] lg:text-[21px]">
+    <div className="lg:text-[1.0625rem]">
+      <p className="tnum text-[1.1875rem] leading-tight font-bold font-stretch-[110%] lg:text-[1.3125rem]">
         {summary.latest === null ? (
           <span className="text-muted">No weigh-ins yet</span>
         ) : stale ? (
@@ -57,7 +57,7 @@ export function WeightFacts({ summary, today, goal, goalsFailed, composition, co
         ) : rate.kind === "flat" ? (
           <span>Flat</span>
         ) : (
-          <span className="text-[15px] font-medium text-muted lg:text-[17px]">
+          <span className="text-[0.9375rem] font-medium text-muted lg:text-[1.0625rem]">
             Not enough weigh-ins for a rate ({rate.have} of {rate.need})
           </span>
         )}

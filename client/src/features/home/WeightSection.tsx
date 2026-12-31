@@ -40,7 +40,7 @@ export function WeightSection({ weight, wide = false, onRetry }: { weight: HomeW
   if (wide) {
     return (
       <Link to="/weight" className="block">
-        <h2 className="place text-xl xl:text-[22px]">Weigh-in</h2>
+        <h2 className="place text-xl xl:text-[1.375rem]">Weigh-in</h2>
         <span data-glide="kg" className="figure mt-4 mb-3.5 -ml-[0.055em] inline-block text-[76px] xl:text-[92px]">
           {kg}
         </span>

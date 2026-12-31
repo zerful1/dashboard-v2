@@ -6,6 +6,6 @@ import { Band } from "../src/components/ui/Band";
 describe("Band", () => {
   it("draws its names and figures smaller below xl", () => {
     render(<Band>figures</Band>);
-    expect(screen.getByText("figures")).toHaveClass("max-xl:[&_.place]:text-[28px]", "max-xl:[&_.figure]:text-[56px]");
+    expect(screen.getByText("figures")).toHaveClass("max-xl:[&_.place]:text-[1.75rem]", "max-xl:[&_.figure]:text-[56px]");
   });
 });

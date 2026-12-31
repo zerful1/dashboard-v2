@@ -76,7 +76,7 @@ export function AboutPage() {
         {/* On a phone the parts are stops down one road, as Home's are; on a desktop, columns. */}
         <div className="relative mt-[30px] grid gap-10 before:absolute before:-top-6 before:-bottom-16 before:left-[10.5px] before:w-[1.5px] before:bg-muted lg:grid-cols-4 lg:gap-x-[clamp(36px,4vw,72px)] lg:gap-y-[54px] lg:before:hidden">
           <Stop here className="lg:col-span-4 lg:max-w-[860px]">
-            <p className="text-[21px] leading-tight font-[650] font-stretch-[108%] lg:text-[30px]">
+            <p className="text-[1.3125rem] leading-tight font-[650] font-stretch-[108%] lg:text-[30px]">
               {whole(
                 "A personal tracker for training, body weight, food and habits: my own single-user app, rebuilt as a full-stack, multi-user web app.",
               )}
@@ -118,7 +118,7 @@ export function AboutPage() {
             <Points items={DOES} />
           </Stop>
           <Stop title="Built with">
-            <ul className="figure text-[26px] leading-[1.2] font-[350]">
+            <ul className="figure text-[1.625rem] leading-[1.2] font-[350]">
               {STACK.map((s) => (
                 <li key={s}>{s}</li>
               ))}
@@ -147,7 +147,7 @@ function Stop({ title, here = false, className, children }: { title?: string; he
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" className="absolute top-1 left-[3.25px] lg:hidden">
         <circle cx="8" cy="8" r="7" fill={here ? "var(--color-text)" : "var(--color-bg)"} stroke={here ? "var(--color-text)" : "var(--color-muted)"} strokeWidth="1.5" />
       </svg>
-      {title && <h2 className="place mb-2.5 text-[19px]">{title}</h2>}
+      {title && <h2 className="place mb-2.5 text-[1.1875rem]">{title}</h2>}
       {children}
     </section>
   );

@@ -167,7 +167,7 @@ export function WeightPage() {
               beside={wide}
             />
             {wide && chosen && (
-              <SidePanel label={periodLabel(chosen, spec.period, today)} name={<h2 className="place pb-2.5 text-[19px]">{periodLabel(chosen, spec.period, today)}</h2>}>
+              <SidePanel label={periodLabel(chosen, spec.period, today)} name={<h2 className="place pb-2.5 text-[1.1875rem]">{periodLabel(chosen, spec.period, today)}</h2>}>
                 {chosen.weighIns === 0 && <p className="text-muted">No weigh-ins yet</p>}
                 <PeriodDays row={chosen} entries={entries} today={today} onSelect={edit} big />
               </SidePanel>

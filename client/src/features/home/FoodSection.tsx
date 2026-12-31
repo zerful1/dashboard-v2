@@ -54,7 +54,7 @@ export function FoodSection({ food, prominent = false, wide = false, onAdd, onRe
   if (wide) {
     return (
       <>
-        {prominent && <h2 className="place text-xl xl:text-[22px]">Food</h2>}
+        {prominent && <h2 className="place text-xl xl:text-[1.375rem]">Food</h2>}
         <div className={prominent ? "mt-[18px] mb-6 short:mt-3 short:mb-4" : "mt-1 mb-3.5"}>
           {number(prominent ? "-ml-[0.055em] text-[min(250px,32vh,18vw)] font-[250] tracking-[-0.05em] short:text-[min(22vh,18vw)]" : "-ml-[0.055em] text-[76px] xl:text-[92px]")}
         </div>

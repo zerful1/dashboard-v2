@@ -23,7 +23,7 @@ function onArrows(e: KeyboardEvent<HTMLElement>) {
 /** Views of one page, whose block below is a `tabpanel`; choices that are not views are Buttons with `selected` and `subtle`. */
 export function Tabs<T extends string>({ tabs, value, onChange, className }: Props<T>) {
   return (
-    <div role="tablist" onKeyDown={onArrows} className={cn("-mx-[9px] flex gap-1", className)}>
+    <div role="tablist" onKeyDown={onArrows} className={cn("-mx-[9px] flex flex-wrap gap-1", className)}>
       {tabs.map((t, i) => {
         const on = value === t.id;
         return (

@@ -93,7 +93,7 @@ export function WorkoutSection({ workout, prominent = false, wide = false, room,
 function Exercises({ list, today, big, toDay }: { list: HomeWorkout["list"]; today: string; big: boolean; toDay?: { gymDay: number } }) {
   const { byName } = useLastTimes(list.map((e) => e.name), today);
   return (
-    <ul className={cn("mb-2 text-base", big && "text-lg short:text-[16px]")}>
+    <ul className={cn("mb-2 text-base", big && "text-lg short:text-[1rem]")}>
       {list.map((e) => {
         const done = e.sets.length > 0;
         const top = topSet(done ? e.sets : (byName.get(e.name)?.sets ?? []));
@@ -109,7 +109,7 @@ function Exercises({ list, today, big, toDay }: { list: HomeWorkout["list"]; tod
                 {e.name}
                 {done && <span className="sr-only">, done</span>}
               </span>
-              {top && <span className={cn("figure text-xl font-normal whitespace-nowrap", big && "text-2xl short:text-[20px]", !done && "text-muted")}>{setCell(top)}</span>}
+              {top && <span className={cn("figure text-xl font-normal whitespace-nowrap", big && "text-2xl short:text-[1.25rem]", !done && "text-muted")}>{setCell(top)}</span>}
             </Link>
           </li>
         );

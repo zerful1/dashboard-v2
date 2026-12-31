@@ -55,7 +55,7 @@ export function InsightsPage() {
     </div>
   );
   const name = <h2 className="lbl">{week === latest ? "Last week" : "Week"}</h2>;
-  const dates = <p aria-live="polite" className="place tnum text-[26px] lg:text-[28px] xl:text-4xl">{rangeLabel(week, shiftISO(week, 6), today)}</p>;
+  const dates = <p aria-live="polite" className="place tnum text-[1.625rem] lg:text-[1.75rem] xl:text-4xl">{rangeLabel(week, shiftISO(week, 6), today)}</p>;
 
   const weekBlock = (
     <section key="week" aria-label="The week" className="min-w-0 lg:col-span-4">
@@ -110,7 +110,7 @@ export function InsightsPage() {
     <div key="records" className="min-w-0 lg:col-span-2">
       {recordsFailed ? (
         <section>
-          <h2 className="place mb-2 text-[19px]">Records that week</h2>
+          <h2 className="place mb-2 text-[1.1875rem]">Records that week</h2>
           <Problem onRetry={() => void records.refetch()}>Couldn't load records</Problem>
         </section>
       ) : (

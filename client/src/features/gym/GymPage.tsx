@@ -169,7 +169,7 @@ export function GymPage() {
           setTab(t);
         }}
         // Five only just fit a 375 px phone.
-        className="mb-4 max-[359px]:gap-0 max-[359px]:*:px-[7px] lg:mb-8 lg:text-[17px] short:mb-4"
+        className="mb-4 max-[359px]:gap-0 max-[359px]:*:px-[7px] lg:mb-8 lg:text-[1.0625rem] short:mb-4"
       />
 
       <div role="tabpanel" aria-label={SUB_TABS.find((t) => t.id === tab)!.label} className="fill-down">

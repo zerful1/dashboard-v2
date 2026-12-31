@@ -61,7 +61,7 @@ export function TodayHabitsCard({ wide = false }: { wide?: boolean }) {
                     {h.name}
                   </span>
                   {words && (
-                    <span id={`habit-note-${h.id}`} className="block text-sm text-muted lg:text-[15px]">
+                    <span id={`habit-note-${h.id}`} className="block text-sm text-muted lg:text-[0.9375rem]">
                       {words}
                     </span>
                   )}

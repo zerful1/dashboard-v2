@@ -45,7 +45,7 @@ function LiftRow({ lift, today, current, onOpen }: { lift: LiftProgress; today: 
         </span>
       </span>
       {badge && (
-        <span className={cn("tnum shrink-0 whitespace-nowrap font-[450] font-stretch-75%", badge.tone === "muted" ? "text-[17px]" : "text-xl", TONE[badge.tone])}>
+        <span className={cn("tnum shrink-0 whitespace-nowrap font-[450] font-stretch-75%", badge.tone === "muted" ? "text-[1.0625rem]" : "text-xl", TONE[badge.tone])}>
           {badge.text}
         </span>
       )}
@@ -57,7 +57,7 @@ function LiftRow({ lift, today, current, onOpen }: { lift: LiftProgress; today: 
 function GroupName({ label, count }: { label: string; count: number }) {
   return (
     <>
-      <span className="place text-[19px]">{label}</span> <span className="figure text-[23px] text-muted">{count}</span>
+      <span className="place text-[1.1875rem]">{label}</span> <span className="figure text-[1.4375rem] text-muted">{count}</span>
     </>
   );
 }

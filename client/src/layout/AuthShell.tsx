@@ -22,7 +22,7 @@ export function AuthShell({
         <Beside rows={["Dash", "board"]}>
           <p className="sr-only">Dashboard</p>
           <div role={alert ? "alert" : undefined}>
-            <h1 className="place text-[21px] leading-[1.15] text-balance lg:text-[28px]">{title}</h1>
+            <h1 className="place text-[1.3125rem] leading-[1.15] text-balance lg:text-[1.75rem]">{title}</h1>
             {subtitle && <p className="mt-2 text-muted">{subtitle}</p>}
           </div>
           {children && <div className="mt-[22px]">{children}</div>}

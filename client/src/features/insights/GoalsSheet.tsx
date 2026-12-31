@@ -43,13 +43,13 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
           {/* Said in words: a placeholder is too faint to carry the current target. */}
           {weightGoal && <p className="text-muted">Target now {weightGoal.target_kg} kg</p>}
           <form
-            className="flex items-end gap-4"
+            className="flex flex-wrap items-end gap-4"
             onSubmit={(e) => {
               e.preventDefault();
               if (weightValue !== null) g.setWeight.mutate(weightValue, { onSuccess: () => setWeight("") });
             }}
           >
-            <div className="min-w-0 flex-1">
+            <div className="min-w-28 flex-1">
               <Field label="Target weight" htmlFor="goal-weight">
                 <Input
                   id="goal-weight"
@@ -78,7 +78,7 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
         </div>
 
         <div>
-          <h3 className="place mb-2 text-[19px]">Lifts</h3>
+          <h3 className="place mb-2 text-[1.1875rem]">Lifts</h3>
           {lifts.map((x) => (
             <div key={x.id} className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-3 border-t border-raised">
               <span className="[overflow-wrap:anywhere]">{x.exercise_name}</span>
@@ -98,7 +98,7 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
           ) : (
             <div className="mt-3">
               <form
-                className="flex items-end gap-4"
+                className="flex flex-wrap items-end gap-4"
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (liftValue === null) return;
@@ -113,12 +113,12 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
                   );
                 }}
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-24 flex-1">
                   <Field label="Lift" htmlFor="goal-lift">
                     <Input id="goal-lift" value={lift} maxLength={EXERCISE_NAME_MAX} placeholder="Lat Pulldown" onChange={(e) => setLift(e.target.value)} className="h-14" />
                   </Field>
                 </div>
-                <div className="w-[76px] shrink-0">
+                <div className="w-19 shrink-0">
                   <Field label="Target" htmlFor="goal-lift-kg">
                     <Input id="goal-lift-kg" aria-label="Target (kg)" inputMode="decimal" value={liftKg} onChange={(e) => setLiftKg(e.target.value)} {...refusedBy("goal-lift-kg-why", liftWhy)} className="figure h-14 text-[32px]" />
                   </Field>

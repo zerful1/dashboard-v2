@@ -43,7 +43,7 @@ export function DateEyebrow({
           type="button"
           onClick={() => onDate(today)}
           className={cn(
-            "min-h-11 text-[15px] font-medium text-muted underline decoration-dim underline-offset-[6px] hover:text-text",
+            "min-h-11 text-[0.9375rem] font-medium text-muted underline decoration-dim underline-offset-[6px] hover:text-text",
             // On the narrowest phones the page's buttons have wrapped to this line, so there it stands level with them.
             hang && "absolute top-full left-0 whitespace-nowrap min-[346px]:pb-5 min-[346px]:leading-6",
             FOCUS,

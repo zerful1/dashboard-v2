@@ -321,7 +321,7 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
         {search.isPending && <Spinner label="Searching" />}
         {failed && <Note>{failed}</Note>}
         {search.data?.warnings?.map((w) => (
-          <p key={w} className="pt-2 text-[13px] text-caution">
+          <p key={w} className="pt-2 text-[0.8125rem] text-caution">
             {w}
           </p>
         ))}
@@ -341,7 +341,7 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
                 onClick={() => void pick(h)}
               >
                 {loading ? (
-                  <span className="text-[13px] text-muted">Loading…</span>
+                  <span className="text-[0.8125rem] text-muted">Loading…</span>
                 ) : (
                   kcal !== undefined && (
                     <>
@@ -422,8 +422,8 @@ function FoodRow({ name, detail, problem, onClick, children }: {
     <button type="button" onClick={onClick} className="flex min-h-[49px] w-full items-baseline py-[13px] text-left hover:bg-accent/5">
       <span className="min-w-0 [overflow-wrap:anywhere]">
         {/* Apart, so each is read as its own word. */}
-        <span>{name}</span> <span className="text-[13px] text-muted">{detail}</span>
-        {problem && <span className="mt-1 block text-[13px] text-caution">{problem}</span>}
+        <span>{name}</span> <span className="text-[0.8125rem] text-muted">{detail}</span>
+        {problem && <span className="mt-1 block text-[0.8125rem] text-caution">{problem}</span>}
       </span>
       {/* On the first line's baseline, and only when there is a figure to lead to. */}
       {children !== false && children !== undefined && <Dots className="mb-0 self-baseline" />}
