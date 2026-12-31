@@ -47,7 +47,7 @@ export function useCardio(dayType: number, date: string) {
     onSuccess: (_d, id, { previous }) => {
       const entry = previous?.cardio.find((e) => e.id === id);
       const session = previous?.session;
-      if (entry && session) offerUndo(entry.exercise, () => undoDelete.mutate({ session, entry }));
+      if (entry && session) offerUndo(entry.exercise, () => undoDelete.mutateAsync({ session, entry }));
     },
     onError: (_e, _v, ctx) => {
       // The key it was deleted under: the page may be on another day by now.

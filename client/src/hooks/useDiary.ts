@@ -137,7 +137,7 @@ export function useDiary(date: string, { enabled = true }: { enabled?: boolean }
       return { day, gone };
     },
     onSuccess: (_d, _id, { gone }) => {
-      if (gone) offerUndo(gone.name, () => undoDelete.mutate(asInput(gone)));
+      if (gone) offerUndo(gone.name, () => undoDelete.mutateAsync(asInput(gone)));
     },
     onError: (_e, id, ctx) => {
       const gone = ctx?.gone;
@@ -157,7 +157,7 @@ export function useDiary(date: string, { enabled = true }: { enabled?: boolean }
     mutationFn: nutritionApi.copyDay,
     onSuccess: (copied) => {
       const n = copied.length;
-      if (n > 0) offerUndo(plural(n, "food"), () => undoCopy.mutate(copied.map((e) => e.id)), "copied");
+      if (n > 0) offerUndo(plural(n, "food"), () => undoCopy.mutateAsync(copied.map((e) => e.id)), { gone: "copied", back: "removed" });
     },
     onSettled: settled,
   });

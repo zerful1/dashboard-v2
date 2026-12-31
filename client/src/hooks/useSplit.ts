@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_SPLIT, type SplitConfig } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
+import { announce } from "@/lib/announce";
 import { loadState } from "@/lib/loadState";
 
 export const splitKey = (userId: string) => ["split", userId] as const;
@@ -26,6 +27,7 @@ export function useSplit() {
       qc.setQueryData(key, config);
       return { previous };
     },
+    onSuccess: () => announce("Split saved"),
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous);
     },

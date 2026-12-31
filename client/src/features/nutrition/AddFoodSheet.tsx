@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import type { useDiary } from "@/hooks/useDiary";
+import { prettyDate } from "@/lib/dates";
 import { AddFood } from "./AddFood";
 
 export function AddFoodSheet({
@@ -24,7 +25,7 @@ export function AddFoodSheet({
   openRef.current = open;
 
   return (
-    <Sheet open={open} onClose={onClose} title="Add food">
+    <Sheet open={open} onClose={onClose} title={past ? `Add food to ${prettyDate(date)}` : "Add food"}>
       <AddFood key={seen.count} date={date} past={past} addEntry={addEntry} onClose={onClose} isOpen={() => openRef.current} />
     </Sheet>
   );

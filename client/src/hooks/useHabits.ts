@@ -3,6 +3,7 @@ import { markDay, markMonthDay, type HabitMonth, type HabitSummary } from "@dash
 import { useAuth } from "@/auth/AuthProvider";
 import { useToday } from "@/hooks/useToday";
 import { habitsApi, type HabitPatch } from "@/api/habits";
+import { announce } from "@/lib/announce";
 import { loadState } from "@/lib/loadState";
 
 type Snapshot = { previous?: HabitSummary[] };
@@ -51,10 +52,11 @@ export function useHabits() {
     for (const prefix of ["habits", "habitMonth", "insightsReview", "yearDays", "dataSummary"]) void qc.invalidateQueries({ queryKey: [prefix] });
   };
 
-  /** CLAUDE.md's optimistic shape: onMutate snapshots, onError rolls back only, onSettled refetches. */
+  /** CLAUDE.md's optimistic shape: onMutate snapshots, onError rolls back only, onSettled refetches. `said` is spoken once saved. */
   function optimistic<V>(
     run: (v: V) => Promise<unknown>,
     apply: (list: HabitSummary[], v: V) => HabitSummary[],
+    said?: (v: V, before: HabitSummary[]) => string,
   ) {
     return {
       mutationFn: run,
@@ -63,6 +65,9 @@ export function useHabits() {
         const previous = qc.getQueryData<HabitSummary[]>(key);
         if (previous) qc.setQueryData<HabitSummary[]>(key, apply(previous, v));
         return { previous };
+      },
+      onSuccess: (_d: unknown, v: V, { previous }: Snapshot) => {
+        if (said) announce(said(v, previous ?? []));
       },
       onError: (_e: unknown, _v: V, ctx: Snapshot | undefined) => {
         if (ctx?.previous) qc.setQueryData(key, ctx.previous);
@@ -118,6 +123,7 @@ export function useHabits() {
         { id: `optimistic-${list.length}`, user_id: user?.id ?? "", name: v.name, emoji: v.emoji, per_week: v.per_week,
           sort_order: list.length + 1, created_at: "", streak: 0, recent: [] },
       ],
+      (v) => `${v.name} added`,
     ),
   );
   const update = useMutation(
@@ -131,9 +137,16 @@ export function useHabits() {
                 ...(v.per_week !== undefined && { per_week: v.per_week, streak: 0 }) }
             : h,
         ),
+      () => "Saved",
     ),
   );
-  const remove = useMutation(optimistic((id: string) => habitsApi.remove(id), (list, id) => list.filter((h) => h.id !== id)));
+  const remove = useMutation(
+    optimistic(
+      (id: string) => habitsApi.remove(id),
+      (list, id) => list.filter((h) => h.id !== id),
+      (id, before) => `${before.find((h) => h.id === id)?.name ?? "Habit"} deleted`,
+    ),
+  );
   const reorder = useMutation(
     optimistic(
       (ids: string[]) => habitsApi.reorder(ids),

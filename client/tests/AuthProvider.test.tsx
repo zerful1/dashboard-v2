@@ -100,7 +100,7 @@ describe("AuthProvider", () => {
       const dismiss = vi.spyOn(toast, "dismiss");
       renderAuth();
       await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("in:a@b.com"));
-      offerUndo("Weigh-in", () => {});
+      offerUndo("Weigh-in", () => Promise.resolve());
       expect(dismiss).not.toHaveBeenCalled();
       ended = button === "refresh";
       await act(async () => { screen.getByText(button).click(); });

@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import type { Exercise } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
+import { announce } from "@/lib/announce";
 import { loadState } from "@/lib/loadState";
 import { offerUndo } from "@/lib/undoToast";
 import { invalidateSessionReaders } from "./invalidate";
@@ -27,6 +28,7 @@ export function useExercises(dayType: number) {
 
   const addExercise = useMutation({
     mutationFn: (name: string) => gymApi.addExercise(dayType, name),
+    onSuccess: (_d, name) => announce(`${name} added`),
     // Every day's list: the page may be on another day by the time this settles.
     onSettled: () => void qc.invalidateQueries({ queryKey: ["exercises"] }),
   });
@@ -51,7 +53,7 @@ export function useExercises(dayType: number) {
     },
     onSuccess: (_d, id, ctx) => {
       const gone = ctx.previous.find((e) => e.id === id);
-      if (gone) offerUndo(gone.exercise_name, () => undoDelete.mutate(gone));
+      if (gone) offerUndo(gone.exercise_name, () => undoDelete.mutateAsync(gone));
     },
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(ctx.key, ctx.previous);
@@ -88,6 +90,7 @@ export function useExercises(dayType: number) {
   const renameExercise = useMutation({
     mutationFn: ({ oldName, newName }: { oldName: string; newName: string }) =>
       gymApi.renameExercise(oldName, dayType, newName),
+    onSuccess: (_d, { newName }) => announce(`Renamed to ${newName}`),
     // A rename rewrites exercise_name on every historical set, so the exercises tree and set readers refetch.
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["exercises"] });

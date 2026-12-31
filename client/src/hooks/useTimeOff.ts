@@ -35,7 +35,7 @@ export function useTimeOff() {
     mutationFn: ({ id }: TimeOff) => timeOffApi.remove(id),
     onSuccess: (_d, gone) => {
       keep((list) => list.filter((o) => o.id !== gone.id));
-      offerUndo("Time off", () => undoRemove.mutate({ start_date: gone.start_date, end_date: gone.end_date, reason: gone.reason }), "removed");
+      offerUndo("Time off", () => undoRemove.mutateAsync({ start_date: gone.start_date, end_date: gone.end_date, reason: gone.reason }), { gone: "removed" });
     },
     onSettled,
   });

@@ -79,7 +79,7 @@ export function useWeights() {
     },
     onSuccess: (_d, id, ctx) => {
       const gone = ctx.previous.find((e) => e.id === id);
-      if (gone) offerUndo("Weigh-in", () => undoDelete.mutate(gone));
+      if (gone) offerUndo("Weigh-in", () => undoDelete.mutateAsync(gone));
     },
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous);

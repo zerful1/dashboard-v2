@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { announce } from "./announce";
 
 /** Long enough to notice a slip; sonner's own 4 s is gone by the time one looks up. */
 export const UNDO_MS = 8000;
@@ -9,7 +10,7 @@ const short = (name: string) => (name.length > 40 ? `${name.slice(0, 39).trimEnd
 const shown = new Set<string | number>();
 
 /** "Set 2 deleted", with Undo. Shown once the delete has landed, so Undo can't reach the server before it. */
-export function offerUndo(what: string, undo: () => void, gone = "deleted"): void {
+export function offerUndo(what: string, undo: () => Promise<unknown>, { gone = "deleted", back = "restored" } = {}): void {
   let used = false;
   const id = toast(`${short(what)} ${gone}`, {
     duration: UNDO_MS,
@@ -19,7 +20,8 @@ export function offerUndo(what: string, undo: () => void, gone = "deleted"): voi
         // The toast can still be tapped while it fades, and a food or cardio entry would come back twice.
         if (used) return;
         used = true;
-        undo();
+        // What comes back is only seen. A failure speaks through its own toast.
+        undo().then(() => announce(`${short(what)} ${back}`), () => {});
       },
     },
     // An outline: a filled white button would claim to be the screen's one action.

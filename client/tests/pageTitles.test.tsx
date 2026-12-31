@@ -3,6 +3,7 @@ import { act, render, waitFor } from "@testing-library/react";
 import { Outlet, RouterProvider, createMemoryRouter, type RouteObject } from "react-router-dom";
 import { routes } from "../src/routes";
 import { TitledOutlet } from "../src/layout/TitledOutlet";
+import { Announcer } from "../src/components/ui/Announcer";
 
 vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: null, loading: false, logout: vi.fn() }),
@@ -46,6 +47,29 @@ describe("the tab's title", () => {
     const paths = (table: RouteObject[]): string[] => table.flatMap((r) => [...(r.path ? [r.path] : []), ...paths(r.children ?? [])]);
     expect(routes[0]!.element).toEqual(<TitledOutlet />);
     expect(paths(routes).filter((p) => p !== "*" && !(p in TITLES))).toEqual([]);
+  });
+
+  // Following a link changes the whole page without a word of it.
+  it("says a new page's name, but not the first one's, nor one that has the focus and says its own", async () => {
+    const router = createMemoryRouter(emptied(routes), { initialEntries: ["/weight"] });
+    render(
+      <>
+        <RouterProvider router={router} />
+        <Announcer />
+        <div data-page tabIndex={-1} />
+      </>,
+    );
+    const said = document.querySelector("#announcer")!;
+    const go = async (to: string) => {
+      await act(async () => router.navigate(to));
+      await act(() => new Promise((done) => setTimeout(done, 80)));
+      return said.textContent;
+    };
+    expect(await go("/weight")).toBe("");
+    expect(await go("/gym")).toBe("Gym");
+    expect(await go("/")).toBe("Home");
+    document.querySelector<HTMLElement>("[data-page]")!.focus();
+    expect(await go("/habits")).toBe("Home");
   });
 
   it("follows a navigation, and Home drops the page's name", async () => {

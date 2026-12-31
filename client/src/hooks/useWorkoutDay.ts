@@ -101,7 +101,7 @@ export function useWorkoutDay(dayType: number, date: string) {
     onSuccess: (_d, id, { previous }) => {
       const set = previous?.sets.find((s) => s.id === id);
       const session = previous?.session;
-      if (set && session) offerUndo(`Set ${set.set_number}`, () => undoDelete.mutate({ session, set }));
+      if (set && session) offerUndo(`Set ${set.set_number}`, () => undoDelete.mutateAsync({ session, set }));
     },
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(ctx.key, ctx.previous);

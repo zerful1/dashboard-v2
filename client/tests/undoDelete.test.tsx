@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
 import type { ReactNode } from "react";
 import type { BodyWeightEntry, CardioEntry, Exercise, FoodLogEntry, WorkoutSession, WorkoutSet } from "@dashboard/shared";
+import { Announcer } from "../src/components/ui/Announcer";
 import { useCardio } from "../src/hooks/useCardio";
 import { useDiary } from "../src/hooks/useDiary";
 import { useExercises } from "../src/hooks/useExercises";
@@ -105,6 +106,7 @@ function renderWith(ui: ReactNode) {
     <QueryClientProvider client={qc}>
       {inside}
       <Toaster />
+      <Announcer />
     </QueryClientProvider>
   );
   const { rerender } = render(page(ui));
@@ -151,6 +153,8 @@ describe("Undo after a delete", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(posts()).toEqual([{ key: path, body }]));
+    // The row coming back is only seen, so it is said.
+    await waitFor(() => expect(document.querySelector("#announcer")).toHaveTextContent(says.replace("deleted", "restored")));
   });
 
   it("offers nothing when the delete failed", async () => {
@@ -167,6 +171,8 @@ describe("Undo after a delete", () => {
     await userEvent.click(await screen.findByText("bin weight"));
     await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
     expect(await screen.findByText("That day has a new weigh-in, so the old one stays deleted")).toBeInTheDocument();
+    await new Promise((done) => setTimeout(done, 80));
+    expect(document.querySelector("#announcer")).toBeEmptyDOMElement();
   });
 
   it("puts food back in its place in the day at once, and takes it out again if that fails", async () => {

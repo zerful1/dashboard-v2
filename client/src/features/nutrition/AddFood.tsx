@@ -4,7 +4,7 @@ import { ApiError } from "@/lib/api";
 import type { DiaryEntryInput, FoodHit, FoodLogUnit, RecentFood } from "@dashboard/shared";
 import { announce } from "@/lib/announce";
 import { cn } from "@/lib/cn";
-import { n0 } from "@/lib/number";
+import { n0, plural } from "@/lib/number";
 import { Dots } from "@/components/ui/Dots";
 import { buttonClass } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -292,15 +292,24 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
     }
   }
 
+  const mine = logged.data ?? [];
+  const have = new Set(mine.map(({ item }) => item && foodKey(item.external_source, item.external_id)));
+  const hits = (search.data?.hits ?? []).filter((h) => !have.has(foodKey(h.source, h.externalId)));
+  const failed = search.isError && (search.error instanceof ApiError && search.error.status === 429 ? search.error.message : "Search failed. Try again.");
+  const searching = online && debounced.trim().length >= 2;
+  const found = mine.length + hits.length;
+  // The list fills in without a word, so its end is said.
+  const outcome = !searching || logged.isPending || search.isPending ? null : failed || (found === 0 ? "No matches" : `${plural(found, "food")} found`);
+  useEffect(() => {
+    if (outcome) announce(outcome);
+  }, [outcome, debounced]);
+
   let body: ReactNode;
   if (!online) body = <Note>Search needs a connection.</Note>;
-  else if (debounced.trim().length < 2) body = <Note>Type at least two letters.</Note>;
+  else if (!searching) body = <Note>Type at least two letters.</Note>;
   // Theirs come first, so nothing is shown until those are in, or they would push down what is being reached for.
   else if (logged.isPending) body = <Spinner label="Searching" />;
   else {
-    const mine = logged.data ?? [];
-    const have = new Set(mine.map(({ item }) => item && foodKey(item.external_source, item.external_id)));
-    const hits = (search.data?.hits ?? []).filter((h) => !have.has(foodKey(h.source, h.externalId)));
     body = (
       <div>
         {mine.map((r) => (
@@ -310,7 +319,7 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
           </FoodRow>
         ))}
         {search.isPending && <Spinner label="Searching" />}
-        {search.isError && <Note>{search.error instanceof ApiError && search.error.status === 429 ? search.error.message : "Search failed. Try again."}</Note>}
+        {failed && <Note>{failed}</Note>}
         {search.data?.warnings?.map((w) => (
           <p key={w} className="pt-2 text-[13px] text-caution">
             {w}

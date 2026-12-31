@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { nutritionApi } from "@/api/nutrition";
+import { announce } from "@/lib/announce";
 import { loadState } from "@/lib/loadState";
 import type { NutritionTarget, TargetInput } from "@dashboard/shared";
 
@@ -29,6 +30,7 @@ export function useTargets() {
       qc.setQueryData<NutritionTarget[]>(key, [optimistic, ...(previous ?? [])]);
       return { previous };
     },
+    onSuccess: () => announce("Targets saved"),
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous);
     },

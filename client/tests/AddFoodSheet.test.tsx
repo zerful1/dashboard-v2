@@ -7,6 +7,7 @@ import { AddFood } from "../src/features/nutrition/AddFood";
 import { AddFoodSheet } from "../src/features/nutrition/AddFoodSheet";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
+import { pressEnter } from "./pressEnter";
 import { FOOD_SEARCH_MAX, type FoodSearchResult, type RecentFood } from "@dashboard/shared";
 
 vi.mock("@/auth/AuthProvider", () => ({
@@ -62,6 +63,32 @@ afterEach(() => {
 });
 
 describe("AddFoodSheet", () => {
+  // Browsing an old day, it was the only word of where the food would go.
+  it.each([
+    [false, "Add food"],
+    [true, "Add food to Wed 23 Sep"],
+  ])("names the day when it is a past one (%s)", (past, name) => {
+    mockApi();
+    renderSheet(undefined, past);
+    expect(screen.getByRole("dialog", { name })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["how many it found", SEARCH, "2 foods found"],
+    ["that nothing matches", { hits: [] }, "No matches"],
+    ["that it failed", null, "Search failed. Try again."],
+  ])("says aloud %s, as the list fills in without a word", async (_what, answer, words) => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (!path.startsWith("/api/food/search")) return [] as never;
+      if (!answer) throw new ApiError(500, "boom");
+      return answer as never;
+    });
+    renderSheet();
+    render(<Announcer />);
+    await userEvent.type(await screen.findByLabelText("Search foods"), "oats");
+    await waitFor(() => expect(document.getElementById("announcer")).toHaveTextContent(words));
+  });
+
   // "Try again" is the wrong advice to someone searching too fast.
   it.each([
     [new ApiError(429, "Too many searches. Try again in a few minutes."), "Too many searches. Try again in a few minutes."],
@@ -180,6 +207,18 @@ describe("AddFoodSheet", () => {
       // What to do if the save fails.
       { onError: expect.any(Function) },
     );
+  });
+
+  it("goes on to the amount on Enter, once the food is filled in", async () => {
+    mockApi();
+    renderSheet();
+    await userEvent.click(screen.getByRole("tab", { name: "Custom" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Chicken wrap");
+    pressEnter();
+    expect(screen.getByLabelText("Name")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Calories (kcal)"), "610");
+    pressEnter();
+    expect(await screen.findByLabelText("Amount (g)")).toBeInTheDocument();
   });
 
   it("credits the food data", () => {
