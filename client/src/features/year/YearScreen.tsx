@@ -157,7 +157,7 @@ export function YearScreen({ onClose, ...props }: Props & { onClose: () => void 
     void navigate(to, { state });
   };
   return (
-    <section aria-label="Your year" className={cn("arrive z-10 bg-bg lg:top-[85px] lg:bottom-0", BETWEEN)}>
+    <section aria-label="Your year" className={cn("arrive z-10 bg-bg lg:top-[85px] lg:bottom-0", BETWEEN, "large-text:top-[calc(5.5rem+env(safe-area-inset-top))]")}>
       {isPending ? (
         <Spinner label="Loading your year" />
       ) : failed ? (

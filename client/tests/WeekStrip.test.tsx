@@ -31,11 +31,21 @@ const summary = () => screen.getByText(/^Last 7 days$|–/).parentElement!;
 describe("WeekStrip", () => {
   it("shows the seven days ending today, with the open day pressed", () => {
     renderStrip();
-    const days = within(screen.getByRole("group", { name: "Last 7 days" })).getAllByRole("button");
+    const days = within(screen.getByRole("toolbar", { name: "Last 7 days" })).getAllByRole("button");
     expect(days).toHaveLength(7);
     expect(days[0]).toHaveAccessibleName("Thursday 1 October: nothing logged");
     expect(bar(/^Wednesday 7 October/)).toHaveAttribute("aria-pressed", "true");
     expect(bar(/^Tuesday 6 October/)).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("is one stop for Tab, at the open day, with the arrows between the days", async () => {
+    renderStrip({ open: "2026-10-05" });
+    await userEvent.tab();
+    expect(bar(/^Monday 5 October/)).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(bar(/^Tuesday 6 October/)).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Previous week" })).toHaveFocus();
   });
 
   it("labels each day in full", () => {
@@ -90,7 +100,7 @@ describe("WeekStrip", () => {
 
   it("names a past week by its range, and says none over", () => {
     renderStrip({ end: "2026-09-30", open: "2026-09-30", strip: weekStrip([], [cut], "2026-09-30", WED) });
-    expect(screen.getByRole("group", { name: "24–30 Sep" })).toBeInTheDocument();
+    expect(screen.getByRole("toolbar", { name: "24–30 Sep" })).toBeInTheDocument();
     expect(summary()).toHaveTextContent("24–30 Sep none over");
   });
 

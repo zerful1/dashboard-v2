@@ -558,7 +558,7 @@ describe("a habit's month", () => {
     const calls = mockMonth();
     renderPage();
     const sheet = await open();
-    const grid = within(await sheet.findByRole("group", { name: "October" }));
+    const grid = within(await sheet.findByRole("toolbar", { name: "October" }));
     expect(calls).toContain("GET /api/habits/h1/days?month=2026-10&today=2026-10-14");
     expect(grid.getAllByRole("button")).toHaveLength(31);
     // 1 October 2026 is a Thursday: the fourth column.
@@ -567,6 +567,25 @@ describe("a habit's month", () => {
     expect(grid.getByRole("button", { name: "Wednesday 14 October" })).toBeEnabled();
     expect(grid.getByRole("button", { name: "Thursday 15 October" })).toBeDisabled();
     expect(streaks()).toEqual(["1 day streak", "9 best streak"]);
+  });
+
+  // It was 31 presses of Tab to get past it.
+  it("is one stop for Tab, with the arrows between its days and weeks", async () => {
+    freeze();
+    mockMonth();
+    renderPage();
+    const sheet = await open();
+    const grid = within(await sheet.findByRole("toolbar", { name: "October" }));
+    const today = grid.getByRole("button", { name: "Wednesday 14 October" });
+    expect(grid.getAllByRole("button").filter((b) => b.tabIndex === 0)).toEqual([today]);
+    act(() => today.focus());
+    await userEvent.keyboard("{ArrowUp}{ArrowLeft}");
+    const at = grid.getByRole("button", { name: "Tuesday 6 October" });
+    expect(at).toHaveFocus();
+    expect(grid.getAllByRole("button").filter((b) => b.tabIndex === 0)).toEqual([at]);
+    // Days still to come can't be ticked, so it stops at today.
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{End}");
+    expect(today).toHaveFocus();
   });
 
   it("says there is no streak now, or none yet if there never was one", async () => {
@@ -589,11 +608,11 @@ describe("a habit's month", () => {
     const sheet = await open();
     expect(sheet.getByRole("button", { name: "Next month" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(sheet.getByRole("button", { name: "Previous month" }));
-    const grid = within(await sheet.findByRole("group", { name: "September" }));
+    const grid = within(await sheet.findByRole("toolbar", { name: "September" }));
     expect(grid.getByRole("button", { name: "Wednesday 30 September" })).toHaveAttribute("aria-pressed", "true");
     expect(calls).toContain("GET /api/habits/h1/days?month=2026-09&today=2026-10-14");
     await userEvent.click(sheet.getByRole("button", { name: "Next month" }));
-    expect(await sheet.findByRole("group", { name: "October" })).toBeInTheDocument();
+    expect(await sheet.findByRole("toolbar", { name: "October" })).toBeInTheDocument();
     expect(sheet.getByRole("button", { name: "Next month" })).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -652,7 +671,7 @@ describe("a habit's month", () => {
     mockMonth({ habit: { per_week: 3, streak: 2 }, month: async () => ({ days: ["2026-10-13"], best: 30, per_week: null }) });
     renderPage();
     const sheet = await open();
-    await sheet.findByRole("group", { name: "October" });
+    await sheet.findByRole("toolbar", { name: "October" });
     expect(streaks()).toEqual(["2 week streak"]);
     expect(sheet.getByText("1 of 3 this week")).toBeInTheDocument();
     expect(sheet.queryByText(/best/i)).toBeNull();
@@ -727,7 +746,7 @@ describe("a habit's month", () => {
     mockMonth();
     renderPage();
     const sheet = await open();
-    const box = (await sheet.findByRole("group", { name: "October" })).closest(".overflow-y-auto");
+    const box = (await sheet.findByRole("toolbar", { name: "October" })).closest(".overflow-y-auto");
     expect(screen.getByRole("dialog")).toContainElement(box as HTMLElement);
     expect(box).toContainElement(sheet.getByRole("button", { name: "Previous month" }));
   });

@@ -63,7 +63,7 @@ export function TimeOffForm({ date, off: opened, wide, onClose }: { date: string
       <h2 ref={heading} tabIndex={-1} className={inSheet ? "sr-only" : "place pt-1.5 text-[1.1875rem] tracking-[-0.02em] outline-hidden lg:text-[clamp(20px,1.5vw,27px)]"}>
         {!inSheet ? "Time off" : off ? "Edit time off" : "Add time off"}
       </h2>
-      <div className="grid grid-cols-2 gap-5">
+      <div className="grid grid-cols-2 gap-5 large-text:grid-cols-1 large-text:gap-3">
         <Field label="From" htmlFor="off-from">
           <Input ref={first} id="off-from" type="date" required value={from} onChange={(e) => moveFrom(e.target.value)} className="min-w-0 appearance-none text-[1.0625rem] font-semibold" />
         </Field>

@@ -120,7 +120,7 @@ export function AmountStep({
       )}
 
       {/* The time beside the amount: under it all, a short window hid it behind Add. Its width is set, as Safari's own is 260 px. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-x-5">
+      <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-x-5 large-text:grid-cols-1 large-text:gap-y-3">
         <Field label={effectiveUnit === "g" ? "Amount (g)" : "Servings"} htmlFor="amount" error={why}>
           <Input
             ref={box}
@@ -129,7 +129,7 @@ export function AmountStep({
             autoComplete="off"
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
-            className="figure h-[72px] text-[64px] font-[275] short:h-[60px] short:text-[52px]"
+            className="figure h-18 text-[64px] font-[275] short:h-15 short:text-[52px]"
           />
         </Field>
         <Field label={timeLabel(time)} htmlFor="amount-time">
@@ -139,7 +139,7 @@ export function AmountStep({
             type="time"
             value={time}
             onChange={(e) => setTypedTime(e.target.value)}
-            className="figure h-[72px] min-w-0 appearance-none pt-7 text-[1.75rem] font-[350] short:h-[60px] short:pt-5"
+            className="figure h-18 min-w-0 appearance-none pt-7 text-[1.75rem] font-[350] short:h-15 short:pt-5"
           />
         </Field>
       </div>

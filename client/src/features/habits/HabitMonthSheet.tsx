@@ -8,6 +8,7 @@ import { SheetAction } from "@/components/ui/SheetAction";
 import { Spinner } from "@/components/ui/Spinner";
 import { Step } from "@/components/ui/Step";
 import { useHabitMonth } from "@/hooks/useHabits";
+import { alongRow } from "@/lib/arrows";
 import { cn } from "@/lib/cn";
 import { monthLabel, spokenDate } from "@/lib/dates";
 import { habitBest } from "./habitBest";
@@ -57,6 +58,9 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
   };
   const { data, isError, refetch } = useHabitMonth(habit.id, month, today);
   const { blanks, days } = monthGrid(month);
+  /** The day Tab stops at: the last one it was on, else the newest. A month was 31 presses. */
+  const [stop, setStop] = useState("");
+  const first = days.includes(stop) ? stop : days.filter((d) => d <= today).at(-1);
   const monday = mondayOf(today);
   const label = monthLabel(`${month}-01`, today);
   const week = weekText(habit, today, off);
@@ -91,7 +95,7 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
               <span key={d}>{weekdayInitial(d)}</span>
             ))}
           </div>
-          <div role="group" aria-label={label} className="-mx-1.5 grid grid-cols-7">
+          <div role="toolbar" aria-label={label} onKeyDown={(e) => alongRow(e, "button:enabled", false, 7)} className="-mx-1.5 grid grid-cols-7">
             {days.map((d, i) => {
               const done = data.days.includes(d);
               return (
@@ -102,9 +106,11 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
                   aria-pressed={done}
                   aria-current={d === today ? "date" : undefined}
                   disabled={d > today}
+                  tabIndex={d === first ? 0 : -1}
+                  onFocus={() => setStop(d)}
                   onClick={() => onToggle(habit.id, d, !done)}
                   style={i === 0 ? { gridColumnStart: blanks + 1 } : undefined}
-                  className="relative grid h-[52px] place-items-center disabled:opacity-40 lg:h-[clamp(48px,7.6vh,66px)] short:h-11"
+                  className="group relative grid h-[52px] place-items-center disabled:opacity-40 lg:h-[clamp(48px,7.6vh,66px)] short:h-11"
                 >
                   {d === today && <span aria-hidden className="absolute h-[34px] w-[34px] rounded-full border border-accent" />}
                   <span
@@ -113,6 +119,7 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
                       "figure relative grid h-6 w-6 place-items-center rounded-full leading-none",
                       done ? "bg-accent text-[17px] font-semibold text-bg" : "text-[21px]",
                       !done && (d === today ? "text-text" : "text-muted"),
+                      d < today && "group-hover:outline-1 group-hover:outline-offset-[4px] group-hover:outline-muted group-hover:outline-solid",
                     )}
                   >
                     {Number(d.slice(8))}

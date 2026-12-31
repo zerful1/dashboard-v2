@@ -1,7 +1,8 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { stripDates, type StripDay, type WeekStrip as Strip } from "@dashboard/shared";
 import { Step } from "@/components/ui/Step";
 import { prettyDate, rangeLabel, spokenDate } from "@/lib/dates";
+import { alongRow } from "@/lib/arrows";
 import { FOCUS } from "@/lib/focus";
 import { cn } from "@/lib/cn";
 import { n0 } from "@/lib/number";
@@ -42,6 +43,9 @@ interface Props {
 export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpen, onPrev, onNext }: Props) {
   const labelId = useId();
   const dates = stripDates(end);
+  /** The day Tab stops at: the last one it was on, else the open one, or the newest of another week. */
+  const [stop, setStop] = useState("");
+  const first = [stop, open].find((d) => dates.includes(d)) ?? end;
   const label = end === today ? "Last 7 days" : rangeLabel(dates[0]!, end, today);
   // One scale for the week: the biggest of every day's kcal and target.
   const scale = strip ? Math.max(0, ...strip.days.map((d) => Math.max(d.kcal ?? 0, d.target?.calories ?? 0))) : 0;
@@ -52,7 +56,7 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
       {failed ? (
         <p className="py-6 text-muted">Couldn&apos;t load the week</p>
       ) : (
-        <div role="group" aria-labelledby={labelId} className="no-halo -mx-1.5 grid grid-cols-7">
+        <div role="toolbar" aria-labelledby={labelId} onKeyDown={(e) => alongRow(e, "button")} className="no-halo -mx-1.5 grid grid-cols-7">
           {dates.map((date, i) => {
             const d = strip?.days[i];
             const known = !!d && !(d.inProgress && todayUnknown);
@@ -65,6 +69,8 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
                 type="button"
                 aria-pressed={selected}
                 aria-label={spoken(date, d, known)}
+                tabIndex={date === first ? 0 : -1}
+                onFocus={() => setStop(date)}
                 onClick={() => onOpen(date)}
                 className={cn(
                   "relative h-39 min-w-0",

@@ -123,33 +123,34 @@ function EditRow({ exercise, onDelete, onRename, first, last, onMove }: Pick<Pro
       ref={setNodeRef}
       data-exercise-row
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("flex min-h-[58px] items-center border-t border-raised", isDragging && "relative z-10 bg-bg")}
+      className={cn("flex min-h-[58px] items-center border-t border-raised large-text:flex-wrap", isDragging && "relative z-10 bg-bg")}
     >
       <button
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
         aria-label={`Drag ${exercise.exercise_name}`}
-        className="flex h-11 w-11 shrink-0 cursor-grab touch-none items-center text-muted active:cursor-grabbing"
+        className="flex h-11 w-11 shrink-0 cursor-grab touch-none items-center text-muted active:cursor-grabbing large-text:mr-auto large-text:w-[56px]"
       >
         <svg width="16" height="12" viewBox="0 0 16 12" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
           <path d="M0 1h16M0 6h16M0 11h16" />
         </svg>
       </button>
-      {/* Dotted underline signals the name is editable without a second control. */}
+      {/* Dotted underline signals the name is editable without a second control. Large text leaves no room beside it, so it goes above. */}
       <button
         type="button"
         onClick={onRename}
-        className="min-h-11 min-w-0 flex-1 py-2 text-left text-[1.0625rem] leading-tight font-bold [overflow-wrap:anywhere]"
+        aria-label={`Rename ${exercise.exercise_name}`}
+        className="min-h-11 min-w-0 flex-1 py-2 text-left text-[1.0625rem] leading-tight font-bold [overflow-wrap:anywhere] large-text:-order-1 large-text:basis-full"
       >
         <span className="underline decoration-dim decoration-dotted underline-offset-[6px]">{exercise.exercise_name}</span>
       </button>
-      <MoveButtons name={exercise.exercise_name} first={first} last={last} onMove={onMove} className="w-10" />
+      <MoveButtons name={exercise.exercise_name} first={first} last={last} onMove={onMove} className="w-10 large-text:w-[56px]" />
       <button
         type="button"
         onClick={onDelete}
         aria-label={`Delete ${exercise.exercise_name}`}
-        className="flex h-11 w-11 shrink-0 items-center justify-end pr-1 text-muted hover:text-negative"
+        className="flex h-11 w-11 shrink-0 items-center justify-end pr-1 text-muted hover:text-negative large-text:w-[56px]"
       >
         <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
           <path d="M1 1l8 8M9 1L1 9" />

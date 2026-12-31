@@ -129,7 +129,7 @@ describe("NutritionPage, the last 7 days", () => {
     freeze("2026-09-23");
     const calls = mockApi({ days: () => [{ date: "2026-09-22", calories: 2979, protein_g: 131 }] });
     renderPage();
-    const strip = within(await screen.findByRole("group", { name: "Last 7 days" }));
+    const strip = within(await screen.findByRole("toolbar", { name: "Last 7 days" }));
     expect(strip.getAllByRole("button")).toHaveLength(7);
     expect(bar(/^Wednesday 23 September/)).toHaveAttribute("aria-pressed", "true");
     expect(await screen.findByRole("button", { name: /^Tuesday 22 September: 2,979 kcal, 577 over target/ })).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe("NutritionPage, the last 7 days", () => {
     await userEvent.click(await screen.findByRole("button", { name: /^Tuesday 22 September/ }));
     await waitFor(() => expect(asked(calls, "GET /api/nutrition/diary?date=2026-09-22")).toBe(true));
     expect(bar(/^Tuesday 22 September/)).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("group", { name: "Last 7 days" })).toBeInTheDocument();
+    expect(screen.getByRole("toolbar", { name: "Last 7 days" })).toBeInTheDocument();
     expect(calls.filter((c) => c.key.startsWith("GET /api/nutrition/days")).every((c) => c.key.endsWith("to=2026-09-23"))).toBe(true);
   });
 
@@ -172,7 +172,7 @@ describe("NutritionPage, the last 7 days", () => {
       recents: [{ entry: e({ id: "r1", name: "Banana", quantity: 1, unit: "serving", calories: 105 }), item: null }],
     });
     renderPage();
-    await screen.findByRole("group", { name: "Last 7 days" });
+    await screen.findByRole("toolbar", { name: "Last 7 days" });
     await waitFor(() => expect(asked(calls, "GET /api/nutrition/days?from=2026-09-17&to=2026-09-23")).toBe(true));
     const before = calls.filter((c) => c.key.startsWith("GET /api/nutrition/days")).length;
     await userEvent.click(await screen.findByRole("button", { name: /Add food/ }));
@@ -188,13 +188,13 @@ describe("NutritionPage, the last 7 days", () => {
     renderPage();
     expect(await screen.findByRole("button", { name: "Next week" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("button", { name: "Previous week" }));
-    expect(await screen.findByRole("group", { name: "10–16 Sep" })).toBeInTheDocument();
+    expect(await screen.findByRole("toolbar", { name: "10–16 Sep" })).toBeInTheDocument();
     await waitFor(() => expect(asked(calls, "GET /api/nutrition/days?from=2026-09-10&to=2026-09-16")).toBe(true));
     await waitFor(() => expect(asked(calls, "GET /api/nutrition/diary?date=2026-09-16")).toBe(true));
     expect(bar(/^Wednesday 16 September/)).toHaveAttribute("aria-pressed", "true");
 
     await userEvent.click(screen.getByRole("button", { name: "Next week" }));
-    expect(await screen.findByRole("group", { name: "Last 7 days" })).toBeInTheDocument();
+    expect(await screen.findByRole("toolbar", { name: "Last 7 days" })).toBeInTheDocument();
     expect(bar(/^Wednesday 23 September/)).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Next week" })).toHaveAttribute("aria-disabled", "true");
   });
@@ -204,12 +204,12 @@ describe("NutritionPage, the last 7 days", () => {
     mockApi();
     renderPage();
     fireEvent.change(await screen.findByLabelText(/change date/i), { target: { value: "2026-09-14" } });
-    expect(await screen.findByRole("group", { name: "8–14 Sep" })).toBeInTheDocument();
+    expect(await screen.findByRole("toolbar", { name: "8–14 Sep" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Next week" }));
-    expect(await screen.findByRole("group", { name: "15–21 Sep" })).toBeInTheDocument();
+    expect(await screen.findByRole("toolbar", { name: "15–21 Sep" })).toBeInTheDocument();
     // 21 + 7 is the 28th, past today: › lands on today instead.
     await userEvent.click(screen.getByRole("button", { name: "Next week" }));
-    expect(await screen.findByRole("group", { name: "Last 7 days" })).toBeInTheDocument();
+    expect(await screen.findByRole("toolbar", { name: "Last 7 days" })).toBeInTheDocument();
     expect(bar(/^Wednesday 23 September/)).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -218,10 +218,10 @@ describe("NutritionPage, the last 7 days", () => {
     const calls = mockApi();
     renderPage();
     fireEvent.change(await screen.findByLabelText(/change date/i), { target: { value: "2026-09-01" } });
-    expect(await screen.findByRole("group", { name: "26 Aug – 1 Sep" })).toBeInTheDocument();
+    expect(await screen.findByRole("toolbar", { name: "26 Aug – 1 Sep" })).toBeInTheDocument();
     await waitFor(() => expect(asked(calls, "GET /api/nutrition/days?from=2026-08-26&to=2026-09-01")).toBe(true));
     await userEvent.click(screen.getByRole("button", { name: "Back to today" }));
-    expect(await screen.findByRole("group", { name: "Last 7 days" })).toBeInTheDocument();
+    expect(await screen.findByRole("toolbar", { name: "Last 7 days" })).toBeInTheDocument();
     expect(bar(/^Wednesday 23 September/)).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -231,7 +231,7 @@ describe("NutritionPage, the last 7 days", () => {
     renderPage();
     fireEvent.change(await screen.findByLabelText(/change date/i), { target: { value: "2026-09-20" } });
     expect(await screen.findByRole("button", { name: /^Sunday 20 September/ })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("group", { name: "Last 7 days" })).toBeInTheDocument();
+    expect(screen.getByRole("toolbar", { name: "Last 7 days" })).toBeInTheDocument();
   });
 
   // Typing gets past the picker's max.

@@ -6,6 +6,9 @@ import type { BarcodeResult, FoodHit, FoodItem, RecentFood } from "@dashboard/sh
 import { AddFoodSheet } from "../src/features/nutrition/AddFoodSheet";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
+import { announce } from "../src/lib/announce";
+
+vi.mock("@/lib/announce", () => ({ announce: vi.fn() }));
 
 vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }),
@@ -183,6 +186,8 @@ describe("Scan tab", () => {
     const { addEntry } = renderSheet();
     await userEvent.click(await screen.findByRole("tab", { name: "Scan" }));
     expect(await screen.findByText("That barcode isn't in Open Food Facts")).toBeInTheDocument();
+    // With the camera's picture gone, nothing else tells a screen reader.
+    expect(announce).toHaveBeenCalledWith("That barcode isn't in Open Food Facts");
     await userEvent.click(screen.getByRole("button", { name: "Add it yourself" }));
     expect(screen.getByRole("tab", { name: "Custom" })).toHaveAttribute("aria-selected", "true");
     await userEvent.type(screen.getByLabelText("Name"), "Diet cola");

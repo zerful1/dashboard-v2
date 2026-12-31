@@ -3,8 +3,8 @@ import { canFly } from "@/features/year/yearMap";
 import { useToday } from "@/hooks/useToday";
 import { useYear } from "@/hooks/useYear";
 
-/** Where a phone's map goes: under its tabs and above the trail. */
-export const BETWEEN = "fixed inset-x-0 top-[calc(44px+env(safe-area-inset-top))] bottom-[calc(64px+env(safe-area-inset-bottom))]";
+/** Where a phone's map goes: under its tabs, as tall as the text makes them, and above the trail. */
+export const BETWEEN = "fixed inset-x-0 top-[calc(2.75rem+env(safe-area-inset-top))] bottom-[calc(64px+env(safe-area-inset-bottom))]";
 
 export type Zoom = "year" | "weeks";
 const VIEWS = [{ id: "pages", label: "Pages" }, { id: "days", label: "Days" }] as const;
@@ -36,10 +36,10 @@ function Zooms({ zoom, onZoom, flying, onFly }: Closeness) {
   );
 }
 
-/** A phone's two maps, the pages and the days, and how close the days are. Over the map: in high contrast the black behind the year's name reaches up here. */
+/** A phone's two maps, the pages and the days, and how close the days are, on a line of its own in large text. Over the map: in high contrast the black behind the year's name reaches up here. */
 export function MapTabs({ days, onDays, ...closeness }: Closeness & { days: boolean; onDays: (days: boolean) => void }) {
   return (
-    <div className="arrive fixed inset-x-0 top-0 z-20 flex justify-between bg-bg px-5 pt-[env(safe-area-inset-top)] lg:hidden">
+    <div className="arrive fixed inset-x-0 top-0 z-20 flex justify-between bg-bg px-5 pt-[env(safe-area-inset-top)] large-text:flex-col lg:hidden">
       <Tabs tabs={VIEWS} value={days ? "days" : "pages"} onChange={(v) => onDays(v === "days")} />
       {days && <Zooms {...closeness} />}
     </div>
