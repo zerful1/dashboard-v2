@@ -738,7 +738,9 @@ Back. A handler reads the key through `plainKey`, which answers "" for those.
 
 **A double tap must not do a second thing.** A press that moves what is under the
 finger goes through `useOneTap`, with one for the whole list: the second half of a
-double tap on Add landed on the new row's Delete.
+double tap on Add landed on the new row's Delete. A press that takes away what it was on,
+as Save does with its sheet, calls `dropSecondTap`: the second half went through to the
+menu behind and opened another page.
 
 **Every line chart is drawn in `client/src/features/weight/WeightChart.tsx`**, by
 hand, in SVG. There is no charting library. A new chart is a new export from it.
