@@ -21,19 +21,21 @@ import { CardioSection } from "./CardioSection";
 import { StatsTab } from "./StatsTab";
 import { HistoryTab } from "./HistoryTab";
 import { PlatesTab } from "./PlatesTab";
+import { MusclesTab } from "./muscles/MusclesTab";
 import { cn } from "@/lib/cn";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/Tabs";
 import { Problem } from "@/components/ui/Problem";
 
-type SubTab = "log" | "stats" | "history" | "plates";
+type SubTab = "log" | "stats" | "history" | "plates" | "muscles";
 
 const SUB_TABS: { id: SubTab; label: string }[] = [
   { id: "log", label: "Log" },
   { id: "stats", label: "Stats" },
   { id: "history", label: "History" },
   { id: "plates", label: "Plates" },
+  { id: "muscles", label: "Muscles" },
 ];
 
 /** A word under the page for something done now and then. */
@@ -162,24 +164,30 @@ export function GymPage() {
           setSentSession(null);
           setTab(t);
         }}
-        className="mb-4 lg:mb-8 lg:text-[17px]"
+        // Five only just fit a 375 px phone.
+        className="mb-4 max-[359px]:gap-0 max-[359px]:*:px-[7px] lg:mb-8 lg:text-[17px]"
       />
 
-      {tab === "stats" && <StatsTab initialLift={sentLift} />}
+      {/* In a box of their own, where the focus stays when a second try takes Retry away. With the tabs in it, the next stop would be Log. */}
+      <div>
+        {tab === "stats" && <StatsTab initialLift={sentLift} />}
 
-      {tab === "plates" && <PlatesTab />}
+        {tab === "plates" && <PlatesTab />}
 
-      {tab === "history" && (
-        <HistoryTab
-          key={sentSession?.id}
-          open={sentSession}
-          onEditInLog={(s) => {
-            // jumpTo sets day, date and latch; selectDay + selectDate would let lastLoggedDay pull it back.
-            jumpTo(s.day_type, s.date);
-            setTab("log");
-          }}
-        />
-      )}
+        {tab === "muscles" && <MusclesTab />}
+
+        {tab === "history" && (
+          <HistoryTab
+            key={sentSession?.id}
+            open={sentSession}
+            onEditInLog={(s) => {
+              // jumpTo sets day, date and latch; selectDay + selectDate would let lastLoggedDay pull it back.
+              jumpTo(s.day_type, s.date);
+              setTab("log");
+            }}
+          />
+        )}
+      </div>
 
       <div className={cn(showLog && "lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-[clamp(36px,4vw,72px)]")}>
         {tab === "log" && (

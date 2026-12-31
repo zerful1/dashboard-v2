@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronDown } from "lucide-react";
 import type { Profile } from "@dashboard/shared";
@@ -12,6 +12,7 @@ import { ShortcutList } from "@/features/settings/ShortcutList";
 import { AppSection } from "@/features/settings/AppSection";
 import { ChangePassword } from "@/features/settings/PasswordSheet";
 import { DeleteAccount } from "@/features/settings/DeleteAccountSheet";
+import { bodyOf } from "@/hooks/useMapBody";
 import { useToday } from "@/hooks/useToday";
 
 /** Resolves `tz` to its canonical IANA name or null: browsers still differ over Asia/Calcutta and Asia/Kolkata. */
@@ -30,6 +31,10 @@ function timeZones(...also: string[]): string[] {
   return [...new Set([...known, ...also])].sort();
 }
 
+// Narrower than Partial<Profile> on purpose: a call passing user_id or updated_at should fail here.
+type Patch = Partial<Pick<Profile, "timezone" | "map_body">>;
+const SAVE = ["saveProfile"];
+
 const deviceTimeZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** Nothing here is a submission, so failures toast via the MutationCache; the profile query renders its own error. */
@@ -42,9 +47,8 @@ export function SettingsPage() {
   const { data: profile, isError, isFetching, refetch } = useQuery(profileQuery);
 
   const saveProfile = useMutation({
-    // Narrower than Partial<Profile> on purpose: a call passing user_id or updated_at should fail here.
-    mutationFn: (patch: Pick<Profile, "timezone">) =>
-      api<Profile>("/api/profile", { method: "PATCH", body: JSON.stringify(patch) }),
+    mutationKey: SAVE,
+    mutationFn: (patch: Patch) => api<Profile>("/api/profile", { method: "PATCH", body: JSON.stringify(patch) }),
     // One at a time: arrowing through the list sends several, and they must land in order.
     scope: { id: "profile" },
     onSuccess: (updated) => {
@@ -53,8 +57,9 @@ export function SettingsPage() {
     },
   });
 
-  // What a change is saving shows at once; a failure falls back to the stored zone.
-  const timezone = saveProfile.isPending ? saveProfile.variables.timezone : profile?.timezone;
+  // Every change being saved shows at once, the last on top; a failure falls back to what is stored.
+  const saving = useMutationState({ filters: { mutationKey: SAVE, status: "pending" }, select: (m) => m.state.variables as Patch });
+  const { timezone, map_body = null }: Patch = Object.assign({}, profile, ...saving);
 
   // Before the spinner: an errored query has no data, so it would spin forever.
   if (isError) {
@@ -111,6 +116,14 @@ export function SettingsPage() {
                 Use this device&apos;s: {device.replaceAll("_", " ")}
               </Button>
             )}
+            <div role="group" aria-label="Muscle map" className="mt-3 -mr-2.5 flex items-center">
+              <span className="mr-1.5">Muscle map</span>
+              {(["male", "female"] as const).map((s) => (
+                <Button key={s} variant={bodyOf({ map_body }) === s ? "selected" : "subtle"} aria-pressed={bodyOf({ map_body }) === s} onClick={() => saveProfile.mutate({ map_body: s })}>
+                  {s === "male" ? "Male" : "Female"}
+                </Button>
+              ))}
+            </div>
           </div>
         </AppSection>
         <Button variant="ghost" className="no-underline" onClick={() => void logout()}>

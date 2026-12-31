@@ -55,6 +55,7 @@ const LABELS: [RestoredTable, (n: number) => string][] = [
   ["habit_completions", counted("tick", "ticks")],
   ["time_off", (n) => `Time off ${n}`],
   ["exercise_notes", (n) => `Machine notes ${n}`],
+  ["exercise_muscles", (n) => `Muscle choices ${n}`],
 ];
 
 /** "Weigh-ins 2", "18 sets", …: what a restore adds, zeros left out. */

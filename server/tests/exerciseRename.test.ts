@@ -184,12 +184,13 @@ describe("rename carries lift goals", () => {
 });
 
 describe("rename ownership scoping", () => {
-  it("never renames another user's exercises or sets", async () => {
-    await signedIn(alice);
+  it("never renames another user's exercises, sets or answers", async () => {
+    const aliceAgent = await signedIn(alice);
     const bobAgent = await signedIn(bob);
     const aliceId = (await findUserByEmail(alice.email))!.id;
 
     await addExercise(aliceId, 1, "Bench");
+    await aliceAgent.put("/api/exercises/muscles").send({ exercise_name: "Bench", works: { main: ["abs"], also: [] } }).expect(204);
 
     // Bob renames "Bench" — he has none, so nothing should change anywhere.
     const res = await bobAgent
@@ -199,6 +200,7 @@ describe("rename ownership scoping", () => {
     expect(res.body.exercisesUpdated).toBe(0);
 
     expect((await listExercises(aliceId, 1))[0]!.exercise_name).toBe("Bench");
+    expect((await aliceAgent.get("/api/exercises/muscles").expect(200)).body).toMatchObject([{ exercise_name: "Bench", main: ["abs"] }]);
   });
 });
 

@@ -89,6 +89,40 @@
   }
 }
 
+/* High contrast paints a stroke in the letter's own colour, so the halo that clears the lines away would fill the words in. */
+@media (forced-colors: active) {
+  * {
+    -webkit-text-stroke: 0 !important;
+  }
+
+  /* It recolours words and boxes but not drawings, so on a white theme every white line would be gone. */
+  :root {
+    --color-bg: Canvas;
+    --color-surface: Canvas;
+    --color-raised: GrayText;
+    --color-edge: GrayText;
+    --color-dim: GrayText;
+    --color-text: CanvasText;
+    --color-muted: CanvasText;
+    --color-accent: CanvasText;
+    --color-good: CanvasText;
+    --color-caution: CanvasText;
+    --color-negative: CanvasText;
+  }
+
+  /* It also lays a box in the page's colour behind every line of text, which hides words on a white block. */
+  .text-bg {
+    forced-color-adjust: none;
+  }
+
+  /* And one big figure's box cuts the foot off the figure above. Narrower than this, it is what keeps the land out of them. */
+  @media (min-width: 1024px) {
+    .figure:not(input) {
+      forced-color-adjust: none;
+    }
+  }
+}
+
 /* From iOS 26 an installed app's top 40px or so is blurred into the status bar, and no setting turns it off. WebKit
    leaves the blur out when a fixed, full-width box over 10px tall lies on the top edge, and reads that box's colour for
    the status bar. The background is clipped to text it doesn't have, so nothing is painted. */
@@ -154,6 +188,11 @@
   color: var(--color-bg);
   -webkit-text-stroke: 2px var(--color-muted);
   paint-order: stroke fill;
+  /* Solid, with no box of its own: the second line of "Not found" would cut the first in half. */
+  @media (forced-colors: active) {
+    color: var(--color-text);
+    forced-color-adjust: none;
+  }
 }
 
 /* The one white block: the action to take. */

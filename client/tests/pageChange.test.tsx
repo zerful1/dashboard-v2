@@ -138,6 +138,8 @@ describe("a page change", () => {
       const { rerender, container } = render(name(0, "Home"));
       expect(drawLetters).toHaveBeenCalledTimes(1);
       expect(container.innerHTML).toContain("blob:name");
+      // The name is solid in high contrast, and there this layer would paint its letters over again.
+      expect(container.querySelector(".bg-clip-text")).toHaveClass("forced-colors:hidden");
       vi.advanceTimersByTime(5000);
       expect(drawLetters).toHaveBeenCalledTimes(7);
       rerender(name(2, "Gym"));

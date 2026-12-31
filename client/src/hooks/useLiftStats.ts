@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { liftDetail, type LiftDetail, type LiftProgress } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
+import { loadState } from "@/lib/loadState";
 import { newestCached } from "@/lib/newestCached";
 
 /** The Stats overview: every lift's status as of `today`, worked out on the server. */
@@ -19,7 +20,7 @@ export function useLiftProgress(today: string): { lifts: LiftProgress[] | undefi
     // The tab says so itself when it fails.
     meta: { errorToast: false },
   });
-  return { lifts: query.data, isPending: query.isPending, isError: query.isError };
+  return { lifts: query.data, ...loadState(query) };
 }
 
 /** One lift's detail, from its sets, by the same rule as the overview. */
@@ -34,5 +35,5 @@ export function useLiftDetail(name: string, today: string): { detail: LiftDetail
   });
   // A useMemo over the data, not a callback: a callback would keep the first render's data and go stale.
   const detail = useMemo(() => (query.data ? liftDetail(name, query.data, today) : null), [query.data, name, today]);
-  return { detail, isPending: query.isPending, isError: query.isError };
+  return { detail, ...loadState(query) };
 }

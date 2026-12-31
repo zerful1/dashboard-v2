@@ -91,8 +91,9 @@ export function useExercises(dayType: number) {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["exercises"] });
       void qc.invalidateQueries({ queryKey: ["exerciseNames"] });
-      // Machine notes and lift goals move with the rename on the server.
+      // Machine notes, muscle choices and lift goals move with the rename on the server.
       void qc.invalidateQueries({ queryKey: ["exerciseNotes"] });
+      void qc.invalidateQueries({ queryKey: ["exerciseMuscles"] });
       void qc.invalidateQueries({ queryKey: ["goals"] });
       invalidateSessionReaders(qc);
     },

@@ -16,8 +16,8 @@ const wrapper = (client: QueryClient) => ({ children }: { children: ReactNode })
 afterEach(() => vi.restoreAllMocks());
 
 describe("useExercises rename", () => {
-  // Lift goals move with a rename on the server, so Goals must refetch.
-  it("refreshes goals after a rename", async () => {
+  // Lift goals and muscle choices move with a rename on the server, so both must refetch.
+  it.each(["goals", "exerciseMuscles"])("refreshes %s after a rename", async (key) => {
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
       if (path.startsWith("/api/exercises/rename") && init?.method === "POST") {
         return { exercisesUpdated: 1, setsUpdated: 1, finalName: "Lat Pull Down" } as never;
@@ -34,6 +34,6 @@ describe("useExercises rename", () => {
       result.current.renameExercise.mutate({ oldName: "Lat Pulldown", newName: "Lat Pull Down" });
     });
     await waitFor(() => expect(result.current.renameExercise.isSuccess).toBe(true));
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["goals"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
   });
 });

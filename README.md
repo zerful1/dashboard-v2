@@ -15,7 +15,7 @@ A personal tracker for training, body weight, food and habits. Phone-first, blac
 ## What it does
 
 - **Home:** today at a glance, with the weigh-in, the workout, food left and habits.
-- **Gym:** log sets beside last time, see each lift as moving, stalled or going back, browse 12 weeks of history, work out which plates to load, and keep a note of how each machine is set up.
+- **Gym:** log sets beside last time, see each lift as moving, stalled or going back, see how many sets each muscle has had, browse 12 weeks of history, work out which plates to load, and keep a note of how each machine is set up.
 - **Weight:** the 7-day average, the rate per week and when you'll reach your goal, by week or by month.
 - **Food:** a diary against your targets, barcode scanning, and the last 7 days at a glance.
 - **Insights:** a weekly review, personal records and goal projections.

@@ -221,6 +221,66 @@ would read "Going back" for months while it climbed.
 
 ---
 
+## The muscle map: guessed from the name, corrected by the user
+
+Gym's Muscles tab counts sets per muscle. What a lift works is read from its
+**name** (`guessMuscles` in shared, where the first rule that matches wins),
+unless the user has said otherwise. Nothing is stored per set, so a new rule or
+a correction changes past figures too.
+
+**Give every new rule a name in `shared/tests/muscles.test.ts`.** A rule can take
+names from any rule below it, and only a test on those names shows it. Slips are
+put right in the words listed in `SPELT` and no others: correcting every word
+turned "chains" into "chins".
+
+**A name that could be two things is asked about** (a rule whose answer is
+`null`). "Cable fly stretch" may be a fly or a stretch, and "warm up row" a lift
+or the machine. Guessing was tried both ways, and each was wrong for half of
+them.
+
+**Two parts of a rule must never both be able to claim a word.** When "row erg"
+could be split two ways, a long name that repeated it took 2.5 seconds. Don't use
+lookbehind either: Safari before 16.4 can't parse it, and the whole app would
+fail to start there.
+
+**No row in `exercise_muscles` means the guess; two empty lists mean "not on the
+map".** Saving an answer that equals the guess deletes the row, so a better rule
+still reaches it. Rows go by exercise name, as goals and notes do, except that a
+merge never gives the old name's answer to a name the app can guess: with no row,
+that guess is its answer.
+
+**A set counts whole for what a lift is for and half for what helps**, so a
+figure can end in ½. The 4-week average is a weekly average like any other here:
+it leaves out empty days off.
+
+**Only whole weeks are averaged** (`wholeWeeks`), up to 4. A lift done once a week
+is done twice in 8 days, so a new account's average would read high. The second
+button says how many weeks there are ("3-week average"), and isn't there until
+there are two. Each lift's row is its part of that average week, and `halvesOf`
+rounds the rows together so they add up to the figure above them. Rounding one on
+its own breaks that.
+
+**`profiles.map_body` only picks the drawing.** Don't read it from `sex` or write
+it there: `sex` feeds the calorie estimate.
+
+**The bodies are generated.** `client/scripts/muscle-bodies.mjs` writes
+`bodies.json` from an npm package that is not a dependency (its header has the
+commands), and decides where each pointer lands. Change the script, not the JSON.
+
+**The numbers and their dots were placed together, by a search** (`FROM` in
+`pointers.ts`, `POINT_AT` in the script), so that no two lines cross and none
+passes within 8 px of another muscle's dot. Moving one by hand can break another
+at another size; `tests/muscleBody.test.ts` tries both rules on twelve screens with
+every combination of muscles.
+
+**The lines inside a muscle are drawn after the next paint**, so on a slow phone
+the outlines and numbers answer the tap first. Each line is cut at the muscle's
+edge as it is made, because a canvas clip cost more than all the lines. They are
+the user's land, but mirrored and tipped towards the feet: as it lies, two thighs
+come out different and some lines run down a leg like scratches.
+
+---
+
 ## Time off: only the empty days off are left out
 
 Days in `time_off` don't break a streak and don't count towards a weekly
@@ -251,6 +311,9 @@ top slot (`useHomeDay`) waits for every source it reads, for the same reason.
 **Offline:**
 - A query keyed by today is a new key every day, so offline on a new day it
   has nothing cached and pauses.
+- A paused query stays `pending`, so its spinner never ends. A screen that can
+  say it couldn't load reads `loadState` (`lib/loadState.ts`), which counts a
+  paused query with nothing saved as failed.
 - `onlineManager` changes only on `online`/`offline` events, so
   `createQueryClient` starts it offline when `navigator.onLine` is false.
 - A device online with no internet still fetches. `api()` gives up after 15 s
@@ -428,7 +491,12 @@ read. **`raised` is borders and gridlines only**, never data.
 **Words over the land need a clear ground, and get it two ways.** On a phone
 they carry a black halo (`land-words`; `no-halo` where the ground is already
 plain or white). On a desktop `DeskLand` measures the page and leaves lines out
-near text, drawings and anything marked `data-solid`.
+near text, drawings and anything marked `data-solid`. High contrast paints a halo
+in the text's own colour, so `styles.css` drops them all there. It leaves drawings
+in the app's own colours, so there each `--color-*` is one of the system's.
+Chromium also lays a box in the page's colour behind every line of text, which
+hides the words on a white block, so text on a solid fill needs
+`forced-color-adjust: none` there (`text-bg` has it).
 
 ---
 
@@ -448,6 +516,12 @@ routes insert and never replace, so a slot logged again since answers 409. A
 session that went with its last entry comes back under the `day_name` it had;
 the ordinary POST would name it from today's split. Food and cardio go back under
 their old id: a restore knows them by nothing else, and would add them twice.
+
+**An effect must not return what a scroll returns.** In newer Chrome
+`scrollIntoView` and `scrollTo` return a promise. React calls whatever an effect
+returns when the component goes, so `useEffect(() => el.scrollIntoView())` took
+the whole page down as an editor closed. TypeScript still says they return
+nothing, and Safari's really do. A lint rule refuses it.
 
 **Back closes the open sheet**, through the router's one `useBlocker`
 (`useBackClosesSheet`). React Router allows one blocker at a time, so a second

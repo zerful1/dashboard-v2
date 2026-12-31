@@ -67,7 +67,7 @@ export function CutName({ name, land, box, size, track, x, base }: {
         set.letters.map((c, i) => (
           <span
             key={i}
-            className="absolute top-0 bg-clip-text bg-no-repeat text-transparent"
+            className="absolute top-0 bg-clip-text bg-no-repeat text-transparent forced-colors:hidden"
             style={{
               left: set.xs[i],
               backgroundImage: `url(${lines.url})`,

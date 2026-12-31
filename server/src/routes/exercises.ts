@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
-import { evaluateRename, getDayName, NOTE_MAX } from "@dashboard/shared";
+import { evaluateRename, getDayName, MUSCLES, NOTE_MAX } from "@dashboard/shared";
 import {
   listExercises,
   listAllExerciseNames,
@@ -13,6 +13,7 @@ import {
   renameExercise,
 } from "../repositories/exercises";
 import { listNotes, saveNote } from "../repositories/exerciseNotes";
+import { listMuscles, saveMuscles } from "../repositories/exerciseMuscles";
 import { historyExerciseNames } from "../repositories/stats";
 import { getSplit } from "../repositories/split";
 import { NotFound, Conflict } from "../errors";
@@ -99,6 +100,35 @@ exercisesRouter.put("/notes", validate({ body: noteBody }), async (req, res, nex
   }
 });
 
+exercisesRouter.get("/muscles", async (req, res, next) => {
+  try {
+    res.json(await listMuscles(req.userId));
+  } catch (err) {
+    next(err);
+  }
+});
+
+const muscleList = z.array(z.enum(MUSCLES));
+
+const muscleBody = z.object({
+  exercise_name: noteBody.shape.exercise_name,
+  works: z
+    .object({ main: muscleList, also: muscleList })
+    // Named twice, its sets would count twice.
+    .refine(({ main, also }) => new Set([...main, ...also]).size === main.length + also.length, "A muscle is named twice")
+    .nullable(),
+});
+
+/** null removes it, back to the guess from the name; two empty lists keep the exercise off the map. */
+exercisesRouter.put("/muscles", validate({ body: muscleBody }), async (req, res, next) => {
+  try {
+    await saveMuscles(req.userId, req.body as z.infer<typeof muscleBody>);
+    res.sendStatus(204);
+  } catch (err) {
+    next(err);
+  }
+});
+
 exercisesRouter.delete(
   "/:id",
   validate({ params: z.object({ id: z.string().uuid() }) }),
@@ -158,9 +188,10 @@ exercisesRouter.post("/rename", validate({ body: renameBody }), async (req, res,
 
     // Renaming onto another exercise's name merges them; adopt its exact casing or the merge splits by case.
     const finalName = evaluation.mergeWith ?? new_name;
+    const merged = evaluation.mergeWith !== null;
 
-    const result = await renameExercise(req.userId, old_name, finalName);
-    res.json({ ...result, merged: evaluation.mergeWith !== null });
+    const result = await renameExercise(req.userId, old_name, finalName, merged);
+    res.json({ ...result, merged });
   } catch (err) {
     next(err);
   }

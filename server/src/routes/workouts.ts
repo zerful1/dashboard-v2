@@ -13,7 +13,7 @@ import { getSplit } from "../repositories/split";
 import { listSets, upsertSet, deleteSet, lastTimes, putBackSet } from "../repositories/sets";
 import { computeRecommendation, liftProgress } from "@dashboard/shared";
 import { recentSessionGroups } from "../repositories/coaching";
-import { liftRows, sessionDetail, historyExerciseNames } from "../repositories/stats";
+import { liftRows, sessionDetail, historyExerciseNames, setCounts } from "../repositories/stats";
 import { Conflict, NotFound } from "../errors";
 
 export const workoutsRouter = Router();
@@ -259,6 +259,16 @@ workoutsRouter.get(
     }
   },
 );
+
+/** The muscle map's figures; what each exercise works is added up in shared. */
+workoutsRouter.get("/set-counts", validate({ query: z.object({ since: isoDate }) }), async (req, res, next) => {
+  try {
+    const { since } = req.query as unknown as { since: string };
+    res.json(await setCounts(req.userId, since));
+  } catch (err) {
+    next(err);
+  }
+});
 
 workoutsRouter.get(
   "/session-detail",

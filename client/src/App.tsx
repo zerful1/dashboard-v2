@@ -19,7 +19,7 @@ export function App() {
         persister,
         maxAge: MAX_AGE,
         // Bump on ANY change to a cached query's shape, or the restored cache reaches components expecting the new one.
-        buster: "v8",
+        buster: "v9",
         dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
       }}
       // The copy on disk can miss the last second before the app closed, so it is shown at once but always asked for again.

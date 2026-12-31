@@ -239,6 +239,15 @@ describe("Stats, a lift's detail", () => {
     expect(screen.queryByText(/Not enough sessions/)).toBeNull();
   });
 
+  it("says what the lift works while its sets are on their way", async () => {
+    freeze();
+    mockApi({ "/api/workouts/progress": LIFTS, "/api/exercises/muscles": [], "/api/workouts/stats": () => new Promise(() => {}) });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: /Lat Pulldown/ }));
+    expect(await screen.findByRole("button", { name: /^Works lats/ })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading the lift" })).toBeInTheDocument();
+  });
+
   it("says so when the lift fails to load", async () => {
     freeze();
     mockApi({ "/api/workouts/progress": LIFTS, "/api/workouts/stats": () => { throw new ApiError(500, "boom"); } });
@@ -363,7 +372,26 @@ describe("Stats, offline on a new day", () => {
     mockApi({ "/api/workouts/progress": [] });
     onlineManager.setOnline(false);
     renderTab((qc) => qc.setQueryData(["liftProgress", "u2", "2026-10-05"], LIFTS));
-    expect(await screen.findByLabelText(/loading your lifts/i)).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your lifts.")).toBeInTheDocument();
     expect(screen.queryByText("Lat Pulldown")).toBeNull();
+  });
+
+  // A query waiting for a signal is still pending, and its spinner would never end.
+  it("says a lift can't be loaded, still says what it works, and loads it once there's a signal", async () => {
+    freeze();
+    mockApi({ "/api/workouts/progress": LIFTS, "/api/workouts/stats": [row("2026-10-02", 75, 8)] });
+    onlineManager.setOnline(false);
+    renderTab((qc) => {
+      qc.setQueryData(["liftProgress", "u1", "2026-10-06"], LIFTS);
+      qc.setQueryData(["exerciseMuscles", "u1"], []);
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Lat Pulldown/ }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(await sheet.findByText("Couldn't load this lift.")).toBeInTheDocument();
+    expect(sheet.queryByRole("status")).toBeNull();
+    expect(sheet.getByRole("button", { name: /^Works lats/ })).toBeInTheDocument();
+    act(() => onlineManager.setOnline(true));
+    expect(await sheet.findByText("75 × 8", { selector: "p" })).toBeInTheDocument();
+    expect(sheet.queryByText("Couldn't load this lift.")).toBeNull();
   });
 });

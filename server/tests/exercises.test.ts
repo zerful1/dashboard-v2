@@ -151,3 +151,81 @@ describe("machine notes", () => {
     ]);
   });
 });
+
+describe("what an exercise works", () => {
+  type Agent = Awaited<ReturnType<typeof signedIn>>;
+  const list = async (agent: Agent) => (await agent.get("/api/exercises/muscles")).body as unknown;
+  const put = (agent: Agent, exercise_name: string, works: { main: string[]; also: string[] } | null) =>
+    agent.put("/api/exercises/muscles").send({ exercise_name, works });
+  const chest = { main: ["chest"], also: ["triceps"] };
+  const back = { main: ["lats"], also: [] };
+
+  it("keeps one answer an exercise, replaced by the next and removed by null", async () => {
+    const agent = await signedIn(alice);
+    expect((await put(agent, "Press", chest)).status).toBe(204);
+    await put(agent, "Dip", chest);
+    await put(agent, "Press", back);
+    expect(await list(agent)).toEqual([
+      { exercise_name: "Dip", ...chest },
+      { exercise_name: "Press", ...back },
+    ]);
+    expect((await put(agent, "Press", null)).status).toBe(204);
+    expect(await list(agent)).toEqual([{ exercise_name: "Dip", ...chest }]);
+  });
+
+  it("keeps two empty lists, which hold the exercise off the map", async () => {
+    const agent = await signedIn(alice);
+    expect((await put(agent, "Neck Curl", { main: [], also: [] })).status).toBe(204);
+    expect(await list(agent)).toEqual([{ exercise_name: "Neck Curl", main: [], also: [] }]);
+  });
+
+  it("refuses an unknown muscle, and one named twice", async () => {
+    const agent = await signedIn(alice);
+    expect((await put(agent, "Press", { main: ["elbow"], also: [] })).status).toBe(400);
+    expect((await put(agent, "Press", { main: [], also: ["elbow"] })).status).toBe(400);
+    expect((await put(agent, "Press", { main: ["chest"], also: ["chest"] })).status).toBe(400);
+    expect((await put(agent, "Press", { main: ["chest", "chest"], also: [] })).status).toBe(400);
+    expect((await put(agent, "Press", { main: [], also: ["abs", "abs"] })).status).toBe(400);
+    expect(await list(agent)).toEqual([]);
+  });
+
+  it("never shows, changes or removes another user's", async () => {
+    const one = await signedIn(alice);
+    const two = await signedIn(bob);
+    await put(one, "Press", chest);
+    expect(await list(two)).toEqual([]);
+    await put(two, "Press", back);
+    await put(two, "Press", null);
+    expect(await list(one)).toEqual([{ exercise_name: "Press", ...chest }]);
+  });
+
+  it("follows a rename, and a merge keeps the row of the name that stays", async () => {
+    const agent = await signedIn(alice);
+    for (const [day_type, exercise_name, works] of [[1, "Press", chest], [1, "Pull", chest], [2, "Cable Pull", back]] as const) {
+      await agent.post("/api/exercises").send({ day_type, exercise_name });
+      await put(agent, exercise_name, { main: [...works.main], also: [...works.also] });
+    }
+    await agent.post("/api/exercises/rename").send({ old_name: "Press", day_type: 1, new_name: "Machine Press" });
+    await agent.post("/api/exercises/rename").send({ old_name: "Pull", day_type: 1, new_name: "Cable Pull" });
+    expect(await list(agent)).toEqual([
+      { exercise_name: "Cable Pull", ...back },
+      { exercise_name: "Machine Press", ...chest },
+    ]);
+  });
+
+  // With no row, a name the app can read is answered by the guess. One it can't is not answered at all.
+  it("doesn't give a merged lift's answer to a name that has the app's guess", async () => {
+    const agent = await signedIn(alice);
+    for (const [day_type, exercise_name] of [[1, "Machine 4"], [2, "Leg Curl"], [1, "Machine 5"], [2, "The Big One"]] as const) {
+      await agent.post("/api/exercises").send({ day_type, exercise_name });
+    }
+    await put(agent, "Machine 4", back);
+    await put(agent, "Machine 5", back);
+    await agent.post("/api/exercises/rename").send({ old_name: "Machine 4", day_type: 1, new_name: "Leg Curl" });
+    await agent.post("/api/exercises/rename").send({ old_name: "Machine 5", day_type: 1, new_name: "The Big One" });
+    expect(await list(agent)).toEqual([{ exercise_name: "The Big One", ...back }]);
+    // Nothing else was called that, so this is one lift under a new name.
+    await agent.post("/api/exercises/rename").send({ old_name: "The Big One", day_type: 2, new_name: "Hack Squat" });
+    expect(await list(agent)).toEqual([{ exercise_name: "Hack Squat", ...back }]);
+  });
+});

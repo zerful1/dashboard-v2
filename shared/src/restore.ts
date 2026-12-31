@@ -12,6 +12,7 @@ export const RESTORED_TABLES = [
   "habit_completions",
   "time_off",
   "exercise_notes",
+  "exercise_muscles",
 ] as const;
 
 export type RestoredTable = (typeof RESTORED_TABLES)[number];

@@ -149,6 +149,38 @@ describe("Sheet focus", () => {
     await waitFor(() => expect(screen.getByText("open")).toHaveFocus());
   });
 
+  // A row deleted, or moved off the list it was in, by the very sheet it opened.
+  it("gives focus to what the opener was in when the opener has gone", async () => {
+    const user = userEvent.setup();
+    function List() {
+      const [open, setOpen] = useState(false);
+      const [rows, setRows] = useState(["bench", "squat"]);
+      return (
+        <section aria-label="lifts">
+          <ul>
+            {rows.map((r) => (
+              <li key={r}>
+                <button onClick={() => setOpen(true)}>{r}</button>
+              </li>
+            ))}
+          </ul>
+          <Sheet open={open} onClose={() => setOpen(false)} title="Edit weight">
+            <button onClick={() => { setRows(["squat"]); setOpen(false); }}>delete</button>
+          </Sheet>
+        </section>
+      );
+    }
+    render(<List />);
+    await user.click(screen.getByText("bench"));
+    await user.click(screen.getByText("delete"));
+    expect(screen.getByRole("list")).toHaveFocus();
+    // It can't be pressed, so nothing is drawn round it.
+    expect(screen.getByRole("list").style.outline).toBe("none");
+    // Tab goes on from there.
+    await user.tab();
+    expect(screen.getByText("squat")).toHaveFocus();
+  });
+
   it("does not trap Tab on a hidden last stop", async () => {
     const user = userEvent.setup();
     render(

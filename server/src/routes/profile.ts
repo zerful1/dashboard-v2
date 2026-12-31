@@ -36,6 +36,7 @@ const patchBody = z
     birth_year: z.number().int().min(1900).max(2100).nullable().optional(),
     sex: z.enum(["male", "female"]).nullable().optional(),
     activity_level: z.enum(["sedentary", "light", "moderate", "very", "extra"]).nullable().optional(),
+    map_body: z.enum(["male", "female"]).nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: "No fields to update" });
 

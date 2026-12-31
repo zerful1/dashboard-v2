@@ -22,7 +22,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: Pro
             aria-selected={on}
             onClick={() => onChange(t.id)}
             className={cn(
-              "relative min-h-11 px-[9px] transition-colors",
+              "relative min-h-11 min-w-[44px] px-[9px] transition-colors",
               "after:absolute after:inset-x-[9px] after:bottom-1.5 after:border-b-2 after:border-accent after:transition-opacity",
               on ? "font-bold text-text" : "font-medium text-muted after:opacity-0 hover:text-text",
             )}

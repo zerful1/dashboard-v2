@@ -78,7 +78,7 @@ describe("GymPage sub-tabs and hand-off", () => {
     mockByPath();
     const { container } = renderPage();
     expect(await screen.findByRole("button", { name: /^Training day/ })).toBeInTheDocument();
-    for (const tab of ["Stats", "History", "Plates"]) {
+    for (const tab of ["Stats", "History", "Plates", "Muscles"]) {
       await userEvent.click(screen.getByRole("tab", { name: tab }));
       expect(screen.queryByRole("button", { name: /^Training day/ })).toBeNull();
       expect(container.querySelector('input[type="date"]')).toBeNull();
