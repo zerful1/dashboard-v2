@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor, act, cleanup } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
+import { render, screen, waitFor, act, cleanup, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -167,6 +167,28 @@ describe("HomePage, today at a glance", () => {
     expect(await screen.findByRole("link", { name: /start workout/i })).toBeInTheDocument();
     // Beside the day's first stop: the weight itself is now below the habits, where a slip in typing it went unseen.
     expect(screen.getByRole("link", { name: "80.6\u00a0kg" })).toHaveAttribute("href", "/weight");
+  });
+
+  // The day moves up as it is pressed, so the second half of a double tap opened Add food.
+  it("does one thing for a double tap on Log", async () => {
+    freeze(WED);
+    mockApi({ weights: [weighIn("2026-08-25", 81)] });
+    renderPage();
+    await userEvent.type(await screen.findByLabelText("Today's weight (kg)"), "80.6");
+    const at = { clientX: 300, clientY: 500, detail: 1 };
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Log" }), at);
+    fireEvent.click(screen.getByRole("button", { name: "Log" }), at);
+    await screen.findByRole("link", { name: /start workout/i });
+    // Looked up at each press: Home draws the link again as the day moves up.
+    const next = () => screen.getByRole("link", { name: /start workout/i });
+    const pressed = vi.fn();
+    document.addEventListener("click", pressed);
+    onTestFinished(() => document.removeEventListener("click", pressed));
+    fireEvent.click(next(), { ...at, detail: 2 });
+    expect(pressed).not.toHaveBeenCalled();
+    // Anywhere else, a press is heard at once.
+    fireEvent.click(next(), { ...at, clientX: 60 });
+    expect(pressed).toHaveBeenCalledTimes(1);
   });
 
   it("logs a weight typed with a comma, and refuses one with letters in it", async () => {

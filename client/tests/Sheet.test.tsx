@@ -266,6 +266,24 @@ describe("Sheet, on its way out", () => {
   });
 });
 
+// Save and Close stand at the foot of the sheet, right over the menu: a double tap on either opened another page.
+describe("a double tap that closes the sheet", () => {
+  it("presses nothing on the page behind", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByText("open"));
+    const at = { clientX: 50, clientY: 740, detail: 1 };
+    fireEvent.pointerDown(closeButton(), at);
+    fireEvent.click(closeButton(), at);
+    const behind = screen.getByText("behind");
+    const pressed = vi.fn();
+    behind.addEventListener("click", pressed);
+    fireEvent.click(behind, { ...at, detail: 2 });
+    expect(pressed).not.toHaveBeenCalled();
+    fireEvent.click(behind, { ...at, clientX: 300 });
+    expect(pressed).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("Sheet height", () => {
   afterEach(() => vi.unstubAllGlobals());
 

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/Input";
 import { Refused, refusedBy } from "@/components/ui/Refused";
 import { prettyDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
+import { dropSecondTap } from "@/lib/doubleTap";
 import { kg1 } from "@/lib/number";
 import { parseWeighIn, weighInHint, weighInRefusal } from "@/features/weight/weighIn";
 import type { useWeights } from "@/hooks/useWeights";
@@ -27,7 +28,10 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
     e.preventDefault();
     // Log with nothing typed goes to the field: the weight is all that's missing.
     if (!kg.trim()) input.current?.focus();
-    if (parsed !== null) save.mutate({ date: today, weight_kg: parsed });
+    if (parsed === null) return;
+    // The day moves up at once, and puts Add food under the finger.
+    dropSecondTap();
+    save.mutate({ date: today, weight_kg: parsed });
   };
   // Joined, so a narrow phone doesn't leave the month on a line of its own.
   const when = latestDate === shiftISO(today, -1) ? "yesterday" : latestDate ? `on ${prettyDate(latestDate)}`.replaceAll(" ", "\u00a0") : "";

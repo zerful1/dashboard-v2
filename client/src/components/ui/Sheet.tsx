@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useOpenSheet } from "@/lib/openSheets";
+import { dropSecondTap } from "@/lib/doubleTap";
 import { focusBack, wayBack } from "@/lib/focusBack";
 import { lastTap } from "@/lib/lastTap";
 import { useMotionSafe } from "@/lib/motion";
@@ -46,6 +47,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     return () => {
       el?.setAttribute("inert", "");
+      dropSecondTap();
       focusBack(back);
     };
   }, [open]);
