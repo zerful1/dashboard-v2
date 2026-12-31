@@ -170,4 +170,15 @@ describe("focusBack, when the page it came from has been left", () => {
     focusBack(way);
     expect(document.getElementById("record")).toHaveFocus();
   });
+
+  // A page left is built afresh in its place on the strip, so the record pressed has gone by then.
+  it("goes to the page now open when the one it came from has been built again", () => {
+    document.body.innerHTML = `
+      <main><div><div data-panel="/insights" inert><button id="record">Bench Press</button></div></div>
+      <div><div data-panel="/gym"><div data-page id="gym"></div></div></div></main>`;
+    const way = wayBack(document.getElementById("record"));
+    document.getElementById("record")!.remove();
+    focusBack(way);
+    expect(document.getElementById("gym")).toHaveFocus();
+  });
 });

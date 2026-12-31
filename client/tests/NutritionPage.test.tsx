@@ -113,6 +113,8 @@ describe("NutritionPage", () => {
     mockApi({ diary: () => [e({})] });
     renderPage();
     await findFigure("762 kcal left");
+    // A row's figure stands alone on the screen, under a column of them. Read out, it needs its unit.
+    expect(screen.getByRole("button", { name: /^Oats.*1,640\s?kcal$/ })).toBeInTheDocument();
   });
 
   it("reads a day with no label data as unknown, not zero", async () => {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { lastSevenDays, MAX_HABITS, monthGrid, weekdayInitial } from "@dashboard/shared";
 import type { HabitPatch } from "@/api/habits";
 import { isUnsaved, useHabits } from "@/hooks/useHabits";
+import { useComesBack } from "@/hooks/useComesBack";
 import { useOneTap } from "@/hooks/useOneTap";
 import { useTimeOff } from "@/hooks/useTimeOff";
 import { useViewport } from "@/hooks/useViewport";
@@ -37,6 +38,7 @@ export function HabitsPage() {
   const { w } = useViewport();
   const long = wide && w >= MONTH_FROM;
   const [editing, setEditing] = useState(false);
+  const [editButton, closesEditing] = useComesBack();
   const [openId, setOpenId] = useState<string | null>(null);
   // Held here: the first habit's form goes as it is sent, and comes back if the save fails.
   const [draft, setDraft] = useState(NOTHING_TYPED);
@@ -70,7 +72,13 @@ export function HabitsPage() {
       <h2 ref={startsHere} tabIndex={-1} className="place text-[34px] leading-none outline-hidden">
         Edit habits
       </h2>
-      <Button variant="ghost" onClick={() => setEditing(false)}>
+      <Button
+        variant="ghost"
+        onClick={() => {
+          closesEditing();
+          setEditing(false);
+        }}
+      >
         Done
       </Button>
     </>
@@ -154,7 +162,7 @@ export function HabitsPage() {
               </div>
             )}
             {!editing && habits.length > 0 && (
-              <Button variant="ghost" className="text-muted decoration-dim hover:text-text" onClick={() => setEditing(true)}>
+              <Button ref={editButton} variant="ghost" className="text-muted decoration-dim hover:text-text" onClick={() => setEditing(true)}>
                 Edit habits
               </Button>
             )}

@@ -58,7 +58,10 @@ export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSe
                   <span>{macrosOf(e)}</span>
                 </span>
               </span>
-              <span className="figure text-[1.1875rem] font-normal tracking-normal">{n0(e.calories)}</span>
+              <span className="figure text-[1.1875rem] font-normal tracking-normal">
+                {n0(e.calories)}
+                <span className="sr-only"> kcal</span>
+              </span>
             </button>
           ))}
         </section>

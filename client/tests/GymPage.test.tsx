@@ -621,6 +621,7 @@ describe("Gym's count and the next stop", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Done editing" }));
     expect(screen.queryByRole("button", { name: "Drag Curl" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit exercises" })).toHaveFocus();
   });
 });
 

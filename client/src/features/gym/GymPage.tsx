@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getDayName, type Exercise, type WorkoutSession } from "@dashboard/shared";
+import { useComesBack } from "@/hooks/useComesBack";
 import { useSplit } from "@/hooks/useSplit";
 import { useGymDay } from "@/hooks/useGymDay";
 import { useExercises } from "@/hooks/useExercises";
@@ -103,6 +104,7 @@ export function GymPage() {
     setTab("history");
   });
   const [editMode, setEditMode] = useState(false);
+  const [editButton, closesEditing] = useComesBack();
   const wide = useWide();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [splitOpen, setSplitOpen] = useState(false);
@@ -212,7 +214,10 @@ export function GymPage() {
                   editMode={editMode}
                   title={wide ? "Edit exercises" : splitName}
                   onEdit={() => setEditMode(true)}
-                  onDone={() => setEditMode(false)}
+                  onDone={() => {
+                    closesEditing();
+                    setEditMode(false);
+                  }}
                   onOpen={(e) => setPicked(e.id)}
                   onDelete={(id) => deleteExercise.mutate(id)}
                   onReorder={(ids) => reorder.mutate(ids)}
@@ -268,7 +273,7 @@ export function GymPage() {
           </Button>
           {/* A day with nothing on it says Add exercises on its road. */}
           {showLog && listed.length > 0 && (
-            <Button variant="subtle" className={QUIET} onClick={() => setEditMode(true)}>
+            <Button ref={editButton} variant="subtle" className={QUIET} onClick={() => setEditMode(true)}>
               Edit exercises
             </Button>
           )}

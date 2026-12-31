@@ -114,6 +114,15 @@ describe("HabitsPage", () => {
     expect(screen.getByRole("heading", { name: "Edit habits" })).toHaveFocus();
   });
 
+  // It went to the box round the list, where nothing shows it.
+  it("gives the focus back to Edit after Done", async () => {
+    mockApi(async () => [habit({})]);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Done/ }));
+    expect(screen.getByRole("button", { name: "Edit habits" })).toHaveFocus();
+  });
+
   // Edit is under the list and its boxes are at the top of it, which with a few habits was off a phone's screen.
   it("brings the start of the list into view when editing", async () => {
     const seen: [Element, unknown][] = [];
