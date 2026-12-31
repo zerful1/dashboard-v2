@@ -1,4 +1,4 @@
-import { bodyweightLabel, type RecordEvent } from "@dashboard/shared";
+import { bodyweightLabel, round2, type RecordEvent } from "@dashboard/shared";
 
 export interface RecordLine {
   /** "210 kg", "est. 70 kg", "12 reps", "BW+10 kg", "BW+10 × 9". */
@@ -10,8 +10,7 @@ export interface RecordLine {
 }
 
 function line(value: string, now: number, before: number): RecordLine {
-  // To the hundredth: a pair of 1.25 kg plates is 2.5, and one of them 1.25.
-  const diff = Math.round((now - before) * 100) / 100;
+  const diff = round2(now - before);
   return { value, change: `+${diff}`, percent: before > 0 ? (now - before) / before : Infinity };
 }
 

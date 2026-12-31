@@ -2,19 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useQueryClient } from "@tanstack/react-query";
 import { persister } from "@/lib/persister";
 import { toast } from "sonner";
-import { api, ApiError } from "@/lib/api";
+import { accountApi, type AuthUser } from "@/api/account";
+import { ApiError } from "@/lib/api";
 import { dismissUndos } from "@/lib/undoToast";
 import { forgetSavedUser, oweSignOut, readSavedUser, saveUser, signOutOwed } from "./savedUser";
 
 /** The check never reached the server (no signal, or api() timed out); a 5xx is an answer, not this. */
 const unreachable = (err: unknown) => !(err instanceof ApiError) || err.status === 0;
-
-export interface AuthUser {
-  id: string;
-  email: string;
-  /** True only in the read-only demo (server-set). */
-  demo: boolean;
-}
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -75,14 +69,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (signOutOwed()) {
         // Signed out here with no signal: finish that first, or /me would sign them straight back in.
         try {
-          await api("/api/auth/logout", { method: "POST" });
+          await accountApi.logout();
           oweSignOut(false);
         } catch {
           endSession();
           return null;
         }
       }
-      const me = await api<AuthUser>("/api/auth/me");
+      const me = await accountApi.me();
       if (shownId.current !== null && shownId.current !== me.id) {
         // Another tab signed in as someone else, and the cookie is shared.
         qc.clear();
@@ -185,7 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+      await accountApi.login(email, password);
       qc.clear();
       // clear() never touches the persisted copy, and signing in as someone else is an identity change.
       void persister.removeClient();
@@ -199,10 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(
     async (email: string, password: string) => {
-      await api("/api/auth/register", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
+      await accountApi.register(email, password);
       qc.clear();
       // Same reason as endSession.
       void persister.removeClient();
@@ -214,7 +205,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const enterDemo = useCallback(async () => {
-    await api("/api/auth/demo", { method: "POST" });
+    await accountApi.enterDemo();
     qc.clear();
     // Same reason as login: a new identity, so neither copy of the cache may survive.
     void persister.removeClient();
@@ -225,7 +216,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await api("/api/auth/logout", { method: "POST" });
+      await accountApi.logout();
     } catch {
       // Ends the session locally even on failure, and the server is told once it can be reached.
       oweSignOut(true);

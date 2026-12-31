@@ -1,5 +1,5 @@
 import { isSaving } from "@/hooks/useDiary";
-import type { FoodLogEntry } from "@dashboard/shared";
+import { round2, type FoodLogEntry } from "@dashboard/shared";
 import { Node } from "@/features/home/Node";
 import { FOCUS } from "@/lib/focus";
 import { cn } from "@/lib/cn";
@@ -11,12 +11,11 @@ export function timeOf(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 /** These keep each figure on one line with its unit. */
 export function amountOf(e: Pick<FoodLogEntry, "quantity" | "unit">): string {
-  if (e.unit === "g") return `${fmt(e.quantity)}\u00a0g`;
-  return e.quantity === 1 ? "1\u00a0serving" : `${fmt(e.quantity)}\u00a0servings`;
+  if (e.unit === "g") return `${round2(e.quantity)}\u00a0g`;
+  return e.quantity === 1 ? "1\u00a0serving" : `${round2(e.quantity)}\u00a0servings`;
 }
 
 export function macrosOf(e: Pick<FoodLogEntry, "protein_g" | "carbs_g" | "fat_g">): string {

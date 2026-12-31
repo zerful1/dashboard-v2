@@ -1,4 +1,5 @@
 import { bodyweightLabel, outranks } from './bodyweight'
+import { round2 } from './round'
 
 export interface CoachingResult {
   tag: 'ADD WEIGHT' | 'ADD A REP' | 'REPEAT' | 'HEAVY'
@@ -27,8 +28,6 @@ const CLIMB_SHARE = 0.15
 const RUNG_MIN = 0.5
 const RUNG_REACH = 1.5
 
-/** To the hundredth, not the tenth: at one decimal a 1.25 kg plate became 1.3. */
-const round2 = (x: number) => Math.round(x * 100) / 100
 const same = (a: number, b: number) => Math.abs(a - b) < 0.01
 
 /** A session's heaviest weighted set's weight, or null when it has none. */

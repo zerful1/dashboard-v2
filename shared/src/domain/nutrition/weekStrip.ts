@@ -1,4 +1,4 @@
-import { shiftISO } from '../date'
+import { lastSevenDays } from '../habits'
 import { latestActiveTarget } from './queries'
 import type { DayTotal, NutritionTarget } from '../../types'
 
@@ -26,14 +26,9 @@ export interface WeekStrip {
   avg: number | null
 }
 
-/** The 7 days ending on `end`, oldest first. */
-export function stripDates(end: string): string[] {
-  return Array.from({ length: 7 }, (_, i) => shiftISO(end, i - 6))
-}
-
 export function weekStrip(totals: DayTotal[], targets: NutritionTarget[], end: string, today: string): WeekStrip {
   const byDate = new Map(totals.map((t) => [t.date, t]))
-  const days = stripDates(end).map((date): StripDay => {
+  const days = lastSevenDays(end).map((date): StripDay => {
     const t = byDate.get(date)
     const active = latestActiveTarget(targets, date)
     const target = active ? { calories: active.calories, protein_g: active.protein_g } : null

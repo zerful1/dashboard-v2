@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { stripDates, type StripDay, type WeekStrip as Strip } from "@dashboard/shared";
+import { lastSevenDays, type StripDay, type WeekStrip as Strip } from "@dashboard/shared";
 import { Step } from "@/components/ui/Step";
 import { prettyDate, rangeLabel, spokenDate } from "@/lib/dates";
 import { alongRow } from "@/lib/arrows";
@@ -42,7 +42,7 @@ interface Props {
 /** Food's 7-day strip: each day's kcal against its own target, and the day picker, in plain elements. */
 export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpen, onPrev, onNext }: Props) {
   const labelId = useId();
-  const dates = stripDates(end);
+  const dates = lastSevenDays(end);
   /** The day Tab stops at: the last one it was on, else the open one, or the newest of another week. */
   const [stop, setStop] = useState("");
   const first = [stop, open].find((d) => dates.includes(d)) ?? end;

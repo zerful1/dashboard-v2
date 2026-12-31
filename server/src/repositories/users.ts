@@ -58,7 +58,7 @@ export async function findUserById(id: string): Promise<SafeUser | null> {
   return rows[0] ?? null;
 }
 
-/** Same lookup including the hash. Used only by change-password. */
+/** Same lookup including the hash, for what asks for the password again: changing it, and deleting the account. */
 export async function findUserByIdWithPassword(id: string): Promise<UserRow | null> {
   const { rows } = await pool.query<UserRow>(
     `SELECT id, email, password_hash, ${isoText("created_at")} FROM ${T.users} WHERE id = $1`,

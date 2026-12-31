@@ -2,7 +2,8 @@ import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PASSWORD_MIN_LENGTH } from "@dashboard/shared";
-import { api, ApiError } from "@/lib/api";
+import { accountApi } from "@/api/account";
+import { ApiError } from "@/lib/api";
 import { writeFailureMessage } from "@/lib/queryClient";
 import { useFormFailure } from "@/hooks/useFormFailure";
 import { Button } from "@/components/ui/Button";
@@ -30,11 +31,7 @@ export function ChangePassword() {
   };
 
   const change = useMutation({
-    mutationFn: () =>
-      api("/api/auth/change-password", {
-        method: "POST",
-        body: JSON.stringify({ currentPassword: current, newPassword: next }),
-      }),
+    mutationFn: () => accountApi.changePassword(current, next),
     meta: useFormFailure(open),
     onError: () => box.current?.focus(),
     onSuccess: () => {

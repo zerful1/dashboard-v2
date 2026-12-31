@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { carriesOn, LIMITS, sheetDefaults, type Limit, type WorkoutSet } from "@dashboard/shared";
+import { carriesOn, LIMITS, round2, sheetDefaults, type Limit, type WorkoutSet } from "@dashboard/shared";
 import { numberIn, parseDecimal, refusal } from "@/lib/number";
 
 export type Reps = number | { left: number; right: number };
@@ -127,7 +127,7 @@ export function useSetFields({ open, name, todaySets, lastSets, next, todayPendi
       value,
       hint: hint ?? "",
       change,
-      step: (by) => change(String(Math.max(limit.min, Math.round(((parseDecimal(value) ?? 0) + by * notch) * 100) / 100))),
+      step: (by) => change(String(Math.max(limit.min, round2((parseDecimal(value) ?? 0) + by * notch)))),
       why: refusal(value, limit, unit),
     };
   };

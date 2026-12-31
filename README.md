@@ -44,6 +44,7 @@ npm run dev:web          # app on :5173, proxying /api to the API
 
 - **Sign-ups:** the example `.env` sets `SIGNUP_ALLOWLIST=*` so you can register locally. Unset, nobody new can register, which is how production runs. **Try the demo** works either way.
 - **Sample history:** `npm run seed-dev -w @dashboard/server -- --email <your address> --reset` fills an account you've registered.
+- **UK foods:** without the UK food table, Food's search finds only packaged products. Download CoFID's spreadsheet from [GOV.UK](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid), then run `npm run import-cofid -- <file.xlsx> --schema app_dev --apply`.
 
 ## Scripts
 
@@ -55,6 +56,8 @@ npm run dev:web          # app on :5173, proxying /api to the API
 | `npm run lint` | Lint every workspace; warnings fail |
 | `npm run build` | Build the shared package and the app |
 | `npm run migrate` | Apply pending migrations to `$DB_SCHEMA` |
+| `npm run import-cofid` | Load the UK food table, as above |
+| `npm run import-workouts` | The one-off import of workouts from a Google Sheets export |
 
 ## Layout
 

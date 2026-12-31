@@ -1,4 +1,5 @@
 import { outranks } from './bodyweight'
+import { round2 } from './round'
 import { daysBetweenISO, shiftISO } from './date'
 import { epley } from './insights/records'
 
@@ -269,7 +270,7 @@ export function liftDetail(name: string, sets: LiftSetRow[], today: string): Lif
     .map(([date, s]) => {
       const isBest = !running || outranks(s, running)
       if (isBest) running = s
-      return { date, value: Math.round(plotted(s) * 100) / 100, isBest, set: dated(s) }
+      return { date, value: round2(plotted(s)), isBest, set: dated(s) }
     })
 
   const sessions = [...groupBy(sets, (s) => s.session_id).values()]

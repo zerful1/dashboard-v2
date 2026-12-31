@@ -1,7 +1,8 @@
 import type { Goal } from '../../types'
 import { daysBetweenISO, mondayOf, shiftISO } from '../date'
 import { linearTrend, trendPoint, trendTone } from '../trend'
-import { round1, weightAverage } from '../weight'
+import { round1 } from '../round'
+import { weightAverage } from '../weight'
 
 export interface ProjectionPoint {
   date: string

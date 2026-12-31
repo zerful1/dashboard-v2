@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api, ApiError } from "@/lib/api";
+import { accountApi } from "@/api/account";
+import { ApiError } from "@/lib/api";
 import { writeFailureMessage } from "@/lib/queryClient";
 import { useAuth } from "@/auth/AuthProvider";
 import { useFormFailure } from "@/hooks/useFormFailure";
@@ -27,7 +28,7 @@ export function DeleteAccount() {
   };
 
   const remove = useMutation({
-    mutationFn: () => api("/api/profile", { method: "DELETE", body: JSON.stringify({ password }) }),
+    mutationFn: () => accountApi.deleteAccount(password),
     meta: useFormFailure(open),
     onError: () => box.current?.focus(),
     onSuccess: () => {

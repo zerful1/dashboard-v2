@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { RESET_TTL_MINUTES } from "@dashboard/shared";
-import { ApiError, api } from "@/lib/api";
+import { accountApi } from "@/api/account";
+import { ApiError } from "@/lib/api";
 import { failureMessage } from "@/lib/queryClient";
 import { AuthShell } from "@/layout/AuthShell";
 import { Button, buttonClass } from "@/components/ui/Button";
@@ -28,10 +29,7 @@ export function ForgotPasswordPage() {
     }
     setBusy(true);
     try {
-      await api("/api/auth/forgot-password", {
-        method: "POST",
-        body: JSON.stringify({ email }),
-      });
+      await accountApi.forgotPassword(email);
       setSent(true);
     } catch (err) {
       // No answer, or too many asked for, is the same for any address. Any other fault could be one that only a real

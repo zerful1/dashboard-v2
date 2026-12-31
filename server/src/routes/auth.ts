@@ -132,7 +132,6 @@ authRouter.post(
   route(async (req, res) => {
     const { currentPassword, newPassword } = req.body as z.infer<typeof changeBody>;
 
-    // The one caller that needs the hash; everything else uses findUserById.
     const user = await findUserByIdWithPassword(req.userId);
     if (!user || !(await verifyPassword(user.password_hash, currentPassword))) throw new Unauthorized("Current password is incorrect");
 

@@ -46,8 +46,7 @@ export function recordEvents(rows: RecordSetRow[]): RecordEvent[] {
       const event: RecordEvent = { date, exercise_name }
       // A measure's first appearance is its baseline, not a record.
       if (weighted.length) {
-        const top = weighted.reduce((a, b) =>
-          b.weight_kg > a.weight_kg || (b.weight_kg === a.weight_kg && b.reps > a.reps) ? b : a)
+        const top = weighted.reduce((a, b) => (outranks(b, a) ? b : a))
         if (heaviest !== null && top.weight_kg > heaviest) {
           event.heaviest = { weightKg: top.weight_kg, reps: top.reps, previousKg: heaviest }
         }

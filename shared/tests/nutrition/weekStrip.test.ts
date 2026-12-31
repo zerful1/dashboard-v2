@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { stripDates, weekStrip } from '../../src/domain/nutrition/weekStrip'
+import { weekStrip } from '../../src/domain/nutrition/weekStrip'
 import type { DayTotal, NutritionTarget } from '../../src/types'
 
 const target = (effective_from: string, calories: number, protein_g: number, created_at = ''): NutritionTarget => ({
@@ -9,14 +9,6 @@ const target = (effective_from: string, calories: number, protein_g: number, cre
 const cut = target('2026-06-09', 2402, 180)
 const day = (date: string, calories: number, protein_g = 100): DayTotal => ({ date, calories, protein_g })
 const WED = '2026-10-07'
-
-describe('stripDates', () => {
-  it('is the 7 days ending on the end day, oldest first, across a month boundary', () => {
-    expect(stripDates('2026-10-03')).toEqual([
-      '2026-09-27', '2026-09-28', '2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02', '2026-10-03',
-    ])
-  })
-})
 
 describe('weekStrip', () => {
   it('puts each total on its own day, and a day with nothing logged is null, not 0', () => {

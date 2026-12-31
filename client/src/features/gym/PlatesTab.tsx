@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { buddyLoadFor, loadFor, stepFor, STANDARD_PLATES_KG, type Load } from "@dashboard/shared";
+import { buddyLoadFor, loadFor, round2, stepFor, STANDARD_PLATES_KG, type Load } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { NoFigure } from "@/components/ui/NoFigure";
@@ -10,7 +10,7 @@ import { parseDecimal } from "@/lib/number";
 import { PlateSleeve } from "./PlateSleeve";
 import { readPrefs, writePrefs, type PlateMode } from "./platePrefs";
 
-const kg = (n: number) => String(Math.round(n * 100) / 100);
+const kg = (n: number) => String(round2(n));
 
 /** A weight worth answering for: a number from 0 to 1000 kg (the cap bounds the plate search). */
 const usable = (n: number | null): n is number => n !== null && n >= 0 && n <= 1000;

@@ -12,7 +12,8 @@ import { AppSection } from "@/features/settings/AppSection";
 import { ChangePassword } from "@/features/settings/PasswordSheet";
 import { DeleteAccount } from "@/features/settings/DeleteAccountSheet";
 import { bodyOf } from "@/hooks/useMapBody";
-import { useProfile, type ProfilePatch } from "@/hooks/useProfile";
+import type { ProfilePatch } from "@/api/account";
+import { useProfile } from "@/hooks/useProfile";
 import { useToday } from "@/hooks/useToday";
 
 /** Resolves `tz` to its canonical IANA name or null: browsers still differ over Asia/Calcutta and Asia/Kolkata. */

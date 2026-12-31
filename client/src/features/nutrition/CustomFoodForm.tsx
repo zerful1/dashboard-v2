@@ -1,5 +1,5 @@
 import { useId, type ChangeEvent, type FormEvent } from "react";
-import { FOOD_NAME_MAX, LIMITS, SERVING_NAME_MAX, type FoodChoice, type FoodInput, type Limit } from "@dashboard/shared";
+import { FOOD_NAME_MAX, LIMITS, round2, SERVING_NAME_MAX, type FoodChoice, type FoodInput, type Limit } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
@@ -19,14 +19,13 @@ export const EMPTY_DRAFT = {
 type Draft = typeof EMPTY_DRAFT;
 type TextKey = Exclude<keyof Draft, "basis">;
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** A food as it would be typed in, to put its label right. */
 export function draftOf(food: FoodChoice): Draft {
   // Beside the "100 g" of anything sold by weight.
   const serving = food.servings.find((s) => s.label !== "100 g");
   const from = food.per100g ?? serving ?? food.servings[0]!;
-  const text = (n: number | null | undefined) => (n == null ? "" : String(r2(n)));
+  const text = (n: number | null | undefined) => (n == null ? "" : String(round2(n)));
   return {
     basis: food.per100g ? "100g" : "serving",
     name: food.name,
@@ -76,7 +75,7 @@ export function CustomFoodForm({
     const grams = numberIn(f.servingGrams, LIMITS.servingGrams);
     const per100 = basis === "100g" ? typed : null;
     // A packet put right keeps its serving: its figures follow from the ones per 100 g.
-    const share = (n: number | null) => (n === null || grams === null ? null : r2((n * grams) / 100));
+    const share = (n: number | null) => (n === null || grams === null ? null : round2((n * grams) / 100));
     const each = !per100
       ? typed
       : grams === null

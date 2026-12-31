@@ -1,6 +1,7 @@
 import type {
   DiaryEntryInput, FoodHit, FoodHitServing, FoodInput, FoodItem, FoodLogEntry, FoodLogUnit, FoodNutrition,
 } from '../../types'
+import { round2 } from '../round'
 import { resolveMacros } from './serving'
 import { resolveLabelNutrients } from './labels'
 
@@ -18,8 +19,7 @@ export interface FoodChoice {
   link: ChoiceLink
 }
 
-const r2 = (n: number) => Math.round(n * 100) / 100
-const r2n = (n: number | null) => (n === null ? null : r2(n))
+const orNull = (n: number | null) => (n === null ? null : round2(n))
 
 /** A search hit. Logging it stores it in the library, so it is one tap from Recent next time. */
 export function hitToChoice(hit: FoodHit): FoodChoice {
@@ -148,14 +148,14 @@ export function buildEntryInput(
     name: choice.name,
     quantity,
     unit,
-    calories: r2(m.kcal),
-    protein_g: r2(m.p),
-    fat_g: r2(m.f),
-    carbs_g: r2(m.c),
-    fibre_g: r2n(l.fibre_g),
-    sugar_g: r2n(l.sugar_g),
-    sat_fat_g: r2n(l.sat_fat_g),
-    salt_g: r2n(l.salt_g),
+    calories: round2(m.kcal),
+    protein_g: round2(m.p),
+    fat_g: round2(m.f),
+    carbs_g: round2(m.c),
+    fibre_g: orNull(l.fibre_g),
+    sugar_g: orNull(l.sugar_g),
+    sat_fat_g: orNull(l.sat_fat_g),
+    salt_g: orNull(l.salt_g),
     ...(choice.link.kind === 'item' ? { food_item_id: choice.link.foodItemId } : {}),
     ...(choice.link.kind === 'store' ? { food: choice.link.food } : {}),
   }

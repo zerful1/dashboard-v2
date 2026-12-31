@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { latestActiveTarget, LIMITS } from "@dashboard/shared";
+import { latestActiveTarget, LIMITS, TDEE_MIN_DAYS } from "@dashboard/shared";
 import type { ActivityLevel, GoalMode, NutritionTarget, Profile, Sex, TdeeHint } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
@@ -156,7 +156,7 @@ export function TargetsSheet({
   );
 }
 
-/** Past 14 logged days with no adaptive figure, the band hid it (or weigh-ins are too few). */
+/** Past TDEE_MIN_DAYS with no adaptive figure, the band hid it (or weigh-ins are too few). */
 const NOT_BELIEVABLE =
   "Your logged days don't give a believable estimate yet: log whole days, and weigh in at least once a week.";
 
@@ -167,8 +167,8 @@ const leftOut = (n: number) =>
 function HintCard({ hint, failed }: { hint: TdeeHint | undefined; failed: boolean }) {
   let headline: string | null = null;
   let detail: ReactNode;
-  // Say why an estimate is hidden rather than promising "after 14 logged days" to someone already past 14.
-  const pastFourteen = hint !== undefined && hint.days_logged >= 14;
+  // Say why an estimate is hidden rather than promising "after 14 logged days" to someone already past them.
+  const enough = hint !== undefined && hint.days_logged >= TDEE_MIN_DAYS;
   if (!hint) {
     if (failed) return <p className="text-muted">Couldn&apos;t load your maintenance estimate</p>;
     detail = "Estimating…";
@@ -183,13 +183,13 @@ function HintCard({ hint, failed }: { hint: TdeeHint | undefined; failed: boolea
     headline = `≈ ${n0(hint.formula.kcal)} kcal maintenance`;
     detail =
       `Estimated from your height, age (${hint.formula.age}), sex and activity at ${kg1(hint.formula.weight_kg)} kg. ` +
-      (pastFourteen
+      (enough
         ? NOT_BELIEVABLE
-        : `After 14 logged days this uses your own numbers instead (${hint.days_logged} so far).`);
+        : `After ${TDEE_MIN_DAYS} logged days this uses your own numbers instead (${hint.days_logged} so far).`);
   } else {
-    detail = pastFourteen
+    detail = enough
       ? `${NOT_BELIEVABLE} Or add your body details below.`
-      : `Add your body details below for an estimate, or log food for 14 days (${hint.days_logged} so far).`;
+      : `Add your body details below for an estimate, or log food for ${TDEE_MIN_DAYS} days (${hint.days_logged} so far).`;
   }
   return (
     <div>
