@@ -72,7 +72,7 @@ describe("deriveWeightSummary: the 7-day average and the rate", () => {
   it("gives the average to one decimal, as Insights does", () => {
     const entries = [e("2026-08-10", 80.3), e("2026-08-14", 80.4)];
     expect(deriveWeightSummary(entries, TODAY).average7).toBe(80.4);
-    expect(weekNumbers({ sessionDates: [], sets: [], food: [], habits: [], habitDays: [], timeOff: [], weights: entries }, "2026-08-10").weight.average).toBe(80.4);
+    expect(weekNumbers({ sessions: [], sets: [], food: [], habits: [], habitDays: [], timeOff: [], weights: entries }, "2026-08-10").weight.average).toBe(80.4);
   });
 
   it("has no 7-day average without a weigh-in in that window", () => {

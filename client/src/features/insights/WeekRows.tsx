@@ -39,7 +39,8 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
   const trained = review.days.filter((d) => d.trained).map((d) => d.date);
   const over = review.days.filter((d) => d.kcal !== null && d.target !== null && d.kcal > d.target).map((d) => d.date);
   const weighed = review.days.filter((d) => d.weightKg !== null).map((d) => d.date);
-  const avgOver = t !== null && c.food.avgKcal !== null && c.food.avgKcal > t.calories;
+  // As it is written: 2,550.3 of 2,550 would be amber beside its own target.
+  const avgOver = t !== null && c.food.avgKcal !== null && Math.round(c.food.avgKcal) > t.calories;
   const now = c.weight.average;
   const before = p.weight.average;
   // From the change as shown: 80.52 against 80.49 reads "0.0", with no sign and no colour.
@@ -59,17 +60,10 @@ export function WeekRows({ review, goalKg }: { review: WeeklyReview; goalKg: num
         <Row
           label="Training"
           figure={
-            trainingTarget > 0 ? (
-              <>
-                {c.training.days} of {trainingTarget}
-                <span className="ml-2 font-stretch-normal text-sm font-normal tracking-normal text-muted"> days</span>
-              </>
-            ) : (
-              <>
-                {c.training.days}
-                <span className="ml-2 font-stretch-normal text-sm font-normal tracking-normal text-muted">{noun(c.training.days, "day")}</span>
-              </>
-            )
+            <>
+              {trainingTarget > 0 ? `${c.training.days} of ${trainingTarget}` : c.training.days}
+              <span className="ml-2 font-stretch-normal text-sm font-normal tracking-normal text-muted"> {noun(trainingTarget || c.training.days, "day")}</span>
+            </>
           }
           facts={
             <>

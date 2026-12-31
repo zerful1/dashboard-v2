@@ -136,6 +136,7 @@ describe("WeekStrip", () => {
 
 describe("shortKcal", () => {
   it("is whole below 1,000 and one decimal of thousands from it", () => {
-    expect([999, 1000, 2979].map(shortKcal)).toEqual(["999", "1.0k", "3.0k"]);
+    // 2.55 alone is a hair under, and gave "2.5k".
+    expect([999, 1000, 2550, 2979].map(shortKcal)).toEqual(["999", "1.0k", "2.6k", "3.0k"]);
   });
 });

@@ -7,8 +7,8 @@ import type { RecordSetRow, ReviewInputs } from "@dashboard/shared";
 /** Everything a weekly review reads between two dates inclusive, for one user. */
 export async function reviewInputs(userId: string, from: string, to: string): Promise<ReviewInputs> {
   const [sessions, sets, food, weights, habits, habitDays, timeOff] = await Promise.all([
-    pool.query<{ date: string }>(
-      `SELECT date::text AS date FROM ${T.workoutSessions} WHERE user_id = $1 AND date BETWEEN $2 AND $3`,
+    pool.query<ReviewInputs["sessions"][number]>(
+      `SELECT date::text AS date, day_name FROM ${T.workoutSessions} WHERE user_id = $1 AND date BETWEEN $2 AND $3`,
       [userId, from, to],
     ),
     pool.query<ReviewInputs["sets"][number]>(
@@ -40,7 +40,7 @@ export async function reviewInputs(userId: string, from: string, to: string): Pr
     listTimeOff(userId),
   ]);
   return {
-    sessionDates: sessions.rows.map((r) => r.date),
+    sessions: sessions.rows,
     sets: sets.rows,
     food: food.rows,
     weights: weights.rows,

@@ -80,17 +80,16 @@ afterEach(() => {
 });
 
 describe("Stats, the overview", () => {
-  it("groups lifts as moving, stalled and going back, with their badges", async () => {
+  it("groups lifts as moving, new, stalled and going back, with their badges", async () => {
     mockApi({ "/api/workouts/progress": LIFTS });
     renderTab();
     await screen.findByRole("region", { name: "Moving" });
     expect(group("Moving").getAllByRole("button").map((b) => b.textContent)).toEqual([
       expect.stringContaining("Lat Pulldown"),
-      expect.stringContaining("Chest Fly"),
     ]);
+    expect(group("New").getAllByRole("button").map((b) => b.textContent)).toEqual([expect.stringContaining("Chest Fly")]);
     // The arrow is said as a word: read out as it is, it is "black up-pointing triangle".
     expect(group("Moving").getByRole("button", { name: /Lat Pulldown.* up 4%/ })).toHaveTextContent("▲");
-    expect(group("Moving").getByText("New")).toBeInTheDocument();
     expect(group("Stalled").getByText("No best in 7 wk")).toBeInTheDocument();
     expect(group("Going back").getByRole("button", { name: / down 6%/ })).toHaveTextContent("▼");
     expect(screen.getByText(/Best 75 × 8/)).toBeInTheDocument();

@@ -5,7 +5,8 @@ import type { NutritionTarget } from '../src/types'
 import { periodRows } from '../src/domain/weight'
 
 // 2026-09-21 is a Monday; its week runs to Sunday 2026-09-27.
-const empty: ReviewInputs = { sessionDates: [], sets: [], food: [], weights: [], habits: [], habitDays: [], timeOff: [] }
+const empty: ReviewInputs = { sessions: [], sets: [], food: [], weights: [], habits: [], habitDays: [], timeOff: [] }
+const on = (...dates: string[]) => dates.map((date) => ({ date, day_name: 'Push' }))
 const set = (date: string, weight_kg: number, reps: number, is_bodyweight = false) =>
   ({ date, weight_kg, reps, is_bodyweight })
 const target = (effective_from: string, calories: number, protein_g: number): NutritionTarget => ({
@@ -27,7 +28,7 @@ describe('weekNumbers', () => {
   it('counts training days, sets and volume, leaving bodyweight sets out of volume', () => {
     const n = weekNumbers({
       ...empty,
-      sessionDates: ['2026-09-22', '2026-09-24', '2026-09-24', '2026-09-28'],
+      sessions: on('2026-09-22', '2026-09-24', '2026-09-24', '2026-09-28'),
       sets: [set('2026-09-22', 60, 5), set('2026-09-24', 62.5, 4), set('2026-09-24', 0, 10, true), set('2026-09-24', 10, 6, true), set('2026-09-28', 70, 5)],
     }, '2026-09-21')
     expect(n.training).toEqual({ days: 2, sets: 4, volume: 550 })
@@ -69,7 +70,7 @@ describe('the figures other screens show too', () => {
 
 describe('weeklyReview', () => {
   it('pairs the week with the one before it, across a month end', () => {
-    const r = weeklyReview({ ...empty, sessionDates: ['2026-09-23', '2026-09-30', '2026-10-02'] }, '2026-09-28', DEFAULT_SPLIT, [])
+    const r = weeklyReview({ ...empty, sessions: on('2026-09-23', '2026-09-30', '2026-10-02') }, '2026-09-28', DEFAULT_SPLIT, [])
     expect(r.week).toBe('2026-09-28')
     expect(r.current.training.days).toBe(2)
     expect(r.previous.training.days).toBe(1)
@@ -80,6 +81,14 @@ describe('weeklyReview', () => {
     expect(r.trainingTarget).toBe(5)
     expect(r.foodTarget).toEqual({ calories: 2402, proteinG: 180 })
     expect(weeklyReview(empty, '2026-09-21', DEFAULT_SPLIT, []).foodTarget).toBeNull()
+  })
+
+  // Four sessions of a four-day split read "4 of 5 days" once the split had five.
+  it('holds a week trained on another split against no target', () => {
+    const sessions = [...on('2026-09-21'), { date: '2026-09-22', day_name: 'Lower B' }, { date: '2026-09-14', day_name: 'Upper A' }]
+    expect(weeklyReview({ ...empty, sessions }, '2026-09-21', DEFAULT_SPLIT, []).trainingTarget).toBe(0)
+    // The week before it was another's, which says nothing of this one.
+    expect(weeklyReview({ ...empty, sessions: [sessions[0]!, sessions[2]!] }, '2026-09-21', DEFAULT_SPLIT, []).trainingTarget).toBe(5)
   })
 
   // Food judges each day by the target it had, so a week judged by Sunday's named other days as over.
@@ -102,7 +111,7 @@ describe('weeklyReview', () => {
 describe('reviewDays', () => {
   const inputs: ReviewInputs = {
     ...empty,
-    sessionDates: ['2026-09-21', '2026-09-23', '2026-09-28'],
+    sessions: on('2026-09-21', '2026-09-23', '2026-09-28'),
     food: [
       { date: '2026-09-22', calories: 1000, protein_g: 80 },
       { date: '2026-09-22', calories: 1400, protein_g: 100 },

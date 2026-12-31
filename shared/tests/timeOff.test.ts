@@ -82,7 +82,7 @@ describe('time off and the averages', () => {
   })
 
   const inputs: ReviewInputs = {
-    sessionDates: ['2026-12-14'], sets: [], food: [], weights: [], timeOff: [],
+    sessions: [{ date: '2026-12-14', day_name: 'Push' }], sets: [], food: [], weights: [], timeOff: [],
     habits: [
       { id: 'read', name: 'Read', emoji: null, per_week: null, created: '2026-08-01' },
       { id: 'run', name: 'Run', emoji: null, per_week: 3, created: '2026-08-01' },
@@ -98,7 +98,7 @@ describe('time off and the averages', () => {
   })
 
   it('calls nothing missed in a week wholly off', () => {
-    const r = weeklyReview({ ...inputs, sessionDates: [], timeOff: [off('2026-12-14', '2026-12-20')] }, '2026-12-14', DEFAULT_SPLIT, [])
+    const r = weeklyReview({ ...inputs, sessions: [], timeOff: [off('2026-12-14', '2026-12-20')] }, '2026-12-14', DEFAULT_SPLIT, [])
     expect(r.trainingTarget).toBe(0)
     expect(r.habits.map((h) => [h.id, h.done, h.target])).toEqual([['read', 2, 2]])
   })

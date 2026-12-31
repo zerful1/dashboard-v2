@@ -50,6 +50,13 @@ describe("WeekRows", () => {
     expect(screen.getByText("2,500")).toHaveClass("text-caution");
   });
 
+  it("says day for a target of one, and leaves an average that reads as the target white", () => {
+    const food = { daysLogged: 3, avgKcal: 2402.3, avgProteinG: 168 };
+    render(<WeekRows review={review({ trainingTarget: 1, current: numbers({ food, training: { days: 1, sets: 9, volume: 900 } }) })} goalKg={null} />);
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent(/1 of 1 day(?!s)/);
+    expect(screen.getByText("2,402")).not.toHaveClass("text-caution");
+  });
+
   // With no target, "No day over target" is a false statement.
   it("tells a screen reader nothing about targets when there is none", () => {
     const { rerender } = render(<WeekRows review={review()} goalKg={null} />);

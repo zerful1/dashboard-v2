@@ -1,5 +1,5 @@
 import { isFlatRate, projectGoal, rateTone, shiftISO, type Goal, type Projection, type TrendFit } from "@dashboard/shared";
-import { signed } from "@/features/insights/format";
+import { rateText } from "@/features/insights/format";
 import { dayMonth } from "@/lib/dates";
 import { kg1 } from "@/lib/number";
 
@@ -17,7 +17,7 @@ export function rateLine(fit: TrendFit, goal: Pick<Goal, "target_kg" | "start_kg
   return {
     kind: "rate",
     arrow: fit.ratePerWeek < 0 ? "▼" : "▲",
-    text: `${signed(fit.ratePerWeek, 1)} kg a week`,
+    text: rateText(fit.ratePerWeek),
     tone: rateTone(fit, goal),
   };
 }

@@ -10,6 +10,11 @@ describe("rateLine", () => {
   it("words a falling rate, green toward a lower goal", () => {
     expect(rateLine(fit(-0.4), goal(78))).toEqual({ kind: "rate", arrow: "▼", text: "−0.4 kg a week", tone: "good" });
   });
+  // +0.1 kg a week, with 0.9 kg to go, stood beside a date 24 weeks away.
+  it("gives a slow rate its second decimal", () => {
+    expect(rateLine(fit(0.059), goal(84))).toMatchObject({ text: "+0.06 kg a week" });
+    expect(rateLine(fit(-0.2), goal(78))).toMatchObject({ text: "−0.2 kg a week" });
+  });
   it("leaves a rate away from the goal neutral, never amber or red", () => {
     expect(rateLine(fit(0.4), goal(78))).toMatchObject({ arrow: "▲", text: "+0.4 kg a week", tone: "neutral" });
   });

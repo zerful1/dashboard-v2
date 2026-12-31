@@ -36,7 +36,8 @@ export type PeriodRow =
     }
   | { kind: 'empty'; start: string; end: string }
 
-export const round1 = (n: number) => Math.round(n * 10) / 10
+/** To a tenth, a half going up. Summed as it is, 130.1 and 131.2 come to a hair under 130.65, and the goal's start, worked out by the database, read a tenth more. */
+export const round1 = (n: number) => Math.round(Number((n * 10).toFixed(6))) / 10
 
 /** The mean of the weigh-ins dated from `from` to `to`, both included, or null with none. */
 export function windowMean(points: WeighInPoint[], from: string, to: string): number | null {

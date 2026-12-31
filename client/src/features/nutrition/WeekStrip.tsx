@@ -8,7 +8,7 @@ import { n0 } from "@/lib/number";
 
 /** "2.3k" from 1,000 up, whole numbers below: the number under a bar. */
 export function shortKcal(kcal: number): string {
-  return kcal >= 1000 ? `${(kcal / 1000).toFixed(1)}k` : String(kcal);
+  return kcal >= 1000 ? `${(Math.round(kcal / 100) / 10).toFixed(1)}k` : String(kcal);
 }
 
 /** The day button's name: the date, then only what is known about it. */

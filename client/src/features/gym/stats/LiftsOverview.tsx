@@ -16,7 +16,9 @@ import { BadgeText } from "./BadgeText";
 import { liftBadge, TONE } from "./liftBadge";
 
 const GROUPS: { label: string; statuses: LiftStatus[] }[] = [
-  { label: "Moving", statuses: ["moving", "new"] },
+  { label: "Moving", statuses: ["moving"] },
+  // Too short a time to say. Counted as moving, they made it more lifts than Weight says are climbing.
+  { label: "New", statuses: ["new"] },
   { label: "Stalled", statuses: ["stalled"] },
   { label: "Going back", statuses: ["back"] },
 ];
@@ -28,7 +30,8 @@ export function firstListed(lifts: LiftProgress[] | undefined): string | null {
 }
 
 function LiftRow({ lift, today, current, onOpen }: { lift: LiftProgress; today: string; current: string | null; onOpen: (name: string) => void }) {
-  const badge = liftBadge(lift);
+  // Its group's name is "New" already.
+  const badge = lift.status === "new" ? null : liftBadge(lift);
   return (
     <button
       type="button"

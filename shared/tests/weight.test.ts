@@ -1,9 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import { shiftISO } from '../src/domain/date'
-import { nextMonthStart, periodRows, rollingAverage, windowMean, type AveragePoint, type WeighInPoint } from '../src/domain/weight'
+import { nextMonthStart, periodRows, rollingAverage, weightAverage, windowMean, type AveragePoint, type WeighInPoint } from '../src/domain/weight'
 
 const p = (date: string, kg: number): WeighInPoint => ({ date, kg })
 const TODAY = '2026-10-14' // a Wednesday
+
+describe('weightAverage', () => {
+  // Added up, the two come to a hair under 130.65.
+  it('takes a half up, as the database does', () => {
+    expect(weightAverage([p('2026-10-13', 130.1), p('2026-10-14', 131.2)], '2026-10-08', '2026-10-14')).toBe(130.7)
+    expect(weightAverage([p('2026-10-13', 80.1), p('2026-10-14', 80.18)], '2026-10-08', '2026-10-14')).toBe(80.1)
+  })
+})
 
 describe('windowMean', () => {
   it('averages the weigh-ins inside the window, both ends included', () => {

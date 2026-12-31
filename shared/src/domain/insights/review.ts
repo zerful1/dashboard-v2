@@ -8,7 +8,8 @@ import { daysAsked, plannedDays, type OffSpan } from '../timeOff'
 
 /** The rows a review reads, for a span covering the week and the one before it. */
 export interface ReviewInputs {
-  sessionDates: string[]
+  /** Under the name each was logged with. */
+  sessions: { date: string; day_name: string }[]
   sets: { date: string; weight_kg: number; reps: number; is_bodyweight: boolean }[]
   food: { date: string; calories: number; protein_g: number }[]
   weights: { date: string; weight_kg: number }[]
@@ -55,7 +56,7 @@ export interface WeeklyReview {
   days: ReviewDay[]
   /** Habits kept that week; empty when there were none. */
   habits: ReviewHabit[]
-  /** Non-rest slots in the split, less days off not trained on. */
+  /** Non-rest slots in the split, less days off not trained on; 0 for a week trained on another split. */
   trainingTarget: number
   /** What the week's averages are held against: the mean target of the days logged, so the target itself unless it changed. Null when there was none. */
   foodTarget: { calories: number; proteinG: number } | null
@@ -75,7 +76,7 @@ export function weekNumbers(inputs: ReviewInputs, monday: string): WeekNumbers {
   const foodDays = new Set(food.map((f) => f.date)).size
   return {
     training: {
-      days: new Set(inputs.sessionDates.filter(inside)).size,
+      days: new Set(inputs.sessions.map((s) => s.date).filter(inside)).size,
       sets: sets.length,
       // A bodyweight set has no volume, whatever was added to it (its weight_kg is the added weight alone); on a single-sided set `reps` is the weaker side.
       volume: sum(sets.filter((s) => !s.is_bodyweight).map((s) => s.weight_kg * s.reps)),
@@ -101,7 +102,7 @@ export function reviewDays(inputs: ReviewInputs, monday: string, targets: Nutrit
     const weight = inputs.weights.find((w) => w.date === date)
     return {
       date,
-      trained: inputs.sessionDates.includes(date),
+      trained: inputs.sessions.some((s) => s.date === date),
       kcal: food.length ? rowSum(food.map((f) => f.calories)) : null,
       target: latestActiveTarget(targets, date)?.calories ?? null,
       weightKg: weight ? weight.weight_kg : null,
@@ -136,13 +137,16 @@ export function weeklyReview(
   targets: NutritionTarget[],
 ): WeeklyReview {
   const days = reviewDays(inputs, monday, targets)
+  const sessions = inputs.sessions.filter((s) => days.some((d) => d.date === s.date))
+  // Only the split of today is kept. Held against that, a whole week of a four-day one read "4 of 5 days".
+  const anotherSplit = sessions.some((s) => !split.days.some((d) => d.label === s.day_name))
   return {
     week: monday,
     current: weekNumbers(inputs, monday),
     previous: weekNumbers(inputs, shiftISO(monday, -7)),
     days,
     habits: reviewHabits(inputs, monday),
-    trainingTarget: plannedDays(split, monday, inputs.timeOff, new Set(inputs.sessionDates)).filter(Boolean).length,
+    trainingTarget: anotherSplit ? 0 : plannedDays(split, monday, inputs.timeOff, new Set(sessions.map((s) => s.date))).filter(Boolean).length,
     foodTarget: weekTarget(days, targets),
   }
 }
