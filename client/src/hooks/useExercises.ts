@@ -26,18 +26,22 @@ export function useExercises(dayType: number) {
 
   const query = useQuery({ ...exercisesQueryOptions(userId, dayType), enabled: !!user });
 
+  // Every day's list, as the page may be on another day by the time a write settles, and the names of them all.
+  const readLists = () => {
+    void qc.invalidateQueries({ queryKey: ["exercises"] });
+    void qc.invalidateQueries({ queryKey: ["exerciseNames"] });
+  };
+
   const addExercise = useMutation({
     mutationFn: (name: string) => gymApi.addExercise(dayType, name),
     onSuccess: (_d, name) => announce(`${name} added`),
-    // Every day's list: the page may be on another day by the time this settles.
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["exercises"] }),
+    onSettled: readLists,
   });
 
   // Not optimistic: the server finds the place, which a reorder or a new exercise may have taken.
   const undoDelete = useMutation({
     mutationFn: gymApi.undoDeleteExercise,
-    // Every day's list: the page may be on another day by now.
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["exercises"] }),
+    onSettled: readLists,
   });
 
   const deleteExercise = useMutation({
@@ -58,7 +62,7 @@ export function useExercises(dayType: number) {
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(ctx.key, ctx.previous);
     },
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["exercises"] }),
+    onSettled: readLists,
   });
 
   const reorderKey = ["reorderExercises", userId, dayType];
@@ -93,8 +97,7 @@ export function useExercises(dayType: number) {
     onSuccess: (_d, { newName }) => announce(`Renamed to ${newName}`),
     // A rename rewrites exercise_name on every historical set, so the exercises tree and set readers refetch.
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["exercises"] });
-      void qc.invalidateQueries({ queryKey: ["exerciseNames"] });
+      readLists();
       // Machine notes, muscle choices and lift goals move with the rename on the server.
       void qc.invalidateQueries({ queryKey: ["exerciseNotes"] });
       void qc.invalidateQueries({ queryKey: ["exerciseMuscles"] });

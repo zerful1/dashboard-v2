@@ -15,11 +15,13 @@ export function CopyDaySheet({
   open,
   onClose,
   to,
+  today,
   copy,
 }: {
   open: boolean;
   onClose: () => void;
   to: string;
+  today: string;
   copy: ReturnType<typeof useDiary>["copyDay"];
 }) {
   const [from, setFrom] = useState(() => shiftISO(to, -1));
@@ -55,6 +57,7 @@ export function CopyDaySheet({
           <span className="lbl block">Copy from</span>
           <DateSelector
             value={from}
+            today={today}
             onChange={(d) => {
               setFrom(d);
               setMeal(null);

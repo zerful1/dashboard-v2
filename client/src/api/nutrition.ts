@@ -1,10 +1,8 @@
-import { api } from "@/lib/api";
+import { api, json } from "@/lib/api";
 import type {
   BarcodeResult, DayTotal, DiaryEntryInput, DiaryEntryPatch, FoodLogEntry, FoodSearchResult, NutritionTarget, RecentFood,
   TargetInput, TdeeHint,
 } from "@dashboard/shared";
-
-const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 /** The only module that names the /api/nutrition and /api/food paths. */
 export const nutritionApi = {

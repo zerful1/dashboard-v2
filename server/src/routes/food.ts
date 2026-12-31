@@ -12,6 +12,9 @@ import { route } from "./route";
 export const foodRouter = Router();
 foodRouter.use(requireAuth);
 
+/** Says in the logs that a source failed. Never what was asked for: it is what someone eats. */
+const sourceFailed = (source: string, err: unknown) => console.error(`[food] ${source} failed:`, err instanceof Error ? err.message : err);
+
 const searchQuery = z.object({ q: z.string().trim().min(2).max(FOOD_SEARCH_MAX), bare: z.literal("1").optional() });
 
 foodRouter.get("/search", validate({ query: searchQuery }), route(async (req, res) => {
@@ -21,9 +24,15 @@ foodRouter.get("/search", validate({ query: searchQuery }), route(async (req, re
   const warnings: string[] = [];
   // v1's order, branded then generic; hits without nutrients only on request, as older bundles read servings[0].
   if (off.status === "fulfilled") hits.push(...off.value.filter((h) => bare || h.servings.length > 0));
-  else warnings.push("Branded foods are unavailable right now");
+  else {
+    sourceFailed("Open Food Facts search", off.reason);
+    warnings.push("Branded foods are unavailable right now");
+  }
   if (cofid.status === "fulfilled") hits.push(...cofid.value);
-  else warnings.push("The UK food table is unavailable right now");
+  else {
+    sourceFailed("UK food table search", cofid.reason);
+    warnings.push("The UK food table is unavailable right now");
+  }
   const body: FoodSearchResult = warnings.length > 0 ? { hits, warnings } : { hits };
   res.json(body);
 }));
@@ -44,7 +53,8 @@ foodRouter.get("/barcode/:code", validate({ params: barcodeParams }), route(asyn
   try {
     // One request even for a 12-digit UPC-A: Open Food Facts pads it itself.
     hit = await lookupBarcode(code);
-  } catch {
+  } catch (err) {
+    sourceFailed("Open Food Facts barcode", err);
     throw new AppError(502, "Product lookup is unavailable right now", "bad_gateway");
   }
   if (!hit) throw new NotFound("That barcode isn't in Open Food Facts");

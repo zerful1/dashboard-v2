@@ -17,7 +17,8 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
   }
 
   try {
-    await client.emails.send({
+    // Resend answers with an error instead of throwing one: a refused sender or a used-up quota would go unseen.
+    const { error } = await client.emails.send({
       from: config.RESEND_FROM,
       to,
       subject: "Reset your password",
@@ -25,6 +26,7 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
         `Reset your password using this link (valid for ${RESET_TTL_MINUTES} minutes):\n\n${resetUrl}\n\n` +
         `If you did not request this, you can ignore this email.`,
     });
+    if (error) console.error(`[email] a password reset was refused: ${error.name}, ${error.message}`);
   } catch (err) {
     // A delivery failure must not change the response, or the endpoint becomes an enumeration oracle.
     console.error("Password reset email failed to send:", err);

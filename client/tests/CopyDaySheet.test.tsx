@@ -25,7 +25,7 @@ function mockDiary(byDate: Record<string, unknown[]>) {
 function renderSheet(copy = { mutate: vi.fn(), isPending: false }) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <CopyDaySheet open onClose={() => {}} to="2026-09-23" copy={copy as never} />
+      <CopyDaySheet open onClose={() => {}} to="2026-09-23" today="2026-09-23" copy={copy as never} />
     </QueryClientProvider>,
   );
   return copy;
@@ -99,7 +99,7 @@ describe("CopyDaySheet", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const ui = (open: boolean) => (
       <QueryClientProvider client={client}>
-        <CopyDaySheet open={open} onClose={() => {}} to="2026-09-23" copy={{ mutate: vi.fn(), isPending: false } as never} />
+        <CopyDaySheet open={open} onClose={() => {}} to="2026-09-23" today="2026-09-23" copy={{ mutate: vi.fn(), isPending: false } as never} />
       </QueryClientProvider>
     );
     const { rerender } = render(ui(true));

@@ -172,7 +172,7 @@ export function NutritionPage() {
         update={diary.updateEntry}
         remove={diary.removeEntry}
       />
-      <CopyDaySheet open={copying} onClose={() => setCopying(false)} to={open} copy={diary.copyDay} />
+      <CopyDaySheet open={copying} onClose={() => setCopying(false)} to={open} today={today} copy={diary.copyDay} />
       <TargetsSheet
         open={targeting}
         onClose={() => setTargeting(false)}

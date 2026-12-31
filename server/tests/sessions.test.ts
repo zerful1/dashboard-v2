@@ -106,8 +106,12 @@ describe("sessions", () => {
     await getOrCreateSession(id, "2026-08-14", 3, DEFAULT_SPLIT); // Push
     await getOrCreateSession(id, "2026-08-17", 3, DEFAULT_SPLIT); // Push again
 
+    const other = await idFor(bob);
+    await getOrCreateSession(other.id, "2026-08-14", 2, DEFAULT_SPLIT); // Pull
+
     const res = await agent.get("/api/workouts/day-names").expect(200);
     expect(res.body).toEqual(["Legs", "Push"]);
+    expect((await other.agent.get("/api/workouts/day-names").expect(200)).body).toEqual(["Pull"]);
   });
 
   it("lists each session's lifts and sets, and 0 for a session without sets", async () => {

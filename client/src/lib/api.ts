@@ -10,6 +10,9 @@ export class ApiError extends Error {
   }
 }
 
+/** A write's method and body, for `api`. */
+export const json = (method: "POST" | "PUT" | "PATCH" | "DELETE", body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+
 /** How long a request waits for the server to start answering; dead wifi would otherwise spin forever. */
 export const API_TIMEOUT_MS = 15_000;
 

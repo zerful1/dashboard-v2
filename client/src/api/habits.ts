@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, json } from "@/lib/api";
 import type { Habit, HabitMonth, HabitSummary } from "@dashboard/shared";
 
 export interface HabitPatch {
@@ -6,8 +6,6 @@ export interface HabitPatch {
   emoji?: string | null;
   per_week?: number | null;
 }
-
-const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 /** The only module that names the /api/habits paths. */
 export const habitsApi = {

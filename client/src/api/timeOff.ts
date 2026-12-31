@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, json } from "@/lib/api";
 import type { TimeOff } from "@dashboard/shared";
 
 export interface TimeOffInput {
@@ -6,8 +6,6 @@ export interface TimeOffInput {
   end_date: string;
   reason: string | null;
 }
-
-const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 /** The only module that names the /api/time-off paths. */
 export const timeOffApi = {

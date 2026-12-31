@@ -106,7 +106,6 @@ exercisesRouter.delete(
 
 const reorderBody = z.object({
   day_type: z.number().int().positive(),
-  // Bounded: each id is one UPDATE in reorderExercises.
   ordered_ids: z.array(uuid).min(1).max(MAX_DAY_EXERCISES),
 });
 
