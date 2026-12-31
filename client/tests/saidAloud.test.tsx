@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { DEFAULT_SPLIT, type Goal } from "@dashboard/shared";
+import { DEFAULT_SPLIT } from "@dashboard/shared";
 import { Announcer } from "../src/components/ui/Announcer";
 import { useExercises } from "../src/hooks/useExercises";
 import { useGoals } from "../src/hooks/useGoals";
@@ -19,9 +19,6 @@ vi.mock("@/auth/AuthProvider", () => ({
 }));
 
 const HABIT = { id: "h1", user_id: "u1", name: "Skincare", emoji: null, per_week: null, sort_order: 1, created_at: "", streak: 0, recent: [] };
-const goal = (exercise_name: string | null): Goal => ({
-  id: "g1", user_id: "u1", kind: exercise_name ? "lift" : "weight", exercise_name, target_kg: 75, start_kg: 70, created_at: "",
-});
 
 function mockApi(refuses = false) {
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
@@ -36,7 +33,7 @@ function mockApi(refuses = false) {
 /** Each write, as the page that has it would make it. */
 function Page({ press }: { press: string }) {
   const { addExercise, renameExercise } = useExercises(1);
-  const { setWeight, addLift, remove } = useGoals();
+  const { setWeight, addLift } = useGoals();
   const habits = useHabits();
   const { saveSplit } = useSplit();
   const { addTarget } = useTargets();
@@ -47,8 +44,6 @@ function Page({ press }: { press: string }) {
     "the targets": () => addTarget.mutate({ effective_from: "2026-09-23", goal_mode: "cut", calories: 2300, protein_g: 180, fat_g: 93, carbs_g: 210 }),
     "a target weight": () => setWeight.mutate(75),
     "a lift goal": () => addLift.mutate({ exercise_name: "Row", target_kg: 80 }),
-    "a lift goal removed": () => remove.mutate(goal("Row")),
-    "the weight goal removed": () => remove.mutate(goal(null)),
     "a habit added": () => habits.add.mutate({ name: "Read", emoji: null, per_week: null }),
     "a habit changed": () => habits.update.mutate({ id: "h1", name: "Skin care" }),
     "a habit deleted": () => habits.remove.mutate("h1"),
@@ -78,8 +73,6 @@ describe("what a write says once it has landed", () => {
     ["the targets", "Targets saved"],
     ["a target weight", "Target weight 75 kg"],
     ["a lift goal", "Row goal added"],
-    ["a lift goal removed", "Row goal removed"],
-    ["the weight goal removed", "Weight goal removed"],
     ["a habit added", "Read added"],
     ["a habit changed", "Saved"],
     ["a habit deleted", "Skincare deleted"],

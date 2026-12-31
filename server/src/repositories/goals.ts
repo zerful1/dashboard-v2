@@ -61,6 +61,22 @@ export async function addLiftGoal(
   return rows[0] ?? "duplicate";
 }
 
+/** Undo: a removed goal, with the start it had. Null when one has been set in its place since, or the lifts are full. */
+export async function putBackGoal(
+  userId: string,
+  g: Pick<Goal, "kind" | "exercise_name" | "target_kg" | "start_kg" | "created_at">,
+): Promise<Goal | null> {
+  const { rows } = await pool.query<Goal>(
+    `INSERT INTO ${T.goals} (user_id, kind, exercise_name, target_kg, start_kg, created_at)
+     SELECT $1::uuid, $2::text, $3::text, $4::numeric, $5::numeric, $6::timestamptz
+      WHERE $2::text = 'weight' OR (SELECT count(*) FROM ${T.goals} WHERE user_id = $1 AND kind = 'lift') < $7
+     ON CONFLICT (user_id, kind, (coalesce(exercise_name, ''))) DO NOTHING
+     RETURNING ${COLS}`,
+    [userId, g.kind, g.exercise_name, g.target_kg, g.start_kg, g.created_at, MAX_LIFT_GOALS],
+  );
+  return rows[0] ?? null;
+}
+
 export async function deleteGoal(userId: string, id: string): Promise<boolean> {
   const res = await pool.query(`DELETE FROM ${T.goals} WHERE user_id = $1 AND id = $2`, [userId, id]);
   return (res.rowCount ?? 0) > 0;

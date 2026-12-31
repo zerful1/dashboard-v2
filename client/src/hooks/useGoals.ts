@@ -4,6 +4,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { insightsApi } from "@/api/insights";
 import { announce } from "@/lib/announce";
 import { loadState } from "@/lib/loadState";
+import { offerUndo } from "@/lib/undoToast";
 
 /** The goals query, shared by useGoals, useHomeDay and the Weight page so all read one cache entry. */
 export function goalsQueryOptions(userId: string | undefined) {
@@ -37,9 +38,14 @@ export function useGoals() {
       insightsApi.addLiftGoal(exercise_name, target_kg),
     ...after((v: { exercise_name: string }) => `${v.exercise_name} goal added`),
   });
+  const undoRemove = useMutation({ mutationFn: insightsApi.undoRemoveGoal, onSettled: read });
   const remove = useMutation({
     mutationFn: ({ id }: Goal) => insightsApi.removeGoal(id),
-    ...after(({ exercise_name }: Goal) => `${exercise_name ?? "Weight"} goal removed`),
+    onSuccess: (_d: unknown, gone: Goal) => {
+      offerUndo(`${gone.exercise_name ?? "Weight"} goal`, () => undoRemove.mutateAsync(gone), { gone: "removed" });
+      return read();
+    },
+    onError: () => void read(),
   });
   return {
     goals: query.data ?? [],

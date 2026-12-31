@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
 import { findUserByEmail } from "../src/repositories/users";
-import { addLiftGoal, deleteGoal, listGoals, liftPoints, setWeightGoal, weightPoints } from "../src/repositories/goals";
+import { addLiftGoal, deleteGoal, listGoals, liftPoints, putBackGoal, setWeightGoal, weightPoints } from "../src/repositories/goals";
 
 const app = createApp();
 const alice = { email: "alice@example.com", password: "correct-horse-9" };
@@ -65,6 +65,9 @@ describe("goals ownership scoping", () => {
 
     expect(await listGoals(b.id)).toEqual([]);
     expect(await deleteGoal(b.id, goal.id)).toBe(false);
+    // Put back by someone else, it is theirs, and this one is untouched.
+    expect(await putBackGoal(b.id, { ...goal, target_kg: 70 })).toMatchObject({ user_id: b.id, target_kg: 70 });
+    expect((await listGoals(a.id)).map((g) => g.target_kg)).toEqual([75]);
     expect(await weightPoints(b.id, "2026-08-01", "2026-09-30")).toEqual([]);
     // Positive complement: the owner can delete it.
     expect(await deleteGoal(a.id, goal.id)).toBe(true);

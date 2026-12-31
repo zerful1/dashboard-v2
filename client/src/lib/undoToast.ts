@@ -26,8 +26,8 @@ export function offerUndo(what: string, undo: () => Promise<unknown>, { gone = "
     },
     // An outline: a filled white button would claim to be the screen's one action.
     actionButtonStyle: {
-      height: "36px",
-      padding: "0 14px",
+      height: "44px",
+      padding: "0 16px",
       borderRadius: "0",
       border: "1px solid var(--color-edge)",
       background: "transparent",
