@@ -48,7 +48,8 @@ user's `profiles.timezone`. `toLocalISO()` on the server is right in local
 development and wrong in production, the worst way for it to be wrong.
 
 **One clock per page.** A page that keeps `useToday()` hands that today to its
-children rather than letting them call `toLocalISO()` again. `useToday` catches
+children rather than letting them call `toLocalISO()` again, and to shared rules
+such as `getTodayDayType(split, date)`. `useToday` catches
 up on focus or once a minute, so a second clock runs up to a minute ahead after
 midnight, and one's today is the other's tomorrow.
 
@@ -144,7 +145,8 @@ the limits are approximate by design. `createApp` leaves them off under
 `NODE_ENV=test`, where every request comes from one address; a test that needs
 them builds `createApp({ rateLimits: true })`, so **no other test proves a route
 works with them on**. A new route that costs something per call (a hash, an
-email, an outbound request) needs a limit mounted in `createApp`.
+email, an outbound request) needs a limit mounted in `createApp`. Sign-ins are
+also counted per account, since guesses can come from many addresses.
 
 ---
 
@@ -185,7 +187,7 @@ query. If the database moves, move both.
 **Right after a big restore Postgres plans for one row**, because it hasn't
 counted the new ones yet. A join to a grouped list was then worked out again for
 every row it met, so a look-up per row is written with `LATERAL` (`lastTimes`,
-`listSessions`).
+`listSessions`), and a restore runs `ANALYZE` on the tables it filled.
 
 **A migration's shape decides its side of the deploy**, because merging
 auto-deploys. An additive one runs on production **before** the merge: the old
@@ -222,6 +224,15 @@ bodyweight, so it is never a weight lifted: volume, lift goals and estimated 1RM
 leave these sets out. Among themselves, more added weight beats more reps
 (`outranks` in shared). The comment in `002_domain.sql` saying it is forced to 0
 and ignored is out of date.
+
+**A best is a heavier weight or a better estimate**, in Stats as in Insights'
+records. By the estimate alone, a heavier set for fewer reps was no best.
+
+**Home and Gym read today's workout from one query** (`useRecentSessions`), or
+they would name two. A picked date opens on the workout done that day.
+
+**A lift can be called anything, "constructor" included**, so a look-up by lift
+name is a `Map`, never a plain object.
 
 **"Last time" is per exercise, across day types** (`/api/workouts/last-times`).
 Comparing against the last session of the same `day_type` reached into another
@@ -375,6 +386,9 @@ is a catch-all added above it. `/api` is same-origin here, so caching it would
 store one user's data where it outlives sign-out and the next person to open
 the browser can read it.
 
+**Every `/api` answer is `no-store`**, set once in `createApp`, or the browser's
+own cache keeps health data on the disk past a sign-out.
+
 Offline reads come from the persisted query cache instead, purged at every
 identity change in `AuthProvider` (sign-in, registration, entering the demo,
 sign-out, and `/me` answering 401). `qc.clear()` empties memory only, so
@@ -460,7 +474,8 @@ production build; the dev server is about 60% slower.
 
 **The menu moves at the tap, before the address does** (`useTapped`), and a page from further along follows a moment later. A desktop builds one page at a time and keeps the old one up until the next is ready. `DataAhead` asks for every
 page's figures once, 1.5 s after the app opens, through the pages' own hooks. A
-page that gains a query needs it added there, or its first visit fills in late.
+page that gains a query needs it added there and in `DataAhead.test.tsx`, or its
+first visit fills in late.
 
 **The same map is a diary** (`client/src/features/year/`): one row a week, newest
 at the top, for the last 53 weeks. It isn't a calendar year, which would be blank
@@ -546,6 +561,10 @@ only (the barcode camera).
 sentence-case label. None of them uppercases, so write words the way they should
 read. **`raised` is borders and gridlines only**, never data.
 
+**Words are sized in rem**, or they stay small for someone who has set large text
+in the browser. The exception is words inside a drawing, which would run into
+each other: `tests/textSize.test.ts` lists those files.
+
 **Words over the land need a clear ground, and get it two ways.** On a phone
 they carry a black halo (`land-words`; `no-halo` where the ground is already
 plain or white). On a desktop `DeskLand` measures the page and leaves lines out
@@ -556,7 +575,8 @@ in the text's own colour, so `styles.css` drops them all there. It leaves drawin
 in the app's own colours, so there each `--color-*` is one of the system's.
 Chromium also lays a box in the page's colour behind every line of text, which
 hides the words on a white block, so text on a solid fill needs
-`forced-color-adjust: none` there (`text-bg` has it).
+`forced-color-adjust: none` there (`text-bg` has it). So does anything drawn with
+a gradient, which high contrast drops.
 
 ---
 
@@ -603,19 +623,29 @@ fetched again for another day keeps its height meanwhile (`KeepRoom`).
 
 **What a number may be is in `shared/src/limits.ts`, for both sides.** The server
 refuses with `within`, and the box says why before anything is sent
-(`NumberField`, `refusal`). A new number needs both halves.
+(`NumberField`, `refusal`). A new number needs both halves. The longest name or
+note is there too, and its box takes `maxLength` from it.
+
+**Enter works in every sheet with boxes**: each is a form, with its button linked
+by `form` because the button stands in the sheet's bar. `Button` is
+`type="button"` unless told otherwise. user-event looks for the button only inside
+the form, so a test presses Enter through `pressEnter`.
 
 **A figure is rounded in one place.** `weightAverage` gives an average weight,
-`rowSum` a total that stands over its rows, and `n0` writes a whole number.
-Rounded where it was shown, one average read 80.3 on one screen and 80.4 on the
-next.
+`rowSum` a total that stands over its rows, `n0` writes a whole number, `kg1` a
+weight and `plural` a count with its word. Rounded where it was shown, one average
+read 80.3 on one screen and 80.4 on the next. Dates are written by `lib/dates.ts`
+with fixed names, since Safari's September is "Sept".
 
 **The focus is looked after for the whole app.** `keepFocus` gives it to the
 nearest thing left when what had it is taken away, `AppLayout` hands it from a
 link in a page to the page it opened, and `takesFocus` goes on the heading of
 something whose button gave way to it. An effect that calls `focus()` for any of
-these fights them. What only the screen shows, such as a set landing in its row,
-is also said (`announce`).
+these fights them. A button that greys out hands the focus on and gets it back
+(`keepFocus`), and an arrow with nowhere left to go is `aria-disabled`, not
+disabled (`Step`). What only the screen shows, such as a set landing in its row, is
+also said (`announce`). A toast is read out already, so nothing it says is
+announced.
 
 **An arrow key held with Alt, Ctrl or Cmd belongs to the browser**: Alt and Left is
 Back. A handler reads the key through `plainKey`, which answers "" for those.
@@ -658,11 +688,17 @@ phone unless it stubs `matchMedia`. **A width is written in rem, never px**: lar
 text set in the browser moves every width in rem, and one in px then drew a page
 half as each layout.
 
+**A box that scrolls has to be positioned** (`relative`). Otherwise the `sr-only`
+words in it are placed on the page and stretch it: Food ran on into 800 px of
+black.
+
 **A laptop's window is short.** Under the browser's own bars a 1366 × 768 screen
 leaves the page about 640 px, and a 1440 × 900 one 790. `short:` is a desktop
 window up to 820 px high, and there Gym's Add set and Home's one action must be in
 view without scrolling. It comes after `xl:` in the built styles, so it wins over
-it. A page's content starts at `--top`, which it also sets.
+it. A page's content starts at `--top`, which it also sets, and ends `--end` above
+the window's edge. What stands beside a list is a `SidePanel`, which ends there
+too.
 
 **A shared link's card names the production domain.** `og:image` and `og:url`
 in `src/index.html` must be absolute, so they spell out
