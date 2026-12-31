@@ -44,14 +44,17 @@ export function stroke(ctx: CanvasRenderingContext2D, lines: Lines, colour: stri
   ctx.stroke();
 }
 
+/** Which way a piece of line runs, as words are written along it: never upside down. */
+export function turnOf(l: readonly number[]): number {
+  const turn = Math.atan2(l[3]! - l[1]!, l[2]! - l[0]!);
+  return turn > Math.PI / 2 ? turn - Math.PI : turn < -Math.PI / 2 ? turn + Math.PI : turn;
+}
+
 /** A weight written along its own line, on a patch of black. */
 export function writeKilos(ctx: CanvasRenderingContext2D, kg: number, l: readonly number[], size = 12, places = 1): void {
-  let turn = Math.atan2(l[3]! - l[1]!, l[2]! - l[0]!);
-  if (turn > Math.PI / 2) turn -= Math.PI;
-  if (turn < -Math.PI / 2) turn += Math.PI;
   ctx.save();
   ctx.translate(l[0]!, l[1]!);
-  ctx.rotate(turn);
+  ctx.rotate(turnOf(l));
   ctx.fillStyle = "#000000";
   ctx.fillRect(-1.4 * size, -0.65 * size, 2.8 * size, 1.3 * size);
   ctx.fillStyle = HIGH;

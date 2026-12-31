@@ -96,7 +96,7 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, flying, onFly, d
           onFly={wide && canFly(map, year.weights) ? () => onFly(true) : undefined}
         />
 
-        <div ref={land} className="relative min-h-[200px] flex-1 sideways:col-start-1 sideways:min-h-0 lg:min-h-0 sideways:row-span-2 sideways:row-start-1 lg:static lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div ref={land} className="relative min-h-[200px] flex-1 large-text:min-h-[400px] sideways:col-start-1 sideways:min-h-0 lg:min-h-0 sideways:row-span-2 sideways:row-start-1 lg:static lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div className="relative h-full">
             <div aria-hidden="true" className="absolute top-0 grid h-6 grid-cols-7 text-center text-[13px] leading-[22px] text-muted" style={{ left: GUTTER, width: Math.max(0, size.nearW) }}>
               {[..."MTWTFSS"].map((d, i) => (

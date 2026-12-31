@@ -1,7 +1,7 @@
 import { shiftISO } from "@dashboard/shared";
 import { heightAt } from "@/land/field";
 import { cell, sample } from "@/land/contour";
-import { FONT, HIGH, LOW, MID, sheet, stroke, writeKilos, type Lines } from "@/land/draw";
+import { FONT, HIGH, LOW, MID, sheet, stroke, turnOf, writeKilos, type Lines } from "@/land/draw";
 import { monthStarts, type YearMap } from "./yearMap";
 
 /** Left, top, right, bottom. */
@@ -16,6 +16,19 @@ interface Word {
 
 /** A day trained: how big its dot is, and how far under the middle of its row. Bigger where a short history leaves the rows tall. */
 export const dotOf = (near: boolean, rowH: number): [radius: number, down: number] => (near ? [4.5, 5] : [Math.min(2.6, 1.3 + rowH * 0.04), 0]);
+
+/** A height written at (x, y), turned by `turn`, touches the date in a day's corner. Judged by its middle alone, 83.5 stood
+ *  over the end of a 14. */
+export function overDate(x: number, y: number, turn: number, colW: number, rowH: number): boolean {
+  const [cos, sin] = [Math.abs(Math.cos(turn)), Math.abs(Math.sin(turn))];
+  const [halfW, halfH] = [15 * cos + 7 * sin, 15 * sin + 7 * cos];
+  return [0, 1].some((col) =>
+    [0, 1].some((row) => {
+      const [left, top] = [(Math.floor(x / colW) + col) * colW + 6, (Math.floor(y / rowH) + row) * rowH + 4];
+      return x + halfW > left - 2 && x - halfW < left + 17 && y + halfH > top && y - halfH < top + 14;
+    }),
+  );
+}
 
 /** The year on one canvas. `near` is the closer survey: twice the lines, day numbers and the borders between months. */
 export function drawYear(map: YearMap, w: number, h: number, near: boolean): HTMLCanvasElement | null {
@@ -147,7 +160,7 @@ export function drawYear(map: YearMap, w: number, h: number, near: boolean): HTM
   do write(apart); while (!near && covered() > 0.27 && (apart += 4) < 60);
 
   // The kilos, on their own lines and clear of everything else.
-  const busy = (x: number, y: number) => {
+  const busy = (x: number, y: number, turn: number) => {
     if (taken.some((b) => x > b[0] - 16 && x < b[2] + 16 && y > b[1] - 8 && y < b[3] + 8)) return true;
     const dx = x - (Math.floor(x / colW) + 0.5) * colW;
     if (!near) return Math.abs(dx) < 14;
@@ -155,13 +168,13 @@ export function drawYear(map: YearMap, w: number, h: number, near: boolean): HTM
     const [cx, cy] = [Math.abs(x - X(last - 1)) - colW / 2, y - Y(last - 1)];
     if (Math.abs(cx) < 28 && (Math.abs(cy + rowH / 2) < 18 || Math.abs(cy - rowH / 2 + 18) < 18)) return true;
     const dy = y - (Math.floor(y / rowH) + 0.5) * rowH;
-    return Math.hypot(dx, dy - 5) < 24 || (dx < -2 && dy < -6) || (Math.abs(dx) > colW / 2 - 3 && dy < -4);
+    return Math.hypot(dx, dy - 5) < 24 || overDate(x, y, turn, colW, rowH);
   };
   const written: number[][] = [];
   const places = Number.isInteger(Math.round(step * 1000) / 100) ? 0 : 1;
   for (const { kg, l } of kilos) {
     const [x, y] = l as [number, number];
-    if (x < 24 || x > w - 24 || y < 14 || y > h - 14 || busy(x, y)) continue;
+    if (x < 24 || x > w - 24 || y < 14 || y > h - 14 || busy(x, y, turnOf(l))) continue;
     if (written.some((p) => Math.hypot(p[0]! - x, p[1]! - y) < (near ? 230 : 96))) continue;
     written.push(l);
     writeKilos(ctx, kg, l, 11, places);

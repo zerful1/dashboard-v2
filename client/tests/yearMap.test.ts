@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { shiftISO } from "@dashboard/shared";
-import { drawYear } from "../src/features/year/drawYear";
+import { drawYear, overDate } from "../src/features/year/drawYear";
 import { dayAt, monthLabels, monthStarts, spot, yearMap, yearStart } from "../src/features/year/yearMap";
 
 // A Wednesday; its week starts on 21 December.
@@ -117,5 +117,19 @@ describe("the names on the whole year", () => {
   it("goes over the peak when the day beside it has taken the room under both", () => {
     const said = names(260, [["2026-09-10", "Machine Shoulder Press"], ["2026-09-11", "Machine Preacher Curl"]]);
     expect(said["Machine Preacher Curl 50"]![2] - said["Machine Shoulder Press 50"]![2]).toBe(30);
+  });
+
+  // 83.5 was written across the 14, though its middle was well clear of it.
+  it("writes no height over a date, whichever way its line runs", () => {
+    const [colW, rowH] = [49, 56];
+    // Level, just after the date of the first day: the start of it would touch.
+    expect(overDate(34, 11, 0, colW, rowH)).toBe(true);
+    expect(overDate(38, 11, 0, colW, rowH)).toBe(false);
+    // Coming up to the next day's date from the left, and to next week's from above.
+    expect(overDate(45, 11, 0, colW, rowH)).toBe(true);
+    expect(overDate(14, 48, 0, colW, rowH)).toBe(false);
+    expect(overDate(14, 48, Math.PI / 2, colW, rowH)).toBe(true);
+    // Across the middle of the day there is nothing to touch.
+    expect(overDate(24, 36, 0, colW, rowH)).toBe(false);
   });
 });
