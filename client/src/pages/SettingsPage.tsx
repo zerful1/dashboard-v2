@@ -1,6 +1,5 @@
 import { useMutation, useMutationState } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronDown } from "lucide-react";
 import { loadState } from "@/lib/loadState";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
@@ -8,6 +7,7 @@ import { Problem } from "@/components/ui/Problem";
 import { Spinner } from "@/components/ui/Spinner";
 import { YourDataCard } from "@/features/settings/YourDataCard";
 import { ShortcutList } from "@/features/settings/ShortcutList";
+import { TimeZoneSelect } from "@/features/settings/TimeZoneSelect";
 import { AppSection } from "@/features/settings/AppSection";
 import { ChangePassword } from "@/features/settings/PasswordSheet";
 import { DeleteAccount } from "@/features/settings/DeleteAccountSheet";
@@ -22,13 +22,6 @@ function normalizeTimeZone(tz: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** Every zone the browser knows and the server accepts, with `also` kept even where the browser's list lacks it. */
-function timeZones(...also: string[]): string[] {
-  // Optional call: browsers before 2022 have no list, and then only the saved zone and the device's are offered.
-  const known = (Intl.supportedValuesOf?.("timeZone") ?? []).filter((z) => z === "UTC" || z.includes("/"));
-  return [...new Set([...known, ...also])].sort();
 }
 
 const SAVE = ["saveProfile"];
@@ -83,22 +76,7 @@ export function SettingsPage() {
           <div className="mt-5">
             <h2 className="sr-only">Account</h2>
             <p className="[overflow-wrap:anywhere]">{user?.email}</p>
-            <div className="relative w-fit max-w-full">
-              <select
-                aria-label="Timezone"
-                aria-describedby="timezone-hint"
-                value={timezone}
-                onChange={(e) => saveProfile.mutate({ timezone: e.target.value })}
-                className="min-h-11 max-w-full appearance-none bg-bg pr-8 text-base text-text [field-sizing:content]"
-              >
-                {timeZones(profile.timezone, timezone, device).map((z) => (
-                  <option key={z} value={z}>
-                    {z.replaceAll("_", " ")}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={18} aria-hidden className="pointer-events-none absolute top-3.5 right-1" />
-            </div>
+            <TimeZoneSelect value={timezone} also={[profile.timezone, device]} onChange={(zone) => saveProfile.mutate({ timezone: zone })} />
             <p id="timezone-hint" className="lbl">
               Used to keep times right when you copy a day of food.
             </p>

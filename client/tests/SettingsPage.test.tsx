@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -7,6 +7,13 @@ import { SettingsPage } from "../src/pages/SettingsPage";
 import { AuthProvider } from "../src/auth/AuthProvider";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
+
+/** As a person does: the list is whole once the box is opened. */
+async function pickZone(zone: string) {
+  const box = await screen.findByRole("combobox", { name: "Timezone" });
+  await userEvent.click(box);
+  await userEvent.selectOptions(box, zone);
+}
 
 function renderPage() {
   return render(
@@ -288,7 +295,7 @@ describe("SettingsPage, redesigned", () => {
     expect(screen.getByText("Used to keep times right when you copy a day of food.")).toBeInTheDocument();
     expect(screen.getByText("a@b.com")).toBeInTheDocument();
     expect(tz).toHaveValue("Europe/London");
-    await userEvent.selectOptions(tz, "Europe/Warsaw");
+    await pickZone("Europe/Warsaw");
     await waitFor(() => expect(calls.filter((c) => c.init?.method === "PATCH")).toHaveLength(1));
     expect(JSON.parse(String(calls.find((c) => c.init?.method === "PATCH")!.init!.body))).toEqual({ timezone: "Europe/Warsaw" });
   });
@@ -300,7 +307,24 @@ describe("SettingsPage, redesigned", () => {
     renderPage();
     const tz = await screen.findByLabelText("Timezone");
     expect(tz).toHaveValue("Asia/Kolkata");
-    expect(screen.getByRole("option", { name: "Europe/Warsaw" })).toBeInTheDocument();
+    await userEvent.click(tz);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Asia/Kolkata", "Europe/London", "Europe/Warsaw"]);
+  });
+
+  // Some 420 options, drawn with the page, took most of the tap that opens Settings.
+  it("lists every timezone only once the page has been up a moment, or the box is reached by the keyboard", async () => {
+    vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/London", "Europe/Warsaw"]);
+    mockWithDelete();
+    renderPage();
+    const tz = await screen.findByLabelText("Timezone");
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    act(() => tz.focus());
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    cleanup();
+    renderPage();
+    await screen.findByLabelText("Timezone");
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(await screen.findByRole("option", { name: "Europe/Warsaw" }, { timeout: 2000 })).toBeInTheDocument();
   });
 
   it("offers this device's timezone when it differs, and saves it", async () => {
@@ -337,7 +361,7 @@ describe("SettingsPage, redesigned", () => {
   it("keeps the timezone and the body apart: saving one leaves the other as it is on screen", async () => {
     mockWithDelete(SUMMARY, { ...PROFILE, map_body: "female" });
     renderPage();
-    await userEvent.selectOptions(await screen.findByRole("combobox"), "Europe/Warsaw");
+    await pickZone("Europe/Warsaw");
     expect(screen.getByRole("button", { name: "Female" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(screen.getByRole("button", { name: "Male" }));
     expect(screen.getByRole("combobox")).toHaveValue("Europe/Warsaw");
@@ -346,7 +370,7 @@ describe("SettingsPage, redesigned", () => {
   it("shows both when one is changed while the other is still saving", async () => {
     mockWithDelete(SUMMARY, PROFILE, { slow: true });
     renderPage();
-    await userEvent.selectOptions(await screen.findByRole("combobox"), "Europe/Warsaw");
+    await pickZone("Europe/Warsaw");
     await userEvent.click(screen.getByRole("button", { name: "Female" }));
     expect(screen.getByRole("button", { name: "Female" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("combobox")).toHaveValue("Europe/Warsaw");
