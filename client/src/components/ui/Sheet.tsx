@@ -136,7 +136,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
                    lg:left-auto lg:w-[min(540px,48vw)] lg:border-l lg:border-accent"
         style={{ "--from": from } as CSSProperties}
       >
-        <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-[max(14px,env(safe-area-inset-top))] pb-6 lg:px-9 lg:pt-[30px]">
+        <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-side pt-[max(14px,env(safe-area-inset-top))] pb-6 lg:px-9 lg:pt-[30px]">
           {/* As large as fits on one line, down to a size where two are better. */}
           <h2
             className="place pb-3 text-[length:clamp(1.4375rem,var(--fits),2.125rem)] text-balance [overflow-wrap:anywhere] [--fits:calc((100vw-40px)/var(--ems))] lg:pr-12 lg:pb-[22px] lg:text-[length:clamp(1.75rem,var(--fits),2.5rem)] lg:[--fits:calc((min(540px,48vw)-120px)/var(--ems))]"
@@ -147,7 +147,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
           <SheetBar.Provider value={bar}>{inside}</SheetBar.Provider>
         </div>
         {/* The sheet's action, then Close last in the order: by the thumb on a phone, the usual cross on a desktop. */}
-        <div className="flex flex-row-reverse gap-2.5 border-t border-edge px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+14px)] lg:px-9 lg:pb-[30px] lg:has-[[data-action]:empty]:border-0 lg:has-[[data-action]:empty]:p-0">
+        <div className="flex flex-row-reverse gap-2.5 border-t border-edge px-side pt-3 pb-[calc(env(safe-area-inset-bottom)+14px)] lg:px-9 lg:pb-[30px] lg:has-[[data-action]:empty]:border-0 lg:has-[[data-action]:empty]:p-0">
           <div ref={setBar} data-action className="flex min-w-0 flex-1 items-center gap-2.5 *:[&.block-action]:min-h-16 *:[&.block-action]:flex-1" />
           <button
             type="button"

@@ -55,6 +55,12 @@ describe("the palette", () => {
     expect(CSS.slice(CSS.indexOf("@media (forced-colors"))).toMatch(/\.text-bg \{\s*forced-color-adjust: none;/);
   });
 
+  // The tint is dropped, and nothing else marked the row that was picked.
+  it("draws a line round what is picked in high contrast", () => {
+    const forced = CSS.slice(CSS.indexOf("@media (forced-colors"));
+    expect(forced.slice(0, forced.indexOf("\n}"))).toMatch(/\.bg-accent\\\/10 \{\s*outline: 2px solid;/);
+  });
+
   // The box of one line covers the foot of the line above it.
   it("draws page names solid there, and big figures without a box", () => {
     expect(CSS).toMatch(/@utility cut-edge \{[^}]*@media \(forced-colors: active\) \{\s*color: var\(--color-text\);\s*forced-color-adjust: none;/);

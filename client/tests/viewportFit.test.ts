@@ -54,6 +54,24 @@ describe("a box that scrolls", () => {
   });
 });
 
+/** Held sideways, an iPhone's camera stands over the first 59 px, and 590 read as 90. */
+describe("a phone on its side", () => {
+  it("has margins as wide as what the phone keeps for itself", () => {
+    expect(CSS).toMatch(/@utility px-side \{\s*padding-inline: max\(--spacing\(5\), env\(safe-area-inset-left\)\) max\(--spacing\(5\), env\(safe-area-inset-right\)\);/);
+  });
+
+  // Beside a boundary of its own (a button, a panel in the year's grid) five is only a gap.
+  it("has them on everything that goes from edge to edge", () => {
+    const inside = ["Button.tsx", "AddFood.tsx", "DayPanel.tsx", "YearHead.tsx", "NotFoundPage.tsx", "WeightPage.tsx"];
+    const plain = readdirSync(clientPath("src"), { recursive: true, encoding: "utf8" })
+      .filter((f) => /\.tsx$/.test(f) && /["\s](?:px|inset-x)-[56](?=["\s])/.test(readFileSync(clientPath(`src/${f}`), "utf8")))
+      .map((f) => f.split(/[\\/]/).pop());
+    expect(plain.filter((f) => !inside.includes(f!))).toEqual([]);
+    expect(readFileSync(clientPath("src/layout/PagePanel.tsx"), "utf8")).toContain("px-side");
+    expect(readFileSync(clientPath("src/components/ui/Sheet.tsx"), "utf8").match(/px-side/g)).toHaveLength(2);
+  });
+});
+
 /** From iOS 26 an installed app gets a blur over its top edge, unless WebKit finds a fixed box there to take a colour from. */
 describe("the top edge in an installed iPhone app", () => {
   const rule = CSS.match(/@supports \(-webkit-touch-callout: none\) \{\s*@media \(display-mode: standalone\) \{\s*\.top-edge \{([^}]*)\}/)?.[1] ?? "";

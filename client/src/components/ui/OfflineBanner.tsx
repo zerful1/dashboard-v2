@@ -11,7 +11,7 @@ export function OfflineBanner() {
       // Announced when it appears, but not interrupting what is being read.
       role="status"
       aria-live="polite"
-      className="no-halo flex min-h-11 items-center border-b border-caution bg-bg px-5 py-1.5 text-sm text-balance lg:px-(--m)"
+      className="no-halo flex min-h-11 items-center border-b border-caution bg-bg px-side py-1.5 text-sm text-balance lg:px-(--m)"
     >
       <span>Offline — showing saved data. Changes won&rsquo;t save.</span>
     </div>

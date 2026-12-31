@@ -43,9 +43,10 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
     (i: number) => {
       const b = boxes[i]!;
       const s = 1 / plan.s;
-      return `translate(${-(plan.x * s + b.x)}px,${-(plan.y * s + b.y)}px) scale(${s})`;
+      // Held sideways, the map stands clear of the camera and so not at the screen's edge.
+      return `translate(${-(plan.x * s + b.x) - (root.current?.offsetLeft ?? 0)}px,${-(plan.y * s + b.y)}px) scale(${s})`;
     },
-    [boxes, plan],
+    [boxes, plan, root],
   );
 
   const opened = useRef(false);
@@ -78,7 +79,7 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
   }, [onClose]);
 
   return (
-    <section ref={root} aria-label="Whole map" className={cn("land-words z-10 origin-top-left overflow-clip bg-bg lg:hidden", BETWEEN)}>
+    <section ref={root} aria-label="Whole map" className={cn("land-words z-10 origin-top-left overflow-clip bg-bg lg:hidden", BETWEEN, "sideways:right-[env(safe-area-inset-right)] sideways:left-[env(safe-area-inset-left)]")}>
       <div ref={drawing} aria-hidden="true" />
       {NAV_ITEMS.map(({ to, label }, i) => {
         const b = boxes[i]!;

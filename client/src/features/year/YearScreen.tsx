@@ -84,7 +84,7 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, flying, onFly, d
 
   return (
     <>
-      <div ref={root} inert={up} className="mx-auto flex h-full max-w-[1680px] flex-col max-lg:relative max-lg:overflow-y-auto sideways:grid sideways:grid-cols-[minmax(0,1fr)_minmax(290px,40%)] sideways:grid-rows-[auto_minmax(0,1fr)] lg:grid lg:grid-cols-[clamp(210px,20vw,320px)_minmax(0,1fr)_clamp(270px,25vw,400px)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[clamp(30px,3.6vw,68px)] lg:px-(--m) lg:pt-[30px]">
+      <div ref={root} inert={up} className="mx-auto flex h-full max-w-[1680px] flex-col max-lg:relative max-lg:overflow-y-auto sideways:grid sideways:pr-[max(0px,env(safe-area-inset-right)-1.25rem)] sideways:pl-[env(safe-area-inset-left)] sideways:grid-cols-[minmax(0,1fr)_minmax(290px,40%)] sideways:grid-rows-[auto_minmax(0,1fr)] lg:grid lg:grid-cols-[clamp(210px,20vw,320px)_minmax(0,1fr)_clamp(270px,25vw,400px)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[clamp(30px,3.6vw,68px)] lg:px-(--m) lg:pt-[30px]">
         <YearHead
           name={name}
           today={today}
@@ -161,13 +161,13 @@ export function YearScreen({ onClose, ...props }: Props & { onClose: () => void 
       {isPending ? (
         <Spinner label="Loading your year" />
       ) : failed ? (
-        <div className="px-5 pt-6 lg:px-(--m)">
+        <div className="px-side pt-6 lg:px-(--m)">
           <Problem onRetry={retry}>Couldn&apos;t load your year</Problem>
         </div>
       ) : map ? (
         <YearView key={String(wide)} {...props} map={map} year={year} today={today} editing={editing} onEdit={setEditing} onOpen={open} />
       ) : (
-        <div className="flex h-full flex-col items-start justify-center gap-3.5 px-5 lg:px-(--m)">
+        <div className="flex h-full flex-col items-start justify-center gap-3.5 px-side lg:px-(--m)">
           <h1 className="place text-[34px] font-[850] tracking-[-0.03em] lg:text-[64px]">No land yet</h1>
           <p className="text-muted">Each weigh-in draws a little more of it.</p>
           <Button className="mt-2.5" onClick={() => open("/weight")}>

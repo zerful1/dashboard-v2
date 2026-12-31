@@ -162,6 +162,12 @@
     forced-color-adjust: none;
   }
 
+  /* A tint is dropped, and it is all that marks the row or the day that is picked. */
+  .bg-accent\/10 {
+    outline: 2px solid;
+    outline-offset: 2px;
+  }
+
   /* And one big figure's box cuts the foot off the words above it. */
   .figure:not(input) {
     forced-color-adjust: none;
@@ -204,6 +210,11 @@
   font-weight: 800;
   letter-spacing: -0.01em;
   line-height: 1.1;
+}
+
+/* A page's side margins on a phone, clear of the camera when it is held sideways: that covered the first figure of a number. */
+@utility px-side {
+  padding-inline: max(--spacing(5), env(safe-area-inset-left)) max(--spacing(5), env(safe-area-inset-right));
 }
 
 /* Small grey words beside a figure or over a field. */

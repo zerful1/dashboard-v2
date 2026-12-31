@@ -39,7 +39,7 @@ function Zooms({ zoom, onZoom, flying, onFly }: Closeness) {
 /** A phone's two maps, the pages and the days, and how close the days are, on a line of its own in large text. Over the map: in high contrast the black behind the year's name reaches up here. */
 export function MapTabs({ days, onDays, ...closeness }: Closeness & { days: boolean; onDays: (days: boolean) => void }) {
   return (
-    <div className="arrive fixed inset-x-0 top-0 z-20 flex justify-between bg-bg px-5 pt-[env(safe-area-inset-top)] large-text:flex-col lg:hidden">
+    <div className="arrive fixed inset-x-0 top-0 z-20 flex justify-between bg-bg px-side pt-[env(safe-area-inset-top)] large-text:flex-col lg:hidden">
       <Tabs tabs={VIEWS} value={days ? "days" : "pages"} onChange={(v) => onDays(v === "days")} />
       {days && <Zooms {...closeness} />}
     </div>

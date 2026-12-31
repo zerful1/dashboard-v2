@@ -18,7 +18,7 @@ export function AuthShell({
 }) {
   return (
     <Gate>
-      <div className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col px-6 pt-[max(46px,env(safe-area-inset-top))] pb-10 lg:justify-center lg:px-(--m) lg:py-[60px]">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col pr-[max(1.5rem,env(safe-area-inset-right))] pl-[max(1.5rem,env(safe-area-inset-left))] pt-[max(46px,env(safe-area-inset-top))] pb-10 lg:justify-center lg:px-(--m) lg:py-[60px]">
         <Beside rows={["Dash", "board"]}>
           <p className="sr-only">Dashboard</p>
           <div role={alert ? "alert" : undefined}>

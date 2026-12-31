@@ -8,6 +8,7 @@ import { FormError } from "@/components/ui/FormError";
 import { useViewport } from "@/hooks/useViewport";
 import { useWide } from "@/hooks/useWide";
 import { CutTitle } from "@/land/CutTitle";
+import { isSideways } from "@/land/PlaceName";
 import { GATE_BOX } from "@/land/places";
 import { pageEdge } from "@/layout/edge";
 import { Gate } from "@/layout/Gate";
@@ -67,10 +68,10 @@ export function AboutPage() {
 
   return (
     <Gate>
-      <div className="relative mx-auto w-full max-w-[1680px] px-6 pt-[max(46px,env(safe-area-inset-top))] pb-16 lg:px-(--m) lg:pt-[70px]">
+      <div className="relative mx-auto w-full max-w-[1680px] pr-[max(1.5rem,env(safe-area-inset-right))] pl-[max(1.5rem,env(safe-area-inset-left))] pt-[max(46px,env(safe-area-inset-top))] pb-16 lg:px-(--m) lg:pt-[70px]">
         <h1 className="sr-only">Dashboard</h1>
         <Decor>
-          <CutTitle rows={["Dashboard"]} box={GATE_BOX} width={wide ? Math.min(view.w, 1680) - 2 * pageEdge(Math.min(view.w, 1680)) : view.w - 48} most={wide ? 128 : 110} />
+          <CutTitle rows={["Dashboard"]} box={GATE_BOX} width={wide ? Math.min(view.w, 1680) - 2 * pageEdge(Math.min(view.w, 1680)) : view.w - (isSideways(view) ? 120 : 48)} most={wide ? 128 : 110} />
         </Decor>
 
         {/* On a phone the parts are stops down one road, as Home's are; on a desktop, columns. */}
