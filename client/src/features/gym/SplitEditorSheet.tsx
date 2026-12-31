@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { X } from "lucide-react";
 import { addDay, removeDay, renameDay, setWeekSlot, SPLIT_DAYS_MAX, SPLIT_LABEL_MAX } from "@dashboard/shared";
 import type { DayType, SplitConfig } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
@@ -7,6 +7,7 @@ import { SheetAction } from "@/components/ui/SheetAction";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Refused, refusedBy } from "@/components/ui/Refused";
+import { Select } from "@/components/ui/Select";
 import { useSplit } from "@/hooks/useSplit";
 import { cn } from "@/lib/cn";
 
@@ -78,29 +79,27 @@ export function SplitEditorSheet({ open, onClose }: { open: boolean; onClose: ()
               className={cn("absolute left-0 size-[15px] rounded-full border", rest ? "border-muted bg-bg" : "border-accent bg-accent")}
             />
             <span aria-hidden="true" className="w-[118px] shrink-0 font-bold">{wd}</span>
-            <div className="relative min-w-0 flex-1">
-              <select
-                aria-label={`${wd} training day`}
-                value={String(slot)}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  const next: DayType = v === "rest" ? "rest" : Number(v);
-                  setDraft((c) => setWeekSlot(c, i, next));
-                }}
-                className={cn(
-                  "min-h-12 w-full appearance-none truncate bg-transparent pr-7 text-lg font-medium",
-                  rest ? "text-muted" : "text-text",
-                )}
-              >
-                <option value="rest">Rest</option>
-                {draft.days.map((d) => (
-                  <option key={d.day_type} value={d.day_type}>
-                    {d.label || `Day ${d.day_type}`}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={18} aria-hidden="true" className="pointer-events-none absolute top-1/2 right-0 -translate-y-1/2" />
-            </div>
+            <Select
+              box="min-w-0 flex-1"
+              aria-label={`${wd} training day`}
+              value={String(slot)}
+              onChange={(e) => {
+                const v = e.target.value;
+                const next: DayType = v === "rest" ? "rest" : Number(v);
+                setDraft((c) => setWeekSlot(c, i, next));
+              }}
+              className={cn(
+                "truncate bg-transparent text-lg font-medium",
+                rest && "text-muted",
+              )}
+            >
+              <option value="rest">Rest</option>
+              {draft.days.map((d) => (
+                <option key={d.day_type} value={d.day_type}>
+                  {d.label || `Day ${d.day_type}`}
+                </option>
+              ))}
+            </Select>
           </div>
         );
       })}

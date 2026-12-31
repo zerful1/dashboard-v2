@@ -1,13 +1,14 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { latestActiveTarget, LIMITS, TDEE_MIN_DAYS } from "@dashboard/shared";
+import { latestActiveTarget, LIMITS, TDEE_MIN_DAYS, type Limit } from "@dashboard/shared";
 import type { ActivityLevel, GoalMode, NutritionTarget, Profile, Sex, TdeeHint } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { NumberField } from "@/components/ui/NumberField";
 import { FormError } from "@/components/ui/FormError";
 import { Problem } from "@/components/ui/Problem";
@@ -220,6 +221,9 @@ function BodyDetails() {
   const [typed, setTyped] = useState<Partial<Details>>({});
   const { height, birthYear, sex, activity } = { ...detailsOf(profile.data), ...typed };
   const change = (patch: Partial<Details>) => setTyped((t) => ({ ...t, ...patch }));
+  /** The box being typed in. "19" may be the start of a year, so it isn't called wrong until the box is left, or Enter pressed. */
+  const [typing, setTyping] = useState<"height" | "birthYear" | null>(null);
+  const wrong = (box: "height" | "birthYear", text: string, limit: Limit) => refusal(text, limit) !== undefined && (typing !== box || text.trim().length >= String(limit.min).length);
 
   const save = useMutation({
     mutationFn: saveProfile,
@@ -233,8 +237,8 @@ function BodyDetails() {
   });
 
   // A typed value that can't be saved says so rather than being dropped; a blank field clears its detail.
-  const heightError = refusal(height, LIMITS.heightCm) && "Enter a height between 100 and 250 cm";
-  const yearError = refusal(birthYear, LIMITS.birthYear) && "Enter a year between 1900 and 2100";
+  const heightError = wrong("height", height, LIMITS.heightCm) ? "Enter a height between 100 and 250 cm" : undefined;
+  const yearError = wrong("birthYear", birthYear, LIMITS.birthYear) ? "Enter a year between 1900 and 2100" : undefined;
   const patch = {
     height_cm: numberIn(height, LIMITS.heightCm),
     birth_year: numberIn(birthYear, LIMITS.birthYear),
@@ -254,15 +258,34 @@ function BodyDetails() {
         className="mt-3 space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
+          if (refusal(height, LIMITS.heightCm) || refusal(birthYear, LIMITS.birthYear)) return setTyping(null);
           save.mutate(patch);
         }}
       >
         <div className="grid grid-cols-2 gap-4">
           <Field label="Height (cm)" htmlFor="b-height" error={heightError}>
-            <Input id="b-height" inputMode="decimal" value={height} onChange={(e) => change({ height: e.target.value })} />
+            <Input
+              id="b-height"
+              inputMode="decimal"
+              value={height}
+              onChange={(e) => {
+                setTyping("height");
+                change({ height: e.target.value });
+              }}
+              onBlur={() => setTyping(null)}
+            />
           </Field>
           <Field label="Birth year" htmlFor="b-year" error={yearError}>
-            <Input id="b-year" inputMode="numeric" value={birthYear} onChange={(e) => change({ birthYear: e.target.value })} />
+            <Input
+              id="b-year"
+              inputMode="numeric"
+              value={birthYear}
+              onChange={(e) => {
+                setTyping("birthYear");
+                change({ birthYear: e.target.value });
+              }}
+              onBlur={() => setTyping(null)}
+            />
           </Field>
         </div>
         <div role="group" aria-label="Sex" className="-mx-2.5 flex">
@@ -273,11 +296,11 @@ function BodyDetails() {
           ))}
         </div>
         <Field label="Activity" htmlFor="b-activity">
-          <select
+          <Select
             id="b-activity"
             value={activity}
             onChange={(e) => change({ activity: e.target.value as ActivityLevel })}
-            className="min-h-12 w-full border-b border-dim bg-bg font-medium text-text focus:border-accent"
+            className="border-b border-dim font-medium focus:border-accent"
           >
             <option value="">Choose…</option>
             {ACTIVITY.map((a) => (
@@ -285,7 +308,7 @@ function BodyDetails() {
                 {a.label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Button
           type="submit"

@@ -269,6 +269,27 @@ describe("TargetsSheet", () => {
     });
   });
 
+  // "19" was called wrong while 1996 was still being typed.
+  it("waits for a birth year to be typed before calling it wrong", async () => {
+    const calls = mockApi({ formula: null, adaptive: null, days_logged: 0 });
+    renderSheet();
+    await userEvent.click(screen.getByText("Body details (for the estimate)"));
+    const year = screen.getByLabelText("Birth year");
+    await userEvent.type(year, "19");
+    expect(screen.queryByText(/Enter a year/)).toBeNull();
+    // Enter, or leaving the box, is the end of typing.
+    pressEnter();
+    expect(screen.getByText(/Enter a year/)).toBeInTheDocument();
+    expect(calls.some((c) => c.init?.method === "PATCH")).toBe(false);
+    await userEvent.type(year, "96", { initialSelectionStart: 2, initialSelectionEnd: 2 });
+    expect(year).toHaveValue("1996");
+    expect(screen.queryByText(/Enter a year/)).toBeNull();
+    await userEvent.clear(year);
+    await userEvent.type(year, "18");
+    await userEvent.tab();
+    expect(screen.getByText(/Enter a year/)).toBeInTheDocument();
+  });
+
   // When the band hides an implausible estimate, the "after 14 days" hint is wrong.
   it("says why its own numbers aren't used after 14 days, rather than promising them", async () => {
     mockApi({ formula: { kcal: 2759, weight_kg: 80, age: 30 }, adaptive: null, days_logged: 21 });

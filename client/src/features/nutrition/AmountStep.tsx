@@ -4,6 +4,7 @@ import type { DiaryEntryInput, FoodLogUnit } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { useWide } from "@/hooks/useWide";
 import { n0, numberIn, refusal } from "@/lib/number";
@@ -105,18 +106,18 @@ export function AmountStep({
       </div>
 
       {effectiveUnit === "serving" && choice.servings.length > 1 && (
-        <select
+        <Select
           aria-label="Serving size"
           value={servingIdx}
           onChange={(e) => setServingIdx(Number(e.target.value))}
-          className="min-h-12 w-full border-b border-dim bg-bg text-base font-medium text-text focus:border-accent"
+          className="border-b border-dim text-base font-medium focus:border-accent"
         >
           {choice.servings.map((s, i) => (
             <option key={`${s.label}-${i}`} value={i}>
               {s.label}
             </option>
           ))}
-        </select>
+        </Select>
       )}
 
       {/* The time beside the amount: under it all, a short window hid it behind Add. Its width is set, as Safari's own is 260 px. */}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Select } from "@/components/ui/Select";
 
 /** Every zone the browser knows and the server accepts, with `also` kept even where the browser's list lacks it. */
 function timeZones(...also: string[]): string[] {
@@ -20,23 +20,21 @@ export function TimeZoneSelect({ value, also, onChange }: { value: string; also:
     return () => clearTimeout(soon);
   }, []);
   return (
-    <div className="relative w-fit max-w-full">
-      <select
-        aria-label="Timezone"
-        aria-describedby="timezone-hint"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onPointerDown={fill}
-        onFocus={fill}
-        className="min-h-11 max-w-full appearance-none bg-bg pr-8 text-base text-text [field-sizing:content]"
-      >
-        {(full ? timeZones(value, ...also) : [value]).map((z) => (
-          <option key={z} value={z}>
-            {z.replaceAll("_", " ")}
-          </option>
-        ))}
-      </select>
-      <ChevronDown size={18} aria-hidden className="pointer-events-none absolute top-3.5 right-1" />
-    </div>
+    <Select
+      box="w-fit max-w-full"
+      aria-label="Timezone"
+      aria-describedby="timezone-hint"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onPointerDown={fill}
+      onFocus={fill}
+      className="max-w-full pr-8 text-base [field-sizing:content]"
+    >
+      {(full ? timeZones(value, ...also) : [value]).map((z) => (
+        <option key={z} value={z}>
+          {z.replaceAll("_", " ")}
+        </option>
+      ))}
+    </Select>
   );
 }
