@@ -1,4 +1,5 @@
 import { focusBack, wayBack } from "./focusBack";
+import { plainKey } from "./plainKey";
 
 let way: HTMLElement[] = [];
 /** What has the focus, or had it when it was taken away. Nothing once someone has pressed elsewhere. */
@@ -37,13 +38,29 @@ export function keepFocus(): () => void {
     if (grey || !had.isConnected) focusBack(way);
     if (grey) greyed = { button: had, stand: document.activeElement };
   };
+  /** The toast buttons that were already there at an earlier Tab. */
+  const offered = new WeakSet<Element>();
+  /** A toast stands at the end of the page, so an Undo was 44 presses of Tab away and gone in eight seconds. The first
+   *  press goes to it, and the one after goes back. An open sheet sees to its own Tab. */
+  const tab = (e: KeyboardEvent) => {
+    if (plainKey(e) !== "Tab" || e.defaultPrevented || document.querySelector("[aria-modal=true]:not([inert])")) return;
+    const offers = [...document.querySelectorAll<HTMLElement>("[data-sonner-toaster] button")];
+    const i = offers.indexOf(document.activeElement as HTMLElement);
+    const to = i >= 0 ? (offers[i + (e.shiftKey ? -1 : 1)] ?? way[0]) : e.shiftKey ? undefined : offers.find((o) => !offered.has(o));
+    offers.forEach((o) => offered.add(o));
+    if (!to?.isConnected) return;
+    e.preventDefault();
+    to.focus();
+  };
   const watch = new MutationObserver(check);
   document.addEventListener("focusin", came);
   document.addEventListener("focusout", left);
+  document.addEventListener("keydown", tab);
   watch.observe(document.body, { childList: true, subtree: true, attributeFilter: ["disabled"] });
   return () => {
     document.removeEventListener("focusin", came);
     document.removeEventListener("focusout", left);
+    document.removeEventListener("keydown", tab);
     watch.disconnect();
   };
 }

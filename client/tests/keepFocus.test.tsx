@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { focusBack, takesFocus, wayBack } from "../src/lib/focusBack";
 import { keepFocus } from "../src/lib/keepFocus";
 
@@ -180,5 +181,60 @@ describe("focusBack, when the page it came from has been left", () => {
     document.getElementById("record")!.remove();
     focusBack(way);
     expect(document.getElementById("gym")).toHaveFocus();
+  });
+});
+
+// A toast stands at the end of the page: its Undo was 44 presses of Tab away, and gone in eight seconds.
+describe("keepFocus, when a toast has something to offer", () => {
+  let stop: () => void;
+  beforeEach(() => {
+    document.body.innerHTML = `<button id="row">Row</button><button id="after">After</button><section data-sonner-toaster></section>`;
+    stop = keepFocus();
+  });
+  afterEach(() => {
+    stop();
+    document.body.innerHTML = "";
+  });
+  const el = (id: string) => document.getElementById(id)!;
+  const offer = (id: string) => document.querySelector("section")!.insertAdjacentHTML("beforeend", `<button id="${id}">Undo</button>`);
+
+  it("takes the next Tab there, the one after back, and is passed by from then on", async () => {
+    el("row").focus();
+    offer("undo");
+    await userEvent.tab();
+    expect(el("undo")).toHaveFocus();
+    await userEvent.tab();
+    expect(el("row")).toHaveFocus();
+    await userEvent.tab();
+    expect(el("after")).toHaveFocus();
+  });
+
+  it("goes to each offer in turn, and to a new one", async () => {
+    el("row").focus();
+    offer("undo");
+    offer("second");
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(el("second")).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(el("undo")).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(el("row")).toHaveFocus();
+    offer("third");
+    await userEvent.tab();
+    expect(el("third")).toHaveFocus();
+  });
+
+  it("leaves Tab alone going back, with nothing on offer, and in an open sheet, which has its own way there", async () => {
+    el("row").focus();
+    await userEvent.tab();
+    expect(el("after")).toHaveFocus();
+    offer("undo");
+    await userEvent.tab({ shift: true });
+    expect(el("row")).toHaveFocus();
+    offer("second");
+    document.body.insertAdjacentHTML("beforeend", `<div aria-modal="true"></div>`);
+    await userEvent.tab();
+    expect(el("after")).toHaveFocus();
   });
 });
