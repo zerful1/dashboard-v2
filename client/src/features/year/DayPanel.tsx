@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { habitsOn, outranks, setCell, shiftISO, timeOffOn, type TimeOff, type WorkoutSet } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
+import { NoFigure } from "@/components/ui/NoFigure";
 import { Step } from "@/components/ui/Step";
 import { useHabits } from "@/hooks/useHabits";
 import { useSessionDetail } from "@/hooks/useSessionDetail";
@@ -76,7 +77,6 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
   const heading = date === today ? "Today" : wide ? spoken.replace(/^(...)\w+/, "$1") : spoken;
   // Said with the date: going from day to day, only the heading is read out.
   const holds = [weighIn && `${kg1(weighIn.weight_kg)} kg`, ...sessions.map((s) => s.day_name), off && (off.reason ?? "Time off")].filter(Boolean).join(", ");
-  const nothing = <span className="text-dim">—</span>;
   const unit = "ml-1 text-lg font-[450] tracking-normal text-muted";
   return (
     <div className={panel}>
@@ -100,7 +100,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
                 <small className={cn(unit, "lg:ml-2 lg:text-[30px]")}>kg</small>
               </>
             ) : (
-              nothing
+              <NoFigure />
             )}
           </p>
           <p className="mt-[5px] text-muted lg:mt-3 lg:text-[1.0625rem]">
@@ -141,10 +141,10 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
 
         {wide && sessions.map((s) => s.sets > 0 && <BestSets key={s.id} sessionId={s.id} />)}
 
-        <div className="text-right lg:mt-[22px] lg:mb-3.5 lg:flex lg:items-baseline lg:gap-[9px] lg:text-left">
+        <div className="text-right lg:mt-[22px] lg:mb-3.5 lg:flex short:mt-3 short:mb-1.5 lg:items-baseline lg:gap-[9px] lg:text-left">
           <p className="figure text-[33px] leading-[.9] font-[350] lg:text-[46px]">
             {kcal === undefined ? (
-              nothing
+              <NoFigure />
             ) : (
               <>
                 {n0(kcal)}

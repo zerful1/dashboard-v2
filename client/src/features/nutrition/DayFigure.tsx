@@ -36,10 +36,11 @@ export function DayFigure({
       >
         {n0(figure)}
       </p>
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+      {/* Clear of the comma, which hangs well under the figures. */}
+      <div className="mt-6 flex flex-wrap items-start justify-between gap-3 lg:mt-4">
         <div className="relative min-w-0 flex-[1_0_7rem] pl-[34px]">
           <svg aria-hidden="true" width="26" height="26" className="absolute -top-3.5 left-0 overflow-visible text-muted">
-            <path d="M3 -2V12L14 27H26" fill="none" stroke="currentColor" />
+            <path d="M3 -6V12L14 27H26" fill="none" stroke="currentColor" />
           </svg>
           <p className="text-lg">{unit}</p>
           {target ? (

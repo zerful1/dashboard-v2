@@ -35,17 +35,19 @@ function linesFor(land: Land, name: string, size: number, track: number, box: Bo
   return lines;
 }
 
-/** Draws again once a name's picture is made, and gives the lines it came for. A name drawn ahead has its picture already. */
+/** Draws again once a name's picture is made, and gives the lines it came for. A name drawn ahead has its picture already.
+ *  What was drawn decides, not what is there by the time the effect runs: Safari often makes the picture in between. */
 function useLate(lines: NameLines | null): NameLines | null {
   const [late, setLate] = useState<NameLines | null>(null);
+  const drawn = !!lines?.url;
   useEffect(() => {
-    if (!lines || lines.url) return;
+    if (!lines || drawn) return;
     let here = true;
     void lines.made.then(() => here && setLate(lines));
     return () => {
       here = false;
     };
-  }, [lines]);
+  }, [lines, drawn]);
   return late;
 }
 

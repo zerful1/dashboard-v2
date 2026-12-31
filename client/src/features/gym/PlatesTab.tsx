@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { buddyLoadFor, loadFor, stepFor, STANDARD_PLATES_KG, type Load } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { NoFigure } from "@/components/ui/NoFigure";
 import { cn } from "@/lib/cn";
 import { parseDecimal } from "@/lib/number";
 import { PlateSleeve } from "./PlateSleeve";
@@ -62,7 +63,7 @@ function Result({
     <div className={cn(RESULT, "xl:grid xl:grid-cols-[clamp(230px,21vw,330px)_minmax(0,1fr)] xl:items-end xl:gap-x-12")}>
       <div>
         <p className="lbl">{label}</p>
-        {load === null && <p className="figure mt-3 text-[92px] text-muted lg:text-[150px]">—</p>}
+        {load === null && <p className="figure mt-3 text-[92px] lg:text-[150px]"><NoFigure /></p>}
         {load?.kind === "below" && <p className="mt-2">Less than the machine on its own</p>}
         {load?.kind === "ok" && plates.length === 0 && <p className="mt-2">Just the machine</p>}
         {load?.kind === "ok" && plates.length > 0 && (

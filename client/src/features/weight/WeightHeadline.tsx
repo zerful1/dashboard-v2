@@ -1,4 +1,5 @@
 import type { CompositionLine, Goal } from "@dashboard/shared";
+import { NoFigure } from "@/components/ui/NoFigure";
 import { kg1 } from "@/lib/number";
 import type { WeightSummary } from "./deriveWeight";
 import { goalLine, latestText, rateLine } from "./weightText";
@@ -24,9 +25,9 @@ export function WeightAverage({ average }: { average: number | null }) {
     <div>
       <p className="text-[1.0625rem]">7-day average</p>
       {/* Keyed on the value, so a new one arrives again. */}
-      <p key={average ?? "none"} className="figure arrive mt-3 -ml-[0.07em] text-[min(164px,42vw)] font-[250] tracking-[-0.05em] whitespace-nowrap lg:text-[min(230px,29vh)]">
+      <p key={average ?? "none"} className="figure arrive mt-3 -ml-[0.07em] text-[min(164px,42vw)] font-[250] tracking-[-0.05em] whitespace-nowrap lg:text-[min(230px,29vh)] short:text-[20vh]">
         {average === null ? (
-          <span className="text-dim">—</span>
+          <NoFigure />
         ) : (
           <>
             <span>{kg1(average)}</span>

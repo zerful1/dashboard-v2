@@ -137,7 +137,7 @@ export function CustomFoodForm({
           <NumberField {...box("servingGrams", "Weight (optional)", "g", LIMITS.servingGrams)} name="Weight (g, optional)" className="pr-6" />
         </div>
       )}
-      <NumberField {...box("kcal", "Calories", "kcal")} className="figure h-[72px] pr-12 text-[56px]" />
+      <NumberField {...box("kcal", "Calories", "kcal")} className="figure h-[72px] pr-12 text-[56px] font-light" />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-5">
         <NumberField {...box("protein", "Protein", "g")} className="pr-6" />
         <NumberField {...box("carbs", "Carbs", "g")} className="pr-6" />

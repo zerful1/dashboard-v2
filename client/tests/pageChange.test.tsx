@@ -1,4 +1,4 @@
-import { lazy, type ReactElement } from "react";
+import { lazy, useLayoutEffect, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -171,6 +171,24 @@ describe("a page change", () => {
       rerender(name(0, "Home"));
       expect(drawLetters).toHaveBeenCalledTimes(7);
       vi.useRealTimers();
+    });
+
+    // About stayed hollow in Safari, which had the picture ready before the effect looked for it.
+    it("is filled in when the picture is made just after the name is drawn", async () => {
+      const lines = drawn({ url: null, made: Promise.resolve() });
+      vi.mocked(drawLetters).mockReturnValue(lines);
+      const Made = () => {
+        useLayoutEffect(() => void (lines.url = "blob:soon"));
+        return null;
+      };
+      const { container } = render(
+        <StandInLand>
+          <PlaceName name="Home" index={0} view={{ w: 392, h: 780 }} wide={false} />
+          <Made />
+        </StandInLand>,
+      );
+      await act(async () => {});
+      expect(container.innerHTML).toContain("blob:soon");
     });
 
     it("stands in outline until its picture is made, and is filled in then", async () => {

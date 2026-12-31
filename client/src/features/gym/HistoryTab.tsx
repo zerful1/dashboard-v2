@@ -121,7 +121,8 @@ export function HistoryTab({ onEditInLog, open = null }: {
               <p className="pb-0.5">
                 a week
                 <br />
-                <span className="lbl">{grid.over === 1 ? "last 7 days" : `last ${grid.over} weeks`}, aim {aim}</span>
+                {/* One string: words in pieces each lay their halo over the end of the one before. */}
+                <span className="lbl">{`${grid.over === 1 ? "last 7 days" : `last ${grid.over} weeks`}, aim ${aim}`}</span>
               </p>
             </div>
             <TrainingGrid grid={grid} today={today} current={wide ? (chosen?.date ?? null) : null} onOpen={openDay} />

@@ -56,10 +56,10 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
                   aria-label="Target weight (kg)"
                   inputMode="decimal"
                   value={weight}
-                  placeholder={weightGoal ? String(weightGoal.target_kg) : "75"}
+                  placeholder={weightGoal ? String(weightGoal.target_kg) : "0.0"}
                   onChange={(e) => setWeight(e.target.value)}
                   {...refusedBy("goal-weight-why", weightWhy)}
-                  className="figure h-14 text-[40px]"
+                  className="figure h-14 text-[40px] font-light"
                 />
               </Field>
             </div>
@@ -120,7 +120,7 @@ export function GoalsSheet({ open, onClose, historyNames }: { open: boolean; onC
                 </div>
                 <div className="w-19 shrink-0">
                   <Field label="Target" htmlFor="goal-lift-kg">
-                    <Input id="goal-lift-kg" aria-label="Target (kg)" inputMode="decimal" value={liftKg} onChange={(e) => setLiftKg(e.target.value)} {...refusedBy("goal-lift-kg-why", liftWhy)} className="figure h-14 text-[32px]" />
+                    <Input id="goal-lift-kg" aria-label="Target (kg)" inputMode="decimal" value={liftKg} onChange={(e) => setLiftKg(e.target.value)} {...refusedBy("goal-lift-kg-why", liftWhy)} className="figure h-14 text-[32px] font-light" />
                   </Field>
                 </div>
                 <Unit />
