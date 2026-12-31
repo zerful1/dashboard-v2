@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { evaluateRename, getDayName, type ExerciseNameRow } from "@dashboard/shared";
 import { LIFT_BOX } from "@/lib/exerciseNames";
@@ -59,9 +59,16 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
   const unchanged = trimmed === oldName;
   const canSave = known && trimmed.length > 0 && !unchanged && !evaluation.sameDayCollision;
 
+  const form = useId();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    // Adopt the existing casing when merging, or the merge creates a case-variant split.
+    if (canSave && !isPending) onRename(evaluation.mergeWith ?? trimmed);
+  };
+
   return (
     <Sheet open={!!oldName} onClose={onClose} title="Rename exercise">
-      <div className="space-y-4">
+      <form id={form} onSubmit={submit} className="space-y-4">
         <Field
           label="Name"
           htmlFor="rename-input"
@@ -80,9 +87,6 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
             autoFocus
             aria-invalid={evaluation.sameDayCollision}
             onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && canSave) onRename(evaluation.mergeWith ?? trimmed);
-            }}
           />
         </Field>
 
@@ -99,14 +103,9 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
         <p className="text-sm text-muted">
           Renames everywhere this exercise appears, including past sessions.
         </p>
-      </div>
+      </form>
       <SheetAction>
-        <Button
-          disabled={!canSave}
-          loading={isPending}
-          // Adopt the existing casing when merging, or the merge creates a case-variant split.
-          onClick={() => onRename(evaluation.mergeWith ?? trimmed)}
-        >
+        <Button type="submit" form={form} disabled={!canSave} loading={isPending}>
           Rename
         </Button>
       </SheetAction>

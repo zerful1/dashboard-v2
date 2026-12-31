@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { EXERCISE_NAME_MAX } from "@dashboard/shared";
 import { RenameExerciseSheet } from "../src/features/gym/RenameExerciseSheet";
 import * as apiModule from "../src/lib/api";
+import { pressEnter } from "./pressEnter";
 
 vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }),
@@ -98,9 +99,30 @@ describe("RenameExerciseSheet", () => {
     await userEvent.clear(input);
     await userEvent.type(input, "bench press");
     await waitFor(() => expect(screen.getByText(/will merge with/i)).toBeInTheDocument());
-    await userEvent.type(input, "{Enter}");
+    pressEnter();
 
-    expect(onRename).toHaveBeenCalledWith("Bench Press");
+    expect(onRename).toHaveBeenCalledExactlyOnceWith("Bench Press");
+  });
+
+  // The sheet closed as the key went down, and the rest of the same press opened it again from the button behind it.
+  it("leaves the pressing of Enter to the form", async () => {
+    const { onRename } = renderSheet();
+    const input = await screen.findByLabelText("Name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Barbell Bench");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onRename).not.toHaveBeenCalled();
+    pressEnter();
+    expect(onRename).toHaveBeenCalledWith("Barbell Bench");
+  });
+
+  it("does nothing on Enter with a name it can't take", async () => {
+    const { onRename } = renderSheet();
+    const input = await screen.findByLabelText<HTMLInputElement>("Name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Squat");
+    fireEvent.submit(input.form!);
+    expect(onRename).not.toHaveBeenCalled();
   });
 
   it("takes a name no longer than can be saved", async () => {
