@@ -65,7 +65,7 @@ export interface Goal {
   /** Null for the weight goal. */
   exercise_name: string | null;
   target_kg: number;
-  /** The latest weigh-in, or the lift's heaviest set, when the goal was set. */
+  /** The week's average weight, or the lift's heaviest set, when the goal was set. */
   start_kg: number | null;
   created_at: string;
 }

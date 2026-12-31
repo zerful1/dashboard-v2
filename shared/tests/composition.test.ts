@@ -3,7 +3,7 @@ import { compositionLine } from '../src/domain/composition'
 import type { TrendFit } from '../src/domain/insights/projection'
 import type { LiftStatus } from '../src/domain/liftProgress'
 
-const fit = (ratePerWeek: number, current = 80): TrendFit => ({ status: 'fit', ratePerWeek, current, slope: ratePerWeek / 7 })
+const fit = (ratePerWeek: number, current = 80): TrendFit => ({ status: 'fit', ratePerWeek, current, onLine: current, slope: ratePerWeek / 7 })
 /** moving, stalled, back, then any others. */
 const lifts = (m: number, s: number, b: number, extra: LiftStatus[] = []): LiftStatus[] =>
   [...Array(m).fill('moving'), ...Array(s).fill('stalled'), ...Array(b).fill('back'), ...extra]

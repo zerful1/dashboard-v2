@@ -57,10 +57,18 @@ describe("Weight's average and facts", () => {
   });
 
   it("turns the rate white once the goal is reached, beside the goal line saying so", () => {
-    const { container } = show(daily(14, 77.9, -0.5), { goal: goal(78) });
+    const { container } = show(daily(14, 77.7, -0.5), { goal: goal(78) });
+    expect(screen.getByText("77.9")).toBeInTheDocument();
     expect(goalText()).toBe("Goal 78 kg reached");
     expect(screen.getByText("−0.5 kg a week")).toBeInTheDocument();
     expect(container.querySelector(".text-good")).toBeNull();
+  });
+
+  // It said "reached" as soon as the trend's line was there, under an average that wasn't.
+  it("never calls a goal reached over an average that is short of it", () => {
+    show(daily(14, 77.9, -0.5), { goal: goal(78) });
+    expect(screen.getByText("78.1")).toBeInTheDocument();
+    expect(goalText()).toBe("Goal 78 kg this week");
   });
 
   it("leaves the rate white without a goal", () => {

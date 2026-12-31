@@ -3,7 +3,7 @@ import { shiftISO, type TrendFit } from "@dashboard/shared";
 import { goalLine, latestText, rateLine } from "../src/features/weight/weightText";
 
 const TODAY = "2026-10-14"; // a Wednesday
-const fit = (ratePerWeek: number, current = 82): TrendFit => ({ status: "fit", ratePerWeek, current, slope: ratePerWeek / 7 });
+const fit = (ratePerWeek: number, current = 82): TrendFit => ({ status: "fit", ratePerWeek, current, onLine: current, slope: ratePerWeek / 7 });
 const goal = (target_kg: number, start_kg: number | null = 84) => ({ id: "g", kind: "weight" as const, target_kg, start_kg });
 
 describe("rateLine", () => {

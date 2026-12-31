@@ -15,7 +15,7 @@ vi.mock("@/features/weight/WeightChart", async (importOriginal) => ({
   },
 }));
 
-const fit = (ratePerWeek: number): TrendFit => ({ status: "fit", ratePerWeek, current: 82, slope: ratePerWeek / 7 });
+const fit = (ratePerWeek: number): TrendFit => ({ status: "fit", ratePerWeek, current: 82, onLine: 82, slope: ratePerWeek / 7 });
 const summary = (over: Partial<WeightSummary>): WeightSummary => ({
   latest: 82, latestDate: "2026-10-06", average7: 82.2, fit: fit(-0.4), points: [], line: [], ...over,
 });
@@ -43,7 +43,7 @@ describe("Home's weight section", () => {
   });
 
   it("leaves the rate muted once the goal is reached, as Weight does", () => {
-    const { container } = show({ fit: { status: "fit", ratePerWeek: -0.5, current: 77.9, slope: -0.5 / 7 } });
+    const { container } = show({ fit: { status: "fit", ratePerWeek: -0.5, current: 77.9, onLine: 77.9, slope: -0.5 / 7 } });
     expect(screen.getByText("−0.5 kg a week")).toBeInTheDocument();
     expect(container.querySelector(".text-good")).toBeNull();
   });

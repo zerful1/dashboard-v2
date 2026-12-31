@@ -1,6 +1,7 @@
 import type { Goal } from '../../types'
 import { daysBetweenISO, mondayOf, shiftISO } from '../date'
 import { linearTrend, trendPoint, trendTone } from '../trend'
+import { weightAverage } from '../weight'
 
 export interface ProjectionPoint {
   date: string
@@ -26,9 +27,10 @@ export function isFlatRate(kind: Goal['kind'], ratePerWeek: number): boolean {
   return Math.abs(ratePerWeek) < PROJECTION_RULES[kind].flatPerWeek
 }
 
-/** The least-squares line a projection draws on, or why there is none. `slope` is per day. */
+/** The least-squares line a projection draws on, or why there is none. `slope` is per day and `onLine` is where the line
+ *  is today. `current` is where the goal stands, on the figure the screens show: a weight's 7-day average, a lift's heaviest set. */
 export type TrendFit =
-  | { status: 'fit'; ratePerWeek: number; current: number; slope: number }
+  | { status: 'fit'; ratePerWeek: number; current: number; onLine: number; slope: number }
   | { status: 'not-enough-data'; have: number; need: number }
 
 /** A kind's window: after `today - windowDays`, up to and including today, oldest first. */
@@ -48,12 +50,13 @@ export function trendFit(kind: Goal['kind'], points: ProjectionPoint[], today: s
   }
   const first = window[0]!.date
   const line = linearTrend(window.map((p) => ({ x: daysBetweenISO(first, p.date), y: p.value })))
-  return {
-    status: 'fit',
-    ratePerWeek: line.slope * 7,
-    current: trendPoint(daysBetweenISO(first, today), line),
-    slope: line.slope,
-  }
+  const onLine = trendPoint(daysBetweenISO(first, today), line)
+  // The line can be past a target that nothing on the screen has reached, by a weigh-in or a set.
+  const current =
+    kind === 'lift'
+      ? Math.max(...window.map((p) => p.value))
+      : (weightAverage(window.map((p) => ({ date: p.date, kg: p.value })), shiftISO(today, -6), today) ?? onLine)
+  return { status: 'fit', ratePerWeek: line.slope * 7, current, onLine, slope: line.slope }
 }
 
 /** At or past the target, heading from the goal's start (or the trend, with none): one rule for "reached". */
@@ -98,20 +101,18 @@ export function projectGoal(
     return { goalId: goal.id, status: 'not-enough-data', have: fit.have, need: fit.need }
   }
 
-  const { ratePerWeek, slope } = fit
-  // A lift has come as far as its heaviest set. Its trend can sit above anything lifted yet, so a goal set today would already show progress.
-  const current = goal.kind === 'lift' ? Math.max(...window.map((p) => p.value)) : fit.current
+  const { ratePerWeek, slope, current } = fit
   const target = goal.target_kg
 
-  // A weight goal points from its start to the target; with no start yet, from where the trend is now.
+  // A weight goal points from its start to the target; with no start yet, from where the weight is now.
   const direction = goal.kind === 'lift' ? 1 : Math.sign(target - (goal.start_kg ?? current))
   const reached = goal.kind === 'weight' && weightGoalReached(goal, current)
   if (reached) return { goalId: goal.id, status: 'reached', current }
   if (isFlatRate(goal.kind, ratePerWeek)) return { goalId: goal.id, status: 'flat', ratePerWeek, current }
   if (Math.sign(ratePerWeek) !== direction) return { goalId: goal.id, status: 'away', ratePerWeek, current }
 
-  // A lift's trend can sit above a target nobody has lifted yet: that reads as "this week", not the past.
-  const days = Math.max(0, Math.ceil((target - fit.current) / slope))
+  // The line can be past a target not reached yet: that reads as "this week", not the past.
+  const days = Math.max(0, Math.ceil((target - fit.onLine) / slope))
   if (days > 365) return { goalId: goal.id, status: 'over-a-year', ratePerWeek, current }
   return { goalId: goal.id, status: 'projected', date: mondayOf(shiftISO(today, days)), ratePerWeek, current }
 }

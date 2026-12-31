@@ -31,12 +31,25 @@ describe('projectGoal: weight', () => {
     // From 79 at -0.5 kg a week, 78 is two weeks away (Mon 12 Oct); floating point may make it 15 days, same Monday.
     const p = projectGoal(weightGoal(78), line(14, 79, -0.5), TODAY)
     expect(p).toMatchObject({ status: 'projected', date: '2026-10-12' })
-    expect(p.status === 'projected' && p.current).toBeCloseTo(79, 6)
+    // Where it stands is the 7-day average, as Weight shows it: three days behind the line.
+    expect(p.status === 'projected' && p.current).toBe(79.2)
   })
 
-  it('is reached when the trend is at or past the target, in either direction', () => {
+  it('is reached when the 7-day average is at or past the target, in either direction', () => {
     expect(projectGoal(weightGoal(79.5, 82), line(14, 79, -0.5), TODAY).status).toBe('reached')
     expect(projectGoal(weightGoal(78.5, 70), line(14, 79, 0.5), TODAY).status).toBe('reached')
+  })
+
+  // Weight said "7-day average 78.5 kg" and, under it, "Goal 78.4 kg reached".
+  it("isn't reached while the average is still short of it, however far the line has gone", () => {
+    const points = line(28, 79, -0.7) // the line ends on 79, the average on 79.3
+    expect(projectGoal(weightGoal(79.2, 82), points, TODAY)).toMatchObject({ status: 'projected', date: '2026-09-28', current: 79.3 })
+    expect(projectGoal(weightGoal(79.3, 82), points, TODAY)).toMatchObject({ status: 'reached' })
+  })
+
+  it('goes by the line when the last week has no weigh-in', () => {
+    const points = line(28, 80, -0.7).map((p) => ({ ...p, date: shiftISO(p.date, -10) }))
+    expect(projectGoal(weightGoal(79.2, 82), points, TODAY)).toMatchObject({ status: 'reached' })
   })
 
   it('calls a trend that moves against the goal away, in either direction', () => {
@@ -95,10 +108,11 @@ describe('trendFit', () => {
     expect(trendFit('weight', [{ date: shiftISO(TODAY, -55), value: 79.5 }, ...recent], TODAY).status).toBe('fit')
   })
 
-  it("gives the rate per week and the line's value today", () => {
+  it("gives the rate per week, the line's value today, and the 7-day average a goal is judged by", () => {
     const fit = trendFit('weight', line(14, 79, -0.5), TODAY)
     expect(fit.status === 'fit' && fit.ratePerWeek).toBeCloseTo(-0.5, 6)
-    expect(fit.status === 'fit' && fit.current).toBeCloseTo(79, 6)
+    expect(fit.status === 'fit' && fit.onLine).toBeCloseTo(79, 6)
+    expect(fit.status === 'fit' && fit.current).toBe(79.2)
   })
 
   it('is the rate a projection reports', () => {

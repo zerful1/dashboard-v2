@@ -15,12 +15,14 @@ export async function listGoals(userId: string): Promise<Goal[]> {
   return rows;
 }
 
-/** One per user: setting it again replaces the target and re-reads the start. */
+/** One per user: setting it again replaces the target and re-reads the start, the average of the week up to the newest
+ *  weigh-in: progress is counted in averages (trendFit), and a single weigh-in can sit half a kilo off them. */
 export async function setWeightGoal(userId: string, targetKg: number): Promise<Goal> {
   const { rows } = await pool.query<Goal>(
     `INSERT INTO ${T.goals} (user_id, kind, exercise_name, target_kg, start_kg)
      VALUES ($1, 'weight', NULL, $2,
-             (SELECT weight_kg FROM ${T.bodyWeight} WHERE user_id = $1 ORDER BY date DESC LIMIT 1))
+             (SELECT round(avg(weight_kg), 1) FROM ${T.bodyWeight}
+               WHERE user_id = $1 AND date > (SELECT max(date) - 7 FROM ${T.bodyWeight} WHERE user_id = $1)))
      ON CONFLICT (user_id, kind, (coalesce(exercise_name, '')))
        DO UPDATE SET target_kg = EXCLUDED.target_kg, start_kg = EXCLUDED.start_kg
      RETURNING ${COLS}`,

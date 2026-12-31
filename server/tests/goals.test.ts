@@ -15,13 +15,15 @@ async function signedIn(who: typeof alice) {
 }
 
 describe("goals repository", () => {
-  it("keeps one weight goal, recording the latest weigh-in as its start", async () => {
+  it("keeps one weight goal, recording the average of the week up to the newest weigh-in as its start", async () => {
     const { agent, id } = await signedIn(alice);
     await agent.post("/api/weight").send({ date: "2026-09-20", weight_kg: 80 });
-    await agent.post("/api/weight").send({ date: "2026-09-29", weight_kg: 79.1 });
+    await agent.post("/api/weight").send({ date: "2026-09-23", weight_kg: 79.4 });
+    await agent.post("/api/weight").send({ date: "2026-09-29", weight_kg: 78.9 });
     await setWeightGoal(id, 75);
     const g = await setWeightGoal(id, 74);
-    expect(g).toMatchObject({ kind: "weight", exercise_name: null, target_kg: 74, start_kg: 79.1 });
+    // 79.15, to the one decimal the screens give an average.
+    expect(g).toMatchObject({ kind: "weight", exercise_name: null, target_kg: 74, start_kg: 79.2 });
     expect(await listGoals(id)).toHaveLength(1);
   });
 

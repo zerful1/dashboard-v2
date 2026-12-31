@@ -60,13 +60,13 @@ describe("projections endpoint", () => {
   });
 
   // With no start, direction was re-derived from the trend, so a goal set before any weigh-in could never be reached.
-  it("reaches a weight goal set before any weigh-in, once the trend passes it", async () => {
+  it("reaches a weight goal set before any weigh-in, once the average passes it", async () => {
     const agent = await signedIn(alice);
     const today = "2026-09-30";
     expect((await agent.put("/api/goals/weight").send({ target_kg: 78 })).body.start_kg).toBeNull();
-    // Oldest first, falling from 80 to 77.5: the first weigh-in becomes the start.
+    // Oldest first, falling from 80 to 77: the first weigh-in becomes the start.
     for (let i = 13; i >= 0; i--) {
-      await agent.post("/api/weight").send({ date: shiftISO(today, -i), weight_kg: 77.5 + (2.5 * i) / 13 }).expect(201);
+      await agent.post("/api/weight").send({ date: shiftISO(today, -i), weight_kg: 77 + (3 * i) / 13 }).expect(201);
     }
     expect((await agent.get("/api/goals")).body[0].start_kg).toBe(80);
     const res = await agent.get(`/api/insights/projections?today=${today}`).expect(200);
