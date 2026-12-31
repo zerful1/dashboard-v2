@@ -7,6 +7,7 @@ import { useExercises } from "@/hooks/useExercises";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useWorkoutDay } from "@/hooks/useWorkoutDay";
 import { useLastTimes } from "@/hooks/useLastTimes";
+import { useShortWait } from "@/hooks/useShortWait";
 import { useHistoryExerciseNames } from "@/hooks/useExerciseStats";
 import { useSent } from "@/hooks/useSent";
 import { useToday } from "@/hooks/useToday";
@@ -77,7 +78,9 @@ export function GymPage() {
         .filter((name) => !exercises.some((e) => e.exercise_name === name))
         .map((name, i) => ({ id: extraId + name, user_id: "", day_type: dayType, exercise_name: name, sort_order: exercises.length + i }));
   const listed = [...exercises, ...extras];
-  const { byName: lastTimes, unknown: lastUnknown, failed: lastFailed } = useLastTimes(listed.map((e) => e.exercise_name), date);
+  const { byName: lastTimes, isPending: lastPending, unknown: lastUnknown, failed: lastFailed } = useLastTimes(listed.map((e) => e.exercise_name), date);
+  // A stop moves east by its weight, and a long name then wraps: shown before its figures, the list jumped as they came.
+  const settling = useShortWait(exercisesPending ? null : `${date}:${dayType}`, setsPending || lastPending);
   const historyNames = useHistoryExerciseNames();
   // A failed Add set, memoised on the mutation's variables so the sheet refills once per failure.
   const failedSet = useMemo(() => {
@@ -200,7 +203,7 @@ export function GymPage() {
             (exercisesFailed && listed.length === 0 ? (
               <Problem onRetry={() => void refetchExercises()}>Couldn&apos;t load this day&apos;s exercises</Problem>
             ) : (
-              <KeepRoom waiting={exercisesPending || looking} label="Loading the day">
+              <KeepRoom waiting={exercisesPending || looking || settling} label="Loading the day">
                 <ExerciseList
                   // Edit mode is the day's list alone.
                   exercises={editMode ? exercises : listed}

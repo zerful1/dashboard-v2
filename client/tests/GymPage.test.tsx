@@ -292,6 +292,40 @@ function mockDown(part: string, up: unknown) {
   return state;
 }
 
+describe("Gym, while last time is on its way", () => {
+  /** Last time's answer comes when `answer` is called. */
+  function slow() {
+    let answer = () => {};
+    vi.spyOn(apiModule, "api").mockImplementation((path: string) => {
+      const hit = ROUTES.find(([p]) => path.startsWith(p));
+      if (!hit) throw new Error(`unmocked path: ${path}`);
+      return path.startsWith("/api/workouts/last-times") ? new Promise((r) => (answer = () => r(hit[1] as never))) : Promise.resolve(hit[1] as never);
+    });
+    return () => act(async () => answer());
+  }
+
+  // A stop moves east by its weight and a long name then wraps, so the list jumped as the figures came.
+  it("holds the list back for its figures", async () => {
+    freeze();
+    const answer = slow();
+    renderPage();
+    expect(await screen.findByText("Loading the day")).toBeInTheDocument();
+    expect(screen.queryByText("Row & Press")).toBeNull();
+    await answer();
+    expect(screen.getByText("Row & Press")).toBeInTheDocument();
+    expect(screen.getByText("No history")).toBeInTheDocument();
+  });
+
+  it("but not for long", async () => {
+    freeze();
+    slow();
+    renderPage();
+    await screen.findByText("Loading the day");
+    expect(await screen.findByText("Row & Press")).toBeInTheDocument();
+    expect(screen.queryByText("No history")).toBeNull();
+  });
+});
+
 describe("Gym, when part of the day fails to load", () => {
   // Every lift said "No history", and its sheet that this was the first time.
   it("says last time didn't load, rather than that there wasn't one", async () => {
@@ -477,7 +511,7 @@ describe("Gym's count and the next stop", () => {
     mockDay();
     renderPage();
     expect(await screen.findByText("1 of 2 exercises done")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Curl/ })).toHaveAttribute("aria-current", "step");
+    expect(await screen.findByRole("button", { name: /^Curl/ })).toHaveAttribute("aria-current", "step");
     expect(screen.getByRole("button", { name: /^Row & Press, done, 1 set, top 90 × 6/ })).not.toHaveAttribute("aria-current");
   });
 
@@ -593,7 +627,7 @@ describe("a date that already has a session", () => {
     mock([set("x1", "Row & Press", 1)]);
     renderPage();
     await screen.findByText("1 of 1 exercises done");
-    expect(screen.getAllByRole("button", { name: /Row & Press/ })).toHaveLength(1);
+    expect(await screen.findAllByRole("button", { name: /Row & Press/ })).toHaveLength(1);
   });
 });
 

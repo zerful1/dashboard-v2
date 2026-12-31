@@ -33,6 +33,8 @@ export function useLastTimes(names: string[], before: string) {
   return {
     byName: query.data ?? NONE,
     unknown: enabled && (query.data === undefined || query.isPlaceholderData),
+    /** Nothing to show yet, and an answer on its way. */
+    isPending: enabled && loadState(query).isPending,
     failed: query.data === undefined && loadState(query).isError,
   };
 }
