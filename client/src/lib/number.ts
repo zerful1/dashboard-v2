@@ -7,7 +7,8 @@ const THOUSANDS = /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/;
 export function parseDecimal(raw: string): number | null {
   const typed = raw.trim();
   const s = THOUSANDS.test(typed) ? typed.replace(/,/g, "") : typed.replace(",", ".");
-  if (s === "") return null;
+  // Number() reads "0x50" as 80, and "1e3" as a thousand.
+  if (!/^[-+]?[\d.]+$/.test(s)) return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }
@@ -27,6 +28,9 @@ export const noun = (n: number, one: string, many = `${one}s`) => (n === 1 ? one
 
 /** "1 set", "3 sets". */
 export const plural = (n: number, one: string, many?: string) => `${n} ${noun(n, one, many)}`;
+
+/** What a list has left once it is searched, said out loud: only the screen shows it. */
+export const foundOf = (n: number, what: string): string => (n === 0 ? "No matches" : `${plural(n, what)} found`);
 
 /** "Wed", "Wed and Sun", "Wed, Sat and Sun". */
 export const listed = (words: string[]) => [words.slice(0, -1).join(", "), ...words.slice(-1)].filter(Boolean).join(" and ");

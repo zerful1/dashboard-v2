@@ -6,9 +6,11 @@ import { Spinner } from "@/components/ui/Spinner";
 import { LiftSlope } from "@/features/weight/WeightChart";
 import { useLiftProgress } from "@/hooks/useLiftStats";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
+import { useSaid } from "@/hooks/useSaid";
 import { useSplit } from "@/hooks/useSplit";
 import { dayMonth } from "@/lib/dates";
 import { cn } from "@/lib/cn";
+import { foundOf } from "@/lib/number";
 import { DayFilters } from "../DayFilters";
 import { BadgeText } from "./BadgeText";
 import { liftBadge, TONE } from "./liftBadge";
@@ -63,6 +65,16 @@ function GroupName({ label, count }: { label: string; count: number }) {
   );
 }
 
+function SearchLine({ value, onChange, found }: { value: string; onChange: (s: string) => void; found: number }) {
+  useSaid(value.trim() ? foundOf(found, "lift") : "");
+  return (
+    <div className="relative">
+      <Search size={18} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2 text-muted" />
+      <Input aria-label="Search lifts" placeholder="Search lifts" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} className="pl-[30px] text-lg font-normal placeholder:text-muted" />
+    </div>
+  );
+}
+
 /** Every lift by trend, with search and a filter by training day; lifts not trained lately fold away. */
 export function LiftsOverview({ today, search, onSearch, day, onDay, unfolded, onUnfold, current, onOpen }: {
   today: string;
@@ -102,10 +114,7 @@ export function LiftsOverview({ today, search, onSearch, day, onDay, unfolded, o
 
   return (
     <div className="min-w-0">
-      <div className="relative">
-        <Search size={18} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2 text-muted" />
-        <Input aria-label="Search lifts" placeholder="Search lifts" autoComplete="off" value={search} onChange={(e) => onSearch(e.target.value)} className="pl-[30px] text-lg font-normal placeholder:text-muted" />
-      </div>
+      <SearchLine value={search} onChange={onSearch} found={shown.length} />
       {days.length > 0 && (
         <div className="mt-2">
           <DayFilters names={days} value={on} onChange={onDay} />

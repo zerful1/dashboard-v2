@@ -501,6 +501,18 @@ describe("AddFoodSheet, finding a food", () => {
     expect(screen.getByText("No recent foods match")).toBeInTheDocument();
   });
 
+  it("reads out what the filter found", async () => {
+    mockApi(async () => many(7));
+    render(<Announcer />);
+    renderSheet();
+    const said = document.getElementById("announcer");
+    const box = await screen.findByLabelText("Filter recent foods");
+    await userEvent.type(box, "food");
+    await waitFor(() => expect(said).toHaveTextContent("6 foods found"), { timeout: 2000 });
+    await userEvent.type(box, "x");
+    await waitFor(() => expect(said).toHaveTextContent("No matches"), { timeout: 2000 });
+  });
+
   it("keeps the filter on Back, and clears it after an add", async () => {
     mockApi(async () => many(7));
     renderSheet();

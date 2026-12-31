@@ -49,6 +49,7 @@ describe("a typed comma", () => {
 
   it("isn't taken twice as a decimal", () => {
     expect(parseDecimal("1,5,5")).toBeNull();
+    expect(["0x50", "1e3", "", "Infinity"].map(parseDecimal)).toEqual([null, null, null, null]);
   });
 });
 

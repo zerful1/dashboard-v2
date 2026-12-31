@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager, QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { DEFAULT_SPLIT, type LiftProgress, type LiftSetRow } from "@dashboard/shared";
+import { Announcer } from "../src/components/ui/Announcer";
 import { StatsTab } from "../src/features/gym/StatsTab";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
@@ -127,6 +128,20 @@ describe("Stats, the overview", () => {
     renderTab();
     await userEvent.type(await screen.findByRole("textbox", { name: "Search lifts" }), "zzz");
     expect(screen.getByText(/No lifts match/)).toBeInTheDocument();
+  });
+
+  // The line stands under the box, where a screen reader hears nothing of it.
+  it("reads out what the search found, once the typing has stopped", async () => {
+    mockApi({ "/api/workouts/progress": LIFTS });
+    render(<Announcer />);
+    renderTab();
+    const said = document.getElementById("announcer");
+    const box = await screen.findByRole("textbox", { name: "Search lifts" });
+    await userEvent.type(box, "row");
+    expect(said).toBeEmptyDOMElement();
+    await waitFor(() => expect(said).toHaveTextContent("1 lift found"), { timeout: 2000 });
+    await userEvent.type(box, "zzz");
+    await waitFor(() => expect(said).toHaveTextContent("No matches"), { timeout: 2000 });
   });
 
   it("prompts when there are no lifts", async () => {

@@ -5,7 +5,7 @@ import { failureMessage } from "@/lib/queryClient";
 import type { DiaryEntryInput, FoodHit, FoodLogUnit, RecentFood } from "@dashboard/shared";
 import { announce } from "@/lib/announce";
 import { cn } from "@/lib/cn";
-import { n0, plural } from "@/lib/number";
+import { foundOf, n0 } from "@/lib/number";
 import { Dots } from "@/components/ui/Dots";
 import { buttonClass } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -17,6 +17,7 @@ import { useFoodSearch, useLoggedFoods, useRecents } from "@/hooks/useFoods";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { DOUBLE_TAP_MS } from "@/hooks/useOneTap";
 import { useOnline } from "@/hooks/useOnline";
+import { useSaid } from "@/hooks/useSaid";
 import { useTargets } from "@/hooks/useTargets";
 import { useDiary } from "@/hooks/useDiary";
 import { useWide } from "@/hooks/useWide";
@@ -301,7 +302,7 @@ function SearchTab({ box, q, setQ, onPick, onPickLogged }: {
   const searching = online && debounced.trim().length >= 2;
   const found = mine.length + hits.length;
   // The list fills in without a word, so its end is said.
-  const outcome = !searching || logged.isPending || search.isPending ? null : failed || (found === 0 ? "No matches" : `${plural(found, "food")} found`);
+  const outcome = !searching || logged.isPending || search.isPending ? null : failed || foundOf(found, "food");
   useEffect(() => {
     if (outcome) announce(outcome);
   }, [outcome, debounced]);
@@ -443,12 +444,14 @@ function matches(name: string, q: string): boolean {
 
 function RecentTab({ q, setQ, onPick }: { q: string; setQ: (q: string) => void; onPick: (r: RecentFood) => void }) {
   const recents = useRecents();
+  const all = recents.data ?? [];
+  const filterable = all.length > FILTER_ABOVE;
+  const rows = filterable ? all.filter((r) => matches(r.entry.name, q)) : all;
+  useSaid(filterable && q.trim() ? foundOf(rows.length, "food") : "");
   if (recents.isPending) return <Spinner label="Loading recent foods" />;
   // Not on isError: a failed refresh keeps the foods it had.
   if (!recents.data) return <Problem onRetry={() => void recents.refetch()}>Couldn&apos;t load your recent foods</Problem>;
-  if (recents.data.length === 0) return <Note>Foods you log will appear here.</Note>;
-  const filterable = recents.data.length > FILTER_ABOVE;
-  const rows = filterable ? recents.data.filter((r) => matches(r.entry.name, q)) : recents.data;
+  if (all.length === 0) return <Note>Foods you log will appear here.</Note>;
   return (
     <div>
       {filterable && <FindLine label="Filter recent foods" value={q} onChange={setQ} />}

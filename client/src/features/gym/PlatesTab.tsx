@@ -1,10 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { buddyLoadFor, loadFor, stepFor, STANDARD_PLATES_KG, type Load } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { NoFigure } from "@/components/ui/NoFigure";
 import { useWide } from "@/hooks/useWide";
-import { announce } from "@/lib/announce";
+import { useSaid } from "@/hooks/useSaid";
 import { cn } from "@/lib/cn";
 import { parseDecimal } from "@/lib/number";
 import { PlateSleeve } from "./PlateSleeve";
@@ -193,18 +193,9 @@ export function PlatesTab() {
           buddy: usable(startKg) && usable(buddyKg) ? loadFor(startKg, buddyKg, available) : null,
           swap: null,
         };
-  // Only the screen shows the answer. Said once the typing or the pressing has stopped.
+  // Only the screen shows the answer.
   const [mine, theirs] = [spokenLoad(youKg, pair.you), spokenLoad(buddyKg, pair.buddy)];
-  const spoken = mode === "me" ? spokenLoad(totalKg, load) : [mine && `You ${mine}`, theirs && `Buddy ${theirs}`].filter(Boolean).join(". ");
-  const said = useRef(spoken);
-  useEffect(() => {
-    if (spoken === said.current) return;
-    const wait = setTimeout(() => {
-      said.current = spoken;
-      announce(spoken);
-    }, 700);
-    return () => clearTimeout(wait);
-  }, [spoken]);
+  useSaid(mode === "me" ? spokenLoad(totalKg, load) : [mine && `You ${mine}`, theirs && `Buddy ${theirs}`].filter(Boolean).join(". "));
   const swap = pair.swap;
   const hasDashed = swap !== null && swap.outer.length > 0;
   /** A lifter's figure and sleeve; the heavier one's outer plates are drawn dashed. */

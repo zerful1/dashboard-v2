@@ -60,6 +60,7 @@ async function renderApp(at = "/", loaders: Record<string, () => Promise<null>> 
   return {
     router,
     wait,
+    panel: (to: string) => panel(to)!,
     strip,
     /** A finger down, and the browser scrolling the strip under it. */
     drag: async (pages: number) => {
@@ -76,6 +77,23 @@ async function renderApp(at = "/", loaders: Record<string, () => Promise<null>> 
 }
 
 describe("the strip of pages", () => {
+  // The browser scrolls whatever can be scrolled for an arrow: the next page came up, shut, with the menu still on this one.
+  it("isn't scrolled by an arrow key pressed on something in a page", async () => {
+    const { panel } = await renderApp("/gym");
+    const button = panel("/gym").querySelector("button")!;
+    const goesOn = (on: Element, init: KeyboardEventInit) => fireEvent.keyDown(on, init);
+    expect([goesOn(button, { key: "ArrowRight" }), goesOn(button, { key: "ArrowLeft" })]).toEqual([false, false]);
+    // After a click on nothing the key goes to the page's body, and the browser still scrolls what was clicked.
+    expect(goesOn(document.body, { key: "ArrowRight" })).toBe(false);
+    // Down the page, Back, and along what is being typed are the browser's.
+    const box = button.parentElement!.appendChild(document.createElement("input"));
+    expect([goesOn(button, { key: "ArrowDown" }), goesOn(button, { key: "ArrowLeft", altKey: true }), goesOn(box, { key: "ArrowRight" })]).toEqual([true, true, true]);
+    const plates = button.parentElement!.appendChild(document.createElement("div"));
+    plates.className = "overflow-x-auto";
+    expect(goesOn(plates, { key: "ArrowRight" })).toBe(true);
+    [box, plates].forEach((x) => x.remove());
+  });
+
   it("stands on the open page, with one laid out each side and the rest put aside", async () => {
     const { out, open, strip } = await renderApp("/gym");
     expect(strip.scrollLeft).toBe(2 * window.innerWidth);

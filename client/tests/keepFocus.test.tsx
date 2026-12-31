@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { takesFocus } from "../src/lib/focusBack";
+import { focusBack, takesFocus, wayBack } from "../src/lib/focusBack";
 import { keepFocus } from "../src/lib/keepFocus";
 
 /** Observers report once the current work is done. */
@@ -151,5 +151,23 @@ describe("keepFocus, when what has the focus greys out", () => {
     el("box").focus();
     takesFocus(el("opened"));
     expect(el("box")).toHaveFocus();
+  });
+});
+
+// A record on Insights opens its lift on Gym. Closed, the focus went to the box round Insights, off the screen, and Tab on from there skipped Gym.
+describe("focusBack, when the page it came from has been left", () => {
+  afterEach(() => (document.body.innerHTML = ""));
+
+  it("goes to the page now open", () => {
+    document.body.innerHTML = `
+      <main><div><div data-panel="/insights" inert><button id="record">Bench Press</button></div></div>
+      <div><div data-panel="/gym"><div data-page id="gym"></div></div></div></main>`;
+    const way = wayBack(document.getElementById("record"));
+    focusBack(way);
+    expect(document.getElementById("gym")).toHaveFocus();
+    // Still on its own page, it goes back to what opened it.
+    document.querySelector("[inert]")!.removeAttribute("inert");
+    focusBack(way);
+    expect(document.getElementById("record")).toHaveFocus();
   });
 });

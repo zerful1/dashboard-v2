@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { useMotionSafe } from "@/lib/motion";
+import { plainKey } from "@/lib/plainKey";
 import { NAV_ITEMS } from "./navItems";
 
 /** No scrolling for this long, and no finger down: the strip has come to rest. */
@@ -106,7 +107,14 @@ export function useStrip({ strip, index, going, width, on, pass, stop, rested }:
         look();
         settle();
       };
+      // The browser would scroll it for a sideways arrow too, from a button in it or after a click on nothing, and a page came
+      // up that wasn't the open one. What is typed in, or scrolls sideways itself, keeps its arrows.
+      const key = (e: KeyboardEvent) => {
+        const own = e.target instanceof Element ? e.target.closest("input, select, textarea, .overflow-x-auto") : null;
+        if ((!own || own === el) && ["ArrowLeft", "ArrowRight"].includes(plainKey(e))) e.preventDefault();
+      };
       const passive = { passive: true };
+      document.addEventListener("keydown", key);
       el.addEventListener("touchstart", touch, passive);
       el.addEventListener("touchend", touch, passive);
       el.addEventListener("touchcancel", touch, passive);
@@ -114,6 +122,7 @@ export function useStrip({ strip, index, going, width, on, pass, stop, rested }:
       el.addEventListener("scroll", scroll, passive);
       return () => {
         window.clearTimeout(timer);
+        document.removeEventListener("keydown", key);
         el.removeEventListener("touchstart", touch);
         el.removeEventListener("touchend", touch);
         el.removeEventListener("touchcancel", touch);
