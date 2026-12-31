@@ -423,7 +423,7 @@ export function LiftChart({
         onPointerDown={pickAt}
         // Hover picks on a desktop; on a touch screen a move may be a scroll, not a pick.
         onPointerMove={(e) => e.pointerType === "mouse" && pickAt(e)}
-        className="no-halo relative mt-1.5 h-[300px] cursor-crosshair touch-pan-y touch-pinch-zoom bg-bg lg:h-[340px]"
+        className="no-halo relative mt-1.5 h-[300px] cursor-crosshair touch-pan-y touch-pinch-zoom bg-bg lg:h-[clamp(235px,100vh-665px,340px)] short:h-[clamp(200px,34vh,300px)]"
       >
         <svg width={size.w} height={size.h} aria-hidden="true" className={cn("absolute inset-0", WORDS)}>
           <svg width={size.w} height={base}>

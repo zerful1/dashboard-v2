@@ -28,9 +28,9 @@ function BestSets({ sessionId }: { sessionId: string }) {
   const { data } = useSessionDetail(sessionId);
   if (!data?.sets.length) return null;
   return (
-    <ul className="mb-7">
+    <ul className="mb-7 short:mb-3">
       {bestSets(data.sets).map((s) => (
-        <li key={s.exercise_name} className="flex items-center justify-between gap-4 border-t border-raised py-[9px] text-[0.9375rem] leading-tight font-semibold">
+        <li key={s.exercise_name} className="flex items-center justify-between gap-4 border-t border-raised py-[9px] text-[0.9375rem] short:py-[5px] leading-tight font-semibold">
           <span>{s.exercise_name}</span>
           <span className="figure text-[1.4375rem] leading-none font-[450] whitespace-nowrap">{setCell(s)}</span>
         </li>
@@ -92,8 +92,8 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
       </div>
 
       <div className="mt-1 grid min-h-[66px] grid-cols-[auto_1fr_auto] items-start gap-x-4 text-sm leading-[1.3] min-[380px]:gap-x-[22px] lg:block lg:text-base">
-        <div className="lg:mb-[clamp(14px,3vh,30px)]">
-          <p className="figure -ml-[3px] text-[50px] min-[380px]:text-[58px] lg:mt-4 lg:-ml-1.5 lg:text-[clamp(84px,min(11vw,17vh),170px)]">
+        <div className="lg:mb-[clamp(14px,3vh,30px)] short:mb-3">
+          <p className="figure -ml-[3px] text-[50px] min-[380px]:text-[58px] lg:mt-4 lg:-ml-1.5 lg:text-[clamp(84px,min(11vw,17vh),170px)] short:mt-2 short:text-[72px]">
             {weighIn ? (
               <>
                 {kg1(weighIn.weight_kg)}

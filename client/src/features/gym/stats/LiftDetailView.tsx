@@ -21,7 +21,7 @@ export function LiftDetailView({ name, today }: { name: string; today: string })
   return (
     <div>
       {/* It needs only the name and the user's own choices, so it doesn't wait for the sets. */}
-      <div className="pb-4">
+      <div className="pb-4 short:pb-1">
         <WorksLine exercise={name} />
       </div>
       {isPending ? (
@@ -51,7 +51,7 @@ function Trained({ detail, today }: { detail: LiftDetail; today: string }) {
           <p className="lbl">Best</p>
           {best ? (
             <>
-              <p className={cn("figure my-3 -ml-1 font-[250] whitespace-nowrap", long ? "text-[52px] lg:text-[80px]" : "text-[76px] lg:text-[112px]")}>
+              <p className={cn("figure my-3 -ml-1 font-[250] whitespace-nowrap short:my-1.5", long ? "text-[52px] lg:text-[80px] short:text-[60px]" : "text-[76px] lg:text-[112px] short:text-[76px]")}>
                 {setCell(best)}
               </p>
               <p>{dayMonth(best.date, today)}</p>

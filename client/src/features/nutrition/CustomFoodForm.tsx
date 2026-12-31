@@ -157,7 +157,7 @@ export function CustomFoodForm({
           <NumberField {...box("salt", "Salt", "g")} className="pr-6" />
         </div>
       </details>
-      <SheetAction>
+      <SheetAction pinned>
         <Button type="submit" form={form} className="w-full" disabled={!valid}>
           Next
         </Button>

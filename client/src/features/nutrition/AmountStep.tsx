@@ -75,7 +75,7 @@ export function AmountStep({
   return (
     <form
       id={form}
-      className="space-y-3 pt-2"
+      className="space-y-3 pt-2 short:space-y-1.5 short:pt-1"
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready || time === "" || added.current) return;
@@ -127,7 +127,7 @@ export function AmountStep({
           autoComplete="off"
           value={raw}
           onChange={(e) => setRaw(e.target.value)}
-          className="figure h-[72px] text-[64px] font-[275]"
+          className="figure h-[72px] text-[64px] font-[275] short:h-[60px] short:text-[52px]"
         />
       </Field>
 
@@ -177,7 +177,7 @@ export function AmountStep({
         </Field>
       )}
 
-      <SheetAction>
+      <SheetAction pinned>
         <Button type="submit" form={form} className="w-full" disabled={!ready || time === ""}>
           Add
         </Button>

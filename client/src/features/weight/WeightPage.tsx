@@ -133,7 +133,7 @@ export function WeightPage() {
 
       {summary.points.length > 0 && (
         <>
-          <div className="mt-5">
+          <div className="mt-5 short:mt-2">
             <RangePicker
               value={range}
               onChange={(id) => {
@@ -142,7 +142,8 @@ export function WeightPage() {
               }}
             />
           </div>
-          <div className="-mx-5 mt-3 h-[290px] lg:mx-[calc(-1*max(var(--m),50vw-840px+var(--m)))] lg:h-[clamp(290px,40vh,420px)]">
+          {/* On a desktop it takes the room under the figures, so its dates are on the first screen. */}
+          <div className="-mx-5 mt-3 h-[290px] lg:mx-[calc(-1*max(var(--m),50vw-840px+var(--m)))] lg:h-[clamp(290px,100vh-580px,420px)] short:h-[max(180px,67.5vh-227px)]">
             <WeightChart
               points={summary.points}
               line={summary.line}

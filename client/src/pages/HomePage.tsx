@@ -7,6 +7,7 @@ import { useLastTimes } from "@/hooks/useLastTimes";
 import { useGlide } from "@/hooks/useGlide";
 import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useViewport } from "@/hooks/useViewport";
+import { isShort } from "@/land/PlaceName";
 import { useWide } from "@/hooks/useWide";
 import { longDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
@@ -26,6 +27,8 @@ import { AddFoodSheet } from "@/features/nutrition/AddFoodSheet";
 const ORDER = ["weigh-in", "workout", "food"] as const satisfies readonly HomeTop[];
 /** How far down each stop sits on a desktop's road, in px; the next thing gets the wide column. */
 const DROP = { "weigh-in": 34, workout: 62, food: 44 } as const;
+/** The same on a short window, where the habits under them would run off its end. */
+const DROP_SHORT = { "weigh-in": 28, workout: 48, food: 36 } as const;
 const COLUMNS: Record<HomeTop, string> = { "weigh-in": "1.72fr 1fr 1fr", workout: ".82fr 1.72fr 1fr", food: ".82fr 1fr 1.72fr" };
 
 /** Today at a glance: the day is one road, and the next thing on it is huge and has the one white action. */
@@ -46,6 +49,7 @@ export function HomePage() {
   const [draft, setDraft] = useState({ date: today, kg: "" });
 
   const { top, weight, workout, food, week } = home;
+  const drop = isShort(view) ? DROP_SHORT : DROP;
   const day = useRef<HTMLDivElement>(null);
   useGlide(day, home.isPending ? "" : `${top} ${wide}`);
 
@@ -108,17 +112,18 @@ export function HomePage() {
           <div className="relative grid gap-x-[clamp(36px,4vw,72px)]" style={{ gridTemplateColumns: COLUMNS[top] }}>
             <HomeRoad wide />
             {ORDER.map((k) => (
-              <section key={k} data-item={k} className="relative min-w-0" style={{ paddingTop: DROP[k] }}>
-                <Node state={state(k)} className="left-[7.5px]" style={{ top: DROP[k] - 26 }} />
+              <section key={k} data-item={k} className="relative min-w-0" style={{ paddingTop: drop[k] }}>
+                <Node state={state(k)} className="left-[7.5px]" style={{ top: drop[k] - 26 }} />
                 {section(k)}
               </section>
             ))}
           </div>
-          <div className="mt-[38px] flex items-center gap-[clamp(24px,3vw,52px)] short:mt-4">
-            <TodayHabitsCard wide />
-            <div className="w-[270px] shrink-0 xl:w-[330px]">
-              {weekLine}
+          {/* On the same columns, so the week stands under the food. */}
+          <div className="mt-[38px] grid items-center gap-x-[clamp(36px,4vw,72px)] short:mt-2" style={{ gridTemplateColumns: COLUMNS[top] }}>
+            <div className="col-span-2 min-w-0">
+              <TodayHabitsCard wide />
             </div>
+            <div className="min-w-0">{weekLine}</div>
           </div>
         </div>
       ) : (

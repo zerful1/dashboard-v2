@@ -40,7 +40,7 @@ export function HabitMonthSheet({ habit, onClose, onEdit, ...rest }: Props & { h
 function Streak({ count, words, quiet }: { count: number; words: string; quiet?: boolean }) {
   return (
     <p>
-      <span className={cn("figure block text-[92px] lg:text-[132px]", quiet && "text-muted")}>{count}</span>{" "}
+      <span className={cn("figure block text-[92px] lg:text-[132px] short:text-[84px]", quiet && "text-muted")}>{count}</span>{" "}
       <span className="mt-2 block text-muted">{words}</span>
     </p>
   );
@@ -78,7 +78,7 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
         </div>
       )}
 
-      <div className="mt-6 mb-2 flex items-center">
+      <div className="mt-6 mb-2 flex items-center short:mt-3 short:mb-0">
         <h3 aria-live="polite" className="place mr-auto text-[1.1875rem]">{label}</h3>
         <Step label="Previous month" back onClick={() => step(-1)} />
         <Step label="Next month" end={month >= latest} onClick={() => step(1)} />
@@ -104,7 +104,7 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
                   disabled={d > today}
                   onClick={() => onToggle(habit.id, d, !done)}
                   style={i === 0 ? { gridColumnStart: blanks + 1 } : undefined}
-                  className="relative grid h-[52px] place-items-center disabled:opacity-40 lg:h-[clamp(48px,7.6vh,66px)]"
+                  className="relative grid h-[52px] place-items-center disabled:opacity-40 lg:h-[clamp(48px,7.6vh,66px)] short:h-11"
                 >
                   {d === today && <span aria-hidden className="absolute h-[34px] w-[34px] rounded-full border border-accent" />}
                   <span

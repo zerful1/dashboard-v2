@@ -80,7 +80,7 @@ export function WorkoutSection({ workout, prominent = false, wide = false, room,
     <>
       {name}
       <div data-glide="workout">
-        <p className="text-muted lg:mt-2 lg:mb-3">{detail(p)}</p>
+        <p className="text-muted lg:mt-2 lg:mb-3 short:mb-1.5">{detail(p)}</p>
         {p.finished && <span className="sr-only">Done</span>}
         {list}
         {!p.finished && start}
@@ -93,13 +93,13 @@ export function WorkoutSection({ workout, prominent = false, wide = false, room,
 function Exercises({ list, today, big, toDay }: { list: HomeWorkout["list"]; today: string; big: boolean; toDay?: { gymDay: number } }) {
   const { byName } = useLastTimes(list.map((e) => e.name), today);
   return (
-    <ul className={cn("mb-2 text-base", big && "text-lg short:text-[1rem]")}>
+    <ul className={cn("mb-2 text-base short:mb-0", big && "text-lg short:text-[1rem]")}>
       {list.map((e) => {
         const done = e.sets.length > 0;
         const top = topSet(done ? e.sets : (byName.get(e.name)?.sets ?? []));
         return (
           <li key={e.name}>
-            <Link to="/gym" state={toDay} className="flex min-h-[34px] items-baseline gap-3 py-1.5 leading-tight pointer-coarse:min-h-11 pointer-coarse:py-3 short:pointer-fine:min-h-8 short:pointer-fine:py-[5px] hover:underline hover:decoration-1 hover:underline-offset-4">
+            <Link to="/gym" state={toDay} className="flex min-h-[34px] items-baseline gap-3 py-1.5 leading-tight pointer-coarse:min-h-11 pointer-coarse:py-3 short:pointer-fine:min-h-7 short:pointer-fine:py-[3px] hover:underline hover:decoration-1 hover:underline-offset-4">
               <span
                 aria-hidden="true"
                 data-part="mark"
