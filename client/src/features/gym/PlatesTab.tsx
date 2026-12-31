@@ -1,8 +1,9 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { buddyLoadFor, loadFor, stepFor, STANDARD_PLATES_KG, type Load } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { NoFigure } from "@/components/ui/NoFigure";
+import { announce } from "@/lib/announce";
 import { cn } from "@/lib/cn";
 import { parseDecimal } from "@/lib/number";
 import { PlateSleeve } from "./PlateSleeve";
@@ -146,6 +147,13 @@ const RACK: Record<number, [number, number]> = {
   25: [62, 22], 20: [55, 19], 15: [47, 17], 10: [40, 14], 5: [32, 12], 2.5: [25, 9], 1.25: [17, 9],
 };
 
+/** A weight and what it takes, as one thing to read out. */
+function spokenLoad(total: number | null, load: Load | null): string {
+  if (!load || total === null) return "";
+  const side = load.kind === "below" ? "less than the machine" : load.plates.length === 0 ? "just the machine" : `${kg(load.perSideKg)} kg each side${load.offByKg === 0 ? "" : `, closest ${kg(load.loadedKg)} kg`}`;
+  return `${kg(total)} kg, ${side}`;
+}
+
 export function PlatesTab() {
   const platesLabelId = useId();
   const [saved] = useState(readPrefs);
@@ -178,6 +186,18 @@ export function PlatesTab() {
           buddy: usable(startKg) && usable(buddyKg) ? loadFor(startKg, buddyKg, available) : null,
           swap: null,
         };
+  // Only the screen shows the answer. Said once the typing or the pressing has stopped.
+  const [mine, theirs] = [spokenLoad(youKg, pair.you), spokenLoad(buddyKg, pair.buddy)];
+  const spoken = mode === "me" ? spokenLoad(totalKg, load) : [mine && `You ${mine}`, theirs && `Buddy ${theirs}`].filter(Boolean).join(". ");
+  const said = useRef(spoken);
+  useEffect(() => {
+    if (spoken === said.current) return;
+    const wait = setTimeout(() => {
+      said.current = spoken;
+      announce(spoken);
+    }, 700);
+    return () => clearTimeout(wait);
+  }, [spoken]);
   const swap = pair.swap;
   const hasDashed = swap !== null && swap.outer.length > 0;
   /** A lifter's figure and sleeve; the heavier one's outer plates are drawn dashed. */

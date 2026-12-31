@@ -82,15 +82,18 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
             <Input aria-label={`Name for ${habit.name}`} value={name} maxLength={HABIT_NAME_MAX} disabled={locked} enterKeyHint="done"
               onChange={(e) => setName(e.target.value)} onBlur={save} onKeyDown={saveOnEnter} className="min-w-0 flex-1 font-bold" />
           </div>
-          <div className="mt-1 flex items-center">
+          {/* Large text leaves no room for both, so the buttons go under the words. */}
+          <div className="mt-1 flex flex-wrap items-center">
             <PerWeekSelect label={`How often for ${habit.name}`} value={habit.per_week} disabled={locked}
-              onChange={(per_week) => void onSave({ per_week })} bare className="mr-auto min-w-0" />
-            <MoveButtons name={habit.name} first={first} last={last} disabled={locked || !canMove} onMove={onMove} />
-            <button ref={cross} type="button" aria-label={`Delete ${habit.name}`} disabled={locked} onClick={() => setAsking(true)} className={ICON}>
-              <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <path d="M1 1l14 14M15 1L1 15" />
-              </svg>
-            </button>
+              onChange={(per_week) => void onSave({ per_week })} bare className="max-w-full" />
+            <span className="ml-auto flex items-center">
+              <MoveButtons name={habit.name} first={first} last={last} disabled={locked || !canMove} onMove={onMove} />
+              <button ref={cross} type="button" aria-label={`Delete ${habit.name}`} disabled={locked} onClick={() => setAsking(true)} className={ICON}>
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                  <path d="M1 1l14 14M15 1L1 15" />
+                </svg>
+              </button>
+            </span>
           </div>
         </>
       )}

@@ -92,7 +92,7 @@ export function ExerciseRow({
         <span
           className={cn(
             "block leading-tight [overflow-wrap:anywhere]",
-            next ? "text-[1.3125rem] font-extrabold font-stretch-[115%]" : "text-[1.0625rem] font-bold",
+            next ? "text-[min(1.3125rem,7.5vw)] font-extrabold font-stretch-[115%]" : "text-[1.0625rem] font-bold",
           )}
         >
           {exercise.exercise_name}

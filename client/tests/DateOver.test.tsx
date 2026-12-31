@@ -1,72 +1,60 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { DateOver } from "../src/components/ui/DateOver";
 
 type WithPicker = { showPicker?: () => void };
 const proto = HTMLInputElement.prototype as WithPicker;
-afterEach(() => delete proto.showPicker);
+afterEach(() => {
+  delete proto.showPicker;
+  vi.unstubAllGlobals();
+});
 
-const draw = () => {
-  render(
-    <DateOver date="2026-12-24" onDate={vi.fn()} today="2026-12-24" now="today">
+const NAME = "Change date — currently today";
+const draw = (mouse: boolean) => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: mouse && query.includes("hover"), addEventListener: () => {}, removeEventListener: () => {} }));
+  const onDate = vi.fn();
+  const { container } = render(
+    <DateOver date="2026-12-24" onDate={onDate} today="2026-12-24" now="today">
       Today
     </DateOver>,
   );
-  return screen.getByLabelText("Change date — currently today");
-};
-const click = (input: HTMLElement, pointerType = "mouse") => {
-  fireEvent.pointerDown(input, { pointerType });
-  fireEvent.click(input);
-};
-/** True when the key was stopped from reaching the hidden date. */
-const stopped = (input: HTMLElement, key: string, init: KeyboardEventInit = {}) => {
-  const e = createEvent.keyDown(input, { key, ...init });
-  fireEvent(input, e);
-  return e.defaultPrevented;
+  return { onDate, input: container.querySelector("input")! };
 };
 
-describe("DateOver on a desktop", () => {
-  it("opens the calendar on a click anywhere on the words", () => {
+describe("DateOver with a mouse and a keyboard", () => {
+  // The input's day, month and year were four stops in a row with nothing to tell them apart, and a digit changed one unseen.
+  it("is one button, which opens the calendar by a click or by Enter", async () => {
     const show = vi.fn();
     proto.showPicker = show;
-    click(draw());
+    const { input, onDate } = draw(true);
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: NAME })).toHaveFocus();
+    await userEvent.keyboard("5{Enter}");
     expect(show).toHaveBeenCalledTimes(1);
+    expect(onDate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: NAME }));
+    expect(show).toHaveBeenCalledTimes(2);
+    await userEvent.tab();
+    expect(document.body).toHaveFocus();
+    fireEvent.change(input, { target: { value: "2026-12-20" } });
+    expect(onDate).toHaveBeenCalledWith("2026-12-20");
   });
 
-  it("leaves a finger's tap to open the picker itself", () => {
-    const show = vi.fn();
-    proto.showPicker = show;
-    click(draw(), "touch");
-    expect(show).not.toHaveBeenCalled();
+  it("leaves the date to be typed where the calendar can't be asked for", async () => {
+    const { input } = draw(true);
+    await userEvent.click(screen.getByRole("button", { name: NAME }));
+    expect(input).toHaveFocus();
   });
+});
 
-  it("does nothing more where the picker is refused or missing", () => {
-    const refuse = vi.fn(() => {
-      throw new Error("NotAllowedError");
-    });
-    proto.showPicker = refuse;
-    const input = draw();
-    expect(() => click(input)).not.toThrow();
-    expect(refuse).toHaveBeenCalled();
-    delete proto.showPicker;
-    expect(() => click(input)).not.toThrow();
-  });
-
-  it("stops typing from changing the date unseen after a mouse click, until focus leaves", () => {
-    const input = draw();
-    fireEvent.pointerDown(input, { pointerType: "mouse" });
-    for (const key of ["ArrowDown", "ArrowUp", "0", "5", "Backspace"]) expect(stopped(input, key)).toBe(true);
-    // Keys that move on or open the picker, and browser shortcuts, still work.
-    for (const key of ["Tab", "Enter", " ", "Escape"]) expect(stopped(input, key)).toBe(false);
-    expect(stopped(input, "5", { ctrlKey: true })).toBe(false);
-    fireEvent.blur(input);
-    expect(stopped(input, "ArrowDown")).toBe(false);
-  });
-
-  it("leaves the keys alone for the keyboard and for a finger", () => {
-    const input = draw();
-    expect(stopped(input, "ArrowDown")).toBe(false);
-    fireEvent.pointerDown(input, { pointerType: "touch" });
-    expect(stopped(input, "5")).toBe(false);
+describe("DateOver under a finger", () => {
+  // iOS opens its calendar only for a tap on the input itself.
+  it("is the input itself, with nothing over it", () => {
+    const { input } = draw(false);
+    expect(screen.getByLabelText(NAME)).toBe(input);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(input).not.toHaveAttribute("aria-hidden");
+    expect(input).not.toHaveAttribute("tabindex");
   });
 });

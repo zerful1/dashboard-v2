@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HistoryTab } from "../src/features/gym/HistoryTab";
-import { monthLabels } from "../src/features/gym/TrainingGrid";
+import { monthLabels, trainedDay } from "../src/features/gym/TrainingGrid";
 import { DEFAULT_SPLIT, gridSince, shiftISO } from "@dashboard/shared";
 import { prettyDate } from "../src/lib/dates";
 import { createQueryClient } from "../src/lib/queryClient";
@@ -70,6 +70,36 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe("the grid by the keyboard", () => {
+  const days = ["2026-08-03", "2026-08-06", "2026-08-10", "2026-08-20", "2026-08-24"];
+  it.each([
+    ["2026-08-10", "ArrowUp", "2026-08-06"],
+    ["2026-08-10", "ArrowDown", "2026-08-20"],
+    ["2026-08-10", "ArrowLeft", "2026-08-03"],
+    // Nothing on the 17th: the 20th is the nearest to it.
+    ["2026-08-10", "ArrowRight", "2026-08-20"],
+    ["2026-08-24", "ArrowRight", undefined],
+    ["2026-08-03", "ArrowUp", undefined],
+    ["2026-08-10", "Enter", undefined],
+  ])("goes from %s by %s to %s", (from, key, to) => expect(trainedDay(days, from, key)).toBe(to));
+
+  it("is one stop for Tab, the newest day trained, with the others on the arrows", async () => {
+    freeze();
+    const all = [session("a", "2026-08-24", "Legs"), session("b", "2026-08-17", "Push"), session("c", "2026-08-13", "Pull")];
+    mockByPath({ list: all, grid: all });
+    renderTab();
+    await waitFor(() => expect(grid().getAllByRole("button")).toHaveLength(3));
+    const [oldest, middle, newest] = grid().getAllByRole("button");
+    expect([oldest, middle, newest].map((b) => b!.tabIndex)).toEqual([-1, -1, 0]);
+    newest!.focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(middle).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+    expect(oldest).toHaveFocus();
+    expect(oldest).toHaveAttribute("tabindex", "0");
+  });
 });
 
 describe("History, the list", () => {

@@ -84,7 +84,7 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, flying, onFly, d
 
   return (
     <>
-      <div ref={root} inert={up} className="mx-auto flex h-full max-w-[1680px] flex-col sideways:grid sideways:grid-cols-[minmax(0,1fr)_minmax(290px,40%)] sideways:grid-rows-[auto_minmax(0,1fr)] lg:grid lg:grid-cols-[clamp(210px,20vw,320px)_minmax(0,1fr)_clamp(270px,25vw,400px)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[clamp(30px,3.6vw,68px)] lg:px-(--m) lg:pt-[30px]">
+      <div ref={root} inert={up} className="mx-auto flex h-full max-w-[1680px] flex-col max-lg:relative max-lg:overflow-y-auto sideways:grid sideways:grid-cols-[minmax(0,1fr)_minmax(290px,40%)] sideways:grid-rows-[auto_minmax(0,1fr)] lg:grid lg:grid-cols-[clamp(210px,20vw,320px)_minmax(0,1fr)_clamp(270px,25vw,400px)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[clamp(30px,3.6vw,68px)] lg:px-(--m) lg:pt-[30px]">
         <YearHead
           name={name}
           today={today}
@@ -96,7 +96,7 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, flying, onFly, d
           onFly={wide && canFly(map, year.weights) ? () => onFly(true) : undefined}
         />
 
-        <div ref={land} className="relative min-h-0 flex-1 sideways:col-start-1 sideways:row-span-2 sideways:row-start-1 lg:static lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div ref={land} className="relative min-h-[200px] flex-1 sideways:col-start-1 sideways:min-h-0 lg:min-h-0 sideways:row-span-2 sideways:row-start-1 lg:static lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div className="relative h-full">
             <div aria-hidden="true" className="absolute top-0 grid h-6 grid-cols-7 text-center text-[13px] leading-[22px] text-muted" style={{ left: GUTTER, width: Math.max(0, size.nearW) }}>
               {[..."MTWTFSS"].map((d, i) => (

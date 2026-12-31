@@ -1,7 +1,8 @@
-import { Fragment } from "react";
-import { weekdayInitial, type GridDay, type SessionSummary, type TrainingGrid as Grid } from "@dashboard/shared";
+import { Fragment, useState, type KeyboardEvent } from "react";
+import { daysBetweenISO, shiftISO, weekdayInitial, type GridDay, type SessionSummary, type TrainingGrid as Grid } from "@dashboard/shared";
 import { listDate, monthShort } from "@/lib/dates";
 import { cn } from "@/lib/cn";
+import { plainKey } from "@/lib/plainKey";
 
 const LABEL = "text-[13px] leading-none whitespace-nowrap text-muted";
 
@@ -16,6 +17,14 @@ export function monthLabels(weeks: Pick<GridDay, "date" | "future">[][]): (strin
   return labels;
 }
 
+/** The trained day an arrow leads to: up and down to the one before or after, left and right to the nearest a week away. */
+export function trainedDay(days: readonly string[], from: string, key: string): string | undefined {
+  const by = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }[key];
+  if (!by) return undefined;
+  const [aim, off] = [shiftISO(from, by), (d: string) => Math.abs(daysBetweenISO(aim, d))];
+  return days.filter((d) => (by < 0 ? d < from : d > from)).reduce<string | undefined>((best, d) => (best && off(best) <= off(d) ? best : d), undefined);
+}
+
 /** Twelve weeks at a glance, weeks as columns of dots; days trained in a row are joined. */
 export function TrainingGrid({ grid, today, current, onOpen }: {
   grid: Grid<SessionSummary>;
@@ -25,10 +34,21 @@ export function TrainingGrid({ grid, today, current, onOpen }: {
   onOpen: (day: GridDay<SessionSummary>) => void;
 }) {
   const months = monthLabels(grid.weeks);
+  const trained = grid.weeks.flat().flatMap((d) => (d.sessions.length > 0 ? [d.date] : []));
+  // One stop for Tab, or the filters under it are fifty presses away.
+  const [on, setOn] = useState("");
+  const stop = [on, current].find((d) => d && trained.includes(d)) ?? trained.at(-1);
+  const onKeys = (e: KeyboardEvent<HTMLElement>) => {
+    const to = trainedDay(trained, stop!, plainKey(e));
+    if (!to) return;
+    e.preventDefault();
+    e.currentTarget.querySelector<HTMLElement>(`[data-day="${to}"]`)?.focus();
+  };
   return (
     <div
       role="group"
       aria-label="Training, last 12 weeks"
+      onKeyDown={onKeys}
       // minmax(0, …): a month's name is wider than its column, and must not widen it.
       className="-mr-1.5 grid grid-flow-col grid-cols-[1rem_repeat(12,minmax(0,1fr))] grid-rows-[22px_repeat(7,36px)] lg:grid-rows-[22px_repeat(7,clamp(34px,3vw,44px))]"
     >
@@ -50,6 +70,9 @@ export function TrainingGrid({ grid, today, current, onOpen }: {
               <button
                 key={day.date}
                 type="button"
+                data-day={day.date}
+                tabIndex={day.date === stop ? 0 : -1}
+                onFocus={() => setOn(day.date)}
                 onClick={() => onOpen(day)}
                 aria-current={current === day.date || undefined}
                 aria-label={`${listDate(day.date, today)}, ${day.sessions.map((s) => s.day_name).join(" and ")}`}

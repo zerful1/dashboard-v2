@@ -52,6 +52,35 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Presses `keys` in turn and gives the day the focus is on after each. */
+const walk = async (...pressed: string[]) => {
+  const seen: (string | null)[] = [];
+  for (const key of pressed) {
+    await userEvent.keyboard(`{${key}}`);
+    seen.push(document.activeElement!.getAttribute("aria-label"));
+  }
+  return seen;
+};
+
+describe("HabitsPage by the keyboard", () => {
+  // A month of days was 31 presses of Tab, for every habit, before anything under them.
+  it("stops once at a habit's days, on today, and goes along them by the arrows", async () => {
+    mockApi(async () => [habit({}), habit({ id: "h2", name: "Read", emoji: null })]);
+    renderPage();
+    const at = await screen.findByRole("button", { name: onDay(today) });
+    act(() => at.focus());
+    expect(await walk("ArrowRight", "ArrowLeft", "ArrowLeft", "Home", "ArrowLeft", "End")).toEqual(
+      [0, -1, -2, -6, -6, 0].map((n) => onDay(shiftISO(today, n))),
+    );
+    await userEvent.keyboard("{ArrowLeft}");
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Read" })).toHaveFocus();
+    // Back where it was left.
+    await userEvent.tab({ shift: true });
+    expect(screen.getByRole("button", { name: onDay(shiftISO(today, -1)) })).toHaveFocus();
+  });
+});
+
 describe("HabitsPage", () => {
   // A plain title, as on Weight and Insights.
   it("is headed Habits", async () => {

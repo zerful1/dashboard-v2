@@ -98,8 +98,8 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
             </span>
             {f && (
               <span className="absolute left-3 whitespace-nowrap" style={{ top: 22 + 92 * plan.s }}>
-                <span className={`figure block tracking-normal ${/^\d/.test(f.value) ? "text-[30px]" : "text-2xl"}`}>{f.value}</span>
-                <span className="mt-1 block text-sm leading-tight text-muted">{f.word}</span>
+                <span className={`figure block tracking-normal ${/^\d/.test(f.value) ? "text-[30px]" : "text-[min(1.5rem,28px)]"}`}>{f.value}</span>
+                <span className="mt-1 block text-[min(0.875rem,17px)] leading-tight text-muted">{f.word}</span>
               </span>
             )}
           </button>

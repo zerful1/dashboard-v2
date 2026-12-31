@@ -1,4 +1,5 @@
 import { trendTone, type BodyWeightEntry, type PeriodKind, type PeriodRow } from "@dashboard/shared";
+import { useRem } from "@/hooks/useRem";
 import { useSize } from "@/hooks/useSize";
 import { cn } from "@/lib/cn";
 import { listDate, monthRangeLabel, rangeLabel } from "@/lib/dates";
@@ -66,13 +67,12 @@ export function PeriodDays({ row, entries, today, onSelect, big = false }: {
     ));
 }
 
-const ROW = 52;
-/** Room to the right of the lightest and heaviest points for their figure. */
-const FIGURE = 62;
-
 /** History by week or month as a descent: every average stands at its true weight, joined to the ones either side. */
 export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle, onSelect, beside = false }: Props) {
   const [road, { w }] = useSize<HTMLDivElement>({ w: 190, h: 0 });
+  const rem = useRem();
+  /** A row's height, and the room right of the heaviest point for its figure. Both grow with the words. */
+  const [ROW, FIGURE] = [3.25 * rem, 3.875 * rem];
   const averages = rows.flatMap((r) => (r.kind === "period" && r.average !== null ? [r.average] : []));
   const lo = Math.min(...averages);
   const perKg = (w - FIGURE - 6) / Math.max(0.1, Math.max(...averages) - lo);
@@ -88,7 +88,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
   return (
     <div>
       <h2 className="place mb-2.5 text-[1.1875rem]">{kind === "week" ? "Weeks" : "Months"}</h2>
-      <div className="relative grid grid-cols-[112px_minmax(0,1fr)_46px] lg:grid-cols-[150px_minmax(0,1fr)_60px]" aria-hidden="true">
+      <div className="relative grid grid-cols-[112px_minmax(0,1fr)_2.875rem] lg:grid-cols-[150px_minmax(0,1fr)_3.75rem]" aria-hidden="true">
         <div ref={road} className="col-start-2" />
       </div>
       {rows.map((row, i) => {
@@ -108,7 +108,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
             )}
           </svg>
         );
-        const grid = "relative grid w-full grid-cols-[112px_minmax(0,1fr)_46px] items-center text-left lg:grid-cols-[150px_minmax(0,1fr)_60px]";
+        const grid = "relative grid w-full grid-cols-[112px_minmax(0,1fr)_2.875rem] items-center text-left lg:grid-cols-[150px_minmax(0,1fr)_3.75rem]";
         if (row.kind === "empty") {
           return (
             <div key={row.start} className={grid} style={{ height: ROW }}>

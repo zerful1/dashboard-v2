@@ -55,7 +55,7 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
               </td>
             )}
             {i === 0 && (
-              <td rowSpan={rows.length} className="relative p-0">
+              <td aria-hidden="true" rowSpan={rows.length} className="relative p-0">
                 <SetRidge rows={rows} next={next} row={height} />
               </td>
             )}

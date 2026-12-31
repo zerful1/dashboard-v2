@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, onTestFinished } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { BodyWeightEntry, PeriodRow } from "@dashboard/shared";
@@ -18,10 +18,22 @@ function renderList(rows: PeriodRow[], over: Partial<Parameters<typeof PeriodLis
   const view = render(
     <PeriodList rows={rows} kind="week" entries={[]} goalKg={78} today={TODAY} open={null} onToggle={onToggle} onSelect={onSelect} {...over} />,
   );
-  return { onToggle, onSelect, container: view.container };
+  return { onToggle, onSelect, container: view.container, unmount: view.unmount };
 }
 
 describe("PeriodList", () => {
+  // With large text set in the browser each week's words were printed over the next one's.
+  it("makes its rows as tall as the text needs", () => {
+    const row = () => parseFloat(screen.getByRole("button", { name: /average/ }).style.height);
+    const { unmount } = renderList([week()]);
+    expect(row()).toBe(52);
+    unmount();
+    document.documentElement.style.fontSize = "32px";
+    onTestFinished(() => void document.documentElement.style.removeProperty("font-size"));
+    renderList([week()]);
+    expect(row()).toBe(104);
+  });
+
   it("shows a week's dates, average and change, green toward the goal", () => {
     renderList([week()]);
     expect(screen.getByText("Weeks")).toBeInTheDocument();

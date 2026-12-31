@@ -31,10 +31,10 @@ function LiftRow({ lift, today, current, onOpen }: { lift: LiftProgress; today: 
       type="button"
       onClick={() => onOpen(lift.name)}
       aria-current={current === lift.name || undefined}
-      className="group flex min-h-[66px] w-full items-center gap-3.5 py-1.5 text-left aria-current:bg-raised aria-current:no-halo lg:-mx-3 lg:w-[calc(100%+24px)] lg:px-3"
+      className="group flex min-h-[66px] w-full flex-wrap items-center gap-x-3.5 py-1.5 text-left aria-current:bg-raised aria-current:no-halo lg:-mx-3 lg:w-[calc(100%+24px)] lg:px-3"
     >
       <LiftSlope status={lift.status} change={lift.change} />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-[1_1_7rem]">
         <span className="line-clamp-2 text-base leading-[1.18] font-bold font-stretch-[106%] underline-offset-4 [overflow-wrap:anywhere] group-hover:lg:underline">
           {lift.name}
         </span>
@@ -45,7 +45,7 @@ function LiftRow({ lift, today, current, onOpen }: { lift: LiftProgress; today: 
         </span>
       </span>
       {badge && (
-        <span className={cn("tnum shrink-0 whitespace-nowrap font-[450] font-stretch-75%", badge.tone === "muted" ? "text-[1.0625rem]" : "text-xl", TONE[badge.tone])}>
+        <span className={cn("tnum ml-auto shrink-0 whitespace-nowrap font-[450] font-stretch-75%", badge.tone === "muted" ? "text-[1.0625rem]" : "text-xl", TONE[badge.tone])}>
           {badge.text}
         </span>
       )}

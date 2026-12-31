@@ -1,10 +1,9 @@
 import { useRef, type ReactNode } from "react";
+import { useMouse } from "@/hooks/useWide";
 import { cn } from "@/lib/cn";
 
-/** Keys that would change a date. */
-const CHANGES = /^(\d|ArrowUp|ArrowDown|PageUp|PageDown|Home|End|Backspace|Delete)$/;
-
-/** A native date input laid transparently over words; it must stay directly tappable, as iOS rejects showPicker(). */
+/** A native date input laid transparently over words. A finger taps the input itself, as iOS rejects showPicker(). With a
+ *  mouse or a keyboard a button opens its calendar: the input's own day, month and year are stops that can't be seen. */
 export function DateOver({ date, onDate, today, now, className, children }: {
   date: string;
   onDate: (d: string) => void;
@@ -15,44 +14,36 @@ export function DateOver({ date, onDate, today, now, className, children }: {
   className?: string;
   children: ReactNode;
 }) {
-  // Focused by a mouse, the input's segments can't be seen, so typing there must not change them.
-  const byMouse = useRef(false);
+  const mouse = useMouse();
+  const input = useRef<HTMLInputElement>(null);
+  const name = `Change date — currently ${now}`;
+  const open = () => {
+    try {
+      input.current!.showPicker();
+    } catch {
+      // Too old a browser to ask: the day, month and year can still be typed.
+      input.current!.focus();
+    }
+  };
   return (
     <span
       className={cn(
         "relative decoration-1 underline-offset-[6px] hover:underline",
-        // The input is opacity-0, which hides its own ring, so keyboard focus shows on the words instead.
+        // What takes the focus can't be seen, so the ring is on the words.
         "has-[:focus-visible]:outline-hidden has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-bg",
         className,
       )}
     >
-      {/* Decorative: the input below carries the accessible name. */}
+      {/* Decorative: the control below carries the accessible name. */}
       <span aria-hidden="true" className="contents">
         {children}
       </span>
       <input
+        ref={input}
         type="date"
         value={date}
         max={today}
-        aria-label={`Change date — currently ${now}`}
-        onPointerDown={(e) => {
-          byMouse.current = e.pointerType === "mouse";
-        }}
-        onBlur={() => {
-          byMouse.current = false;
-        }}
-        onKeyDown={(e) => {
-          if (byMouse.current && !e.ctrlKey && !e.metaKey && !e.altKey && CHANGES.test(e.key)) e.preventDefault();
-        }}
-        // A desktop opens the calendar only from its own icon, which can't be seen here. A finger's tap opens it anyway.
-        onClick={(e) => {
-          if (!byMouse.current) return;
-          try {
-            e.currentTarget.showPicker?.();
-          } catch {
-            // Refused: its own icon, at the far end, still opens it.
-          }
-        }}
+        {...(mouse ? { tabIndex: -1, "aria-hidden": true } : { "aria-label": name })}
         onChange={(e) => {
           // A cleared picker fires a change with ""; ignore it so an empty value never reaches the API.
           if (e.target.value) onDate(e.target.value);
@@ -60,6 +51,15 @@ export function DateOver({ date, onDate, today, now, className, children }: {
         // Transparent, on top, full size so it receives the tap; NOT pointer-events-none.
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
       />
+      {mouse && (
+        <button
+          type="button"
+          aria-label={name}
+          aria-haspopup="dialog"
+          onClick={open}
+          className="absolute inset-0 h-full w-full cursor-pointer outline-hidden"
+        />
+      )}
     </span>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Announcer } from "../src/components/ui/Announcer";
 import { PlatesTab } from "../src/features/gym/PlatesTab";
 
 const type = async (label: string, value: string) => {
@@ -14,6 +15,32 @@ const plateChip = (kg: string) => screen.getByRole("button", { name: `${kg} kg p
 const figure = (text: string) => (_: string, el: Element | null) => el?.tagName === "P" && el.textContent === text;
 
 beforeEach(() => localStorage.clear());
+
+// Plus and minus said nothing, nor did the answer that changed far from them.
+describe("Plates tab, read aloud", () => {
+  const said = (words: string) => waitFor(() => expect(document.getElementById("announcer")).toHaveTextContent(words), { timeout: 2000 });
+
+  it("says the weight and each side once the pressing has stopped", async () => {
+    render(<><Announcer /><PlatesTab /></>);
+    await type("Machine starts at", "20");
+    await type("Total weight", "100");
+    await userEvent.click(screen.getByRole("button", { name: "More Total weight" }));
+    expect(document.getElementById("announcer")).toBeEmptyDOMElement();
+    await said("102.5 kg, 41.25 kg each side");
+    await type("Total weight", "101");
+    await said("101 kg, 40 kg each side, closest 100 kg");
+    await type("Total weight", "10");
+    await said("10 kg, less than the machine");
+  });
+
+  it("says both lifters", async () => {
+    render(<><Announcer /><PlatesTab /></>);
+    await userEvent.click(screen.getByRole("button", { name: "With a buddy" }));
+    await type("You", "40");
+    await type("Buddy", "60");
+    await said("You 40 kg, 20 kg each side. Buddy 60 kg, 30 kg each side");
+  });
+});
 
 describe("Plates tab, just me", () => {
   it("shows each side and the plates for a total over the machine", async () => {

@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { doneThisWeek, shiftISO, streakText, weekdayInitial, weekTarget, weekText, type HabitMonth, type HabitSummary, type TimeOff } from "@dashboard/shared";
 import { ScaleBar } from "@/components/ui/ScaleBar";
 import { Tick } from "@/components/ui/Tick";
 import { useHabitMonth } from "@/hooks/useHabits";
+import { alongRow } from "@/lib/arrows";
 import { cn } from "@/lib/cn";
 import { spokenDate } from "@/lib/dates";
 import { habitBest } from "./habitBest";
@@ -43,6 +45,9 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
   // An older day says nothing until the month is in: empty would read as missed.
   const known = (d: string) => d <= today && (d >= shiftISO(today, -6) || !!month);
   const long = days.length > 7;
+  /** The day Tab stops at: the last one it was on, else the newest. A month is 31 presses otherwise, for every habit. */
+  const [stop, setStop] = useState("");
+  const first = stop && days.includes(stop) && known(stop) ? stop : days.filter(known).at(-1);
   const noteId = `habit-streak-${habit.id}`;
   const name = [habit.emoji, habit.name].filter(Boolean).join(" ");
 
@@ -97,6 +102,9 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
 
   const road = (
     <div
+      role="toolbar"
+      aria-label={`Days of ${habit.name}`}
+      onKeyDown={(e) => alongRow(e, "button")}
       className={cn("grid", !wide && "-mx-[5px] mt-2 grid-cols-[repeat(6,minmax(36px,1fr))_minmax(44px,1.3fr)]")}
       style={wide ? { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` } : undefined}
     >
@@ -124,6 +132,8 @@ export function HabitRow({ habit, days, today, locked, wide = false, month, off 
             aria-label={`${habit.name}, ${spokenDate(d)}`}
             aria-pressed={done}
             disabled={locked}
+            tabIndex={d === first ? 0 : -1}
+            onFocus={() => setStop(d)}
             onClick={() => onToggle(d, !done)}
             className={cn("group relative flex flex-col items-center disabled:opacity-40", wide ? "h-[64px] justify-center" : "h-[60px] pt-[9px]")}
           >

@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { halves, MUSCLES, MUSCLE_NAMES, setWord, type Muscle, type Sex } from "@dashboard/shared";
 import { useGlide } from "@/hooks/useGlide";
+import { useRem } from "@/hooks/useRem";
 import { useSize } from "@/hooks/useSize";
 import { useViewport } from "@/hooks/useViewport";
 import { useWide } from "@/hooks/useWide";
@@ -30,7 +31,7 @@ export function MuscleMap({ sex, perWeek, weeks, selected, onSelect }: {
   // With a mouse on a muscle its number lights, and with it on a number the muscle does.
   const { under, over } = useUnder();
 
-  const [rem] = useState(() => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+  const rem = useRem();
   const { named, text, side, h, room, type, middle } = mapLayout(sex, w, mapMost(wide, view), rem);
   const pointers = pointersTo(new Set(MUSCLES.filter((m) => perWeek[m] > 0)), sex, { h, ...middle, left: side, right: w - side, room });
 

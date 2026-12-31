@@ -91,7 +91,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
         </div>
       </div>
 
-      <div className="mt-1 grid min-h-[66px] grid-cols-[auto_1fr_auto] items-start gap-x-4 text-sm leading-[1.3] min-[380px]:gap-x-[22px] lg:block lg:text-base">
+      <div className="mt-1 flex min-h-[66px] flex-wrap items-start gap-x-4 text-sm leading-[1.3] min-[380px]:gap-x-[22px] lg:block lg:text-base">
         <div className="lg:mb-[clamp(14px,3vh,30px)] short:mb-3">
           <p className="figure -ml-[3px] text-[50px] min-[380px]:text-[58px] lg:mt-4 lg:-ml-1.5 lg:text-[clamp(84px,min(11vw,17vh),170px)] short:mt-2 short:text-[72px]">
             {weighIn ? (
@@ -114,7 +114,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
           </p>
         </div>
 
-        <div className="min-w-0 lg:mb-3.5">
+        <div className="min-w-0 flex-[1_1_4rem] lg:mb-3.5">
           {sessions.length > 0 ? (
             <>
               <h3 className="place mb-[5px] text-[1.1875rem] tracking-[-0.02em] [overflow-wrap:anywhere] lg:text-[1.6875rem]">
@@ -141,7 +141,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
 
         {wide && sessions.map((s) => s.sets > 0 && <BestSets key={s.id} sessionId={s.id} />)}
 
-        <div className="text-right lg:mt-[22px] lg:mb-3.5 lg:flex short:mt-3 short:mb-1.5 lg:items-baseline lg:gap-[9px] lg:text-left">
+        <div className="ml-auto text-right lg:mt-[22px] lg:mb-3.5 lg:flex short:mt-3 short:mb-1.5 lg:items-baseline lg:gap-[9px] lg:text-left">
           <p className="figure text-[33px] leading-[.9] font-[350] lg:text-[46px]">
             {kcal === undefined ? (
               <NoFigure />
