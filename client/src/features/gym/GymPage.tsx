@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { getDayName, toLocalISO, type Exercise, type WorkoutSession } from "@dashboard/shared";
+import { getDayName, type Exercise, type WorkoutSession } from "@dashboard/shared";
 import { useSplit } from "@/hooks/useSplit";
 import { useGymDay } from "@/hooks/useGymDay";
 import { useExercises } from "@/hooks/useExercises";
@@ -59,8 +59,8 @@ export function GymPage() {
   useEffect(() => {
     if (arrived.current || sentDay === undefined) return;
     arrived.current = true;
-    jumpTo(sentDay, toLocalISO());
-  }, [sentDay, jumpTo]);
+    jumpTo(sentDay, today);
+  }, [sentDay, jumpTo, today]);
   const { exercises, isPending: exercisesPending, isError: exercisesFailed, refetch: refetchExercises, addExercise, deleteExercise, reorder, renameExercise } =
     useExercises(dayType);
   const { session, sets, isPending: setsPending, failed: setsFailed, logSet, deleteSet } = useWorkoutDay(dayType, date);
@@ -86,7 +86,8 @@ export function GymPage() {
   const failedSet = useMemo(() => {
     const v = logSet.isError ? logSet.variables : undefined;
     if (!v) return null;
-    return { exercise_name: v.exercise_name, reps: "reps" in v ? v.reps : { left: v.reps_left, right: v.reps_right } };
+    const { exercise_name, weight_kg, is_bodyweight } = v;
+    return { exercise_name, weight_kg, is_bodyweight, reps: "reps" in v ? v.reps : { left: v.reps_left, right: v.reps_right } };
   }, [logSet.isError, logSet.variables]);
 
   // Insights links to a lift's detail: Stats opens on it once, and any tab tap spends it.

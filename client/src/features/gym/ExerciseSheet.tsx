@@ -29,7 +29,7 @@ interface Props {
   /** Today's sets failed to load: still unknown, and the sheet says why it waits. */
   todayFailed?: boolean;
   /** An Add set that failed to save: its reps go back in, if it was this exercise's. */
-  failedSet?: { exercise_name: string; reps: Reps } | null;
+  failedSet?: { exercise_name: string; weight_kg: number; is_bodyweight: boolean; reps: Reps } | null;
   onClose: () => void;
   /** Answers once the set is saved. */
   onLogSet: (weightKg: number, reps: Reps, isBodyweight: boolean, setNumber: number) => Promise<unknown>;
@@ -105,7 +105,7 @@ export function ExerciseSheet({
   // Said once and out loud: on the screen, the set landing in its row says it.
   const [said, setSaid] = useState("");
   const notes = useExerciseNotes();
-  const { data: coaching, isLoading } = useCoaching(exercise?.exercise_name ?? null);
+  const { data: coaching, isLoading } = useCoaching(exercise?.exercise_name ?? null, date);
   // A phone by the bench stays on between sets; a desktop's panel is always open.
   useAwake(!!exercise && !panel);
 
@@ -129,11 +129,11 @@ export function ExerciseSheet({
       // The toast says that one.
       () => {},
     );
-    fields.keepAdded();
-    fields.clearReps();
+    fields.logged();
   };
   const remove = (id: string) => {
-    fields.keepAdded();
+    const gone = todaySets.find((s) => s.id === id);
+    if (gone) fields.deleted(gone);
     onDeleteSet(id);
     // Its button goes with it. The set to log now is the one that was deleted.
     nextBlock.current?.focus({ preventScroll: true });

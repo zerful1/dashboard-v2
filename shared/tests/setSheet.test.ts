@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { lastTimeRows, sheetDefaults, type WorkoutSet } from '../src'
+import { carriesOn, lastTimeRows, sheetDefaults, type WorkoutSet } from '../src'
 
 const s = (n: number, weight = 80, reps = 8, over: Partial<WorkoutSet> = {}): WorkoutSet => ({
   id: `s${n}-${weight}`,
@@ -63,6 +63,17 @@ describe('sheetDefaults', () => {
     expect(d).toMatchObject({ weight: '85', weightHint: '80', repsHint: '7', bodyweight: false })
   })
 
+  // 60, 80, 100: after the 60, opening the lift again offered 60 kg with the 8 reps of the 80.
+  it('goes on up as last time did, while today repeats it', () => {
+    const last = [s(1, 60, 10), s(2, 80, 8), s(3, 100, 5)]
+    expect(sheetDefaults([s(1, 60, 9)], last, 2)).toMatchObject({ weight: '80', repsHint: '8' })
+    expect(sheetDefaults([s(1, 60), s(2, 80)], last, 3)).toMatchObject({ weight: '100', repsHint: '5' })
+    // One weight changed, and today goes its own way.
+    expect(sheetDefaults([s(1, 60), s(2, 82.5)], last, 3).weight).toBe('82.5')
+    // Past last time's end there is nothing to go on to.
+    expect(sheetDefaults([s(1, 60), s(2, 80), s(3, 100)], last, 4).weight).toBe('100')
+  })
+
   it('takes the weight of the set before it, not of a later one', () => {
     expect(sheetDefaults([s(1, 82.5), s(3, 90)], [], 2).weight).toBe('82.5')
     // Nothing comes before set 1.
@@ -119,5 +130,17 @@ describe('sheetDefaults, added weight', () => {
   it('keeps added and ordinary weight apart', () => {
     expect(sheetDefaults([s(1, 80)], [s(1, 80)], 2)).toMatchObject({ weight: '80', added: '' })
     expect(sheetDefaults([bw(1, 10)], [bw(1, 10)], 2)).toMatchObject({ weight: '', weightHint: null, added: '10' })
+  })
+})
+
+describe('carriesOn', () => {
+  const bw = (n: number, added: number) => s(n, added, 8, { is_bodyweight: true })
+
+  it('is last time\'s set only after the same sets, kind for kind', () => {
+    expect(carriesOn([bw(1, 0)], [bw(1, 0), bw(2, 10)], 2)?.weight_kg).toBe(10)
+    expect(carriesOn([s(1, 10)], [bw(1, 10), bw(2, 20)], 2)).toBeNull()
+    // A bodyweight set after an ordinary one would flip the switch by itself.
+    expect(carriesOn([s(1, 60)], [s(1, 60), bw(2, 0)], 2)).toBeNull()
+    expect(carriesOn([], [s(1, 60)], 1)).toBeNull()
   })
 })

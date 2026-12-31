@@ -209,6 +209,67 @@ describe("ExerciseSheet, logging", () => {
     expect(screen.getByRole("button", { name: /add set/i })).toBeDisabled();
   });
 
+  describe("a lift that goes up set by set", () => {
+    const last = lastTime([aSet(1, { weight_kg: 60, reps: 10 }), aSet(2, { weight_kg: 80, reps: 8 }), aSet(3, { weight_kg: 100, reps: 5 })]);
+    const log = async (kg: string) => {
+      await userEvent.clear(weight());
+      await userEvent.type(weight(), kg);
+      await userEvent.type(reps(), "9");
+      await userEvent.click(screen.getByRole("button", { name: /add set/i }));
+    };
+
+    // The weight stayed at 60 beside a hint of 8 reps, which were done at 80.
+    it("goes on to the weight that set had last time, while today repeats it", async () => {
+      mockCoaching(null);
+      const { onLogSet, update } = renderSheet({ last });
+      await log("60");
+      expect(weight()).toHaveValue("80");
+      update({ last, todaySets: [aSet(1, { weight_kg: 60, reps: 9 })] });
+      expect(weight()).toHaveValue("80");
+      expect(reps()).toHaveAttribute("placeholder", "8");
+      expect(onLogSet).toHaveBeenLastCalledWith(60, 9, false, 1);
+    });
+
+    it("stays at a weight of its own", async () => {
+      mockCoaching(null);
+      renderSheet({ last });
+      await log("65");
+      expect(weight()).toHaveValue("65");
+    });
+
+    it("gives the weight back with the reps when the set isn't saved", async () => {
+      mockCoaching(null);
+      const { update } = renderSheet({ last });
+      await log("60");
+      update({ last, failedSet: { exercise_name: "Squat", weight_kg: 60, is_bodyweight: false, reps: 9 } });
+      expect(weight()).toHaveValue("60");
+      expect(reps()).toHaveValue("9");
+    });
+
+    it("starts from a deleted set's weight, to do it again, unless another is typed", async () => {
+      mockCoaching(null);
+      const todaySets = [aSet(1, { weight_kg: 60, reps: 9 })];
+      const { update } = renderSheet({ last, todaySets });
+      expect(weight()).toHaveValue("80");
+      await userEvent.click(screen.getByRole("button", { name: "Delete set 1" }));
+      expect(weight()).toHaveValue("60");
+      update({ last, todaySets: [] });
+      expect(weight()).toHaveValue("60");
+      update({ last, todaySets });
+      await userEvent.clear(weight());
+      await userEvent.type(weight(), "85");
+      await userEvent.click(screen.getByRole("button", { name: "Delete set 1" }));
+      expect(weight()).toHaveValue("85");
+    });
+  });
+
+  // The day's own sets would change the advice with every one logged.
+  it("asks for advice from before the day being logged", async () => {
+    mockCoaching(null);
+    renderSheet({ date: "2026-10-05" });
+    await waitFor(() => expect(apiModule.api).toHaveBeenCalledWith("/api/workouts/coaching?exercise_name=Squat&before=2026-10-05"));
+  });
+
   it("renders coaching when the API returns a recommendation", async () => {
     mockCoaching({ tag: "ADD WEIGHT", color: "green", headline: "Go up to 82.5 kg, then work back to 8" });
     renderSheet();
@@ -325,9 +386,9 @@ describe("ExerciseSheet, last time", () => {
     await userEvent.type(reps(), "5");
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
     expect(reps()).toHaveValue("");
-    update({ failedSet: { exercise_name: "Bench Press", reps: 5 } });
+    update({ failedSet: { exercise_name: "Bench Press", weight_kg: 60, is_bodyweight: false, reps: 5 } });
     expect(reps()).toHaveValue("");
-    update({ failedSet: { exercise_name: "Squat", reps: 5 } });
+    update({ failedSet: { exercise_name: "Squat", weight_kg: 100, is_bodyweight: false, reps: 5 } });
     expect(reps()).toHaveValue("5");
   });
 
@@ -335,7 +396,7 @@ describe("ExerciseSheet, last time", () => {
     mockCoaching(null);
     const { update } = renderSheet();
     await userEvent.click(sidesToggle());
-    update({ failedSet: { exercise_name: "Squat", reps: { left: 7, right: 8 } } });
+    update({ failedSet: { exercise_name: "Squat", weight_kg: 100, is_bodyweight: false, reps: { left: 7, right: 8 } } });
     expect(screen.getByLabelText("Left")).toHaveValue("7");
     expect(screen.getByLabelText("Right")).toHaveValue("8");
   });

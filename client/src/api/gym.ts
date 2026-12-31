@@ -113,9 +113,9 @@ export const gymApi = {
     api<Record<string, LastTime>>(
       `/api/workouts/last-times?before=${before}&${names.map((n) => `name=${encodeURIComponent(n)}`).join("&")}`,
     ),
-  coaching: (exerciseName: string) =>
+  coaching: (exerciseName: string, before: string) =>
     api<CoachingResult | null>(
-      `/api/workouts/coaching?exercise_name=${encodeURIComponent(exerciseName)}`,
+      `/api/workouts/coaching?exercise_name=${encodeURIComponent(exerciseName)}&before=${before}`,
     ),
 
   stats: (exerciseName: string) =>

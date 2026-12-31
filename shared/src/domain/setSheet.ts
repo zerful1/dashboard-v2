@@ -31,8 +31,24 @@ export function lastTimeRows(today: WorkoutSet[], last: WorkoutSet[]): SheetLayo
   }
 }
 
+type Weighed = Pick<WorkoutSet, 'set_number' | 'weight_kg' | 'is_bodyweight'>
+
+/** Last time's set `next`, when every set before it today had last time's weight: a lift that goes up set by set goes on
+ *  as it did. Null once one differs, or with nothing before it. */
+export function carriesOn(today: readonly Weighed[], last: readonly WorkoutSet[], next: number): WorkoutSet | null {
+  const then = new Map(last.map((s) => [s.set_number, s]))
+  const to = then.get(next)
+  const before = today.filter((s) => s.set_number < next)
+  if (!to || before.length === 0) return null
+  const same = before.every((s) => {
+    const was = then.get(s.set_number)
+    return was?.weight_kg === s.weight_kg && was.is_bodyweight === s.is_bodyweight && s.is_bodyweight === to.is_bodyweight
+  })
+  return same ? to : null
+}
+
 export interface SheetDefaults {
-  /** The weight box's starting value: the weight of the set before it today, or "". */
+  /** The weight box's starting value: the weight of the set before it today (or what `carriesOn`), or "". */
   weight: string
   /** The Added box's starting value on a bodyweight set, filled in rather than hinted: blank means plain bodyweight. */
   added: string
@@ -48,7 +64,9 @@ export interface SheetDefaults {
 /** Starting values for set `next`; reps are only hinted, never filled, so Add set can't log an untyped set. */
 export function sheetDefaults(today: WorkoutSet[], last: WorkoutSet[], next: number): SheetDefaults {
   const before = today.filter((s) => s.set_number < next)
-  const previous = (before.length > 0 ? before : today).reduce<WorkoutSet | null>((p, s) => (!p || s.set_number > p.set_number ? s : p), null)
+  const previous =
+    carriesOn(today, last, next) ??
+    (before.length > 0 ? before : today).reduce<WorkoutSet | null>((p, s) => (!p || s.set_number > p.set_number ? s : p), null)
   const ordered = [...last].sort((a, b) => a.set_number - b.set_number)
   const match = ordered.find((s) => s.set_number === next) ?? ordered[ordered.length - 1] ?? null
   // An ordinary weight is never offered as added weight, nor the other way round.

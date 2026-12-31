@@ -197,13 +197,16 @@ workoutsRouter.get(
   }),
 );
 
+// Optional: an app from before it was added asks without.
+const coachingQuery = exerciseQuery.extend({ before: isoDate.optional() });
+
 workoutsRouter.get(
   "/coaching",
-  validate({ query: exerciseQuery }),
+  validate({ query: coachingQuery }),
   route(async (req, res) => {
-    const { exercise_name } = req.query as z.infer<typeof exerciseQuery>;
+    const { exercise_name, before } = req.query as z.infer<typeof coachingQuery>;
     // 20 sessions: the lift's step is learned from its own jumps (liftStep), which can lie further back.
-    const groups = await recentSessionGroups(req.userId, exercise_name, 20);
+    const groups = await recentSessionGroups(req.userId, exercise_name, 20, before);
     // null for an exercise with no history: the client renders nothing rather than inventing encouragement.
     res.json(computeRecommendation(groups));
   }),

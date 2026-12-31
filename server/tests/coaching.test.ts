@@ -60,6 +60,18 @@ describe("coaching", () => {
     expect(res.body.headline).toContain("82.5");
   });
 
+  // The first set of the day read as the whole workout, and said to go up.
+  it("goes by the sessions before the day being logged, when it is given one", async () => {
+    const agent = await signedIn(alice);
+    await logSets(agent, "2026-08-16", [{ w: 80, r: 8 }, { w: 80, r: 6 }]);
+    await logSets(agent, "2026-08-20", [{ w: 80, r: 8 }]);
+    const path = "/api/workouts/coaching?exercise_name=Bench%20Press";
+    expect((await agent.get(path).expect(200)).body.tag).toBe("ADD WEIGHT");
+    expect((await agent.get(`${path}&before=2026-08-20`).expect(200)).body.tag).toBe("ADD A REP");
+    expect((await agent.get(`${path}&before=2026-08-16`).expect(200)).body).toBeNull();
+    await agent.get(`${path}&before=20-08-2026`).expect(400);
+  });
+
   // The step is learned from jumps that can lie further back than the last 3 dates: here all are 4+ ago.
   it("goes up by a step learned from older sessions", async () => {
     const agent = await signedIn(alice);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LIMITS, sheetDefaults, type Limit, type WorkoutSet } from "@dashboard/shared";
+import { carriesOn, LIMITS, sheetDefaults, type Limit, type WorkoutSet } from "@dashboard/shared";
 import { numberIn, parseDecimal, refusal } from "@/lib/number";
 
 export type Reps = number | { left: number; right: number };
@@ -28,7 +28,7 @@ export function useSetFields({ open, name, todaySets, lastSets, next, todayPendi
   lastSets: WorkoutSet[];
   next: number;
   todayPending: boolean;
-  failedSet: { exercise_name: string; reps: Reps } | null;
+  failedSet: { exercise_name: string; weight_kg: number; is_bodyweight: boolean; reps: Reps } | null;
 }) {
   const defaults = sheetDefaults(todaySets, lastSets, next);
   // Added stands apart from the weight, so switching bodyweight on never carries an ordinary weight over.
@@ -41,6 +41,10 @@ export function useSetFields({ open, name, todaySets, lastSets, next, todayPendi
     touched.current = { ...touched.current, ...Object.fromEntries(what.map((w) => [w, true])) };
   };
   const put = (patch: Partial<typeof EMPTY>) => setTyped((was) => ({ ...was, ...patch }));
+  const putKg = (s: Pick<WorkoutSet, "weight_kg" | "is_bodyweight">) =>
+    put(s.is_bodyweight ? { added: s.weight_kg > 0 ? String(s.weight_kg) : "" } : { weight: String(s.weight_kg) });
+  // A weight typed for the set still to come: deleting another set leaves it alone.
+  const ownKg = useRef(false);
 
   // On for a 'Unilateral' name or when last time was per side; the switch overrides, today's sets count.
   const sidedByDefault = /unilateral/i.test(name) || [...lastSets, ...todaySets].some((s) => s.reps_left !== null);
@@ -50,12 +54,15 @@ export function useSetFields({ open, name, todaySets, lastSets, next, todayPendi
     if (!open) return;
     put({ reps: "", left: "", right: "" });
     touched.current = UNTOUCHED;
+    ownKg.current = false;
   }, [open]);
 
-  // A failed Add set gives back its reps, only to the sheet they were typed in; once per failure.
+  // A failed Add set gives back what it held, only to the sheet it was typed in; once per failure.
   useEffect(() => {
     if (!failedSet || failedSet.exercise_name !== name) return;
     const { reps } = failedSet;
+    // The weight too: it may have gone on to the next set's.
+    putKg(failedSet);
     put(typeof reps === "number" ? { reps: String(reps) } : { left: String(reps.left), right: String(reps.right) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [failedSet]);
@@ -84,7 +91,10 @@ export function useSetFields({ open, name, todaySets, lastSets, next, todayPendi
     const value = typed[key];
     const change = (v: string) => {
       // Typing a weight is a choice: a late last time must not flip the switch under it.
-      if (key === "weight" || key === "added") touch(key, "bodyweight");
+      if (key === "weight" || key === "added") {
+        touch(key, "bodyweight");
+        ownKg.current = true;
+      }
       put({ [key]: v });
     };
     return {
@@ -123,11 +133,22 @@ export function useSetFields({ open, name, todaySets, lastSets, next, todayPendi
     },
     /** What Add set would log, or null while something is missing or refused. */
     ready: weight !== null && (isBodyweight || weight > 0) && counted !== null ? { kg: weight, reps: counted, isBodyweight } : null,
-    /** A set was logged or deleted: a showing Added stays put, as the weight does, since it is often logged again. */
-    keepAdded: () => {
+    /** The reps go, so the hint shows. The weight stays for the next set, unless today is repeating last time: then it
+     *  goes on to the weight that set had. An empty box stays empty, as its hint moves on by itself. */
+    logged: () => {
       if (isBodyweight) touch("added");
+      ownKg.current = false;
+      put({ reps: "", left: "", right: "" });
+      const now = [...todaySets, { set_number: next, weight_kg: weight ?? 0, is_bodyweight: isBodyweight }];
+      let after = next + 1;
+      while (todaySets.some((s) => s.set_number === after)) after++;
+      const to = carriesOn(now, lastSets, after);
+      if (to && (isBodyweight || kg.value.trim() !== "")) putKg(to);
     },
-    /** The weight stays for the next set; the reps go, so the hint shows. */
-    clearReps: () => put({ reps: "", left: "", right: "" }),
+    /** Its number is the next one to log, most often to put it right, so its weight comes back. */
+    deleted: (set: WorkoutSet) => {
+      if (isBodyweight) touch("added");
+      if (!ownKg.current) putKg(set);
+    },
   };
 }
