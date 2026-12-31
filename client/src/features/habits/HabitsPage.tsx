@@ -68,7 +68,7 @@ export function HabitsPage() {
   const editHead = editing && habits.length > 0 && (
     <>
       <h2 ref={startsHere} tabIndex={-1} className="place text-[34px] leading-none outline-hidden">
-        Edit
+        Edit habits
       </h2>
       <Button variant="ghost" onClick={() => setEditing(false)}>
         Done
@@ -155,7 +155,7 @@ export function HabitsPage() {
             )}
             {!editing && habits.length > 0 && (
               <Button variant="ghost" className="text-muted decoration-dim hover:text-text" onClick={() => setEditing(true)}>
-                Edit
+                Edit habits
               </Button>
             )}
             {(editing || habits.length === 0) && (

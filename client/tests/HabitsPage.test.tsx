@@ -108,10 +108,10 @@ describe("HabitsPage", () => {
     renderPage();
     const rows = async () => within(await screen.findByRole("list", { name: "Your habits" })).getAllByRole("listitem");
     expect(await rows()).toHaveLength(2);
-    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit habits" }));
     expect(await rows()).toHaveLength(2);
     // Edit is gone and stood under the list, so the next Tab would have left the page.
-    expect(screen.getByRole("heading", { name: "Edit" })).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "Edit habits" })).toHaveFocus();
   });
 
   // Edit is under the list and its boxes are at the top of it, which with a few habits was off a phone's screen.
@@ -121,8 +121,8 @@ describe("HabitsPage", () => {
     onTestFinished(() => void delete (Element.prototype as Partial<Element>).scrollIntoView);
     mockApi(async () => [habit({})]);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
-    expect(seen).toEqual([[screen.getByRole("heading", { name: "Edit" }), { block: "center" }]]);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
+    expect(seen).toEqual([[screen.getByRole("heading", { name: "Edit habits" }), { block: "center" }]]);
   });
 
   it("toggles a day in the strip: PUT when it wasn't done, DELETE when it was", async () => {
@@ -160,7 +160,7 @@ describe("HabitsPage", () => {
     const calls = mockApi(async () => []);
     renderPage();
     expect(await screen.findByText("Your first habit")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit habits" })).toBeNull();
     await userEvent.type(screen.getByRole("textbox", { name: "Habit name" }), "  Read  ");
     // Pasted, not typed: typing can split an emoji into its surrogate halves.
     await userEvent.click(screen.getByRole("textbox", { name: "Emoji (optional)" }));
@@ -185,7 +185,7 @@ describe("HabitsPage", () => {
   it("changes how often in the edit row, and back to every day", async () => {
     const calls = mockApi(async () => [habit({ per_week: 2 })]);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     const often = screen.getByRole("combobox", { name: "How often for Skincare" });
     expect(often).toHaveDisplayValue("2 times a week");
     await userEvent.selectOptions(often, "Every day");
@@ -204,7 +204,7 @@ describe("HabitsPage", () => {
     });
     renderPage();
     expect(await screen.findByText("5-day streak")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit habits" }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "How often for Skincare" }), "3 times a week");
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(await screen.findByText("0 of 3 this week")).toBeInTheDocument();
@@ -217,7 +217,7 @@ describe("HabitsPage", () => {
   it("asks before deleting, and deletes only on yes", async () => {
     const calls = mockApi(async () => [habit({})]);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete Skincare" }));
     expect(screen.getByText("Delete Skincare and its history?")).toBeInTheDocument();
     // Asking is not deleting, and the safe answer has the focus.
@@ -236,7 +236,7 @@ describe("HabitsPage", () => {
   it("moves a habit and saves the whole order", async () => {
     const calls = mockApi(async () => [habit({}), habit({ id: "h2", name: "Put on retainer", sort_order: 2 })]);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     await userEvent.click(screen.getByRole("button", { name: "Move Put on retainer up" }));
     await waitFor(() =>
       expect(calls.find((c) => c.key === "POST /api/habits/reorder")?.body).toEqual({ ids: ["h2", "h1"] }),
@@ -246,7 +246,7 @@ describe("HabitsPage", () => {
   it("says where a moved habit went, and leaves the end's button to the keyboard, doing nothing", async () => {
     const calls = mockApi(async () => [habit({}), habit({ id: "h2", name: "Put on retainer", sort_order: 2 })]);
     render(<QueryClientProvider client={client()}><HabitsPage /><Announcer /></QueryClientProvider>);
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     const up = screen.getByRole("button", { name: "Move Skincare up" });
     expect(up).toHaveAttribute("aria-disabled", "true");
     expect(up).toBeEnabled();
@@ -261,7 +261,7 @@ describe("HabitsPage", () => {
     let saved = [habit({}), habit({ id: "h2", name: "Put on retainer", sort_order: 2 })];
     const calls = mockApi(async () => saved);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     saved = [...saved].reverse();
     const clock = vi.spyOn(performance, "now").mockReturnValue(10_000);
     fireEvent.click(screen.getByRole("button", { name: "Move Skincare down" }));
@@ -334,7 +334,7 @@ describe("HabitsPage", () => {
   it("empties the form as it sends it, and leaves it empty once saved", async () => {
     const calls = mockApi(async () => [habit({})]);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     await addOne();
     await waitFor(() => expect(keys(calls)).toContain("POST /api/habits"));
     expect(nameBox()).toHaveValue("");
@@ -345,7 +345,7 @@ describe("HabitsPage", () => {
     const { held, add } = slowAdd();
     mockApi(async () => [habit({})], add);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     await addOne();
     await userEvent.type(nameBox(), "Walk");
     await act(async () => held.fail());
@@ -367,7 +367,7 @@ describe("HabitsPage", () => {
       throw new Error(`unexpected ${path}`);
     });
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     return held;
   }
   const retype = async (label: string, value: string) => {
@@ -409,7 +409,7 @@ describe("HabitsPage", () => {
   it("keeps a rename when Done is tapped", async () => {
     const calls = mockApi(async () => [habit({})]);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     const field = screen.getByRole("textbox", { name: "Name for Skincare" });
     await userEvent.clear(field);
     await userEvent.type(field, "Skin care");
@@ -422,7 +422,7 @@ describe("HabitsPage", () => {
   it("saves a rename on Enter", async () => {
     const calls = mockApi(async () => [habit({})]);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     const field = screen.getByRole("textbox", { name: "Name for Skincare" });
     await userEvent.clear(field);
     await userEvent.type(field, "Skin care{Enter}");
@@ -439,7 +439,7 @@ describe("HabitsPage", () => {
     if (wide) vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
     const calls = mockApi(async () => [habit({})]);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     const field = screen.getByRole("textbox", { name: "Name for Skincare" });
     await userEvent.type(field, "!{Enter}");
     await waitFor(() => expect(keys(calls)).toContain("PATCH /api/habits/h1"));
@@ -466,7 +466,7 @@ describe("HabitsPage", () => {
       return answer as never;
     });
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     const sent = () => calls.filter((c) => c.key === "POST /api/habits/reorder").length;
     vi.spyOn(performance, "now").mockReturnValue(1000);
     fireEvent.click(screen.getByRole("button", { name: "Move Skincare down" }));
@@ -489,7 +489,7 @@ describe("HabitsPage", () => {
   it("doesn't reorder while a new habit is still saving", async () => {
     mockApi(async () => [habit({})], () => new Promise(() => {}));
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Habit name" }), "Read");
     await userEvent.click(screen.getByRole("button", { name: "Add habit" }));
     expect(await screen.findByRole("button", { name: "Delete Read" })).toBeDisabled();
@@ -499,7 +499,7 @@ describe("HabitsPage", () => {
   it("stops offering the add form at 12", async () => {
     mockApi(async () => Array.from({ length: 12 }, (_, i) => habit({ id: `h${i}`, name: `Habit ${i}`, sort_order: i + 1 })));
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit habits" }));
     expect(screen.getByText("You can have up to 12 habits.")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Habit name" })).toBeNull();
   });
@@ -602,7 +602,7 @@ describe("a habit's month", () => {
     mockMonth();
     renderPage();
     const sheet = await open();
-    await userEvent.click(sheet.getByRole("button", { name: "Edit" }));
+    await userEvent.click(sheet.getByRole("button", { name: "Edit habits" }));
     expect(await screen.findByRole("textbox", { name: "Name for Skincare" })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });

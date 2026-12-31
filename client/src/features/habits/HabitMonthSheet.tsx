@@ -27,7 +27,7 @@ export function HabitMonthSheet({ habit, onClose, onEdit, ...rest }: Props & { h
           <HabitMonth key={habit.id} habit={habit} {...rest} />
           <SheetAction>
             <Button variant="ghost" className="ml-2" onClick={onEdit}>
-              Edit
+              Edit habits
             </Button>
           </SheetAction>
         </>
