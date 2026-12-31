@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
-import { addDay, removeDay, renameDay, setWeekSlot, SPLIT_LABEL_MAX } from "@dashboard/shared";
+import { addDay, removeDay, renameDay, setWeekSlot, SPLIT_DAYS_MAX, SPLIT_LABEL_MAX } from "@dashboard/shared";
 import type { DayType, SplitConfig } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
@@ -60,7 +60,7 @@ export function SplitEditorSheet({ open, onClose }: { open: boolean; onClose: ()
           </div>
         );
       })}
-      <Button type="button" variant="ghost" className="mt-1" onClick={() => setDraft((c) => addDay(c))}>
+      <Button type="button" variant="ghost" className="mt-1" disabled={draft.days.length >= SPLIT_DAYS_MAX} onClick={() => setDraft((c) => addDay(c))}>
         Add day
       </Button>
 

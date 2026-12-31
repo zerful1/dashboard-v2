@@ -9,7 +9,7 @@ const COLS = `id, user_id, kind, exercise_name, target_kg::float8 AS target_kg,
 
 export async function listGoals(userId: string): Promise<Goal[]> {
   const { rows } = await pool.query<Goal>(
-    `SELECT ${COLS} FROM ${T.goals} WHERE user_id = $1 ORDER BY kind DESC, created_at`,
+    `SELECT ${COLS} FROM ${T.goals} g WHERE user_id = $1 ORDER BY kind DESC, g.created_at`,
     [userId],
   );
   return rows;

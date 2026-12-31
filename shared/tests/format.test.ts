@@ -26,7 +26,7 @@ describe('set formatting', () => {
 
 describe('cardio figures', () => {
   const none = { distance_miles: null, duration_minutes: null, speed: null, incline: null, calories_burned: null }
-  const entry = { id: 'c', user_id: 'u', session_id: 's', exercise: 'Treadmill', ...none }
+  const entry = { id: 'c', user_id: 'u', session_id: 's', exercise: 'Treadmill', ...none, created_at: '' }
 
   it('gives each figure its unit, a space before every one but the incline\'s', () => {
     const all = { ...entry, distance_miles: 2, duration_minutes: 15, speed: 4, incline: 2.5, calories_burned: 150 }

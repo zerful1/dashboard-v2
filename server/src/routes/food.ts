@@ -6,7 +6,7 @@ import { searchCofid } from "../repositories/cofid";
 import { lookupBarcode, searchOpenFoodFacts } from "../services/openFoodFacts";
 import { findFoodByBarcode } from "../repositories/foodItems";
 import { AppError, NotFound } from "../errors";
-import { FOOD_SEARCH_MAX, type BarcodeResult, type FoodHit, type FoodSearchResult } from "@dashboard/shared";
+import { BARCODE, FOOD_SEARCH_MAX, type BarcodeResult, type FoodHit, type FoodSearchResult } from "@dashboard/shared";
 import { route } from "./route";
 
 export const foodRouter = Router();
@@ -28,7 +28,7 @@ foodRouter.get("/search", validate({ query: searchQuery }), route(async (req, re
   res.json(body);
 }));
 
-const barcodeParams = z.object({ code: z.string().regex(/^\d{8,14}$/, "A barcode is 8 to 14 digits") });
+const barcodeParams = z.object({ code: z.string().regex(BARCODE, "A barcode is 8 to 14 digits") });
 
 // Reads only (CLAUDE.md: no GET writes), so the read-only demo can scan too.
 foodRouter.get("/barcode/:code", validate({ params: barcodeParams }), route(async (req, res) => {

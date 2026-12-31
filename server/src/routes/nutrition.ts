@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { validate } from "../middleware/validate";
 import { idParams, isoDate, isoInstant, todayQuery, uuid, within } from "../validation";
-import { FOOD_NAME_MAX, FOOD_SEARCH_MAX, isRealDate, LIMITS, SERVING_NAME_MAX } from "@dashboard/shared";
+import { BARCODE, FOOD_ID_MAX, FOOD_NAME_MAX, FOOD_SEARCH_MAX, isRealDate, LIMITS, SERVING_NAME_MAX } from "@dashboard/shared";
 import { listTargets, insertTarget } from "../repositories/nutritionTargets";
 import { NotFound } from "../errors";
 import {
@@ -47,10 +47,10 @@ const label = within(LIMITS.labelGrams).nullable().default(null);
 const foodBody = z
   .object({
     source: z.enum(["off", "cofid", "manual"]),
-    external_id: z.string().min(1).max(100).nullable(),
+    external_id: z.string().min(1).max(FOOD_ID_MAX).nullable(),
     name: z.string().trim().min(1).max(FOOD_NAME_MAX),
     brand: z.string().trim().max(FOOD_NAME_MAX).nullable(),
-    barcode: z.string().regex(/^\d{8,14}$/, "A barcode is 8 to 14 digits").nullable().optional(),
+    barcode: z.string().regex(BARCODE, "A barcode is 8 to 14 digits").nullable().optional(),
     serving_description: z.string().trim().max(SERVING_NAME_MAX).nullable(),
     serving_grams: within(LIMITS.servingGrams).nullable(),
     kcal_per_serving: perAmount,

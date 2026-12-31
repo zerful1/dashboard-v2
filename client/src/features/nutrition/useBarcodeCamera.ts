@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { BARCODE } from "@dashboard/shared";
 import { createDetector } from "./barcodeDetector";
 
 export type CameraState = "starting" | "scanning" | "denied" | "unavailable";
@@ -64,7 +65,7 @@ export function useBarcodeCamera(
         if (busy || stopped || el.readyState < 2) return;
         busy = true;
         try {
-          const found = (await detector.detect(el)).find((b) => /^\d{8,14}$/.test(b.rawValue) && b.rawValue !== ignoreRef.current);
+          const found = (await detector.detect(el)).find((b) => BARCODE.test(b.rawValue) && b.rawValue !== ignoreRef.current);
           if (found && !stopped) {
             stop();
             onCodeRef.current(found.rawValue);

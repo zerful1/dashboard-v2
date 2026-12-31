@@ -45,7 +45,7 @@ describe('hitToChoice', () => {
 describe('itemToChoice', () => {
   it('offers a per-serving-only item as servings with no per-100 g', () => {
     const wrap = {
-      id: 'i1', user_id: 'u', name: 'Chicken wrap', brand: null, is_favourite: false,
+      id: 'i1', user_id: 'u', name: 'Chicken wrap', brand: null,
       external_source: 'manual', external_id: null, barcode: null, created_at: '',
       ...NUTRITION_NULLS, serving_description: '1 wrap', kcal_per_serving: 610,
       protein_per_serving: 38, fat_per_serving: 20, carbs_per_serving: 64,

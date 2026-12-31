@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SplitEditorSheet } from "../src/features/gym/SplitEditorSheet";
-import { DEFAULT_SPLIT } from "@dashboard/shared";
+import { DEFAULT_SPLIT, SPLIT_DAYS_MAX } from "@dashboard/shared";
 import * as apiModule from "../src/lib/api";
 
 vi.mock("@/auth/AuthProvider", () => ({
@@ -39,6 +39,17 @@ describe("SplitEditorSheet", () => {
     renderSheet();
     // By label, not display value: DEFAULT_SPLIT maps Wednesday to Legs.
     await waitFor(() => expect(screen.getByLabelText("Name for day 1")).toHaveValue("Legs"));
+  });
+
+  it("stops at the most days the server takes", async () => {
+    renderSheet();
+    const add = await screen.findByRole("button", { name: "Add day" });
+    const names = () => screen.getAllByLabelText(/^Name for day/);
+    while (names().length < SPLIT_DAYS_MAX - 1) await userEvent.click(add);
+    expect(add).toBeEnabled();
+    await userEvent.click(add);
+    expect(names()).toHaveLength(SPLIT_DAYS_MAX);
+    expect(add).toBeDisabled();
   });
 
   it("renames a day in the draft without saving", async () => {

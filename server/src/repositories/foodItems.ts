@@ -15,7 +15,7 @@ export const NUTRITION_COLUMNS = [
 
 // Numeric columns arrive as strings without the cast.
 export const ITEM_COLS = [
-  "id", "user_id", "name", "brand", "is_favourite", "external_source", "external_id", "barcode", isoText("created_at"),
+  "id", "user_id", "name", "brand", "external_source", "external_id", "barcode", isoText("created_at"),
   "serving_description",
   ...NUTRITION_COLUMNS.filter((c) => c !== "serving_description").map((c) => `${c}::float8 AS ${c}`),
 ].join(", ");

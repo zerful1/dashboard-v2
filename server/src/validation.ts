@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EXERCISE_NAME_MAX, isRealDate, LIMITS, SPLIT_LABEL_MAX, type Limit } from "@dashboard/shared";
+import { EXERCISE_NAME_MAX, isRealDate, LIMITS, SPLIT_DAYS_MAX, SPLIT_LABEL_MAX, type Limit } from "@dashboard/shared";
 
 /** A YYYY-MM-DD that exists: "2026-02-31" must not reach Postgres, where it is a 500. */
 export const isoDate = z.string().refine(isRealDate, "Expected a date as YYYY-MM-DD");
@@ -31,7 +31,7 @@ const dayType = z.number().int().positive();
 
 export const splitConfig = z
   .object({
-    days: z.array(z.object({ day_type: dayType, label: z.string().trim().min(1).max(SPLIT_LABEL_MAX) })).min(1).max(14),
+    days: z.array(z.object({ day_type: dayType, label: z.string().trim().min(1).max(SPLIT_LABEL_MAX) })).min(1).max(SPLIT_DAYS_MAX),
     // Exactly seven, Monday-first: a shorter array makes getTodayDayType return 'rest' silently.
     week: z.array(z.union([dayType, z.literal("rest")])).length(7),
   })

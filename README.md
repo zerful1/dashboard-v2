@@ -34,6 +34,7 @@ You need Node 22.12 to 26 and Postgres 13 or later. Any Postgres works: locally 
 
 ```bash
 npm install
+npm run build -w @dashboard/shared   # again after any change in shared/src
 cp .env.example .env     # then set the database URLs and SESSION_SECRET
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # a SESSION_SECRET
 npm run migrate

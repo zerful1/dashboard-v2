@@ -11,9 +11,9 @@ const COLS = `id, user_id, effective_from::text AS effective_from, goal_mode,
 /** Every row, newest first. latestActiveTarget in shared picks the one in force on a day. */
 export async function listTargets(userId: string): Promise<NutritionTarget[]> {
   const { rows } = await pool.query<NutritionTarget>(
-    `SELECT ${COLS} FROM ${T.nutritionTargets}
+    `SELECT ${COLS} FROM ${T.nutritionTargets} t
       WHERE user_id = $1
-      ORDER BY effective_from DESC, created_at DESC`,
+      ORDER BY t.effective_from DESC, t.created_at DESC`,
     [userId],
   );
   return rows;

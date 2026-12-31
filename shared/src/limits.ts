@@ -29,6 +29,11 @@ export const LIMITS = {
   birthYear: { min: 1900, max: 2100, whole: true },
 } as const satisfies Record<string, Limit>;
 
+/** A food's barcode. */
+export const BARCODE = /^\d{8,14}$/;
+/** Another database's own number for a food. */
+export const FOOD_ID_MAX = 100;
+
 /** Sets of one exercise in a session. */
 export const MAX_SETS = 20;
 /** Exercises on one day, and so the most last times asked for at once. */
@@ -38,6 +43,8 @@ export const MAX_DAY_EXERCISES = 200;
 export const EXERCISE_NAME_MAX = 80;
 export const CARDIO_NAME_MAX = 60;
 export const SPLIT_LABEL_MAX = 30;
+/** Days in a split: two weeks of them. */
+export const SPLIT_DAYS_MAX = 14;
 /** Two lines on a phone. */
 export const MACHINE_NOTE_MAX = 120;
 export const WEIGH_IN_NOTE_MAX = 500;

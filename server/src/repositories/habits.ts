@@ -10,7 +10,7 @@ const COLS = `id, user_id, name, emoji, per_week, sort_order,
 /** Each habit with its streak and its days in the strip, both counted from the caller's `today`. */
 export async function listHabits(userId: string, today: string): Promise<HabitSummary[]> {
   const habits = await pool.query<Habit>(
-    `SELECT ${COLS} FROM ${T.habits} WHERE user_id = $1 ORDER BY sort_order, created_at`,
+    `SELECT ${COLS} FROM ${T.habits} h WHERE user_id = $1 ORDER BY sort_order, h.created_at`,
     [userId],
   );
   // Every date up to today, not just the strip: a streak can run back months.

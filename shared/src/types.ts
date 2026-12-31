@@ -228,7 +228,6 @@ export interface FoodItem {
   sugar_per_serving: number | null;
   sat_fat_per_serving: number | null;
   salt_per_serving: number | null;
-  is_favourite: boolean;
   external_source: FoodExternalSource;
   external_id: string | null;
   barcode: string | null;
