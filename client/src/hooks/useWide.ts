@@ -20,5 +20,8 @@ export const useWide = matches("(min-width: 64rem)");
 /** And from its `xl`, where a desktop has room to spare. */
 export const useRoomy = matches("(min-width: 80rem)");
 
+/** Tailwind's own `short`: a laptop's window, under the browser's bars. */
+export const useShort = matches("(min-width: 64rem) and (max-height: 820px)");
+
 /** Worked with a mouse or a trackpad, and so with a keyboard, not with a finger. */
 export const useMouse = matches("(hover: hover) and (pointer: fine)");

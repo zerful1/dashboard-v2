@@ -30,7 +30,7 @@ export function DayFigure({
         className={cn(
           // Its glyph box is far taller than its line, and would swallow taps meant for the words above.
           "figure pointer-events-none -ml-[0.07em] font-[250] tracking-[-0.05em]",
-          wide ? "text-[min(210px,27vh,14vw)]" : "text-[min(164px,42vw)]",
+          wide ? "mb-[0.08em] text-[min(210px,27vh,14vw)]" : "text-[min(164px,42vw)]",
           over && "text-caution",
         )}
       >

@@ -3,6 +3,7 @@ import { buddyLoadFor, loadFor, stepFor, STANDARD_PLATES_KG, type Load } from "@
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { NoFigure } from "@/components/ui/NoFigure";
+import { useWide } from "@/hooks/useWide";
 import { announce } from "@/lib/announce";
 import { cn } from "@/lib/cn";
 import { parseDecimal } from "@/lib/number";
@@ -45,31 +46,36 @@ function PlateWords({ plates }: { plates: number[] }) {
 
 const RESULT = "border-t border-raised pt-4 pb-[18px] lg:border-0 lg:pt-0 lg:pb-9";
 
-/** One side as a huge figure, with what goes on the sleeve drawn and said. */
+/** One side as a huge figure, with what goes on the sleeve drawn and said. A desktop draws the bare sleeve until there is an
+ *  answer: that half of the page would be empty. */
 function Result({
   label,
   load,
   inner,
   outer = [],
   total,
+  paired = false,
 }: {
   label: string;
   load: Load | null;
   inner?: number[];
   outer?: number[];
   total?: boolean;
+  paired?: boolean;
 }) {
+  const wide = useWide();
   const plates = load?.kind === "ok" ? load.plates : [];
+  const size = cn("figure mt-3 text-[92px] lg:text-[150px]", paired && "short:text-[92px]");
   return (
-    <div className={cn(RESULT, "xl:grid xl:grid-cols-[clamp(230px,21vw,330px)_minmax(0,1fr)] xl:items-end xl:gap-x-12")}>
+    <div className={cn(RESULT, paired && "short:pb-5", "xl:grid xl:grid-cols-[clamp(230px,21vw,330px)_minmax(0,1fr)] xl:items-end xl:gap-x-12")}>
       <div>
         <p className="lbl">{label}</p>
-        {load === null && <p className="figure mt-3 text-[92px] lg:text-[150px]"><NoFigure /></p>}
+        {load === null && <p className={size}><NoFigure /></p>}
         {load?.kind === "below" && <p className="mt-2">Less than the machine on its own</p>}
         {load?.kind === "ok" && plates.length === 0 && <p className="mt-2">Just the machine</p>}
         {load?.kind === "ok" && plates.length > 0 && (
           <>
-            <p className="figure mt-3 mb-1.5 text-[92px] font-[250] lg:text-[150px]">
+            <p className={cn(size, "mb-1.5 font-[250]")}>
               {kg(load.perSideKg)}
               <small className="text-[1.625rem] text-muted"> kg</small>
             </p>
@@ -77,10 +83,10 @@ function Result({
           </>
         )}
       </div>
-      {plates.length > 0 && (
+      {(plates.length > 0 || (wide && !load)) && (
         <div className="mt-2 min-w-0">
-          <PlateSleeve inner={inner ?? plates} outer={outer} />
-          <PlateWords plates={plates} />
+          <PlateSleeve inner={inner ?? plates} outer={outer} paired={paired} />
+          {plates.length > 0 && <PlateWords plates={plates} />}
         </div>
       )}
       {load?.kind === "ok" && <Closest load={load} />}
@@ -155,6 +161,7 @@ function spokenLoad(total: number | null, load: Load | null): string {
 }
 
 export function PlatesTab() {
+  const wide = useWide();
   const platesLabelId = useId();
   const [saved] = useState(readPrefs);
   const [mode, setMode] = useState<PlateMode>(saved.mode);
@@ -207,7 +214,7 @@ export function PlatesTab() {
     const label = hasDashed ? `${name}, ${inside ? "solid" : "solid and dashed"}` : name;
     const moving = swap && !inside;
     return (
-      <Result key={who} label={label} load={pair[who]} inner={moving ? swap.inner : undefined} outer={moving ? swap.outer : undefined} />
+      <Result key={who} paired label={label} load={pair[who]} inner={moving ? swap.inner : undefined} outer={moving ? swap.outer : undefined} />
     );
   };
   return (
@@ -244,6 +251,7 @@ export function PlatesTab() {
         {tooBig && <p className="pb-3 text-muted">Up to 1000 kg</p>}
       </div>
       <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        {mode === "me" && !load && wide && <Result label="Each side" load={null} />}
         {mode === "me" && load?.kind === "below" && (
           <p className={RESULT}>Less than the machine on its own</p>
         )}

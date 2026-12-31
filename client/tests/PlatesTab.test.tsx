@@ -220,6 +220,43 @@ describe("Plates tab, just me", () => {
 
 const toBuddy = () => userEvent.click(screen.getByRole("button", { name: "With a buddy" }));
 
+// Half of a desktop's page was empty until a weight was typed.
+describe("Plates tab on a desktop", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const desktop = (short: boolean) =>
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: short || !q.includes("height"), addEventListener() {}, removeEventListener() {} }));
+
+  it("draws the bare sleeve until there is a weight, which a phone leaves out", async () => {
+    const phone = render(<PlatesTab />);
+    expect(screen.queryByRole("img")).toBeNull();
+    phone.unmount();
+    desktop(false);
+    render(<PlatesTab />);
+    expect(screen.getByRole("img", { name: "No plates" })).toBeInTheDocument();
+    expect(screen.getByText("Each side")).toBeInTheDocument();
+    await type("Total weight", "100");
+    expect(screen.getByRole("img", { name: "Each side: 25 kg and 25 kg" })).toBeInTheDocument();
+    expect(screen.getAllByText("Each side")).toHaveLength(1);
+  });
+
+  // Two at full size put the second lifter under the edge of a laptop's window.
+  it("draws two sleeves smaller than one, and smaller still on a laptop", async () => {
+    const tall = () => parseFloat(document.querySelector<HTMLElement>("[data-plate]")!.style.height);
+    desktop(false);
+    const big = render(<PlatesTab />);
+    await type("Total weight", "50");
+    const one = tall();
+    await userEvent.click(screen.getByRole("button", { name: "With a buddy" }));
+    await type("You", "50");
+    const two = tall();
+    big.unmount();
+    desktop(true);
+    render(<PlatesTab />);
+    await type("You", "50");
+    expect([two < one, tall() < two]).toEqual([true, true]);
+  });
+});
+
 describe("Plates tab, with a buddy", () => {
   it("switches mode and swaps the fields", async () => {
     render(<PlatesTab />);
@@ -341,6 +378,8 @@ describe("Plates tab, with a buddy", () => {
     await type("Machine starts at", "20");
     await type("You", "75");
     expect(screen.getByText("—")).toBeInTheDocument();
+    // Drawn on a desktop only: on a phone the bare sleeve would push the other lifter down.
+    expect(screen.queryByRole("img", { name: "No plates" })).toBeNull();
     expect(screen.getByText(figure("27.5 kg"))).toBeInTheDocument();
     expect(screen.queryByText("To swap")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
