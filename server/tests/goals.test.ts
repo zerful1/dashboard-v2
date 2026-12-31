@@ -85,6 +85,32 @@ describe("goals repository", () => {
 });
 
 describe("goals ownership scoping", () => {
+  // Each of these reads or writes another table on the way to the goal, and none would have shown a missing user_id.
+  it("starts, counts and measures a goal from the user's own figures alone", async () => {
+    const a = await signedIn(alice);
+    const b = await signedIn(bob);
+    const row = (kg: number) => ({ date: "2026-09-20", day_type: 2, exercise_name: "Row", set_number: 1, weight_kg: kg, reps: 5, is_bodyweight: false });
+    // Bob is heavier, stronger, weighed in later, has a weight goal waiting for a start, and all five lift goals.
+    await setWeightGoal(b.id, 95);
+    await a.agent.post("/api/weight").send({ date: "2026-09-25", weight_kg: 80 });
+    expect((await listGoals(b.id))[0]!.start_kg).toBeNull();
+    await b.agent.post("/api/weight").send({ date: "2026-09-26", weight_kg: 100 });
+    await b.agent.post("/api/weight").send({ date: "2026-10-30", weight_kg: 98 });
+    await a.agent.post("/api/workouts/sets").send(row(60));
+    await b.agent.post("/api/workouts/sets").send(row(140));
+    for (const name of ["A", "B", "C", "D", "E"]) await addLiftGoal(b.id, name, 150, "2026-09-30");
+
+    expect(await setWeightGoal(a.id, 75, "2026-09-30")).toMatchObject({ start_kg: 80 });
+    // None in this week, so the week up to the user's own newest.
+    expect(await setWeightGoal(a.id, 75, "2027-01-30")).toMatchObject({ start_kg: 80 });
+    const goal = await addLiftGoal(a.id, "Row", 70, "2026-09-30");
+    if (goal === "full") throw new Error("counted another user's goals");
+    expect(goal).toMatchObject({ user_id: a.id, start_kg: 60 });
+    expect(await liftPoints(a.id, "Row", "2026-08-01", "2026-09-30")).toEqual([{ date: "2026-09-20", value: 60 }]);
+    expect(await deleteGoal(a.id, goal.id)).toBe(true);
+    expect(await putBackGoal(a.id, goal)).toMatchObject({ user_id: a.id, target_kg: 70 });
+  });
+
   it("never lists, deletes or reads points from another user's data", async () => {
     const a = await signedIn(alice);
     const b = await signedIn(bob);

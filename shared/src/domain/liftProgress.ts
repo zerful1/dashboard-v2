@@ -174,7 +174,12 @@ const lastDateOf = (sets: LiftSetRow[]) => sets.reduce((m, s) => (s.date > m ? s
 const pick = (group: LiftSetRow[], better: (a: LiftSetRow, b: LiftSetRow) => boolean) =>
   group.reduce((b, s) => (better(s, b) || (!better(b, s) && s.set_number < b.set_number) ? s : b))
 
-/** Each session's best set, oldest first: by added weight then reps if the lift never had another weight, else Epley over weighted sets. */
+/**
+ * Any number of reps gives an estimate here, where it is only compared, or a lift always done for 15 would never move. A
+ * record (insights/records.ts) prints the figure, and past 10 reps that is a guess.
+ *
+ * Each session's best set, oldest first: by added weight then reps if the lift never had another weight, else Epley over weighted sets.
+ */
 export function sessionBests(sets: LiftSetRow[]): { bodyweightOnly: boolean; sessions: SessionBest[] } {
   // A set at 0 kg counts as one, however it was logged: every estimate would be 0.
   const bodyweightOnly = sets.length > 0 && sets.every((s) => s.is_bodyweight || s.weight_kg === 0)
