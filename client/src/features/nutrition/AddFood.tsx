@@ -385,8 +385,9 @@ function FindLine({ ref, label, value, onChange }: {
     <div
       className={cn(
         "sticky z-10 flex items-center gap-3 border-b border-dim bg-bg text-muted focus-within:border-accent focus-within:text-text focus-within:shadow-[0_1px_0_var(--color-accent)]",
-        // Up over the room a sheet has above its title, where the list would show.
-        inSheet ? "-top-3.5 lg:-top-[30px]" : "top-0",
+        // Up over the room a sheet has above its title, where the list would show. A desktop has the sheet's cross there too, so
+        // the line stops level with it, with black above.
+        inSheet ? "-top-3.5 lg:-top-3 lg:mt-1.5 lg:pr-12 lg:before:absolute lg:before:inset-x-0 lg:before:bottom-full lg:before:h-[18px] lg:before:bg-bg" : "top-0",
       )}
     >
       <svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" className="shrink-0">
@@ -424,7 +425,7 @@ function FoodRow({ name, detail, problem, onClick, children }: {
     <button type="button" onClick={onClick} className="flex min-h-[49px] w-full items-baseline py-[13px] text-left hover:bg-accent/5">
       <span className="min-w-0 [overflow-wrap:anywhere]">
         {/* Apart, so each is read as its own word. */}
-        <span>{name}</span> <span className="text-[0.8125rem] text-muted">{detail}</span>
+        <bdi>{name}</bdi> <span className="text-[0.8125rem] text-muted">{detail}</span>
         {problem && <span className="mt-1 block text-[0.8125rem] text-caution">{problem}</span>}
       </span>
       {/* On the first line's baseline, and only when there is a figure to lead to. */}

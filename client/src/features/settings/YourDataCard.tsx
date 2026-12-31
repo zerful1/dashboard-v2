@@ -45,7 +45,8 @@ function Stored({ s }: { s: DataSummary }) {
   if (rows.length === 0) return <p className="text-muted">Nothing logged yet</p>;
   const each = perTick(Math.max(...rows.map(([n]) => n)), w);
   return (
-    <div className="grid grid-cols-[minmax(78px,max-content)_minmax(0,1fr)] gap-x-4 gap-y-5 xl:grid-cols-[minmax(104px,max-content)_minmax(0,1fr)] xl:gap-x-[22px] xl:gap-y-[26px]">
+    // High contrast lays a box behind each figure, which cut the foot off the one above.
+    <div className="grid grid-cols-[minmax(78px,max-content)_minmax(0,1fr)] gap-x-4 gap-y-5 forced-colors:gap-y-9 xl:grid-cols-[minmax(104px,max-content)_minmax(0,1fr)] xl:gap-x-[22px] xl:gap-y-[26px]">
       <ul className="contents">
         {rows.map(([n, word], i) => (
           <li key={word} className="col-span-2 grid grid-cols-subgrid items-end">

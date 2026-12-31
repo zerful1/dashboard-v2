@@ -4,6 +4,8 @@
 @custom-variant sideways (@media (width < 64rem) and (height < 500px) and (orientation: landscape));
 /* A desktop window with little height: a laptop's, less the browser's own bars. */
 @custom-variant short (@media (width >= 64rem) and (height <= 820px));
+/* A phone with the browser's text at half as big again or more: so few rem across that a figure goes under its name. */
+@custom-variant large-text (@media (width < 18rem));
 
 /* Design tokens: each property yields Tailwind utilities; components name roles, never raw hexes. */
 @theme {
@@ -35,6 +37,19 @@
 }
 
 @layer base {
+  /* No single word left alone on a last line, where the browser knows how. */
+  p {
+    text-wrap: pretty;
+  }
+
+  /* With text that large a long word fills a line by itself: broken with a hyphen, not at whichever letter reached the edge. */
+  @variant large-text {
+    body {
+      hyphens: auto;
+      hyphenate-limit-chars: 9 4 3;
+    }
+  }
+
   :root {
     /* The desktop page's side margin, and its name's size (land/PlaceName.tsx does the same sum). */
     --m: clamp(40px, 4.4vw, 88px);

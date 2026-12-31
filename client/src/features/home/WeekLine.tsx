@@ -12,16 +12,17 @@ export function WeekLine({ week, today }: {
   return (
     <section aria-label="This week">
       <div className="flex items-end gap-3.5 lg:gap-5">
-        <p className="figure text-[52px] whitespace-nowrap lg:text-[72px]">
+        <p aria-hidden="true" className="figure text-[52px] whitespace-nowrap lg:text-[72px]">
           {week.logged}
           {week.target !== null && <span className="text-muted">/{week.target}</span>}
         </p>
-        <ol aria-label={`${week.target === null ? week.logged : `${week.logged} of ${week.target}`} ${sessions}`} className="grid flex-1 grid-cols-7 lg:max-w-[250px]">
+        {/* Said as one picture: a list with nothing to read in it may be passed over. */}
+        <div role="img" aria-label={`${week.target === null ? week.logged : `${week.logged} of ${week.target}`} ${sessions}`} className="grid flex-1 grid-cols-7 lg:max-w-[250px]">
           {week.days.map((done, i) => {
             const date = shiftISO(monday, i);
             const planned = week.planned?.[i] ?? true;
             return (
-              <li key={date} aria-hidden="true" className={cn("grid justify-items-center gap-1.5 text-[0.8125rem]", date !== today && "text-muted")}>
+              <div key={date} className={cn("grid justify-items-center gap-1.5 text-[0.8125rem]", date !== today && "text-muted")}>
                 <span
                   data-part="mark"
                   className={cn(
@@ -33,10 +34,10 @@ export function WeekLine({ week, today }: {
                   {!done && !planned && <span className="w-[9px] border-t-[1.5px] border-dim" />}
                 </span>
                 {weekdayInitial(date)}
-              </li>
+              </div>
             );
           })}
-        </ol>
+        </div>
       </div>
       <p aria-hidden="true" className="mt-2 text-muted">
         {sessions}

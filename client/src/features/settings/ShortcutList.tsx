@@ -14,14 +14,14 @@ import { Sheet } from "@/components/ui/Sheet";
 import { TimeOffForm } from "@/features/year/TimeOffForm";
 import { goalsText, habitsText, splitText, targetText, timeOffText } from "./shortcutText";
 
-const ROW = "group flex min-h-[54px] w-full items-baseline py-[15px] text-left lg:min-h-[60px] lg:py-[18px]";
+const ROW = "group flex min-h-[54px] w-full items-baseline py-[15px] large-text:flex-wrap text-left lg:min-h-[60px] lg:py-[18px]";
 
 function Words({ name, value }: { name: string; value: string }) {
   return (
     <>
-      <span className="place max-w-[45%] shrink-0 text-base group-hover:underline xl:text-[1.1875rem]">{name}</span>{" "}
+      <span className="place max-w-[45%] shrink-0 large-text:max-w-full text-base group-hover:underline xl:text-[1.1875rem]">{name}</span>{" "}
       <Dots />
-      {value && <span className="tnum min-w-0 text-right text-[0.9375rem] font-stretch-[88%] xl:text-[1.0625rem]">{value}</span>}
+      {value && <span className="tnum ml-auto min-w-0 text-right text-[0.9375rem] font-stretch-[88%] xl:text-[1.0625rem]">{value}</span>}
     </>
   );
 }

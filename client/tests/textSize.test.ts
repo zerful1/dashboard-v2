@@ -25,7 +25,7 @@ describe("the size of words", () => {
     const src = clientPath("src");
     const fixed = readdirSync(src, { recursive: true, encoding: "utf8" })
       .map((file) => file.replaceAll("\\", "/"))
-      .filter((file) => /\.tsx?$/.test(file) && /text-\[(?:1?\d|2[0-8])(?:\.\d+)?px\]/.test(readFileSync(`${src}/${file}`, "utf8")));
+      .filter((file) => /\.tsx?$/.test(file) && /text-\[(?:(?:1?\d|2[0-8])(?:\.\d+)?px\]|min\(1?\d(?:\.\d+)?px,)/.test(readFileSync(`${src}/${file}`, "utf8")));
     expect(fixed.sort()).toEqual(Object.keys(DRAWN).sort());
   });
 

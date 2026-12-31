@@ -21,7 +21,9 @@ interface Closeness {
 
 /** How close the days are, and over them once there is land enough. */
 function Zooms({ zoom, onZoom, flying, onFly }: Closeness) {
-  const { map, weights } = useYear(useToday());
+  const { map, weights, isPending } = useYear(useToday());
+  // With no land there is nothing to come closer to.
+  if (!map && !isPending) return null;
   return (
     <Tabs
       tabs={map && canFly(map, weights) ? [...ZOOMS, FLY] : ZOOMS}

@@ -49,7 +49,7 @@ function SessionRow({ session: s, today, current, onOpen }: {
       type="button"
       onClick={onOpen}
       aria-current={current || undefined}
-      className="group grid min-h-[70px] w-full grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-3 border-t border-raised py-2.5 text-left aria-current:bg-raised aria-current:no-halo lg:-mx-3 lg:w-[calc(100%+24px)] lg:px-3"
+      className="group grid min-h-[70px] w-full grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-3 large-text:grid-cols-[62px_minmax(0,1fr)] large-text:gap-y-1 border-t border-raised py-2.5 text-left aria-current:bg-raised aria-current:no-halo lg:-mx-3 lg:w-[calc(100%+24px)] lg:px-3"
     >
       {/* The weekday over the date. */}
       <span className="lbl tnum">
@@ -65,7 +65,7 @@ function SessionRow({ session: s, today, current, onOpen }: {
           </span>
         )}
       </span>
-      <span className="text-right">
+      <span className="text-right large-text:col-start-2">
         <Counts session={s} />
       </span>
     </button>

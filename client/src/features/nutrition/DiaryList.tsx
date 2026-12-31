@@ -13,13 +13,14 @@ export function timeOf(iso: string): string {
 
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
+/** These keep each figure on one line with its unit. */
 export function amountOf(e: Pick<FoodLogEntry, "quantity" | "unit">): string {
-  if (e.unit === "g") return `${fmt(e.quantity)} g`;
-  return e.quantity === 1 ? "1 serving" : `${fmt(e.quantity)} servings`;
+  if (e.unit === "g") return `${fmt(e.quantity)}\u00a0g`;
+  return e.quantity === 1 ? "1\u00a0serving" : `${fmt(e.quantity)}\u00a0servings`;
 }
 
 export function macrosOf(e: Pick<FoodLogEntry, "protein_g" | "carbs_g" | "fat_g">): string {
-  return `${Math.round(e.protein_g)} g protein, ${Math.round(e.carbs_g)} g carbs, ${Math.round(e.fat_g)} g fat`;
+  return `${Math.round(e.protein_g)}\u00a0g protein, ${Math.round(e.carbs_g)}\u00a0g carbs, ${Math.round(e.fat_g)}\u00a0g fat`;
 }
 
 export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSelect: (e: FoodLogEntry) => void }) {
@@ -34,7 +35,7 @@ export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSe
             <span aria-hidden="true" className="absolute top-[22px] -bottom-[38px] left-[10.5px] border-l border-accent" />
           )}
           <Node state="passed" className="top-[22px] left-[11px]" />
-          <div className="flex min-h-11 items-center justify-between gap-3">
+          <div className="flex min-h-11 items-center justify-between gap-x-3 large-text:flex-wrap">
             <h2 className="place text-base">{g.meal}</h2>
             <span className="figure text-2xl font-normal tracking-normal whitespace-nowrap">
               {n0(g.kcal)} kcal
@@ -49,8 +50,9 @@ export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSe
               className={cn("flex min-h-12 w-full items-baseline gap-3 py-1.5 text-left hover:bg-accent/5 disabled:opacity-60", FOCUS)}
             >
               <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 [overflow-wrap:anywhere]">
-                  <span>{e.name}</span> <span className="text-[0.8125rem] text-muted">{amountOf(e)}</span>
+                <span className="line-clamp-2 [overflow-wrap:anywhere] large-text:line-clamp-none">
+                  {/* Its own way round: an Arabic name put the figure and its "g" at two ends. */}
+                  <bdi>{e.name}</bdi> <span className="text-[0.8125rem] text-muted">{amountOf(e)}</span>
                 </span>
                 <span className="tnum flex flex-wrap gap-x-3 text-[0.8125rem] text-muted">
                   <span>{timeOf(e.logged_at)}</span>

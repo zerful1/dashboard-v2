@@ -45,10 +45,17 @@ describe("CopyDaySheet", () => {
   it("lists what the button would copy, meal by meal", async () => {
     mockDiary({ "2026-09-22": [{ ...row("porridge"), logged_at: at(8) }, { ...row("curry"), logged_at: at(19) }] });
     renderSheet();
-    const listed = () => screen.getAllByRole("listitem").map((li) => li.textContent);
+    const listed = () => screen.getAllByRole("listitem").map((li) => li.textContent?.replaceAll("\u00a0", " "));
     await waitFor(() => expect(listed()).toEqual(["porridge 1 serving100", "curry 1 serving100"]));
     await userEvent.click(screen.getByRole("button", { name: "Dinner" }));
     expect(listed()).toEqual(["curry 1 serving100"]);
+  });
+
+  // Unmarked, an Arabic name takes the amount beside it along: its figure at one end and its "g" at the other.
+  it("sets each name apart from the amount beside it", async () => {
+    mockDiary({ "2026-09-22": [{ ...row("خبز"), logged_at: at(8) }] });
+    renderSheet();
+    expect((await screen.findByText("خبز")).tagName).toBe("BDI");
   });
 
   // It sat there with nothing but a grey button: not empty, and no word of what was wrong.

@@ -58,8 +58,8 @@ export function WeightSection({ weight, wide = false, onRetry }: { weight: HomeW
       <span data-glide="kg" className="figure text-[62px]">
         {kg}
       </span>
-      <span data-glide="weight" className="text-sm leading-tight">
-        <span className="mb-1 block w-24">
+      <span data-glide="weight" className="min-w-0 text-sm leading-tight">
+        <span className="mb-1 block w-24 max-w-full">
           <WeightSparkline line={summary.line.slice(-30)} />
         </span>
         {words}

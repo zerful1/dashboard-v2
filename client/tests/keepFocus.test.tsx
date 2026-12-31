@@ -36,6 +36,18 @@ describe("keepFocus, when what had the focus is taken off the page", () => {
     expect(document.querySelector("ul")).toHaveFocus();
   });
 
+  // Its time ran on under the keyboard: Undo went while it had the focus.
+  it("holds a toast while the focus is in it, as a mouse over it does", () => {
+    const seen: string[] = [];
+    for (const type of ["mousemove", "mouseout"]) document.querySelector("section")!.addEventListener(type, () => seen.push(type));
+    el("other").focus();
+    expect(seen).toEqual([]);
+    el("undo").focus();
+    expect(seen).toEqual(["mousemove"]);
+    el("other").focus();
+    expect(seen).toEqual(["mousemove", "mouseout"]);
+  });
+
   it("leaves a focus that went somewhere of its own", async () => {
     el("cross").focus();
     el("other").focus();

@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { HABIT_EMOJI_MAX, HABIT_NAME_MAX, type HabitSummary } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
@@ -30,6 +30,7 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
   const name = typedName ?? habit.name;
   const emoji = typedEmoji ?? habit.emoji ?? "";
   const [asking, setAsking] = useState(false);
+  const question = useId();
   const wide = useWide();
   const cross = useRef<HTMLButtonElement>(null);
 
@@ -64,12 +65,12 @@ export function EditHabitRow({ habit, first, last, locked, canMove, onSave, onMo
     <div role="listitem" className="min-h-[126px] border-t border-raised py-3">
       {asking ? (
         <>
-          <p className="pt-2 font-semibold [overflow-wrap:anywhere]">Delete {habit.name} and its history?</p>
+          <p id={question} className="pt-2 font-semibold [overflow-wrap:anywhere]">Delete {habit.name} and its history?</p>
           <div className="mt-2 flex gap-6">
-            <Button variant="ghost" className="text-negative decoration-negative" onClick={onDelete}>
+            <Button variant="ghost" aria-describedby={question} className="text-negative decoration-negative" onClick={onDelete}>
               Delete
             </Button>
-            <Button variant="ghost" autoFocus onClick={keep}>
+            <Button variant="ghost" aria-describedby={question} autoFocus onClick={keep}>
               Keep
             </Button>
           </div>

@@ -28,15 +28,15 @@ function GoalRow({ goal, projection, failed, today }: { goal: Goal; projection?:
   const percent = progress === null ? null : Math.floor(progress * 100);
   return (
     <div className="py-4">
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0 leading-snug [overflow-wrap:anywhere]">
+      <div className="flex items-end justify-between gap-3 large-text:flex-wrap">
+        <div className="min-w-0 leading-snug [overflow-wrap:anywhere] large-text:w-full">
           <p className="font-bold">{name}</p>
           {/* A rate only comes with a date, so it is on the way: green. */}
           {said?.rate && <p className="tnum text-good">{said.rate}</p>}
           {/* Dots while it is on the way; nothing once it has failed, which is said above. */}
           {!said?.rate && (said || !failed) && <p className="tnum text-muted">{said ? said.text : "…"}</p>}
         </div>
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-right large-text:ml-auto large-text:max-w-full">
           <p className="figure text-[42px]">
             <span className="sr-only">target </span>
             {goal.target_kg} kg

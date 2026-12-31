@@ -291,7 +291,7 @@ describe("HomePage, today at a glance", () => {
     renderPage();
     expect(await screen.findByText("Couldn't load your workout")).toBeInTheDocument();
     // No target: the count stands alone, not "1 of N".
-    expect(screen.getByRole("list", { name: "1 session this week" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "1 session this week" })).toBeInTheDocument();
     expect(screen.queryByText("Legs")).toBeNull();
   });
 
@@ -308,7 +308,7 @@ describe("HomePage, today at a glance", () => {
     // Mon and Tue of this week; DEFAULT_SPLIT has five training days.
     mockApi({ weights: [weighIn(WED)], sessions: [session("2026-08-25", 2, "Pull"), session("2026-08-24", 3, "Push")] });
     renderPage();
-    expect(await screen.findByRole("list", { name: "2 of 5 sessions this week" })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "2 of 5 sessions this week" })).toBeInTheDocument();
   });
 
   it("shows today's habits", async () => {

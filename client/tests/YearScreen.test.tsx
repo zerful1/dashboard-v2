@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import type { TimeOff } from "@dashboard/shared";
 import { YearScreen } from "../src/features/year/YearScreen";
-import type { Zoom } from "../src/layout/MapTabs";
+import { MapTabs, type Zoom } from "../src/layout/MapTabs";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
@@ -220,6 +220,29 @@ describe("the year on the map", () => {
     show();
     expect(await screen.findByText("Couldn't load your year", undefined, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText("No land yet")).not.toBeInTheDocument();
+  });
+});
+
+describe("the map's tabs", () => {
+  const tabs = () =>
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MapTabs days onDays={() => {}} zoom="year" onZoom={() => {}} flying={false} onFly={() => {}} />
+      </QueryClientProvider>,
+    );
+
+  it("offers a closer look at the land", async () => {
+    mockApi();
+    tabs();
+    expect(await screen.findByRole("tab", { name: "Weeks" })).toBeInTheDocument();
+  });
+
+  // Year and Weeks both drew nothing on an account with no days in it.
+  it("offers none where there is no land", async () => {
+    mockApi({ empty: true });
+    tabs();
+    await waitFor(() => expect(screen.queryByRole("tab", { name: "Weeks" })).toBeNull());
+    expect(screen.getByRole("tab", { name: "Days" })).toBeInTheDocument();
   });
 });
 

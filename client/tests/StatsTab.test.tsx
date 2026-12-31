@@ -87,10 +87,11 @@ describe("Stats, the overview", () => {
       expect.stringContaining("Lat Pulldown"),
       expect.stringContaining("Chest Fly"),
     ]);
-    expect(group("Moving").getByText("▲ 4%")).toBeInTheDocument();
+    // The arrow is said as a word: read out as it is, it is "black up-pointing triangle".
+    expect(group("Moving").getByRole("button", { name: /Lat Pulldown.* up 4%/ })).toHaveTextContent("▲");
     expect(group("Moving").getByText("New")).toBeInTheDocument();
     expect(group("Stalled").getByText("No best in 7 wk")).toBeInTheDocument();
-    expect(group("Going back").getByText("▼ 6%")).toBeInTheDocument();
+    expect(group("Going back").getByRole("button", { name: / down 6%/ })).toHaveTextContent("▼");
     expect(screen.getByText(/Best 75 × 8/)).toBeInTheDocument();
   });
 
@@ -195,7 +196,7 @@ describe("Stats, a lift's detail", () => {
     expect(recent.getByRole("heading", { name: "Recent sessions" })).toBeInTheDocument();
     expect(recent.getByText("7 in all")).toBeInTheDocument();
     // Each set is its own element, so a row is read whole: its two sets, in order, and nothing else.
-    const rows = () => recent.queryAllByText("70 × 8").map((set) => set.parentElement!.parentElement!.textContent!.trim().replace(/\s+/g, " "));
+    const rows = () => recent.queryAllByText("70 × 8").map((set) => set.parentElement!.textContent!.trim().replace(/\s+/g, " "));
     expect(rows()).toEqual(Array(5).fill("70 × 8 70 × 7"));
     await userEvent.click(recent.getByRole("button", { name: "Show all" }));
     expect(rows()).toEqual(Array(7).fill("70 × 8 70 × 7"));

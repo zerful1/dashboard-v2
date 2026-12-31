@@ -196,6 +196,22 @@ describe("Sheet focus", () => {
     expect(screen.getByText("squat")).toHaveFocus();
   });
 
+  // Copy day's meals are one stop between them: with the rest counted, Tab left the sheet for the page behind it.
+  it("doesn't take a button the arrows reach for the end of the sheet", async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness>
+        <button tabIndex={-1}>breakfast</button>
+        <button>lunch</button>
+      </Harness>,
+    );
+    await user.click(screen.getByText("open"));
+    await user.tab();
+    expect(screen.getByText("lunch")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(closeButton()).toHaveFocus();
+  });
+
   it("does not trap Tab on a hidden last stop", async () => {
     const user = userEvent.setup();
     render(

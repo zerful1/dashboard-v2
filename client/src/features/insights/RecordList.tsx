@@ -34,10 +34,10 @@ export function RecordList({ title, events, empty }: { title: string; events: Re
               return (
                 // One record per exercise per date, so this key is unique.
                 <li key={`${e.date}-${e.exercise_name}`}>
-                  <Link to="/gym" state={{ lift: e.exercise_name }} className="group flex min-h-11 items-baseline py-2.5">
+                  <Link to="/gym" state={{ lift: e.exercise_name }} className="group flex min-h-11 items-baseline py-2.5 large-text:flex-wrap">
                     <span className="min-w-0 leading-tight [overflow-wrap:anywhere] group-hover:underline group-hover:underline-offset-4">{e.exercise_name}</span>
                     <Dots />
-                    <span className="figure text-xl font-normal whitespace-nowrap">
+                    <span className="figure ml-auto text-xl font-normal whitespace-nowrap">
                       {l.value} <span className="text-good">{l.change}</span>
                     </span>
                   </Link>

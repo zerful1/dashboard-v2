@@ -493,7 +493,7 @@ describe("AddFoodSheet, finding a food", () => {
     const box = await screen.findByLabelText("Filter recent foods");
     expect(screen.getByText("Food 3")).toBeInTheDocument();
     // The figure is drawn bare; its unit is still said.
-    expect(screen.getByRole("button", { name: /^Food 3 50 g\s*103\s*kcal$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Food 3 50\sg\s*103\s*kcal$/ })).toBeInTheDocument();
     await userEvent.type(box, "PLAIN greek");
     expect(screen.getByText("Greek yoghurt, plain")).toBeInTheDocument();
     expect(screen.queryByText("Food 3")).not.toBeInTheDocument();
@@ -722,7 +722,7 @@ describe("AddFoodSheet, a search of one's own foods", () => {
     await search("oat");
     await screen.findByText("Oat bar");
     const rows = screen.getAllByRole("button").map((b) => b.textContent).filter((t) => t?.includes("kcal"));
-    expect(rows).toEqual(["Oats, rolled 50 g190 kcal", "Oat bar Brand380 kcal/100 g"]);
+    expect(rows).toEqual(["Oats, rolled 50\u00a0g190 kcal", "Oat bar Brand380 kcal/100 g"]);
     await userEvent.click(screen.getByText("Oats, rolled"));
     expect(screen.getByLabelText("Amount (g)")).toHaveValue("50");
   });

@@ -12,12 +12,17 @@ export const lastFocus = (): HTMLElement | null => way[0] ?? null;
 export function keepFocus(): () => void {
   way = [];
   let greyed: { button: HTMLElement; stand: Element | null } | null = null;
+  /** A toast's time stops under a mouse. It does under the keyboard too: Undo went while it had the focus. */
+  const hold = (el: EventTarget | null, type: "mousemove" | "mouseout") =>
+    el instanceof Element && el.closest("[data-sonner-toaster]")?.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: document.body }));
   const came = ({ target }: FocusEvent) => {
+    hold(target, "mousemove");
     if (target !== greyed?.stand) greyed = null;
     // Not a toast's button: Undo goes, and the place to go back to is the one before it.
     if (target instanceof HTMLElement && !target.closest("[data-sonner-toaster]")) way = wayBack(target);
   };
   const left = ({ target, relatedTarget }: FocusEvent) => {
+    if (!(relatedTarget instanceof Element && relatedTarget.closest("[data-sonner-toaster]"))) hold(target, "mouseout");
     // Someone tapped elsewhere. An element being taken away can send this too, so it is judged once that is done.
     if (relatedTarget === null) queueMicrotask(() => target === way[0] && way[0]?.isConnected && document.hasFocus() && (way = []));
   };

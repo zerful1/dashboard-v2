@@ -28,9 +28,10 @@ describe('cardio figures', () => {
   const none = { distance_miles: null, duration_minutes: null, speed: null, incline: null, calories_burned: null }
   const entry = { id: 'c', user_id: 'u', session_id: 's', exercise: 'Treadmill', ...none, created_at: '' }
 
+  // A space that doesn't break: a narrow row put "150" at the end of one line and "kcal" on the next.
   it('gives each figure its unit, a space before every one but the incline\'s', () => {
     const all = { ...entry, distance_miles: 2, duration_minutes: 15, speed: 4, incline: 2.5, calories_burned: 150 }
-    expect(cardioFacts(all)).toBe('2 mi, 15 min, 4 mph, 2.5%, 150 kcal')
+    expect(cardioFacts(all)).toBe('2\u00a0mi, 15\u00a0min, 4\u00a0mph, 2.5%, 150\u00a0kcal')
   })
 
   it('leaves out what was not recorded', () => {

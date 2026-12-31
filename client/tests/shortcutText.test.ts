@@ -20,7 +20,7 @@ describe("splitText", () => {
 
 describe("targetText", () => {
   it("gives calories and protein", () => {
-    expect(targetText({ calories: 2402, protein_g: 180 } as NutritionTarget)).toBe("2,402 kcal, 180 g protein");
+    expect(targetText({ calories: 2402, protein_g: 180 } as NutritionTarget)).toBe("2,402\u00a0kcal, 180\u00a0g\u00a0protein");
   });
   it("says Not set without one", () => {
     expect(targetText(null)).toBe("Not set");

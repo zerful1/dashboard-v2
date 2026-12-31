@@ -13,7 +13,7 @@ export function splitText(split: SplitConfig): string {
 
 /** "2,402 kcal, 180 g protein", or "Not set". */
 export function targetText(t: NutritionTarget | null): string {
-  return t ? `${n0(t.calories)} kcal, ${n0(t.protein_g)} g protein` : "Not set";
+  return t ? `${n0(t.calories)}\u00a0kcal, ${n0(t.protein_g)}\u00a0g\u00a0protein` : "Not set";
 }
 
 /** "78 kg, 1 lift": the weight goal, then how many lift goals. */

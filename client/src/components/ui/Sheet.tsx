@@ -62,6 +62,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
       const hasLayout = root.getClientRects().length > 0;
       const stops = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
         (n) =>
+          n.tabIndex >= 0 &&
           !n.closest("[hidden], [inert]") &&
           !n.closest("fieldset:disabled") &&
           (!hasLayout || n.getClientRects().length > 0),
@@ -151,7 +152,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="grid h-16 w-[58px] shrink-0 place-items-center border border-edge lg:absolute lg:top-6 lg:right-6 lg:h-11 lg:w-11 lg:border-0 lg:text-muted lg:hover:text-text"
+                className="grid h-16 w-[58px] shrink-0 place-items-center border border-edge lg:absolute lg:top-6 lg:right-6 lg:z-20 lg:h-11 lg:w-11 lg:border-0 lg:bg-bg lg:text-muted lg:hover:text-text"
               >
                 <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" className="lg:hidden">
                   <path d="M8 1v7H1M14 1v7h7M8 21v-7H1M14 21v-7h7" />

@@ -75,7 +75,8 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
   const [ROW, FIGURE] = [3.25 * rem, 3.875 * rem];
   const averages = rows.flatMap((r) => (r.kind === "period" && r.average !== null ? [r.average] : []));
   const lo = Math.min(...averages);
-  const perKg = (w - FIGURE - 6) / Math.max(0.1, Math.max(...averages) - lo);
+  // With no room to spare it stands straight: under nothing, it ran the wrong way.
+  const perKg = Math.max(0, w - FIGURE - 6) / Math.max(0.1, Math.max(...averages) - lo);
   const known = rows.map((r) => (r.kind === "period" && r.average !== null ? 6 + (r.average - lo) * perKg : null));
   // A row with no average lets the road pass, halfway between its neighbours.
   const xs = known.map((x, i) => {
@@ -86,9 +87,10 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
   });
 
   return (
-    <div>
+    // The names' column grows with the words, up to a share of the page.
+    <div className="[--names:max(112px,min(7rem,38%))] lg:[--names:150px]">
       <h2 className="place mb-2.5 text-[1.1875rem]">{kind === "week" ? "Weeks" : "Months"}</h2>
-      <div className="relative grid grid-cols-[112px_minmax(0,1fr)_2.875rem] lg:grid-cols-[150px_minmax(0,1fr)_3.75rem]" aria-hidden="true">
+      <div className="relative grid grid-cols-[var(--names)_minmax(0,1fr)_2.875rem] lg:grid-cols-[var(--names)_minmax(0,1fr)_3.75rem]" aria-hidden="true">
         <div ref={road} className="col-start-2" />
       </div>
       {rows.map((row, i) => {
@@ -108,7 +110,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
             )}
           </svg>
         );
-        const grid = "relative grid w-full grid-cols-[112px_minmax(0,1fr)_2.875rem] items-center text-left lg:grid-cols-[150px_minmax(0,1fr)_3.75rem]";
+        const grid = "relative grid w-full grid-cols-[var(--names)_minmax(0,1fr)_2.875rem] items-center text-left lg:grid-cols-[var(--names)_minmax(0,1fr)_3.75rem]";
         if (row.kind === "empty") {
           return (
             <div key={row.start} className={grid} style={{ height: ROW }}>
@@ -156,7 +158,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
               </span>
             </button>
             {isOpen && !beside && (
-              <div className="arrive ml-[112px] border-l border-dim py-1 pl-3.5">
+              <div className="arrive ml-(--names) border-l border-dim py-1 pl-3.5">
                 <PeriodDays row={row} entries={entries} today={today} onSelect={onSelect} />
               </div>
             )}
@@ -164,7 +166,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
         );
       })}
       {averages.length > 1 && perKg > 16 && perKg < w && (
-        <p className="ml-[118px] flex items-center gap-2 pt-3.5 text-sm text-muted lg:ml-[156px]">
+        <p className="ml-[calc(var(--names)+6px)] flex items-center gap-2 pt-3.5 text-sm text-muted">
           <svg width={perKg} height="8" aria-hidden="true">
             <path d={`M.5 0V7H${perKg - 0.5}V0`} fill="none" stroke="var(--color-muted)" />
           </svg>

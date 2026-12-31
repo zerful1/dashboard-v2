@@ -10,6 +10,7 @@ import { useSplit } from "@/hooks/useSplit";
 import { dayMonth } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { DayFilters } from "../DayFilters";
+import { BadgeText } from "./BadgeText";
 import { liftBadge, TONE } from "./liftBadge";
 
 const GROUPS: { label: string; statuses: LiftStatus[] }[] = [
@@ -35,7 +36,7 @@ function LiftRow({ lift, today, current, onOpen }: { lift: LiftProgress; today: 
     >
       <LiftSlope status={lift.status} change={lift.change} />
       <span className="min-w-0 flex-[1_1_7rem]">
-        <span className="line-clamp-2 text-base leading-[1.18] font-bold font-stretch-[106%] underline-offset-4 [overflow-wrap:anywhere] group-hover:lg:underline">
+        <span className="line-clamp-2 large-text:line-clamp-none text-base leading-[1.18] font-bold font-stretch-[106%] underline-offset-4 [overflow-wrap:anywhere] group-hover:lg:underline">
           {lift.name}
         </span>
         <span className="lbl tnum mt-[3px] block">
@@ -43,10 +44,10 @@ function LiftRow({ lift, today, current, onOpen }: { lift: LiftProgress; today: 
             ? `Last ${dayMonth(lift.lastDate, today)}`
             : `Best ${setCell(lift.best)}, ${dayMonth(lift.best.date, today)}`}
         </span>
-      </span>
+      </span>{" "}
       {badge && (
         <span className={cn("tnum ml-auto shrink-0 whitespace-nowrap font-[450] font-stretch-75%", badge.tone === "muted" ? "text-[1.0625rem]" : "text-xl", TONE[badge.tone])}>
-          {badge.text}
+          <BadgeText text={badge.text} />
         </span>
       )}
     </button>

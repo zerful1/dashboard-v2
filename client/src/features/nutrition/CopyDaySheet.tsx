@@ -91,7 +91,7 @@ export function CopyDaySheet({
             {listed.map((e) => (
               <li key={e.id} className="flex min-h-[46px] items-center gap-3 border-t border-raised py-2">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  {e.name} <span className="text-muted">{amountOf(e)}</span>
+                  <bdi>{e.name}</bdi> <span className="text-muted">{amountOf(e)}</span>
                 </span>
                 <span className="figure text-xl font-normal tracking-normal">{n0(e.calories)}</span>
               </li>

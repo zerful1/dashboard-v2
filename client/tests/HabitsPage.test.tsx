@@ -222,6 +222,8 @@ describe("HabitsPage", () => {
     expect(screen.getByText("Delete Skincare and its history?")).toBeInTheDocument();
     // Asking is not deleting, and the safe answer has the focus.
     expect(screen.getByRole("button", { name: "Keep" })).toHaveFocus();
+    // The focus passes the question by, so both answers say it.
+    for (const name of ["Keep", "Delete"]) expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("Delete Skincare and its history?");
     await userEvent.click(screen.getByRole("button", { name: "Keep" }));
     expect(screen.queryByText("Delete Skincare and its history?")).toBeNull();
     expect(screen.getByRole("button", { name: "Delete Skincare" })).toHaveFocus();

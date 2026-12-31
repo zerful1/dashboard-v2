@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { setCell, type LiftDetail } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
@@ -9,6 +9,7 @@ import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { dayMonth } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { WorksLine } from "../muscles/WorksLine";
+import { BadgeText } from "./BadgeText";
 import { liftBadge, TONE } from "./liftBadge";
 
 const RECENT = 5;
@@ -61,7 +62,7 @@ function Trained({ detail, today }: { detail: LiftDetail; today: string }) {
           )}
         </div>
         {badge ? (
-          <p className={cn("tnum text-[1.625rem] whitespace-nowrap font-stretch-75% lg:text-4xl", TONE[badge.tone])}>{badge.text}</p>
+          <p className={cn("tnum text-[1.625rem] whitespace-nowrap font-stretch-75% lg:text-4xl", TONE[badge.tone])}><BadgeText text={badge.text} /></p>
         ) : (
           <p className="tnum text-xl whitespace-nowrap text-muted font-stretch-75%">Last {dayMonth(lastDate, today)}</p>
         )}
@@ -83,13 +84,13 @@ function Trained({ detail, today }: { detail: LiftDetail; today: string }) {
           <span className="lbl tnum">{detail.sessions.length} in all</span>
         </div>
         {(all ? detail.sessions : detail.sessions.slice(0, RECENT)).map((s) => (
-          <div key={s.session_id} className="grid grid-cols-[92px_minmax(0,1fr)] gap-2.5 border-t border-raised py-2">
+          <div key={s.session_id} className="grid grid-cols-[5.75rem_minmax(0,1fr)] gap-2.5 border-t border-raised py-2">
             <span className="tnum text-muted">{dayMonth(s.date, today)}</span>
-            <span className="tnum">
+            <span className="tnum flex flex-wrap gap-x-3.5">
               {s.sets.map((set, i) => (
-                <span key={i}>
-                  <b className="mr-3.5 font-medium whitespace-nowrap font-stretch-[88%]">{setCell(set)}</b>{" "}
-                </span>
+                <Fragment key={i}>
+                  <b className="font-medium whitespace-nowrap font-stretch-[88%]">{setCell(set)}</b>{" "}
+                </Fragment>
               ))}
             </span>
           </div>
