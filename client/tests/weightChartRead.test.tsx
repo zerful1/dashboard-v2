@@ -70,6 +70,15 @@ describe("reading the weight chart", () => {
     expect(container.querySelectorAll("[data-flag]")).toHaveLength(1);
   });
 
+  // Past the plot it ran into the scale's figures.
+  it("flies the last day's flag back over the chart", () => {
+    const noted = POINTS.map((p, i) => (i === POINTS.length - 1 ? { ...p, note: "after a flight" } : p));
+    const { container } = render(chart(null, noted));
+    const [first, last] = [...container.querySelectorAll("[data-flag]")].map((f) => f.getAttribute("d"));
+    expect(first).toMatch(/v-16h9/);
+    expect(last).toMatch(/v-16h-9/);
+  });
+
   it("draws a goal inside the range, and only names one outside it", () => {
     const { container, rerender } = render(chart(81));
     expect(container.querySelector("[data-goal]")).not.toBeNull();

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { weekStrip, type DayTotal, type NutritionTarget } from "@dashboard/shared";
 import { WeekStrip, shortKcal } from "../src/features/nutrition/WeekStrip";
@@ -102,6 +102,23 @@ describe("WeekStrip", () => {
     renderStrip({ end: "2026-09-30", open: "2026-09-30", strip: weekStrip([], [cut], "2026-09-30", WED) });
     expect(screen.getByRole("toolbar", { name: "24–30 Sep" })).toBeInTheDocument();
     expect(summary()).toHaveTextContent("24–30 Sep none over");
+  });
+
+  // Seven dashes over a tall empty space looked like a chart that had failed.
+  it("says so when the week has nothing logged, and tints only the foot of the open day", () => {
+    renderStrip({ strip: weekStrip([], [cut], WED, WED) });
+    expect(screen.getByText("No food logged")).toHaveAttribute("aria-hidden", "true");
+    expect(bar(/^Wednesday 7 October/)).toHaveClass("before:h-12", "halo-tint-10");
+    expect(bar(/^Wednesday 7 October/)).not.toHaveClass("bg-accent/10");
+  });
+
+  it("says nothing of the kind over a week with a bar, or while today isn't known", () => {
+    renderStrip();
+    expect(screen.queryByText("No food logged")).toBeNull();
+    expect(bar(/^Wednesday 7 October/)).toHaveClass("bg-accent/10");
+    cleanup();
+    renderStrip({ strip: weekStrip([], [cut], WED, WED), todayUnknown: true });
+    expect(screen.queryByText("No food logged")).toBeNull();
   });
 
   it("claims nothing while loading", () => {

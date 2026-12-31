@@ -286,8 +286,8 @@ const WeightGround = memo(
               <circle key={r.date} data-dot cx={x(r.x)} cy={y(r.kg)} r={dot} fill={r.note ? "var(--color-accent)" : "var(--color-muted)"} stroke="var(--color-bg)" />
             ),
           )}
-          {/* A flag stands on a day with a note. */}
-          {rows.map((r) => r.note && <path key={r.date} data-flag d={`M${x(r.x)} ${y(r.kg) - 4}v-16h9l-3 3.5 3 3.5h-9`} fill="var(--color-bg)" stroke="var(--color-accent)" strokeWidth="1.2" />)}
+          {/* A flag stands on a day with a note, and flies back over the chart from its last day. */}
+          {rows.map((r) => r.note && <path key={r.date} data-flag d={`M${x(r.x)} ${y(r.kg) - 4}v-16${x(r.x) > size.w - right - 10 ? "h-9l3 3.5-3 3.5h9" : "h9l-3 3.5 3 3.5h-9"}`} fill="var(--color-bg)" stroke="var(--color-accent)" strokeWidth="1.2" />)}
         </svg>
         {fresh && <rect key={rows[0]!.date + rows.length} width={size.w} height={base} fill="var(--color-bg)" className="uncover" />}
         {scale.map((kg) => (

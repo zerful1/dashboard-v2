@@ -22,7 +22,7 @@ export function RecordList({ title, events, empty }: { title: string; events: Re
     <section>
       <div className="flex items-baseline gap-2.5">
         <h2 className="place text-[1.1875rem]">{title}</h2>
-        {events.length > 0 && <span className="figure text-[1.625rem] font-normal text-muted">{events.length}</span>}
+        {events.length > 0 && <span className="figure -mt-1.5 text-[1.625rem] font-normal text-muted">{events.length}</span>}
       </div>
       {events.length === 0 ? (
         <p className="mt-2 text-muted">{empty}</p>

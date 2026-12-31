@@ -59,7 +59,7 @@ export function WeightFacts({ summary, today, goal, goalsFailed, composition, co
           <span>Flat</span>
         ) : (
           <span className="text-[0.9375rem] font-medium text-muted lg:text-[1.0625rem]">
-            Not enough weigh-ins for a rate ({rate.have} of {rate.need})
+            Not enough weigh-ins for a rate {`(${rate.have}\u00a0of\u00a0${rate.need})`}
           </span>
         )}
       </p>

@@ -123,8 +123,8 @@ export function HomePage() {
               </section>
             ))}
           </div>
-          {/* On the same columns, so the week stands under the food. */}
-          <div className="mt-[38px] grid items-center gap-x-[clamp(36px,4vw,72px)] snug:mt-5 short:mt-2 low:mt-0" style={{ gridTemplateColumns: COLUMNS[top] }}>
+          {/* On the same columns, so the week stands under the food. Clear of the weigh-in's white button, which ends lowest. */}
+          <div className={cn("mt-[38px] grid items-center gap-x-[clamp(36px,4vw,72px)] snug:mt-5 short:mt-2.5", top === "weigh-in" ? "low:mt-3" : "low:mt-0")} style={{ gridTemplateColumns: COLUMNS[top] }}>
             <div className="col-span-2 min-w-0">
               <TodayHabitsCard wide />
             </div>
@@ -137,9 +137,10 @@ export function HomePage() {
           {ORDER.filter((k) => k !== top && passed[k] && k !== "food").map((k, i) => (
             <Node key={k} state="passed" className="left-[calc(100%+1px)]" style={{ top: -36 + i * 26 }} />
           ))}
-          {/* Beside its stop: the rest of the weight is below the habits, where a slip in typing it went unseen. */}
+          {/* Beside its stop: the rest of the weight is below the habits, where a slip in typing it went unseen. In large text
+              the date reaches across, so it stands beside "Today". */}
           {top !== "weigh-in" && passed["weigh-in"] && (
-            <Link to="/weight" className="tnum absolute -top-9 right-3 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-end font-medium">
+            <Link to="/weight" className="tnum absolute -top-[36px] right-3 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-end font-medium large-text:-top-[14px]">
               {`${kg1(weight.summary.latest!)}\u00a0kg`}
             </Link>
           )}

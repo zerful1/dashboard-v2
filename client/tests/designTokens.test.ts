@@ -58,7 +58,9 @@ describe("the palette", () => {
   // The box of one line covers the foot of the line above it.
   it("draws page names solid there, and big figures without a box", () => {
     expect(CSS).toMatch(/@utility cut-edge \{[^}]*@media \(forced-colors: active\) \{\s*color: var\(--color-text\);\s*forced-color-adjust: none;/);
-    expect(CSS).toMatch(/@media \(width >= 64rem\) \{\s*\.figure:not\(input\) \{\s*forced-color-adjust: none;/);
+    // At every width: on a phone the box covered "Today", over Home's figure.
+    const forced = CSS.slice(CSS.indexOf("@media (forced-colors"));
+    expect(forced.slice(0, forced.indexOf("\n}"))).toMatch(/\n {2}\.figure:not\(input\) \{\s*forced-color-adjust: none;/);
   });
 
   // It leaves gradients out, and this one is all that marks a day that went over.

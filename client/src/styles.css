@@ -162,11 +162,9 @@
     forced-color-adjust: none;
   }
 
-  /* And one big figure's box cuts the foot off the figure above. Narrower than this, it is what keeps the land out of them. */
-  @media (width >= 64rem) {
-    .figure:not(input) {
-      forced-color-adjust: none;
-    }
+  /* And one big figure's box cuts the foot off the words above it. */
+  .figure:not(input) {
+    forced-color-adjust: none;
   }
 }
 

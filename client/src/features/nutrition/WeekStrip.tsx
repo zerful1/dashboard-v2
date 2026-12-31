@@ -49,6 +49,8 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
   const label = end === today ? "Last 7 days" : rangeLabel(dates[0]!, end, today);
   // One scale for the week: the biggest of every day's kcal and target.
   const scale = strip ? Math.max(0, ...strip.days.map((d) => Math.max(d.kcal ?? 0, d.target?.calories ?? 0))) : 0;
+  /** A week without a single bar says so, as Insights does. Blank, it looked like a chart that had failed. */
+  const none = !!strip && !todayUnknown && strip.days.every((d) => d.kcal === null);
   const pct = (n: number) => `${(n / scale) * 100}%`;
 
   return (
@@ -56,7 +58,12 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
       {failed ? (
         <p className="py-6 text-muted">Couldn&apos;t load the week</p>
       ) : (
-        <div role="toolbar" aria-labelledby={labelId} onKeyDown={(e) => alongRow(e, "button")} className="no-halo -mx-1.5 grid grid-cols-7">
+        <div role="toolbar" aria-labelledby={labelId} onKeyDown={(e) => alongRow(e, "button")} className="relative -mx-1.5 grid grid-cols-7">
+          {none && (
+            <p aria-hidden="true" className="absolute inset-x-1.5 top-12 text-center text-muted">
+              No food logged
+            </p>
+          )}
           {dates.map((date, i) => {
             const d = strip?.days[i];
             const known = !!d && !(d.inProgress && todayUnknown);
@@ -75,7 +82,8 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
                 className={cn(
                   "relative h-39 min-w-0",
                   // A tint: the open day is the selected item in a set.
-                  selected ? "bg-accent/10" : "hover:bg-accent/5",
+                  selected ? "halo halo-tint-10" : "hover:bg-accent/5",
+                  selected && (none ? "before:absolute before:inset-x-0 before:bottom-0 before:h-12 before:bg-accent/10" : "bg-accent/10"),
                   FOCUS,
                 )}
               >
