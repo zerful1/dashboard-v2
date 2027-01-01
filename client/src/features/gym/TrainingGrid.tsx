@@ -81,7 +81,7 @@ export function TrainingGrid({ grid, today, current, onOpen }: {
                 {(week[i + 1]?.sessions.length ?? 0) > 0 && <span aria-hidden="true" className="absolute top-1/2 left-1/2 -ml-[0.75px] h-full w-[1.5px] bg-muted" />}
                 <span
                   aria-hidden="true"
-                  className="relative z-10 size-[13px] rounded-full bg-accent outline-offset-[3px] outline-accent group-hover:outline group-focus-visible:outline-2 group-aria-current:outline-[1.5px] group-aria-current:outline-solid"
+                  className="relative z-10 size-[13px] rounded-full bg-accent outline-offset-[3px] outline-accent group-hover:outline group-focus-visible:outline-2 group-aria-current:outline-[1.5px] group-aria-current:outline-solid group-aria-current:group-focus-visible:outline-[3.5px]"
                 />
               </button>
             ) : (

@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -74,6 +74,8 @@ export function ExerciseList({
   children,
 }: Props) {
   const [newName, setNewName] = useState("");
+  /** The exercise being dragged has left its own place. */
+  const away = useRef(false);
   // One for all of edit mode: an add or a delete puts another control under the finger.
   const oneTap = useOneTap();
   const wide = useWide();
@@ -197,9 +199,16 @@ export function ExerciseList({
           onDragEnd={drop}
           accessibility={{
             announcements: {
-              onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
-              onDragOver: ({ active, over }) =>
-                over ? `${nameOf(active.id)} is over ${nameOf(over.id)}.` : `${nameOf(active.id)} is over no position.`,
+              onDragStart: ({ active }) => {
+                away.current = false;
+                return `Picked up ${nameOf(active.id)}.`;
+              },
+              onDragOver: ({ active, over }) => {
+                // Comes at once for its own place too, and would talk over "Picked up".
+                if (over?.id === active.id) return away.current ? `${nameOf(active.id)} is back in its place.` : undefined;
+                away.current = true;
+                return over ? `${nameOf(active.id)} is over ${nameOf(over.id)}.` : `${nameOf(active.id)} is over no position.`;
+              },
               onDragEnd: ({ active, over }) =>
                 over ? `${nameOf(active.id)} dropped at ${nameOf(over.id)}'s place.` : `${nameOf(active.id)} dropped.`,
               onDragCancel: ({ active }) => `Moving ${nameOf(active.id)} cancelled.`,

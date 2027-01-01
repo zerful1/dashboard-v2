@@ -167,6 +167,19 @@ describe("ExerciseList, dragging to reorder", () => {
     expect(onReorder).toHaveBeenCalledWith(["e1", "e0", "e2"]);
   });
 
+  // "Bench Press is over Bench Press" came in the same breath, and was all that was heard.
+  it("says what was picked up, where it is, and when it is back", async () => {
+    renderDrag();
+    const said = (words: string) => waitFor(() => expect(screen.getByText(words)).toBeInTheDocument());
+    screen.getByRole("button", { name: "Drag Bench Press" }).focus();
+    await userEvent.keyboard("[Space]");
+    await said("Picked up Bench Press.");
+    await userEvent.keyboard("[ArrowDown]");
+    await said("Bench Press is over Incline Press.");
+    await userEvent.keyboard("[ArrowUp]");
+    await said("Bench Press is back in its place.");
+  });
+
   it("saves nothing when dropped where it started", async () => {
     const onReorder = renderDrag();
     screen.getByRole("button", { name: "Drag Incline Press" }).focus();
