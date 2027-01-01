@@ -5,6 +5,7 @@ import { failureMessage } from "@/lib/queryClient";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Decor } from "@/components/ui/Decor";
 import { FormError } from "@/components/ui/FormError";
+import { useRem } from "@/hooks/useRem";
 import { useViewport } from "@/hooks/useViewport";
 import { useWide } from "@/hooks/useWide";
 import { CutTitle } from "@/land/CutTitle";
@@ -43,6 +44,7 @@ export function AboutPage() {
   const navigate = useNavigate();
   const view = useViewport();
   const wide = useWide();
+  const rem = useRem();
   const [demoBusy, setDemoBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,13 +73,13 @@ export function AboutPage() {
       <div className="relative mx-auto w-full max-w-[1680px] pr-[max(1.5rem,env(safe-area-inset-right))] pl-[max(1.5rem,env(safe-area-inset-left))] pt-[max(46px,env(safe-area-inset-top))] pb-16 lg:px-(--m) lg:pt-[70px]">
         <h1 className="sr-only">Dashboard</h1>
         <Decor>
-          <CutTitle rows={["Dashboard"]} box={GATE_BOX} width={wide ? Math.min(view.w, 1680) - 2 * pageEdge(Math.min(view.w, 1680)) : view.w - (isSideways(view) ? 120 : 48)} most={wide ? 128 : 110} />
+          <CutTitle rows={["Dashboard"]} box={GATE_BOX} width={wide ? Math.min(view.w, 1680) - 2 * pageEdge(Math.min(view.w, 1680)) : view.w - (isSideways(view) ? 120 : 3 * rem)} most={wide ? 128 : 110} />
         </Decor>
 
         {/* On a phone the parts are stops down one road, as Home's are; on a desktop, columns. */}
-        <div className="relative mt-[30px] grid gap-10 before:absolute before:-top-6 before:-bottom-16 before:left-[10.5px] before:w-[1.5px] before:bg-muted lg:grid-cols-4 lg:gap-x-[clamp(36px,4vw,72px)] lg:gap-y-[54px] lg:before:hidden">
+        <div className="relative mt-[30px] grid grid-cols-1 gap-10 before:absolute before:-top-6 before:-bottom-16 before:left-[10.5px] before:w-[1.5px] before:bg-muted lg:grid-cols-4 lg:gap-x-[clamp(36px,4vw,72px)] lg:gap-y-[54px] lg:before:hidden">
           <Stop here className="lg:col-span-4 lg:max-w-[860px]">
-            <p className="text-[1.3125rem] leading-tight font-[650] font-stretch-[108%] lg:text-[30px]">
+            <p className="text-[1.3125rem] large-text:text-[1.125rem] leading-tight font-[650] font-stretch-[108%] lg:text-[30px]">
               {whole(
                 "A personal tracker for training, body weight, food and habits: my own single-user app, rebuilt as a full-stack, multi-user web app.",
               )}
@@ -144,7 +146,7 @@ export function AboutPage() {
 /** One part of the page, with its stop on the phone's road; `here` is the first, filled as the current stop is on Home. */
 function Stop({ title, here = false, className, children }: { title?: string; here?: boolean; className?: string; children: ReactNode }) {
   return (
-    <section className={cn("relative pl-11 lg:pl-0", className)}>
+    <section className={cn("relative pl-11 [overflow-wrap:anywhere] large-text:pl-7 lg:pl-0", className)}>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" className="absolute top-1 left-[3.25px] lg:hidden">
         <circle cx="8" cy="8" r="7" fill={here ? "var(--color-text)" : "var(--color-bg)"} stroke={here ? "var(--color-text)" : "var(--color-muted)"} strokeWidth="1.5" />
       </svg>

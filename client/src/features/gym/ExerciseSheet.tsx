@@ -225,7 +225,7 @@ export function ExerciseSheet({
           <div className={panel ? "mt-4 flex gap-2.5" : "contents"}>
             {!panel && <Step to={previous} label="Previous" d="M8 1L1 8l7 7" />}
             {/* The one white action here. */}
-            <Button onClick={submit} disabled={!canLog} className={cn("min-w-0 flex-1 px-2 max-[359px]:px-1 max-[359px]:text-[0.9375rem]", !panel && "min-h-16")}>
+            <Button onClick={submit} disabled={!canLog} className={cn("min-w-0 flex-1 px-2 large-text:order-first large-text:basis-full max-[359px]:px-1 max-[359px]:text-[0.9375rem]", !panel && "min-h-16")}>
               {`${fields.isBodyweight ? "Add BW set" : "Add set"}${todayPending || full ? "" : ` ${n}`}`}
             </Button>
             {panel && <Step to={previous} label="Previous" d="M8 1L1 8l7 7" />}

@@ -148,8 +148,8 @@ export function Sheet({ open, onClose, title, children }: Props) {
           <SheetBar.Provider value={bar}>{inside}</SheetBar.Provider>
         </div>
         {/* The sheet's action, then Close last in the order: by the thumb on a phone, the usual cross on a desktop. */}
-        <div className="flex flex-row-reverse gap-2.5 border-t border-edge px-side pt-3 pb-[calc(env(safe-area-inset-bottom)+14px)] lg:px-9 lg:pb-[30px] lg:has-[[data-action]:empty]:border-0 lg:has-[[data-action]:empty]:p-0">
-          <div ref={setBar} data-action className="flex min-w-0 flex-1 items-center gap-2.5 *:[&.block-action]:min-h-16 *:[&.block-action]:flex-1" />
+        <div className="flex flex-row-reverse gap-2.5 large-text:items-end border-t border-edge px-side pt-3 pb-[calc(env(safe-area-inset-bottom)+14px)] lg:px-9 lg:pb-[30px] lg:has-[[data-action]:empty]:border-0 lg:has-[[data-action]:empty]:p-0">
+          <div ref={setBar} data-action className="flex min-w-0 flex-1 items-center gap-2.5 large-text:flex-wrap *:[&.block-action]:min-h-16 *:[&.block-action]:flex-1" />
           <button
             type="button"
             onClick={onClose}
