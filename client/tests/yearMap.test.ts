@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { shiftISO } from "@dashboard/shared";
-import { dayAt, monthStarts, spot, yearMap, yearStart } from "../src/features/year/yearMap";
+import { dayAt, monthLabels, monthStarts, spot, yearMap, yearStart } from "../src/features/year/yearMap";
 
 // A Wednesday; its week starts on 21 December.
 const TODAY = "2026-12-23";
@@ -41,6 +41,19 @@ describe("the year as land", () => {
     const map = mapOf({ timeOff: [off("2026-12-20", "2027-01-05"), off("2024-01-01", "2024-01-09")] })!;
     expect(map.off).toHaveLength(1);
     expect(dayAt(map, map.off[0]!.to % 7, map.weeks - 1 - Math.floor(map.off[0]!.to / 7))).toBe(TODAY);
+  });
+
+  // In the first week of a month its name lay on the line along the top, as if crossed out.
+  it("keeps a month just begun below the line along the top, or leaves it out", () => {
+    const map = mapOf({ today: "2027-01-01" })!;
+    const names = (h: number) => monthLabels(map, h).map((m) => m.date.slice(0, 7));
+    const [nov, dec, jan] = monthLabels(map, 300).slice(-3);
+    expect(names(300).slice(-3)).toEqual(["2026-11", "2026-12", "2027-01"]);
+    expect(jan!.at).toBe(10);
+    expect(dec!.at - jan!.at).toBeGreaterThanOrEqual(14);
+    expect(nov!.at).toBeGreaterThan(dec!.at);
+    // On a map this low it would run into December.
+    expect(names(215).at(-1)).toBe("2026-12");
   });
 
   it("names every month that starts on it", () => {
