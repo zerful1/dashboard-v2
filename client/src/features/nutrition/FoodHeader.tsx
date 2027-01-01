@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/Button";
 import { DateEyebrow } from "@/components/ui/DateEyebrow";
-import { prettyDate } from "@/lib/dates";
+import { listDate, shortDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 
 const QUIET = "text-muted decoration-dim hover:text-text";
@@ -36,7 +36,7 @@ export function FoodHeader({
           wide ? "text-[1.75rem] xl:text-4xl" : date === today ? "text-[34px]" : "text-[clamp(20px,calc((100vw-225px)/6.93),28px)]",
         )}
       >
-        {date === today ? "Today" : prettyDate(date)}
+        {date === today ? "Today" : (wide ? listDate : shortDate)(date, today)}
       </DateEyebrow>
       <div className="ml-auto flex gap-x-5">
         <Button variant="ghost" className={QUIET} onClick={onTargets}>

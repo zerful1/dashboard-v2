@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CopyDaySheet } from "../src/features/nutrition/CopyDaySheet";
-import { prettyDate } from "../src/lib/dates";
 import * as apiModule from "../src/lib/api";
 
 vi.mock("@/auth/AuthProvider", () => ({
@@ -137,7 +136,7 @@ describe("CopyDaySheet", () => {
   it("cannot copy an empty day", async () => {
     mockDiary({});
     renderSheet();
-    await waitFor(() => expect(screen.getByText(`Nothing logged on ${prettyDate("2026-09-22")}.`)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(`Nothing logged on Tue 22 Sep.`)).toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Copy" })).toBeDisabled();
   });
 

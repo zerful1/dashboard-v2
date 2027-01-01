@@ -6,7 +6,7 @@ import { SheetAction } from "@/components/ui/SheetAction";
 import { DateSelector } from "@/components/ui/DateSelector";
 import { Problem } from "@/components/ui/Problem";
 import { isSaving, useDiary } from "@/hooks/useDiary";
-import { prettyDate } from "@/lib/dates";
+import { listDate } from "@/lib/dates";
 import { n0, plural } from "@/lib/number";
 import { amountOf } from "./DiaryList";
 import { groupByMeal, type Meal } from "./meals";
@@ -51,7 +51,7 @@ export function CopyDaySheet({
   const listed = same ? [] : picked ? picked.entries : source.entries;
 
   return (
-    <Sheet open={open} onClose={onClose} title={`Copy into ${prettyDate(to)}`}>
+    <Sheet open={open} onClose={onClose} title={`Copy into ${listDate(to, today)}`}>
       <div className="space-y-3">
         <div>
           <span className="lbl block">Copy from</span>
@@ -85,7 +85,7 @@ export function CopyDaySheet({
         )}
         {same && <p className="text-muted">Pick a different day.</p>}
         {!same && failed && <Problem onRetry={() => void source.refetch()}>Couldn&apos;t load that day</Problem>}
-        {!same && empty && <p className="text-muted">Nothing logged on {prettyDate(from)}.</p>}
+        {!same && empty && <p className="text-muted">Nothing logged on {listDate(from, today)}.</p>}
         {listed.length > 0 && (
           <ul>
             {listed.map((e) => (

@@ -5,7 +5,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react
 import { HistoryTab } from "../src/features/gym/HistoryTab";
 import { monthLabels, trainedDay } from "../src/features/gym/TrainingGrid";
 import { DEFAULT_SPLIT, gridSince, shiftISO } from "@dashboard/shared";
-import { prettyDate } from "../src/lib/dates";
+import { listDate } from "../src/lib/dates";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
 import { toast } from "sonner";
@@ -58,7 +58,7 @@ function renderTab(onEdit = vi.fn(), qc = plain()) {
 const grid = () => within(screen.getByRole("group", { name: /last 12 weeks/i }));
 /** A session's row, by its date: the weekday sits on its own line inside it. */
 const rowOf = async (date: string) =>
-  (await screen.findAllByText(prettyDate(date))).map((e) => e.closest("button")).find((b) => b !== null)!;
+  (await screen.findAllByText(listDate(date, date))).map((e) => e.closest("button")).find((b) => b !== null)!;
 /** jsdom has no media queries, so a test is a phone unless it says otherwise. */
 function desktop() {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 64rem)", addEventListener() {}, removeEventListener() {} }));
@@ -117,7 +117,7 @@ describe("History, the list", () => {
   it("lists bodyweight-only sessions with their lifts and sets, and Cardio for one without sets", async () => {
     mockByPath({ list: [session("a", "2026-08-16", "Legs"), session("b", "2026-08-15", "Push", 0, 0)] });
     renderTab();
-    expect(await screen.findByText(prettyDate("2026-08-16"))).toBeInTheDocument();
+    expect(await screen.findByText("Sun 16 Aug")).toBeInTheDocument();
     expect(screen.getByText("5 lifts, 16 sets")).toBeInTheDocument();
     expect(screen.getByText("Cardio")).toBeInTheDocument();
   });
@@ -227,16 +227,16 @@ describe("History, the 12-week grid", () => {
     await screen.findByRole("group", { name: /last 12 weeks/i });
     const days = grid().getAllByRole("button");
     expect(days).toHaveLength(2);
-    expect(days[1]).toHaveAccessibleName(`${prettyDate("2026-08-24")}, Pull`);
+    expect(days[1]).toHaveAccessibleName(`Mon 24 Aug, Pull`);
   });
 
   it("opens the session from a day with one", async () => {
     freeze();
     mockByPath({ grid: [session("a", "2026-08-24", "Pull")], detail: { sets: [aSet(1)], cardio: [] } });
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: `${prettyDate("2026-08-24")}, Pull` }));
+    await userEvent.click(await screen.findByRole("button", { name: `Mon 24 Aug, Pull` }));
     const sheet = await screen.findByRole("dialog", { name: "Pull" });
-    expect(within(sheet).getByText(prettyDate("2026-08-24"))).toBeInTheDocument();
+    expect(within(sheet).getByText("Mon 24 Aug")).toBeInTheDocument();
   });
 
   it("narrows the list to a day with two sessions, and clears it", async () => {
@@ -244,11 +244,11 @@ describe("History, the 12-week grid", () => {
     const two = [session("a", "2026-08-24", "Pull"), session("b", "2026-08-24", "Legs")];
     mockByPath({ grid: two, list: [...two, session("c", "2026-08-20", "Push")] });
     renderTab();
-    await screen.findByText(prettyDate("2026-08-20"));
-    await userEvent.click(screen.getByRole("button", { name: `${prettyDate("2026-08-24")}, Pull and Legs` }));
-    expect(screen.queryByText(prettyDate("2026-08-20"))).toBeNull();
+    await screen.findByText("Thu 20 Aug");
+    await userEvent.click(screen.getByRole("button", { name: `Mon 24 Aug, Pull and Legs` }));
+    expect(screen.queryByText("Thu 20 Aug")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Show every day, not just / }));
-    expect(await screen.findByText(prettyDate("2026-08-20"))).toBeInTheDocument();
+    expect(await screen.findByText("Thu 20 Aug")).toBeInTheDocument();
   });
 });
 
@@ -276,7 +276,7 @@ describe("History, the session sheet", () => {
   it("hands the session back for editing and closes", async () => {
     mockByPath({ list: [session("a", "2026-08-16", "Legs")] });
     const onEdit = renderTab();
-    await userEvent.click(await screen.findByText(prettyDate("2026-08-16")));
+    await userEvent.click(await screen.findByText("Sun 16 Aug"));
     await userEvent.click(await screen.findByRole("button", { name: /edit in log/i }));
     await waitFor(() =>
       expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: "a", date: "2026-08-16", day_type: 1 })),
@@ -290,7 +290,7 @@ describe("History, a session's sets", () => {
   const open = async (sets: object[]) => {
     mockByPath({ list: [session("a", "2026-08-16", "Legs")], detail: { sets, cardio: [] } });
     renderTab();
-    await userEvent.click(await screen.findByText(prettyDate("2026-08-16")));
+    await userEvent.click(await screen.findByText("Sun 16 Aug"));
     await screen.findByText((sets[0] as { exercise_name: string }).exercise_name);
     return (name: string) => screen.getByText(name).closest("li")!;
   };

@@ -25,24 +25,24 @@ function dayAndMonth(iso: string): string {
   return `${d} ${MONTHS[m! - 1]}`;
 }
 
-/** "Mon 22 Sep" */
-export function prettyDate(iso: string): string {
-  return `${weekday(iso).slice(0, 3)} ${dayAndMonth(iso)}`;
-}
-
 /** "24 Jun 2026": Settings' data summary. */
 export function dayMonthYear(iso: string): string {
   return `${dayAndMonth(iso)} ${iso.slice(0, 4)}`;
 }
 
-/** "Monday 6 Oct": Home's header. */
-export function longDate(iso: string): string {
-  return `${weekday(iso)} ${dayAndMonth(iso)}`;
+/** "Monday 6 Oct", or "Monday 3 Nov 2025" where it says its year: Home's header, and the day Gym is on. */
+export function longDate(iso: string, today: string): string {
+  return `${weekday(iso)} ${dayMonth(iso, today)}`;
 }
 
 /** "Tue 30 Sep", or "Mon 3 Nov 2025" where it says its year: History's rows and sheet title. */
 export function listDate(iso: string, today: string): string {
   return `${weekday(iso).slice(0, 3)} ${dayMonth(iso, today)}`;
+}
+
+/** "Tue 30 Sep", or "3 Nov 2025" where it says its year: for a heading with no room for the weekday as well. */
+export function shortDate(iso: string, today: string): string {
+  return saysYear(iso, today) ? dayMonth(iso, today) : listDate(iso, today);
 }
 
 /** "24–30 Sep", "28 Sep – 4 Oct", "28 Dec – 3 Jan": a span of days, with a year where it has to say one. */

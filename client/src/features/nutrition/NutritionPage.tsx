@@ -165,7 +165,7 @@ export function NutritionPage() {
         </div>
       )}
 
-      <AddFoodSheet open={adding && !wide} onClose={() => setAdding(false)} date={open} past={open < today} addEntry={diary.addEntry} />
+      <AddFoodSheet open={adding && !wide} onClose={() => setAdding(false)} date={open} today={today} addEntry={diary.addEntry} />
       <EditEntrySheet
         entry={editing}
         onClose={() => setEditing(null)}

@@ -5,7 +5,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { DEFAULT_SPLIT } from "@dashboard/shared";
 import { GymPage } from "../src/features/gym/GymPage";
-import { prettyDate } from "../src/lib/dates";
 import { createQueryClient } from "../src/lib/queryClient";
 import { keepFocus } from "../src/lib/keepFocus";
 import * as apiModule from "../src/lib/api";
@@ -282,7 +281,7 @@ describe("Gym's header", () => {
     await userEvent.click(await screen.findByRole("button", { name: /^Row & Press/ }));
     expect(await heading()).toHaveTextContent("Today");
     fireEvent.change(screen.getByLabelText(/change date/i), { target: { value: "2026-05-20" } });
-    await waitFor(async () => expect(await heading()).toHaveTextContent(prettyDate("2026-05-20")));
+    await waitFor(async () => expect(await heading()).toHaveTextContent("Wed 20 May"));
   });
 });
 

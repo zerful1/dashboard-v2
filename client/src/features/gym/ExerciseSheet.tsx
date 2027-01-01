@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { MAX_SETS, lastTimeRows, setCell } from "@dashboard/shared";
+import { MAX_SETS, lastTimeRows, setCell, toLocalISO } from "@dashboard/shared";
 import type { Exercise, LastTime, WorkoutSet } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
@@ -42,6 +42,8 @@ interface Props {
   panel?: boolean;
   /** The date being logged: another date starts the fields afresh, as another exercise does. */
   date?: string;
+  /** The page's today. */
+  today?: string;
   /** That date in words. */
   day?: string;
 }
@@ -91,7 +93,7 @@ const NO_SETS: WorkoutSet[] = [];
 /** Logging one exercise: last time beside today, set by set, and the next set written huge under them. */
 export function ExerciseSheet({
   exercise, todaySets, last, lastUnknown = false, todayPending = false, todayFailed = false, failedSet = null,
-  onClose, onLogSet, onDeleteSet, previous = null, next = null, panel = false, date = "", day = "Today",
+  onClose, onLogSet, onDeleteSet, previous = null, next = null, panel = false, date = "", today = toLocalISO(), day = "Today",
 }: Props) {
   const open = exercise ? `${exercise.id} ${date}` : null;
   const view = useViewport();
@@ -178,7 +180,7 @@ export function ExerciseSheet({
       <div className={cn(panel && "xl:col-start-1")}>
         {todayFailed && <p className="pb-2 text-muted">Couldn't load your sets</p>}
         {first && <p className="text-muted">First time on this one. Nothing to compare yet.</p>}
-        {(last || todaySets.length > 0) && <SetTable rows={table.rows} day={day} next={n} last={last} height={height} onDelete={remove} />}
+        {(last || todaySets.length > 0) && <SetTable rows={table.rows} day={day} today={today} next={n} last={last} height={height} onDelete={remove} />}
       </div>
 
       {/* Stacked, what you write and press comes first: under the table it fell off a short screen. */}

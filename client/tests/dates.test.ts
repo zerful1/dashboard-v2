@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayMonth, dayMonthLong, dayMonthYear, listDate, longDate, monthLabel, monthRangeLabel, monthTick, prettyDate, rangeLabel, spokenDate } from "../src/lib/dates";
+import { dayMonth, dayMonthLong, dayMonthYear, listDate, longDate, monthLabel, monthRangeLabel, monthTick, rangeLabel, shortDate, spokenDate } from "../src/lib/dates";
 
 describe("dayMonthYear", () => {
   it("reads 24 Jun 2026", () => {
@@ -10,10 +10,16 @@ describe("dayMonthYear", () => {
 // Left to the browser these were "Tue 22 Sept" in Safari, beside "21–27 Sep".
 describe("a date with its weekday", () => {
   it("is written one way, whatever the browser", () => {
-    expect(prettyDate("2026-09-22")).toBe("Tue 22 Sep");
-    expect(longDate("2026-09-20")).toBe("Sunday 20 Sep");
+    expect(longDate("2026-09-20", "2026-09-22")).toBe("Sunday 20 Sep");
     expect(listDate("2026-09-30", "2026-12-26")).toBe("Wed 30 Sep");
     expect(listDate("2025-11-03", "2026-12-26")).toBe("Mon 3 Nov 2025");
+  });
+
+  // Food opened on 5 January 2026 was headed "Mon 5 Jan" on 1 January 2027, the day after next Sunday.
+  it("says its year at the head of a page too, and gives up the weekday where both don't fit", () => {
+    expect(longDate("2026-01-05", "2027-01-01")).toBe("Monday 5 Jan 2026");
+    expect(shortDate("2026-01-05", "2027-01-01")).toBe("5 Jan 2026");
+    expect(shortDate("2026-12-30", "2027-01-01")).toBe("Wed 30 Dec");
   });
 });
 

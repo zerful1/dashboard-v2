@@ -27,7 +27,7 @@ import { PlatesTab } from "./PlatesTab";
 import { ProblemStop } from "./ProblemStop";
 import { MusclesTab } from "./muscles/MusclesTab";
 import { cn } from "@/lib/cn";
-import { prettyDate } from "@/lib/dates";
+import { shortDate } from "@/lib/dates";
 import { KeepRoom } from "@/components/ui/KeepRoom";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
@@ -241,7 +241,8 @@ export function GymPage() {
             <ExerciseSheet
               panel={wide}
               date={date}
-              day={date === today ? "Today" : prettyDate(date)}
+              today={today}
+              day={date === today ? "Today" : shortDate(date, today)}
               exercise={active}
               todaySets={activeSets}
               todayPending={setsPending || setsFailed}

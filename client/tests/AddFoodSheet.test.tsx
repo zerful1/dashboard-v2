@@ -51,7 +51,7 @@ function renderSheet(addEntry = { mutate: vi.fn(), isPending: false }, past = fa
   lastClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={lastClient}>
-      <AddFoodSheet open onClose={() => {}} date="2026-09-23" past={past} addEntry={addEntry as never} />
+      <AddFoodSheet open onClose={() => {}} date="2026-09-23" today={past ? "2026-09-24" : undefined} addEntry={addEntry as never} />
     </QueryClientProvider>,
   );
   return addEntry;

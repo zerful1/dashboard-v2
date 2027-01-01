@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { lastSevenDays, type StripDay, type WeekStrip as Strip } from "@dashboard/shared";
 import { Step } from "@/components/ui/Step";
-import { prettyDate, rangeLabel, spokenDate } from "@/lib/dates";
+import { listDate, rangeLabel, spokenDate } from "@/lib/dates";
 import { alongRow } from "@/lib/arrows";
 import { FOCUS } from "@/lib/focus";
 import { cn } from "@/lib/cn";
@@ -140,7 +140,7 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
                     selected ? "font-extrabold text-text font-stretch-[115%] max-[360px]:font-stretch-[85%] lg:max-xl:font-stretch-[85%]" : "text-muted max-[360px]:font-stretch-[85%]",
                   )}
                 >
-                  {date === today ? "Today" : prettyDate(date).replace(",", "").split(" ").slice(0, 2).join(" ")}
+                  {date === today ? "Today" : listDate(date, today).split(" ").slice(0, 2).join(" ")}
                 </span>
               </button>
             );

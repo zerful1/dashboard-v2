@@ -98,12 +98,12 @@ export function HomePage() {
         <>
           <h1 className="sr-only">Today</h1>
           <Band>
-            <p className="place text-[1.75rem] leading-none tracking-[-0.02em] xl:text-4xl">{longDate(today)}</p>
+            <p className="place text-[1.75rem] leading-none tracking-[-0.02em] xl:text-4xl">{longDate(today, today)}</p>
           </Band>
         </>
       ) : (
         <header>
-          <p className="font-medium">{longDate(today)}</p>
+          <p className="font-medium">{longDate(today, today)}</p>
           <h1 className="place mt-[7px] text-[34px] leading-none">Today</h1>
         </header>
       )}

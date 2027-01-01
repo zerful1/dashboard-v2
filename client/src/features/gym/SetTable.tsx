@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties } from "react";
 import { setCell, type LastTime, type SheetRow } from "@dashboard/shared";
-import { prettyDate } from "@/lib/dates";
+import { shortDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { SetRidge } from "./SetRidge";
 
@@ -13,10 +13,11 @@ const ONE_LINE = 10;
 const EM = 0.41;
 
 /** Last time beside the day being logged, set by set. */
-export function SetTable({ rows, day, next, last, height, onDelete }: {
+export function SetTable({ rows, day, today, next, last, height, onDelete }: {
   rows: SheetRow[];
   /** The day being logged, in words. */
   day: string;
+  today: string;
   next: number;
   last: LastTime | null;
   /** A row's height, in px. */
@@ -49,7 +50,7 @@ export function SetTable({ rows, day, next, last, height, onDelete }: {
             {last && (
               <th scope="col" className="p-0 text-left align-bottom font-normal whitespace-nowrap text-muted large-text:pr-2 large-text:whitespace-normal">
                 <span className="sr-only">Last </span>
-                {prettyDate(last.date)}
+                {shortDate(last.date, today)}
               </th>
             )}
             <th aria-hidden="true" />

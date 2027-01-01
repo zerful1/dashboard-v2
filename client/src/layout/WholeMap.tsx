@@ -8,7 +8,7 @@ import { LAND_WEEKS } from "@/land/field";
 import { sizeToFit } from "@/land/letters";
 import { useMotionSafe } from "@/lib/motion";
 import { useToday } from "@/hooks/useToday";
-import { prettyDate } from "@/lib/dates";
+import { listDate } from "@/lib/dates";
 import { useSize } from "@/hooks/useSize";
 import { cn } from "@/lib/cn";
 import { BETWEEN } from "./MapTabs";
@@ -34,7 +34,7 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
   useLayoutEffect(() => {
     if (!land || !drawing.current) return;
     const first = shiftISO(mondayOf(today), -7 * (LAND_WEEKS - 1));
-    const canvas = drawWholeMap(land, boxes, size, plan, (week) => prettyDate(shiftISO(first, week * 7)));
+    const canvas = drawWholeMap(land, boxes, size, plan, (week) => listDate(shiftISO(first, week * 7), today));
     if (canvas) drawing.current.replaceChildren(canvas);
   }, [land, boxes, size, plan, today]);
 

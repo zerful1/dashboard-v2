@@ -30,10 +30,10 @@ export function DateEyebrow({
         date={date}
         onDate={onDate}
         today={today}
-        now={date === today ? "today" : longDate(date)}
+        now={date === today ? "today" : longDate(date, today)}
         className={cn("inline-flex min-h-11 items-center gap-2 font-medium", className)}
       >
-        <span>{children ?? longDate(date)}</span>
+        <span>{children ?? longDate(date, today)}</span>
         <svg width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.6" className="shrink-0">
           <path d="M1 1.5l5 5 5-5" />
         </svg>
