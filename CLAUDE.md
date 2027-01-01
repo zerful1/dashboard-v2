@@ -45,6 +45,10 @@ deployed server is UTC for everyone, so server-side work must be handed the
 user's `profiles.timezone`. `toLocalISO()` on the server is right in local
 development and wrong in production, the worst way for it to be wrong.
 
+**A date says its year only from half a year away** (`saysYear` in `lib/dates.ts`). Going by the
+calendar year, every row for weeks back said "2026" on New Year's Day. Anything in the year to
+come says it too, since time off is listed beside what has been.
+
 **One clock per page.** A page that keeps `useToday()` hands that today to its
 children rather than letting them call `toLocalISO()` again. `useToday` catches
 up on focus or once a minute, so a second clock runs up to a minute ahead after
@@ -644,6 +648,10 @@ serialisation, so `mockResolvedValueOnce` chains pass or fail by timing. Order a
 
 **A test that passes before the fix is not testing the fix.** Break the fix and
 confirm the test fails. Several here first passed for unrelated reasons.
+
+**Every client test file starts at noon on 16 December 2026** (`tests/setup.ts`), and the clock
+runs on from there. On the real one, ten failed on 1 January and CI would have let nothing merge.
+The server's tests still run on the real day, since Postgres has its own clock.
 
 **Negative assertions need a positive complement.** "Does not cache `/api`" is
 satisfied by a handler that does nothing, so it sits beside "does serve hashed

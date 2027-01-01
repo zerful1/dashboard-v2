@@ -1,4 +1,5 @@
 import { mondayOf, shiftISO } from "@dashboard/shared";
+import { saysYear } from "@/lib/dates";
 
 // Fixed names, not toLocaleDateString: the short September differs between ICU versions.
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -6,8 +7,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const day = (iso: string) => String(Number(iso.slice(8, 10)));
 const month = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1]!;
 
-// The year only when it is not this one, or "30 Sep" would pass a 2025 record off as this year's.
-const year = (iso: string, today: string) => (iso.slice(0, 4) === today.slice(0, 4) ? "" : ` ${iso.slice(0, 4)}`);
+// The year only where it has to be said, or "30 Sep" would pass a 2025 record off as this year's.
+const year = (iso: string, today: string) => (saysYear(iso, today) ? ` ${iso.slice(0, 4)}` : "");
 
 /** "21–27 Sep", "28 Sep – 4 Oct" across months, "22–28 Sep 2025" in another year. */
 export function weekLabel(monday: string, today: string): string {

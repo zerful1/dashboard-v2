@@ -21,7 +21,7 @@ import { useOpenSheet } from "@/lib/openSheets";
 import { DayPanel } from "./DayPanel";
 import { dotOf, drawYear } from "./drawYear";
 import type { Flight as FlightType } from "./flight/Flight";
-import { canFly, dayAt, monthStarts, spot, within, type YearMap } from "./yearMap";
+import { canFly, dayAt, monthLabels, spot, within, type YearMap } from "./yearMap";
 
 /** Room for the months down the left of the land. */
 const GUTTER = 38;
@@ -49,12 +49,11 @@ function Land({ map, w, h, near }: { map: YearMap; w: number; h: number; near: b
     const canvas = drawYear(map, w, h, near);
     if (canvas) host.current.replaceChildren(canvas);
   }, [map, w, h, near]);
-  const row = h / map.weeks;
   return (
     <div aria-hidden="true" className="pointer-events-none">
       <div ref={host} className="absolute top-0" style={{ left: GUTTER }} />
-      {monthStarts(map).map((m) => (
-        <span key={m.date} className={cn("absolute left-2.5 -translate-y-1/2 text-[13px] leading-none text-muted", !near && "lg:left-0")} style={{ top: Math.min((m.row + 0.5) * row, h - 8) }}>
+      {monthLabels(map, h).map((m) => (
+        <span key={m.date} className={cn("absolute left-2.5 -translate-y-1/2 text-[13px] leading-none text-muted", !near && "lg:left-0")} style={{ top: m.at }}>
           {monthShort(m.date)}
         </span>
       ))}

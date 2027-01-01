@@ -81,10 +81,11 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(H);
 });
 afterEach(() => {
+  // Before the clock is given back, or a stubbed frame would put the fake one in its place again.
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.clearAllMocks();
-  vi.unstubAllGlobals();
 });
 
 function Screen({ wide }: { wide: boolean }) {
@@ -119,6 +120,11 @@ const pass = (ms: number) => {
     vi.advanceTimersByTime(ms);
   });
 };
+/** A frame a tenth of a second, the longest step the scene takes: the same flight in a sixth of the frames, for a test that sits through all of it. */
+const slowFrames = () => {
+  vi.stubGlobal("requestAnimationFrame", (draw: FrameRequestCallback) => setTimeout(() => draw(performance.now()), 100));
+  vi.stubGlobal("cancelAnimationFrame", clearTimeout);
+};
 const flight = () => screen.findByRole("slider");
 /** The flight on the screen. Asked for by what it is and not by its role, which takes a while and is done hundreds of times here. */
 const sky = () => document.querySelector<HTMLElement>("[role=slider]")!.parentElement!;
@@ -135,6 +141,7 @@ async function fly() {
 describe("the flight over the year", () => {
   it("goes from the first day up to today by itself, and can go again", async () => {
     await show();
+    slowFrames();
     await fly();
     expect(at()).toMatch(/^8 April, 8\d\.\d kg$/);
     expect(await flight()).toHaveFocus();

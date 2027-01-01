@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayMonth, dayMonthYear, monthLabel, monthRangeLabel, monthTick, rangeLabel, spokenDate, weekdayInitial } from "../src/lib/dates";
+import { dayMonth, dayMonthYear, listDate, monthLabel, monthRangeLabel, monthTick, rangeLabel, shortDate, spokenDate, weekdayInitial } from "../src/lib/dates";
 
 describe("dayMonthYear", () => {
   it("reads 24 Jun 2026", () => {
@@ -60,5 +60,35 @@ describe("monthTick", () => {
   it("is the short month, with January carrying its year", () => {
     expect(monthTick("2026-10-01")).toBe("Oct");
     expect(monthTick("2026-01-01")).toBe("Jan 2026");
+  });
+});
+
+// Every day before 1 January is in another year, and for months nearly every date in the app would have carried it.
+describe("in the first days of a year", () => {
+  const today = "2027-01-01";
+
+  it("leaves the year off what has just been", () => {
+    expect(listDate("2026-12-31", today)).not.toMatch(/2026/);
+    expect(shortDate("2026-12-18", today)).not.toMatch(/2026/);
+    expect(monthLabel("2026-12-01", today)).toBe("December");
+    expect(rangeLabel("2026-12-21", "2026-12-27", today)).toBe("21–27 Dec");
+    expect(rangeLabel("2026-12-28", "2027-01-03", today)).toBe("28 Dec – 3 Jan");
+    expect(monthRangeLabel("2026-11-01", "2027-01-31", today)).toBe("Nov – Jan");
+  });
+
+  it("says it from half a year back, and on the day of the same name", () => {
+    expect(shortDate("2026-07-03", today)).not.toMatch(/2026/);
+    expect(shortDate("2026-07-02", today)).toMatch(/2026/);
+    expect(monthLabel("2026-06-01", today)).toBe("Jun 2026");
+    expect(rangeLabel("2026-06-22", "2026-06-28", today)).toBe("22–28 Jun 2026");
+    expect(listDate("2026-01-01", today)).toMatch(/2026/);
+  });
+
+  // Time off is listed with what is to come: "20–27 Dec" would have been last month's.
+  it("says it of a day as far ahead, and of any day in the year to come", () => {
+    expect(rangeLabel("2027-12-20", "2027-12-27", today)).toBe("20–27 Dec 2027");
+    expect(rangeLabel("2027-02-10", "2027-02-12", today)).toBe("10–12 Feb");
+    expect(rangeLabel("2027-02-10", "2027-02-12", "2026-12-31")).toBe("10–12 Feb 2027");
+    expect(rangeLabel("2026-12-28", "2027-01-03", "2026-12-31")).toBe("28 Dec – 3 Jan");
   });
 });
