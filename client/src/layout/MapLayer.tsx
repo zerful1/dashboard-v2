@@ -16,6 +16,17 @@ export function MapLayer({ index, view, wide, day, onDay, onClose }: {
 }) {
   const [days, setDays] = useState(false);
   const [zoom, setZoom] = useState<Zoom>("year");
+  const [flying, setFlying] = useState(false);
+  const show = (on: boolean) => {
+    setDays(on);
+    setFlying(false);
+  };
+  // A tablet turned, or a window made narrower, is another screen: the days stay, and a flight over them ends.
+  const [was, setWas] = useState(wide);
+  if (was !== wide) {
+    setWas(wide);
+    show(true);
+  }
   // Focus goes back to the button that opened it, read as this is drawn: the map takes focus before any effect here runs.
   const [from] = useState(() => document.activeElement);
   useEffect(
@@ -26,9 +37,9 @@ export function MapLayer({ index, view, wide, day, onDay, onClose }: {
   );
   return (
     <>
-      {!wide && <MapTabs days={days} onDays={setDays} zoom={zoom} onZoom={setZoom} />}
+      {!wide && <MapTabs days={days} onDays={show} zoom={zoom} onZoom={setZoom} flying={flying} onFly={setFlying} />}
       {wide || days ? (
-        <YearScreen view={view} wide={wide} zoom={zoom} onZoom={setZoom} day={day} onDay={onDay} onClose={onClose} />
+        <YearScreen view={view} wide={wide} zoom={zoom} onZoom={setZoom} flying={flying} onFly={setFlying} day={day} onDay={onDay} onClose={onClose} />
       ) : (
         <WholeMap index={index} view={view} onClose={onClose} />
       )}

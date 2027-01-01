@@ -1,9 +1,16 @@
 import { describe, it, expect } from "vitest";
-import { dayMonthYear, listDate, monthLabel, monthRangeLabel, monthTick, rangeLabel, shortDate, spokenDate, weekdayInitial } from "../src/lib/dates";
+import { dayMonth, dayMonthYear, listDate, monthLabel, monthRangeLabel, monthTick, rangeLabel, shortDate, spokenDate, weekdayInitial } from "../src/lib/dates";
 
 describe("dayMonthYear", () => {
   it("reads 24 Jun 2026", () => {
     expect(dayMonthYear("2026-06-24")).toBe("24 Jun 2026");
+  });
+});
+
+describe("dayMonth", () => {
+  it("names the day in full, with the year only outside today's", () => {
+    expect(dayMonth("2026-06-14", "2026-12-24")).toBe("14 June");
+    expect(dayMonth("2025-12-25", "2026-12-24")).toBe("25 December 2025");
   });
 });
 

@@ -14,6 +14,9 @@ interface Word {
   weight: number;
 }
 
+/** A day trained: how big its dot is, and how far under the middle of its row. Bigger where a short history leaves the rows tall. */
+export const dotOf = (near: boolean, rowH: number): [radius: number, down: number] => (near ? [4.5, 5] : [Math.min(2.6, 1.3 + rowH * 0.04), 0]);
+
 /** The year on one canvas. `near` is the closer survey: twice the lines, day numbers and the borders between months. */
 export function drawYear(map: YearMap, w: number, h: number, near: boolean): HTMLCanvasElement | null {
   const made = sheet(w, h, Math.min(window.devicePixelRatio || 1, 2));
@@ -146,9 +149,10 @@ export function drawYear(map: YearMap, w: number, h: number, near: boolean): HTM
   const dots = new Set([...map.trained, ...peaks]);
   ctx.fillStyle = "#ffffff";
   ctx.strokeStyle = "#000000";
+  const [radius, down] = dotOf(near, rowH);
   for (const i of dots) {
     const x = X(i);
-    const y = Y(i) + (near ? 5 : 0);
+    const y = Y(i) + down;
     ctx.beginPath();
     if (peaks.has(i)) {
       const r = near ? 9 : 5.5;
@@ -159,8 +163,7 @@ export function drawYear(map: YearMap, w: number, h: number, near: boolean): HTM
       ctx.lineWidth = 4;
     } else {
       if (!near && taken.some((b) => x > b[0] - 3 && x < b[2] + 3 && y > b[1] && y < b[3])) continue;
-      // Bigger where a short history leaves the rows tall.
-      ctx.arc(x, y, near ? 4.5 : Math.min(2.6, 1.3 + rowH * 0.04), 0, Math.PI * 2);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.lineWidth = near ? 5 : 2.4;
     }
     ctx.stroke();

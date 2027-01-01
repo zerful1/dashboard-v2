@@ -24,6 +24,7 @@ const ALLOWED: Record<string, string> = {
   "features/weight/PeriodList.tsx": "week dots: small done marks",
   "features/insights/WeekStrips.tsx": "days trained (small done marks) and the food bars' fill (data ink)",
   "features/insights/GoalsSection.tsx": "each goal's progress bar: data ink",
+  "features/year/flight/Flight.tsx": "the head of a record's pole on the land: data ink",
 };
 
 /** A solid white fill; `text` and `white` are white too. */

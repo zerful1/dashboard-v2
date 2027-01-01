@@ -76,7 +76,7 @@ export function landFrom(entries: readonly Pick<BodyWeightEntry, "date" | "weigh
 }
 
 /** A cubic B-spline's four weights at t: smooth enough that a contour never shows the grid under it. */
-const spline = (t: number): [number, number, number, number] => [
+export const spline = (t: number): [number, number, number, number] => [
   (1 - t) ** 3 / 6,
   (3 * t ** 3 - 6 * t * t + 4) / 6,
   (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6,

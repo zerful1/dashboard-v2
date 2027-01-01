@@ -453,6 +453,45 @@ every January. It opens on yesterday, since today is usually unfinished. What it
 opens on another page travels as `location.state` and is taken once by `useSent`,
 which clears it, or Back and a reload would open it again.
 
+**"Fly" is that land as hills** (`features/year/flight/`), drawn with WebGL2 and
+no library, and only while something moves. Its code is fetched when it is wanted.
+- **It lifts off from the flat map and settles back on it.** At `lift` 0 the land
+  lies exactly where the flat drawing does (`lie`), and its lines start in that
+  drawing's greys and spacing. Change the lines in `drawYear` and `shaders.ts`
+  needs the same change, or the two visibly jump.
+- **A hill's height isn't kilos.** The year's trend is kept low and each day's
+  step off it is raised, or a year's loss would be one long slope. The lines on
+  the hills are kilos, as on the flat map.
+- **The hills are a stack of card, with a sheet to every fine line of the map**
+  (`stack.ts`), so a sheet starts where that line runs. It is cut once, one week
+  wide, and drawn three times: the land on either side is the same card, a week
+  along.
+- **Judge the cutting by its first run in a fresh process.** It runs once, right
+  after the tap, before the browser has made any of it fast, so an array made
+  inside its loops costs far more than a repeated run shows.
+- **The dots and the names' poles are layers of their own**, a little nearer than
+  the land they stand on. Drawn as part of the land, a dot was cut up by any edge
+  that ran through it. Drawn on the page, a pole went down over the hill in front
+  and seemed to stand there.
+- **A weigh-in to a tenth of a kilo often lies right on a line**, and its hill
+  would end in a thin chimney, or its hollow in a pinhole. `sheetsOf` leaves out
+  any that small (`SCRAP`). Don't nudge the hilltops off the line instead: the
+  steps then no longer start where the map's lines run.
+- **A name shows only while some of its pole can be seen**, or it would seem to
+  stand on the hill in front. `hidden` looks from the day towards the camera. The
+  other way round, its steps slid over the hills' edges as the camera moved, and
+  the names flickered.
+- **The way through leans towards the records** (`winding`). A phone sees so
+  little to either side that one set on a Monday was in view for half a second.
+- **The figure stands behind the hills, but its decimal point never does**, or
+  84.2 would read as 842. The camera looks up where the year climbs, to leave it
+  room.
+- **The figure is Weight's 7-day average**, so the two screens agree, and it goes
+  away once a week has passed with no weigh-in.
+- **Judge its speed in Chromium with the graphics chip on**
+  (`--use-angle=d3d11 --enable-gpu`), or on a phone. Playwright's WebKit on
+  Windows draws about 13 frames a second.
+
 **White is the only accent, with four roles.** A filled white **block**
 (`bg-accent text-bg`: the `primary` Button, or `buttonClass("primary")` on a
 link) is *the one action to take*, at most one per screen. **Tinted**
@@ -617,6 +656,10 @@ The server's tests still run on the real day, since Postgres has its own clock.
 **Negative assertions need a positive complement.** "Does not cache `/api`" is
 satisfied by a handler that does nothing, so it sits beside "does serve hashed
 build output".
+
+**Don't name a `.tsx` test after a `.ts` one**, even in another case: Windows
+takes `Flight.test.tsx` and `flight.test.ts` for one name, TypeScript keeps the
+`.ts`, and the other is neither type-checked nor linted.
 
 **CI runs on Linux; the suites were written on Windows.** Every PR and push to
 `main` runs lint, typecheck, build and all three suites, the server's against a

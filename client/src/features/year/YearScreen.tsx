@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { shiftISO } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
@@ -18,8 +19,9 @@ import { monthShort } from "@/lib/dates";
 import { useMotionSafe } from "@/lib/motion";
 import { useOpenSheet } from "@/lib/openSheets";
 import { DayPanel } from "./DayPanel";
-import { drawYear } from "./drawYear";
-import { dayAt, monthLabels, spot, within, type YearMap } from "./yearMap";
+import { dotOf, drawYear } from "./drawYear";
+import type { Flight as FlightType } from "./flight/Flight";
+import { canFly, dayAt, monthLabels, spot, within, type YearMap } from "./yearMap";
 
 /** Room for the months down the left of the land. */
 const GUTTER = 38;
@@ -64,13 +66,44 @@ interface Props {
   wide: boolean;
   zoom: Zoom;
   onZoom: (zoom: Zoom) => void;
+  /** In the air over the land, whichever zoom is under it. */
+  flying: boolean;
+  onFly: (flying: boolean) => void;
   /** The day to start on; null is yesterday. */
   day: string | null;
   onDay: (day: string) => void;
 }
 
+const loadFlight = () => import("./flight/Flight");
+
+/** The flight over the land, from the moment it is wanted until it is back on the map. Its code comes only then. */
+function useFlight(flying: boolean, onFly: (flying: boolean) => void) {
+  const [Flight, setFlight] = useState<typeof FlightType | null>(null);
+  const [up, setUp] = useState(flying);
+  if (flying && !up) setUp(true);
+  const down = () => setUp(false);
+  const fail = () => {
+    down();
+    onFly(false);
+    toast.error("Couldn't draw the hills");
+  };
+  useEffect(() => {
+    if (!up || Flight) return;
+    let live = true;
+    loadFlight().then(
+      (m) => live && setFlight(() => m.Flight),
+      () => live && fail(),
+    );
+    return () => void (live = false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it is first wanted
+  }, [up, Flight]);
+  // Wanted and called off before its code came: there is nothing to wait for.
+  if (up && !flying && !Flight) setUp(false);
+  return { Flight: up ? Flight : null, up, down, fail };
+}
+
 /** The land is a calendar: a week to every row, newest at the top. Read any day of the year from it. */
-function YearView({ map, year, today, view, wide, zoom, onZoom, day, onDay, editing, onEdit, onOpen }: Props & {
+function YearView({ map, year, today, view, wide, zoom, onZoom, flying, onFly, day, onDay, editing, onEdit, onOpen }: Props & {
   map: YearMap;
   year: Pick<ReturnType<typeof useYear>, "days" | "weights" | "timeOff">;
   today: string;
@@ -80,6 +113,8 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, day, onDay, edit
   onOpen: (to: string, state?: object) => void;
 }) {
   const safe = useMotionSafe();
+  const { Flight, up, down, fail } = useFlight(flying, onFly);
+  const root = useRef<HTMLDivElement>(null);
 
   const [land, landSize] = useSize<HTMLDivElement>(NOWHERE);
   const [far, farSize] = useSize<HTMLDivElement>(NOWHERE);
@@ -117,7 +152,7 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, day, onDay, edit
     // Not after a tap on the weeks themselves: the row is under the finger.
     if (!placed.current || (!seen && followed.current)) {
       const to = top + size.row / 2 - el.clientHeight / 2;
-      if (placed.current && safe && wide) el.scrollTo?.({ top: to, behavior: "smooth" });
+      if (placed.current && safe && wide && !up) el.scrollTo?.({ top: to, behavior: "smooth" });
       else el.scrollTop = to;
     }
     placed.current = true;
@@ -158,6 +193,21 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, day, onDay, edit
     focused.current = true;
     (wide || zoom === "weeks" ? near : far).current?.focus({ preventScroll: true });
   }, [ready, wide, zoom, far]);
+
+  // Back from a flight, the keys are the map's again.
+  const wasUp = useRef(up);
+  useLayoutEffect(() => {
+    if (wasUp.current && !up) (wide || zoom === "weeks" ? near : far).current?.focus({ preventScroll: true });
+    wasUp.current = up;
+  }, [up, wide, zoom, far]);
+  /** Where the land lies now, for a flight to lift off from it and settle on it. */
+  const lie = () => {
+    const from = root.current!.parentElement!.getBoundingClientRect();
+    const close = wide || zoom === "weeks";
+    const [el, w, h] = close ? [sheet.current!, size.nearW, nearH] : [far.current!, size.farW, size.farH];
+    const { left, top } = el.getBoundingClientRect();
+    return { x: left - from.left + GUTTER, y: top - from.top, w, h, dot: dotOf(close, h / map.weeks) };
+  };
 
   const pick = (date: string) => {
     const next = within(map, date);
@@ -222,78 +272,86 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, day, onDay, edit
   const cross = "pointer-events-none absolute top-0 left-0 border-accent opacity-35 lg:hidden";
 
   return (
-    <div className="mx-auto flex h-full max-w-[1680px] flex-col lg:grid lg:grid-cols-[clamp(210px,20vw,320px)_minmax(0,1fr)_clamp(270px,25vw,400px)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[clamp(30px,3.6vw,68px)] lg:px-(--m) lg:pt-[30px]">
-      <div className={cn("flex items-end justify-between gap-4 px-5 pt-1.5 pb-2.5 lg:block lg:p-0 lg:pb-8", editing && "max-lg:hidden")}>
-        <h1 className="sr-only">{name}</h1>
-        <div ref={column} className="min-w-0 flex-1">
-          <CutTitle rows={[name]} box={GATE_BOX} width={columnSize.w} most={wide ? 150 : view.h < 720 ? 58 : 78} />
-        </div>
-        <div className="text-right text-sm leading-none whitespace-nowrap lg:mt-3 lg:flex lg:gap-6 lg:text-left">
-          <p>
-            <span className="figure text-[27px] font-[350] lg:text-[34px]">{summary.workouts}</span>{" "}
-            <span className="text-muted">{summary.workouts === 1 ? "workout" : "workouts"}</span>
-          </p>
-          {summary.change !== null && (
-            <p className="mt-[9px] lg:mt-0">
-              <span className="figure text-[27px] font-[350] lg:text-[34px]">
-                {summary.change < 0 ? "−" : "+"}
-                {Math.abs(summary.change).toFixed(1)}
-              </span>{" "}
-              <span className="text-muted">kg</span>
+    <>
+      <div ref={root} inert={up} className="mx-auto flex h-full max-w-[1680px] flex-col sideways:grid sideways:grid-cols-[minmax(0,1fr)_minmax(290px,40%)] sideways:grid-rows-[auto_minmax(0,1fr)] lg:grid lg:grid-cols-[clamp(210px,20vw,320px)_minmax(0,1fr)_clamp(270px,25vw,400px)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[clamp(30px,3.6vw,68px)] lg:px-(--m) lg:pt-[30px]">
+        <div className={cn("flex items-end justify-between gap-4 px-5 pt-1.5 pb-2.5 sideways:col-start-2 lg:block lg:p-0 lg:pb-8", editing && "max-lg:hidden")}>
+          <h1 className="sr-only">{name}</h1>
+          <div ref={column} className="min-w-0 flex-1">
+            <CutTitle rows={[name]} box={GATE_BOX} width={columnSize.w} most={wide ? 150 : view.h < 720 ? 58 : 78} />
+          </div>
+          <div className="text-right text-sm leading-none whitespace-nowrap lg:mt-3 lg:flex lg:gap-6 lg:text-left">
+            <p>
+              <span className="figure text-[27px] font-[350] lg:text-[34px]">{summary.workouts}</span>{" "}
+              <span className="text-muted">{summary.workouts === 1 ? "workout" : "workouts"}</span>
             </p>
+            {summary.change !== null && (
+              <p className="mt-[9px] lg:mt-0">
+                <span className="figure text-[27px] font-[350] lg:text-[34px]">
+                  {summary.change < 0 ? "−" : "+"}
+                  {Math.abs(summary.change).toFixed(1)}
+                </span>{" "}
+                <span className="text-muted">kg</span>
+              </p>
+            )}
+          </div>
+          {wide && canFly(map, year.weights) && (
+            <Button variant="ghost" className="mt-3" onClick={() => onFly(true)}>
+              Fly over it
+            </Button>
           )}
         </div>
-      </div>
 
-      <div ref={land} className="relative min-h-0 flex-1 lg:static lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <div className="relative h-full">
-          <div aria-hidden="true" className="absolute top-0 grid h-6 grid-cols-7 text-center text-[13px] leading-[22px] text-muted" style={{ left: GUTTER, width: Math.max(0, size.nearW) }}>
-            {[..."MTWTFSS"].map((d, i) => (
-              <span key={i}>{d}</span>
-            ))}
-          </div>
-          {!wide && farMap()}
-          <div
-            ref={near}
-            tabIndex={0}
-            role="application"
-            aria-label="Weeks. Arrow keys move by a day or a week."
-            inert={!wide && zoom === "year"}
-            onKeyDown={onKeys}
-            onScroll={showFrame}
-            className={cn("absolute inset-x-0 top-6 bottom-0 touch-pan-y touch-pinch-zoom overflow-x-hidden overflow-y-auto overscroll-contain outline-offset-[-3px] [scrollbar-width:none]", !wide && zoom === "year" && "invisible")}
-          >
+        <div ref={land} className="relative min-h-0 flex-1 sideways:col-start-1 sideways:row-span-2 sideways:row-start-1 lg:static lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="relative h-full">
+            <div aria-hidden="true" className="absolute top-0 grid h-6 grid-cols-7 text-center text-[13px] leading-[22px] text-muted" style={{ left: GUTTER, width: Math.max(0, size.nearW) }}>
+              {[..."MTWTFSS"].map((d, i) => (
+                <span key={i}>{d}</span>
+              ))}
+            </div>
+            {!wide && farMap()}
             <div
-              ref={sheet}
-              className="relative cursor-pointer"
-              style={{ height: nearH }}
-              onClick={(e) => {
-                followed.current = false;
-                pick(under(e, sheet, size.nearW, size.row));
-              }}
+              ref={near}
+              tabIndex={0}
+              role="application"
+              aria-label="Weeks. Arrow keys move by a day or a week."
+              inert={!wide && zoom === "year"}
+              onKeyDown={onKeys}
+              onScroll={showFrame}
+              className={cn("absolute inset-x-0 top-6 bottom-0 touch-pan-y touch-pinch-zoom overflow-x-hidden overflow-y-auto overscroll-contain outline-offset-[-3px] [scrollbar-width:none]", !wide && zoom === "year" && "invisible")}
             >
-              <Land map={map} w={size.nearW} h={nearH} near />
-              <Corners x={GUTTER + ((at.col + 0.5) * size.nearW) / 7} y={(at.row + 0.5) * size.row - 9} w={size.nearW / 7 - 2} h={size.row - 18} />
+              <div
+                ref={sheet}
+                className="relative cursor-pointer"
+                style={{ height: nearH }}
+                onClick={(e) => {
+                  followed.current = false;
+                  pick(under(e, sheet, size.nearW, size.row));
+                }}
+              >
+                <Land map={map} w={size.nearW} h={nearH} near />
+                <Corners x={GUTTER + ((at.col + 0.5) * size.nearW) / 7} y={(at.row + 0.5) * size.row - 9} w={size.nearW / 7 - 2} h={size.row - 18} />
+              </div>
             </div>
           </div>
         </div>
+
+        {wide && <div className="relative col-start-1 row-start-2 mb-7 min-h-0">{farMap()}</div>}
+
+        <DayPanel
+          date={picked}
+          today={today}
+          map={map}
+          year={year}
+          wide={wide}
+          narrow={view.w < 1300}
+          editing={editing}
+          onEdit={onEdit}
+          onDay={pick}
+          onOpen={onOpen}
+        />
       </div>
-
-      {wide && <div className="relative col-start-1 row-start-2 mb-7 min-h-0">{farMap()}</div>}
-
-      <DayPanel
-        date={picked}
-        today={today}
-        map={map}
-        year={year}
-        wide={wide}
-        narrow={view.w < 1300}
-        editing={editing}
-        onEdit={onEdit}
-        onDay={pick}
-        onOpen={onOpen}
-      />
-    </div>
+      {Flight && <Flight map={map} weights={year.weights} day={picked} lie={lie} landing={!flying} onDay={pick} onLand={wide ? () => onFly(false) : undefined} onGone={down} onFail={fail} />}
+    </>
   );
 
   /** The whole year: over the weeks on a phone, beside them on a desktop. */
@@ -320,7 +378,7 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, day, onDay, edit
 
 /** Your year on the map, once it has loaded. */
 export function YearScreen({ onClose, ...props }: Props & { onClose: () => void }) {
-  const { wide, zoom, onZoom } = props;
+  const { wide, zoom, onZoom, flying, onFly } = props;
   const today = useToday();
   const { map, isPending, failed, ...year } = useYear(today);
   const navigate = useNavigate();
@@ -329,17 +387,19 @@ export function YearScreen({ onClose, ...props }: Props & { onClose: () => void 
   const closer = !wide && zoom === "weeks";
   useOpenSheet(closer, () => onZoom("year"));
   useOpenSheet(editing, () => setEditing(false));
+  useOpenSheet(flying, () => onFly(false));
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (editing) setEditing(false);
+      if (flying) onFly(false);
+      else if (editing) setEditing(false);
       else if (closer) onZoom("year");
       else onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [editing, closer, onZoom, onClose]);
+  }, [editing, closer, onZoom, flying, onFly, onClose]);
 
   const open = (to: string, state?: object) => {
     onClose();

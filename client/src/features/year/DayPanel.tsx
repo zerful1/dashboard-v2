@@ -55,7 +55,7 @@ export function DayPanel({ date, today, map, year, wide, narrow, editing, onEdit
   const peak = map.peaks.find((p) => p.date === date);
   const detail = useSessionDetail(wide && session?.sets ? session.id : null).data;
 
-  const panel = "relative border-t border-edge bg-bg px-5 pt-2.5 pb-1.5 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:overflow-x-hidden lg:overflow-y-auto lg:border-0 lg:p-0 lg:pb-[30px] lg:[scrollbar-width:none]";
+  const panel = "relative border-t border-edge bg-bg px-5 pt-2.5 pb-1.5 sideways:col-start-2 sideways:row-start-2 sideways:overflow-y-auto sideways:border-0 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:overflow-x-hidden lg:overflow-y-auto lg:border-0 lg:p-0 lg:pb-[30px] lg:[scrollbar-width:none]";
   if (editing) {
     return (
       <div className={panel}>

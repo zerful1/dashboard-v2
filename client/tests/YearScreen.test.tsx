@@ -54,8 +54,9 @@ function Where() {
 }
 function Screen({ onClose, first }: { onClose: () => void; first: string | null }) {
   const [zoom, setZoom] = useState<Zoom>("year");
+  const [flying, setFlying] = useState(false);
   const [day, setDay] = useState<string | null>(first);
-  return <YearScreen view={{ w: 390, h: 844 }} wide={false} zoom={zoom} onZoom={setZoom} day={day} onDay={setDay} onClose={onClose} />;
+  return <YearScreen view={{ w: 390, h: 844 }} wide={false} zoom={zoom} onZoom={setZoom} flying={flying} onFly={setFlying} day={day} onDay={setDay} onClose={onClose} />;
 }
 function show(first: string | null = null) {
   vi.useFakeTimers({ toFake: ["Date"] });

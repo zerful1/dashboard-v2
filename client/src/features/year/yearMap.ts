@@ -59,6 +59,10 @@ export function yearMap({ weights, sessions, peaks, timeOff, today }: {
   };
 }
 
+/** Enough to fly over: weigh-ins for the hills to be made of, three weeks of land, and a device that can draw them. */
+export const canFly = (map: YearMap, weights: readonly Pick<BodyWeightEntry, "date">[]): boolean =>
+  "WebGL2RenderingContext" in window && daysBetweenISO(map.first, map.today) >= 21 && weights.filter((w) => w.date >= map.start).length >= 5;
+
 /** The column (Monday 0) and row (this week 0) of a day. */
 export function spot(map: YearMap, date: string): { col: number; row: number } {
   const i = daysBetweenISO(map.start, date);

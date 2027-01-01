@@ -360,7 +360,8 @@ export function drawWholeMap(land: Land, boxes: readonly Box[], view: Size, plan
   ctx.textBaseline = "bottom";
   [..."MTWTFSS"].forEach((d, i) => ctx.fillText(d, ((i + 0.5) * W) / 7, -e * 1.7));
   ctx.textBaseline = "middle";
-  for (let i = 1; i < LAND_WEEKS; i += 4) {
+  // Every four weeks, or eight on a map so low that they would run into each other.
+  for (let i = 1; i < LAND_WEEKS; i += 4 * week < 75 ? 8 : 4) {
     ctx.save();
     ctx.translate(-15, H - i * week);
     ctx.rotate(-Math.PI / 2);

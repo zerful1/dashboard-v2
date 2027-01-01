@@ -6,7 +6,8 @@ import { Lens, MapIcon } from "./TrailParts";
 
 /** Drawn on a strip 390 wide, the design's own; everything is placed as a share of it. */
 const WIDTH = 390;
-const STOPS = [34, 80, 126, 172, 218, 264, 310];
+/** The last name keeps clear of the corners round the map's button. */
+const STOPS = [32, 77, 122, 167, 212, 257, 302];
 const CORNER = 364;
 /** The road climbs and falls by turns, which gives each name its own side. */
 const isUp = (i: number) => i % 2 === 0;
@@ -76,7 +77,7 @@ export function Trail({ mapOpen, onMap, onGo, at }: { mapOpen: boolean; onMap: (
         </button>
       </div>
       {mapOpen ? (
-        <Lens at="[data-corner]" top={10} bottom={52} pad={10} />
+        <Lens at="[data-corner]" top={12} bottom={50} pad={8} />
       ) : (
 at !== null && <Lens at={`[data-label="${at}"]`} top={up ? 3 : 21} bottom={up ? 41 : 59} pad={4} />
       )}
