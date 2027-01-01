@@ -46,8 +46,8 @@ function LiftRow({ lift, today, current, onOpen }: { lift: LiftProgress; today: 
         </span>
         <span className="lbl tnum mt-[3px] block">
           {lift.status === "old" || !lift.best
-            ? `Last ${dayMonth(lift.lastDate, today)}`
-            : `Best ${setCell(lift.best)}, ${dayMonth(lift.best.date, today)}`}
+            ? `Last ${dayMonth(lift.lastDate, today).replaceAll(" ", "\u00a0")}`
+            : `Best ${setCell(lift.best)}, ${dayMonth(lift.best.date, today).replaceAll(" ", "\u00a0")}`}
         </span>
       </span>{" "}
       {badge && (

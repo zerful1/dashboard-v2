@@ -174,6 +174,7 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly, 
     });
     setAt(near);
   };
+  const side = { paddingInline: margin || 20 };
   const words = day && `${kg1(day.kg)} kg`;
   const rest = day && `${listDate(day.date, today)}, average ${kg1(day.avg)}`;
 
@@ -198,7 +199,8 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly, 
       // A finger lifting off keeps the day it read; a mouse leaving lets go of it.
       onPointerLeave={(e) => e.pointerType === "mouse" && setAt(null)}
       onBlur={() => setAt(null)}
-      className="no-halo relative h-full cursor-crosshair touch-pan-y touch-pinch-zoom overflow-hidden bg-bg outline-offset-[-2px]"
+      data-reading={day ? "" : undefined}
+      className="group/chart no-halo relative h-full cursor-crosshair touch-pan-y touch-pinch-zoom overflow-hidden bg-bg outline-offset-[-2px]"
     >
       <WeightGround
         rows={rows}
@@ -219,9 +221,10 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly, 
           <circle cx={x(day.x)} cy={y(day.kg)} r="5" fill="var(--color-accent)" />
         </svg>
       )}
-      <div className="pointer-events-none absolute top-0 min-h-6 text-[15px] lg:text-[17px]" style={{ left: margin || 20, right: margin || 20 }}>
+      <div className="pointer-events-none absolute inset-x-0 top-0 min-h-6 text-[15px] lg:text-[17px]">
         {day ? (
-          <p className="flex flex-wrap items-baseline gap-x-2.5 bg-bg">
+          // From edge to edge, or a note of two lines left ends of the goal's line sticking out on either side.
+          <p className="flex flex-wrap items-baseline gap-x-2.5 bg-bg" style={side}>
             <b className="place text-[17px] lg:text-[21px]">{words}</b>
             <span className="text-muted">{rest}</span>
             {day.note && <span className="line-clamp-2 basis-full wrap-anywhere">{day.note}</span>}
@@ -229,7 +232,7 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly, 
         ) : (
           // A goal outside the chart's range is named, not reached for: stretching the axis squashed the line.
           (goal === "below" || goal === "above") && (
-            <p className="tnum text-right text-sm text-muted">
+            <p className="tnum text-right text-sm text-muted" style={side}>
               Goal {goalKg} kg {goal === "below" ? "↓" : "↑"}
             </p>
           )
@@ -274,7 +277,7 @@ const WeightGround = memo(
           {goal !== null && (
             <>
               <path data-goal d={`M0 ${y(goal)}H${size.w - right + 4}`} stroke="var(--color-muted)" strokeDasharray="6 4" />
-              <text x={size.w - right - 4} y={y(goal) - 6} textAnchor="end" fill="var(--color-muted)" stroke="var(--color-bg)" strokeWidth="4" paintOrder="stroke">
+              <text x={size.w - right - 4} y={y(goal) - 6} textAnchor="end" fill="var(--color-muted)" stroke="var(--color-bg)" strokeWidth="4" paintOrder="stroke" className={y(goal) < 80 ? "group-data-reading/chart:invisible" : undefined}>
                 {`Goal ${goal} kg`}
               </text>
             </>
@@ -300,7 +303,7 @@ const WeightGround = memo(
           <path key={t.x} d={`M${x(t.x)} ${base}v6`} stroke="var(--color-muted)" />
         ))}
         {/* The newest is pulled in from the edge, and the one before it gives way if they would meet. */}
-        {spaced(ticks.map((t) => ({ at: Math.min(x(t.x), size.w - 50), label: t.label })), 58).map((t) => (
+        {spaced(ticks.map((t) => ({ at: Math.min(x(t.x), size.w - (t.label.length > 6 ? 60 : 50)), label: t.label })), 58).map((t) => (
           <text key={t.at} data-tick x={t.at} y={size.h - 4} fill="var(--color-muted)">
             {t.label}
           </text>

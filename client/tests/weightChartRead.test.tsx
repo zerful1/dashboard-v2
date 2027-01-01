@@ -53,6 +53,26 @@ describe("reading the weight chart", () => {
     expect(screen.queryByText("80.0 kg")).toBeNull();
   });
 
+  // The day being read is written over the top of the chart, and cut the goal's name in half.
+  it("takes the goal's name away while a day is read, and covers the whole width with the day", () => {
+    render(chart(82));
+    const name = screen.getByText("Goal 82 kg");
+    expect(name).toHaveClass("group-data-reading/chart:invisible");
+    expect(slider()).not.toHaveAttribute("data-reading");
+    press("Home");
+    expect(slider()).toHaveClass("group/chart");
+    expect(slider()).toHaveAttribute("data-reading");
+    expect(screen.getByText("82.0 kg").parentElement).toHaveStyle({ paddingInline: "20px" });
+  });
+
+  // "Jan 2027" is 55 px wide, and was cut to "Jan 202" through the first days of a year.
+  it("keeps the newest month's name inside the chart when it says its year", () => {
+    const points = ["2026-10-02", "2026-11-20", "2026-12-31"].map((date) => ({ date, kg: 80 }));
+    render(<WeightChart points={points} line={rollingAverage(points)} start="2026-10-01" today="2027-01-01" goalKg={null} span="3 months" weekly={false} />);
+    expect(Number(screen.getByText("Jan 2027").getAttribute("x"))).toBeLessThanOrEqual(390 - 58);
+    expect(screen.getByText("Dec")).toBeInTheDocument();
+  });
+
   it("lets go of the day when the range changes", () => {
     const { rerender } = render(chart());
     press("End");

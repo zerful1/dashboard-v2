@@ -61,12 +61,12 @@ export function FarMap({ map, maps: { far, frame, size, at }, reading: { onKeys,
       inert={!wide && zoom !== "year"}
       onKeyDown={onKeys}
       {...drag}
-      className={cn("absolute cursor-crosshair touch-none overflow-hidden outline-offset-[-3px]", wide ? "inset-0" : "inset-x-0 top-6 bottom-0", !wide && zoom !== "year" && "invisible")}
+      className={cn("absolute cursor-crosshair touch-none outline-offset-[-3px]", wide ? "inset-0" : "inset-x-0 top-6 bottom-0", !wide && zoom !== "year" && "invisible")}
     >
       {/* Under the land, or they cross out a record's name. So is the frame round the weeks shown beside it. */}
       <span className={cn(cross, "h-full border-l")} style={{ transform: `translateX(${x}px)` }} />
       <span className={cn(cross, "w-full border-t")} style={{ transform: `translateY(${y}px)` }} />
-      {!wide && <Corners x={x} y={Math.min(size.farH - 13, Math.max(13, y))} w={26} h={26} />}
+      {!wide && <Corners x={x} y={y} w={26} h={26} />}
       {wide && <div ref={frame} className="pointer-events-none absolute top-0 border border-accent" style={{ left: GUTTER - 2, right: 1 }} />}
       <Land map={map} w={size.farW} h={size.farH} near={false} />
     </div>

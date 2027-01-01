@@ -34,7 +34,7 @@ export function CardioSection({ dayType, date, here = false }: {
             type="button"
             aria-haspopup="dialog"
             onClick={() => setEdit((was) => ({ n: (was?.n ?? 0) + 1, entry: e, open: true }))}
-            className={cn("group relative min-h-[60px] min-w-0 flex-1 text-left [overflow-wrap:anywhere]", FOCUS)}
+            className={cn("group relative min-h-[60px] min-w-0 flex-1 py-[9px] text-left [overflow-wrap:anywhere]", FOCUS)}
           >
             <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -inset-x-2 lg:group-hover:bg-accent/5" />
             <span className="relative block lg:halo lg:group-hover:halo-tint-5">

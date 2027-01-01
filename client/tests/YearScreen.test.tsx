@@ -174,7 +174,8 @@ describe("the year on the map", () => {
   it("says what a peak was, and what a day off was for", async () => {
     mockApi();
     show("2026-08-21");
-    expect(await screen.findByText("Lat Pulldown 72.5 × 10")).toBeInTheDocument();
+    // The weight and its reps stay on one line.
+    expect((await screen.findByText("Lat Pulldown 72.5 × 10")).textContent).toBe("Lat Pulldown 72.5\u00a0×\u00a010");
     expect(screen.getByText("August's biggest record")).toBeInTheDocument();
     const map = screen.getByRole("application", { name: /whole year/i });
     for (let i = 0; i < 2; i++) fireEvent.keyDown(map, { key: "ArrowDown" });

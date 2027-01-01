@@ -169,7 +169,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
               <path d="M6.5 0L13 11H0z" />
             </svg>
             <span>
-              <b className="font-bold">{`${peak.exercise_name} ${peak.weightKg} × ${peak.reps}`}</b>{" "}
+              <b className="font-bold">{`${peak.exercise_name} ${peak.weightKg}\u00a0×\u00a0${peak.reps}`}</b>{" "}
               <span className="text-muted">{peak.biggest ? `${monthLabel(date, today)}'s biggest record` : "a new record"}</span>
             </span>
           </p>
