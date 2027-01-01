@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Announcer } from "../src/components/ui/Announcer";
 import { SplitEditorSheet } from "../src/features/gym/SplitEditorSheet";
 import { DEFAULT_SPLIT, SPLIT_DAYS_MAX } from "@dashboard/shared";
 import * as apiModule from "../src/lib/api";
@@ -104,6 +105,14 @@ describe("SplitEditorSheet", () => {
     await userEvent.click(screen.getByRole("button", { name: /add day/i }));
     // DEFAULT_SPLIT tops out at 5, so the new one is 6.
     expect(screen.getByLabelText("Name for day 6")).toBeInTheDocument();
+  });
+
+  it("says which day was removed", async () => {
+    render(<Announcer />);
+    renderSheet();
+    await userEvent.click(await screen.findByLabelText("Remove Pull"));
+    expect(screen.queryByLabelText("Remove Pull")).toBeNull();
+    await waitFor(() => expect(document.getElementById("announcer")).toHaveTextContent("Pull removed"));
   });
 
   it("refuses to remove the last remaining day", async () => {

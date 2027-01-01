@@ -11,6 +11,7 @@ import { useOneTap } from "@/hooks/useOneTap";
 import { useViewport } from "@/hooks/useViewport";
 import { useRoomy } from "@/hooks/useWide";
 import { cn } from "@/lib/cn";
+import { announce } from "@/lib/announce";
 import { useMotionSafe } from "@/lib/motion";
 import { CoachingCard } from "./CoachingCard";
 import { MachineNote } from "./MachineNote";
@@ -60,7 +61,12 @@ function Step({ to, label, d }: { to: Neighbour | null; label: string; d: string
       type="button"
       aria-disabled={!to || undefined}
       aria-label={to ? `${label} exercise: ${to.name}` : `No ${label.toLowerCase()} exercise`}
-      onClick={() => to?.go()}
+      onClick={() => {
+        if (!to) return;
+        to.go();
+        // The focus stays on this button, which by then names the one after.
+        announce(to.name);
+      }}
       className={cn("grid h-16 w-[48px] shrink-0 place-items-center border border-edge lg:h-14", to ? "hover:bg-raised" : "cursor-default text-dim")}
     >
       <svg width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">

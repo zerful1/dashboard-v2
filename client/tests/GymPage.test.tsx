@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { DEFAULT_SPLIT } from "@dashboard/shared";
+import { Announcer } from "../src/components/ui/Announcer";
 import { GymPage } from "../src/features/gym/GymPage";
 import { createQueryClient } from "../src/lib/queryClient";
 import { keepFocus } from "../src/lib/keepFocus";
@@ -589,8 +590,11 @@ describe("Gym's count and the next stop", () => {
     await userEvent.click(await screen.findByRole("button", { name: /^Row & Press/ }));
     expect(await screen.findByRole("dialog", { name: "Row & Press" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "No previous exercise" })).toHaveAttribute("aria-disabled", "true");
+    render(<Announcer />);
     await userEvent.click(screen.getByRole("button", { name: "Next exercise: Curl" }));
     expect(await screen.findByRole("dialog", { name: "Curl" })).toBeInTheDocument();
+    // The button that was pressed has the focus still, and names the exercise after.
+    await waitFor(() => expect(document.getElementById("announcer")).toHaveTextContent("Curl"));
     // At the end the button stays and does nothing.
     await userEvent.click(screen.getByRole("button", { name: "No next exercise" }));
     expect(screen.getByRole("dialog", { name: "Curl" })).toBeInTheDocument();

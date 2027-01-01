@@ -174,7 +174,7 @@ describe("Sheet focus", () => {
     expect(dialog()).toHaveFocus();
   });
 
-  it("gives focus to what the opener was in when the opener has gone", async () => {
+  it("gives focus to the row that took the place of the opener's when that has gone", async () => {
     const user = userEvent.setup();
     function List() {
       const [open, setOpen] = useState(false);
@@ -197,9 +197,7 @@ describe("Sheet focus", () => {
     render(<List />);
     await user.click(screen.getByText("bench"));
     await user.click(screen.getByText("delete"));
-    expect(screen.getByRole("list")).toHaveFocus();
-    // It can't be pressed, so nothing is drawn round it.
-    expect(screen.getByRole("list").style.outline).toBe("none");
+    expect(screen.getByRole("listitem")).toHaveFocus();
     // Tab goes on from there.
     await user.tab();
     expect(screen.getByText("squat")).toHaveFocus();

@@ -720,7 +720,8 @@ read 80.3 on one screen and 80.4 on the next. Dates are written by `lib/dates.ts
 with fixed names, since Safari's September is "Sept".
 
 **The focus is looked after for the whole app.** `keepFocus` gives it to the
-nearest thing left when what had it is taken away, `AppLayout` hands it from a
+nearest thing left when what had it is taken away, which for a deleted row is the row
+that took its place (`data-row` on one that isn't a `li`, `tr` or `listitem`), `AppLayout` hands it from a
 link in a page to the page it opened, and `takesFocus` goes on the heading of
 something whose button gave way to it. An effect that calls `focus()` for any of
 these fights them. A button that greys out hands the focus on and gets it back

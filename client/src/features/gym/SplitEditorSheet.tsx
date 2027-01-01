@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { Refused, refusedBy } from "@/components/ui/Refused";
 import { Select } from "@/components/ui/Select";
 import { useSplit } from "@/hooks/useSplit";
+import { announce } from "@/lib/announce";
 import { cn } from "@/lib/cn";
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -37,7 +38,7 @@ export function SplitEditorSheet({ open, onClose }: { open: boolean; onClose: ()
         const why = whyNot(labels[i]!);
         const whyId = `split-day-${d.day_type}-why`;
         return (
-          <div key={d.day_type}>
+          <div key={d.day_type} data-row>
             <div className="flex items-center gap-2">
               <Input
                 aria-label={`Name for day ${d.day_type}`}
@@ -49,7 +50,10 @@ export function SplitEditorSheet({ open, onClose }: { open: boolean; onClose: ()
               />
               <button
                 type="button"
-                onClick={() => setDraft((c) => removeDay(c, d.day_type))}
+                onClick={() => {
+                  setDraft((c) => removeDay(c, d.day_type));
+                  announce(`${d.label || "Day"} removed`);
+                }}
                 disabled={draft.days.length <= 1}
                 aria-label={`Remove ${d.label || "day"}`}
                 className="grid size-11 shrink-0 place-items-center text-muted hover:text-text disabled:opacity-30"

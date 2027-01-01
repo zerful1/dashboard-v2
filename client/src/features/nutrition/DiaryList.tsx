@@ -46,6 +46,7 @@ export function DiaryList({ entries, onSelect }: { entries: FoodLogEntry[]; onSe
           {g.entries.map((e) => (
             <button
               key={e.id}
+              data-row
               // Not yet saved: it has no server id to edit or delete.
               disabled={isSaving(e)}
               onClick={() => onSelect(e)}

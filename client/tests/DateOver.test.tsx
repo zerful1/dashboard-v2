@@ -57,4 +57,15 @@ describe("DateOver under a finger", () => {
     expect(input).not.toHaveAttribute("aria-hidden");
     expect(input).not.toHaveAttribute("tabindex");
   });
+
+  // The box keeps the focus once its calendar has gone, and a white frame stood round the date until the next tap.
+  it("draws its ring for a keyboard, and not for a tap", () => {
+    const { input } = draw(false);
+    const ring = () => input.parentElement!.className.includes("has-[:focus-visible]:ring-2");
+    expect(ring()).toBe(true);
+    fireEvent.pointerDown(input);
+    expect(ring()).toBe(false);
+    fireEvent.blur(input);
+    expect(ring()).toBe(true);
+  });
 });

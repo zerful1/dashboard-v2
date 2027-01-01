@@ -24,9 +24,29 @@ describe("keepFocus, when what had the focus is taken off the page", () => {
 
   it("gives it to the nearest thing around it that is still there", async () => {
     el("cross").focus();
-    el("row").remove();
+    document.querySelector("ul")!.innerHTML = "";
     await settled();
     expect(document.querySelector("ul")).toHaveFocus();
+    expect(document.querySelector("ul")!.style.outline).toBe("none");
+  });
+
+  // On the whole list there was no ring to be seen, and the next Tab went to the top of it, wherever the row had been.
+  it("gives it to the row that took a deleted one's place, with its ring, or to the one before it", async () => {
+    const other = el("other").parentElement!;
+    el("undo").remove();
+    el("cross").focus();
+    el("row").remove();
+    await settled();
+    expect(other).toHaveFocus();
+    expect(other.style.outline).toBe("");
+    await userEvent.tab();
+    expect(el("other")).toHaveFocus();
+    other.insertAdjacentHTML("beforebegin", `<li id="before"><button>Before</button></li>`);
+    el("other").blur();
+    el("other").focus();
+    other.remove();
+    await settled();
+    expect(el("before")).toHaveFocus();
   });
 
   // A desktop takes the page that is left out of a box that stays, hidden.
@@ -35,7 +55,7 @@ describe("keepFocus, when what had the focus is taken off the page", () => {
     el("row").toggleAttribute(off, true);
     el("cross").remove();
     await settled();
-    expect(document.querySelector("ul")).toHaveFocus();
+    expect(el("other").parentElement).toHaveFocus();
   });
 
   // Its time ran on under the keyboard: Undo went while it had the focus.
@@ -75,7 +95,7 @@ describe("keepFocus, when what had the focus is taken off the page", () => {
     await settled();
     el("row").remove();
     await settled();
-    expect(document.querySelector("ul")).toHaveFocus();
+    expect(el("other").parentElement).toHaveFocus();
   });
 
   it("goes back past a toast's Undo to the place before it", async () => {
@@ -84,7 +104,7 @@ describe("keepFocus, when what had the focus is taken off the page", () => {
     el("row").remove();
     el("undo").remove();
     await settled();
-    expect(document.querySelector("ul")).toHaveFocus();
+    expect(el("other").parentElement).toHaveFocus();
   });
 });
 

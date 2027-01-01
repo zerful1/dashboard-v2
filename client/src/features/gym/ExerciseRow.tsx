@@ -122,6 +122,7 @@ function EditRow({ exercise, onDelete, onRename, first, last, onMove }: Pick<Pro
     <div
       ref={setNodeRef}
       data-exercise-row
+      data-row
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn("flex min-h-[58px] items-center border-t border-raised large-text:flex-wrap", isDragging && "relative z-10 bg-bg")}
     >
