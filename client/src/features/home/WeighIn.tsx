@@ -79,7 +79,7 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
   return (
     <form onSubmit={submit}>
       {field}
-      <div className="mt-4 flex items-start justify-between">
+      <div className="mt-4 flex items-start justify-between large-text:flex-wrap large-text:gap-y-4">
         <p className="relative pl-[34px]">
           <Elbow up={2} />
           <b className="block font-bold">Weigh-in</b>

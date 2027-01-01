@@ -52,7 +52,7 @@ function Stored({ s }: { s: DataSummary }) {
           <li key={word} className="col-span-2 grid grid-cols-subgrid items-end">
             <span className="figure text-right text-[78px] xl:text-[112px]">{n0(n)}</span>{" "}
             <span ref={i === 0 ? room : undefined} className="min-w-0 leading-none">
-              <span className="block whitespace-nowrap xl:text-[1.0625rem]">{word}</span>
+              <span className="block whitespace-nowrap large-text:whitespace-normal xl:text-[1.0625rem]">{word}</span>
               {/* One or two strokes read as a cursor, not a ruler; the room stays, so every word stands level. */}
               <span className="mt-[9px] block h-3.5 overflow-hidden">
                 {Math.round(n / each) >= 3 && <Ticks value={n} each={each} tall={10} height={14} />}
@@ -61,7 +61,7 @@ function Stored({ s }: { s: DataSummary }) {
           </li>
         ))}
       </ul>
-      {s.since && <p className="col-start-2 text-muted">stored since {dayMonthYear(s.since)}</p>}
+      {s.since && <p className="col-start-2 text-muted large-text:col-span-2 large-text:col-start-1">stored since {dayMonthYear(s.since).replaceAll(" ", "\u00a0")}</p>}
     </div>
   );
 }

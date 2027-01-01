@@ -10,7 +10,7 @@ export const LABEL_ROWS: { key: keyof LabelTotals; label: string; dp: number }[]
 /** Off to the side by design: muted, small, and no targets. */
 export function LabelStrip({ labels }: { labels: LabelSums }) {
   return (
-    <div role="group" aria-label="Fibre, sugar, sat fat and salt" className="grid grid-cols-2 gap-x-4 gap-y-1 text-[0.8125rem] text-muted">
+    <div role="group" aria-label="Fibre, sugar, sat fat and salt" className="grid grid-cols-2 large-text:grid-cols-1 gap-x-4 gap-y-1 text-[0.8125rem] text-muted">
       {LABEL_ROWS.map((r) => {
         const v = labels[r.key];
         return (

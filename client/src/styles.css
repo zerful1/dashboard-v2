@@ -168,6 +168,16 @@
     outline-offset: 2px;
   }
 
+  /* So what has the focus is marked by a thicker line, not by its colour alone. */
+  :focus-visible {
+    outline: 5px solid Highlight;
+  }
+
+  /* An empty box shows the last weight, which would read as one typed. */
+  ::placeholder {
+    color: GrayText;
+  }
+
   /* And one big figure's box cuts the foot off the words above it. */
   .figure:not(input) {
     forced-color-adjust: none;

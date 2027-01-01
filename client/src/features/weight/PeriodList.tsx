@@ -90,7 +90,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
     // The names' column grows with the words, up to a share of the page.
     <div className="[--names:max(112px,min(7rem,38%))] lg:[--names:150px]">
       <h2 className="place mb-2.5 text-[1.1875rem]">{kind === "week" ? "Weeks" : "Months"}</h2>
-      <div className="relative grid grid-cols-[var(--names)_minmax(0,1fr)_2.875rem] lg:grid-cols-[var(--names)_minmax(0,1fr)_3.75rem]" aria-hidden="true">
+      <div className="relative grid grid-cols-[var(--names)_minmax(0,1fr)_2.875rem] large-text:grid-cols-[var(--names)_minmax(0,1fr)] lg:grid-cols-[var(--names)_minmax(0,1fr)_3.75rem]" aria-hidden="true">
         <div ref={road} className="col-start-2" />
       </div>
       {rows.map((row, i) => {
@@ -110,7 +110,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
             )}
           </svg>
         );
-        const grid = "relative grid w-full grid-cols-[var(--names)_minmax(0,1fr)_2.875rem] items-center text-left lg:grid-cols-[var(--names)_minmax(0,1fr)_3.75rem]";
+        const grid = "relative grid w-full grid-cols-[var(--names)_minmax(0,1fr)_2.875rem] large-text:grid-cols-[var(--names)_minmax(0,1fr)] items-center text-left lg:grid-cols-[var(--names)_minmax(0,1fr)_3.75rem]";
         if (row.kind === "empty") {
           return (
             <div key={row.start} className={grid} style={{ height: ROW }}>
@@ -153,7 +153,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
                   {row.average === null ? <Dash /> : kg1(row.average)}
                 </span>
               </span>
-              <span data-tone={tone ?? undefined} className={cn("tnum text-right text-sm lg:text-[0.9375rem]", tone === "good" && "text-good")}>
+              <span data-tone={tone ?? undefined} className={cn("tnum text-right text-sm large-text:absolute large-text:right-0 large-text:bottom-0 large-text:leading-none lg:text-[0.9375rem]", tone === "good" && "text-good")}>
                 {row.current ? <span className="text-muted">so far</span> : row.change === null ? <Dash /> : signed(row.change, 1)}
               </span>
             </button>

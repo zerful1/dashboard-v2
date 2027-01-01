@@ -82,7 +82,7 @@ export function SettingsPage() {
 
       <YourDataCard beside={<ChangePassword />}>
         <AppSection>
-          <div className="mt-5">
+          <div className="mt-5 w-full">
             <h2 className="sr-only">Account</h2>
             <p className="[overflow-wrap:anywhere]">{user?.email}</p>
             <TimeZoneSelect value={timezone} also={[profile.timezone, device]} onChange={(zone) => saveProfile.mutate({ timezone: zone })} />

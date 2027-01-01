@@ -110,7 +110,7 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
                   onFocus={() => setStop(d)}
                   onClick={() => onToggle(habit.id, d, !done)}
                   style={i === 0 ? { gridColumnStart: blanks + 1 } : undefined}
-                  className="group relative grid h-[52px] place-items-center disabled:opacity-40 lg:h-[clamp(48px,7.6vh,66px)] short:h-11"
+                  className="group relative grid h-[52px] place-items-center lg:h-[clamp(48px,7.6vh,66px)] short:h-11"
                 >
                   {d === today && <span aria-hidden className="absolute h-[34px] w-[34px] rounded-full border border-accent" />}
                   <span
@@ -118,7 +118,7 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
                     className={cn(
                       "figure relative grid h-6 w-6 place-items-center rounded-full leading-none",
                       done ? "bg-accent text-[17px] font-semibold text-bg" : "text-[21px]",
-                      !done && (d === today ? "text-text" : "text-muted"),
+                      !done && (d === today ? "text-text" : d > today ? "text-dim" : "text-muted"),
                       d < today && "group-hover:outline-1 group-hover:outline-offset-[4px] group-hover:outline-muted group-hover:outline-solid",
                     )}
                   >

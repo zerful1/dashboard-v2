@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { focusBack, takesFocus, wayBack } from "../src/lib/focusBack";
 import { keepFocus } from "../src/lib/keepFocus";
@@ -233,8 +234,17 @@ describe("keepFocus, when a toast has something to offer", () => {
     await userEvent.tab({ shift: true });
     expect(el("row")).toHaveFocus();
     offer("second");
-    document.body.insertAdjacentHTML("beforeend", `<div aria-modal="true"></div>`);
+    document.body.insertAdjacentHTML("beforeend", `<div role="dialog"></div>`);
     await userEvent.tab();
     expect(el("after")).toHaveFocus();
+  });
+
+  it("is within a screen reader's reach from an open sheet, which is modal again once it has gone", async () => {
+    document.body.insertAdjacentHTML("beforeend", `<div role="dialog" aria-modal="true"></div>`);
+    const sheet = document.querySelector("[role=dialog]");
+    offer("undo");
+    await waitFor(() => expect(sheet).toHaveAttribute("aria-modal", "false"));
+    el("undo").remove();
+    await waitFor(() => expect(sheet).toHaveAttribute("aria-modal", "true"));
   });
 });

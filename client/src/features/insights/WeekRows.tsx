@@ -17,9 +17,9 @@ const COLUMNS = "lg:grid lg:grid-cols-[min(270px,30%)_minmax(0,1fr)]";
 function Row({ label, figure, facts, spoken, strip }: { label: string; figure: ReactNode; facts: ReactNode; spoken: string; strip: ReactNode }) {
   return (
     <section aria-label={label} className={`${COLUMNS} lg:items-center`}>
-      <div className="relative flex items-end justify-between gap-3 sm:justify-start sm:gap-5 lg:block lg:pr-6">
+      <div className="relative flex items-end justify-between gap-3 large-text:flex-wrap sm:justify-start sm:gap-5 lg:block lg:pr-6">
         <div className="figure shrink-0 text-[46px] lg:text-[clamp(56px,5.2vw,76px)] short:text-[56px]">{figure}</div>
-        <div className="tnum min-w-0 text-right text-sm leading-tight sm:text-left lg:mt-2.5">{facts}</div>
+        <div className="tnum min-w-0 text-right text-sm leading-tight large-text:text-left sm:text-left lg:mt-2.5">{facts}</div>
         {/* What the strip shows, in words; empty when the facts already say it. */}
         {spoken && <p className="sr-only">{spoken}</p>}
       </div>

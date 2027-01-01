@@ -11,6 +11,7 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   "components/ui/NoFigure.tsx": { count: 1, why: "the — where a big figure would stand" },
   "features/gym/ExerciseSheet.tsx": { count: 1, why: "the previous or next arrow with nowhere to go: a disabled icon" },
   "features/nutrition/WeekStrip.tsx": { count: 1, why: "the — under a day with nothing logged" },
+  "features/habits/HabitMonthSheet.tsx": { count: 1, why: "a day to come: a disabled button" },
   "features/gym/MachineNote.tsx": { count: 1, why: "Save while it saves: a disabled button" },
   "features/weight/PeriodList.tsx": { count: 1, why: "the — for no change, and for a week with nothing yet" },
   "features/weight/QuickWeighIn.tsx": { count: 1, why: "the 0.0 in an empty box, before any weigh-in" },

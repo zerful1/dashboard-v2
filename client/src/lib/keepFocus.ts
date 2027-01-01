@@ -43,7 +43,7 @@ export function keepFocus(): () => void {
   /** A toast stands at the end of the page, so an Undo was 44 presses of Tab away and gone in eight seconds. The first
    *  press goes to it, and the one after goes back. An open sheet sees to its own Tab. */
   const tab = (e: KeyboardEvent) => {
-    if (plainKey(e) !== "Tab" || e.defaultPrevented || document.querySelector("[aria-modal=true]:not([inert])")) return;
+    if (plainKey(e) !== "Tab" || e.defaultPrevented || document.querySelector("[role=dialog]:not([inert])")) return;
     const offers = [...document.querySelectorAll<HTMLElement>("[data-sonner-toaster] button")];
     const i = offers.indexOf(document.activeElement as HTMLElement);
     const to = i >= 0 ? (offers[i + (e.shiftKey ? -1 : 1)] ?? way[0]) : e.shiftKey ? undefined : offers.find((o) => !offered.has(o));
@@ -52,7 +52,13 @@ export function keepFocus(): () => void {
     e.preventDefault();
     to.focus();
   };
-  const watch = new MutationObserver(check);
+  /** VoiceOver keeps to a modal sheet, and the Undo for what was deleted in one is in a toast outside it. */
+  const reach = () =>
+    document.querySelector("[role=dialog]:not([inert])")?.setAttribute("aria-modal", String(!document.querySelector("[data-sonner-toaster] button")));
+  const watch = new MutationObserver(() => {
+    check();
+    reach();
+  });
   document.addEventListener("focusin", came);
   document.addEventListener("focusout", left);
   document.addEventListener("keydown", tab);

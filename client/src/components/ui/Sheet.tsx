@@ -126,6 +126,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
       <div
         ref={panel}
         role="dialog"
+        // Off while a toast has an Undo to offer (keepFocus).
         aria-modal="true"
         aria-label={heading}
         data-closing={open ? undefined : ""}
