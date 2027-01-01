@@ -43,7 +43,7 @@ describe("timeOffText", () => {
     const all = [off("2026-08-08", "2026-08-16"), off("2026-12-28", "2027-01-03"), off("2026-10-10", "2026-10-10")];
     expect(timeOffText(all, "2026-08-16")).toBe("8–16 Aug");
     expect(timeOffText(all, "2026-08-17")).toBe("10 Oct");
-    expect(timeOffText(all, "2026-10-11")).toBe("28 Dec – 3 Jan 2027");
+    expect(timeOffText(all, "2026-10-11")).toBe("28 Dec – 3 Jan");
   });
   it("says None booked once the last has passed", () => {
     expect(timeOffText([off("2026-08-08", "2026-08-16")], "2026-08-17")).toBe("None booked");

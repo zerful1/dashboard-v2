@@ -139,12 +139,12 @@ describe("Insights: the week", () => {
     expect(calls).toContain("/api/insights/review?week=2026-09-28");
   });
 
-  it("names the second year for a week over the new year, seen in that year", async () => {
+  it("names no year for a week over the new year, just after it", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2027, 0, 8, 12));
     mockApi();
     renderPage();
-    expect(await screen.findByText("28 Dec – 3 Jan 2027")).toBeInTheDocument();
+    expect(await screen.findByText("28 Dec – 3 Jan")).toBeInTheDocument();
   });
 
   it("stays on an earlier week the user stepped back to", async () => {
