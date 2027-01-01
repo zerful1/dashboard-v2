@@ -13,7 +13,7 @@ import { SheetAction } from "@/components/ui/SheetAction";
 function widthOf(set: WorkoutSet): number {
   if (set.reps_left == null || set.reps_right == null) return 0.42 * setCell(set).length;
   const weight = set.is_bodyweight ? bodyweightLabel(set.weight_kg) : String(set.weight_kg);
-  return 0.42 * 0.75 * Math.max(weight.length, `L${set.reps_left} R${set.reps_right}`.length);
+  return 0.42 * 0.75 * Math.max(`${weight} ×`.length, `L${set.reps_left} R${set.reps_right}`.length);
 }
 
 /** A set; with both sides, the reps go on a second line so that it stays narrow. */
@@ -22,7 +22,7 @@ function SetFigure({ set }: { set: WorkoutSet }) {
   return (
     <span className="block text-[0.75em] leading-tight">
       {set.is_bodyweight ? bodyweightLabel(set.weight_kg) : set.weight_kg}
-      <span className="sr-only"> ×</span>
+      {" ×"}
       <span className="block">
         L{set.reps_left} R{set.reps_right}
       </span>

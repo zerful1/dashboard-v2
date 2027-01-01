@@ -159,7 +159,11 @@ describe("the year on the map", () => {
     show();
     await heading();
     const map = screen.getByRole("application", { name: /whole year/i });
+    // With large text what the day holds is below the screen.
+    const shown = vi.fn();
+    (await heading()).closest<HTMLElement>(".border-t")!.scrollIntoView = shown;
     fireEvent.keyDown(map, { key: "ArrowUp" });
+    expect(shown).toHaveBeenCalledWith({ block: "nearest" });
     expect(await heading()).toHaveTextContent("Today");
     expect(screen.getByRole("button", { name: "Day after" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Not trained yet")).toBeInTheDocument();

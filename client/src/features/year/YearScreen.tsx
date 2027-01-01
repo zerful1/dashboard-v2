@@ -111,6 +111,7 @@ function YearView({ map, year, today, view, wide, zoom, onZoom, flying, onFly, d
         {wide && <div className="relative col-start-1 row-start-2 mb-7 min-h-0">{farMap}</div>}
 
         <DayPanel
+          ref={maps.panel}
           date={picked}
           today={today}
           map={map}

@@ -25,7 +25,7 @@ describe("Plates tab, read aloud", () => {
     const put = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
     put("Machine starts at", "20");
     put("Total weight", "100");
-    fireEvent.click(screen.getByRole("button", { name: "More Total weight" }));
+    fireEvent.click(screen.getByRole("button", { name: "Total weight, more" }));
     expect(document.getElementById("announcer")).toBeEmptyDOMElement();
     await said("102.5 kg, 41.25 kg each side");
     put("Total weight", "101");
@@ -56,13 +56,13 @@ describe("Plates tab, just me", () => {
   it("nudges a weight by the step with + and -, from empty as 0, never below 0", async () => {
     render(<PlatesTab />);
     const start = screen.getByLabelText("Machine starts at");
-    await userEvent.click(screen.getByRole("button", { name: "More Machine starts at" }));
+    await userEvent.click(screen.getByRole("button", { name: "Machine starts at, more" }));
     expect(start).toHaveValue("2.5");
-    await userEvent.click(screen.getByRole("button", { name: "More Machine starts at" }));
+    await userEvent.click(screen.getByRole("button", { name: "Machine starts at, more" }));
     expect(start).toHaveValue("5");
-    await userEvent.click(screen.getByRole("button", { name: "Less Machine starts at" }));
-    await userEvent.click(screen.getByRole("button", { name: "Less Machine starts at" }));
-    await userEvent.click(screen.getByRole("button", { name: "Less Machine starts at" }));
+    await userEvent.click(screen.getByRole("button", { name: "Machine starts at, less" }));
+    await userEvent.click(screen.getByRole("button", { name: "Machine starts at, less" }));
+    await userEvent.click(screen.getByRole("button", { name: "Machine starts at, less" }));
     expect(start).toHaveValue("0");
   });
 
@@ -77,10 +77,10 @@ describe("Plates tab, just me", () => {
   it("steps from a decimal without float dust", async () => {
     render(<PlatesTab />);
     await type("Total weight", "77,5");
-    await userEvent.click(screen.getByRole("button", { name: "More Total weight" }));
+    await userEvent.click(screen.getByRole("button", { name: "Total weight, more" }));
     expect(screen.getByLabelText("Total weight")).toHaveValue("80");
-    await userEvent.click(screen.getByRole("button", { name: "Less Total weight" }));
-    await userEvent.click(screen.getByRole("button", { name: "Less Total weight" }));
+    await userEvent.click(screen.getByRole("button", { name: "Total weight, less" }));
+    await userEvent.click(screen.getByRole("button", { name: "Total weight, less" }));
     expect(screen.getByLabelText("Total weight")).toHaveValue("75");
   });
 
@@ -90,7 +90,7 @@ describe("Plates tab, just me", () => {
     await userEvent.click(plateChip("25"));
     await userEvent.click(plateChip("1.25"));
     expect(plateChip("25")).toHaveAttribute("aria-pressed", "false");
-    await userEvent.click(screen.getByRole("button", { name: "More Machine starts at" }));
+    await userEvent.click(screen.getByRole("button", { name: "Machine starts at, more" }));
     expect(screen.getByLabelText("Machine starts at")).toHaveValue("5");
     await type("Machine starts at", "20");
     await type("Total weight", "76");

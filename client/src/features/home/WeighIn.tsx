@@ -36,7 +36,7 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
   };
   // Joined, so a narrow phone doesn't leave the month on a line of its own.
   const when = latestDate === shiftISO(today, -1) ? "yesterday" : latestDate ? `on ${shortDate(latestDate, today)}`.replaceAll(" ", "\u00a0") : "";
-  const last = latest === null ? "No weigh-ins yet" : `${kg1(latest)} kg ${when}`;
+  const last = latest === null ? "None yet" : `${kg1(latest)} kg ${when}`;
   const field = (
     <>
       <Input
@@ -79,7 +79,7 @@ export function WeighIn({ latest, latestDate, today, kg, onKg, save, wide }: {
   return (
     <form onSubmit={submit}>
       {field}
-      <div className="mt-4 flex items-start justify-between large-text:flex-wrap large-text:gap-y-4">
+      <div className="mt-4 flex items-start justify-between gap-x-4 large-text:flex-wrap large-text:gap-y-4">
         <p className="relative pl-[34px]">
           <Elbow up={2} />
           <b className="block font-bold">Weigh-in</b>

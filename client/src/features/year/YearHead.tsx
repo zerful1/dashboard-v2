@@ -40,12 +40,12 @@ export function YearHead({ name, today, year, column, width, most, editing, onFl
   }, [name, today, year.weights, year.days]);
 
   return (
-    <div className={cn("flex items-end justify-between gap-4 px-5 pt-1.5 pb-2.5 sideways:col-start-2 lg:block lg:p-0 lg:pb-8", editing && "max-lg:hidden")}>
+    <div className={cn("flex items-end justify-between gap-4 large-text:flex-wrap px-5 pt-1.5 pb-2.5 sideways:col-start-2 lg:block lg:p-0 lg:pb-8", editing && "max-lg:hidden")}>
       <h1 className="sr-only">{name}</h1>
-      <div ref={column} className="min-w-0 flex-1">
+      <div ref={column} className="min-w-0 flex-1 large-text:basis-full">
         <CutTitle rows={[name]} box={GATE_BOX} width={width} most={most} />
       </div>
-      <div className="text-right text-sm leading-none whitespace-nowrap lg:mt-3 lg:flex lg:gap-6 lg:text-left">
+      <div className="text-right text-sm leading-none whitespace-nowrap large-text:text-left lg:mt-3 lg:flex lg:gap-6 lg:text-left">
         <p>
           <span className="figure text-[1.6875rem] font-[350] lg:text-[34px]">{summary.workouts}</span>{" "}
           <span className="text-muted">{noun(summary.workouts, "workout")}</span>

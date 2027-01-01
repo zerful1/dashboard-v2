@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type Ref } from "react";
 import { habitsOn, setCell, shiftISO, timeOffOn, type TimeOff, type WorkoutSet } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { DayName } from "@/components/ui/DayName";
@@ -37,7 +37,8 @@ function BestSets({ sessionId }: { sessionId: string }) {
 }
 
 /** One day of the year: the weigh-in, the workout, the food and the habits, each a way to its page. */
-export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay, onOpen }: {
+export function DayPanel({ ref, date, today, map, year, wide, editing, onEdit, onDay, onOpen }: {
+  ref: Ref<HTMLDivElement>;
   date: string;
   today: string;
   map: YearMap;
@@ -64,7 +65,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
   const panel = "relative border-t border-edge bg-bg px-5 pt-2.5 pb-1.5 sideways:col-start-2 sideways:row-start-2 sideways:overflow-y-auto sideways:border-0 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:-mx-1 lg:-mt-1 lg:overflow-x-hidden lg:overflow-y-auto lg:border-0 lg:p-1 lg:pb-[30px] lg:[scrollbar-width:none]";
   if (editing) {
     return (
-      <div className={panel}>
+      <div ref={ref} className={panel}>
         <TimeOffForm key={off?.id ?? date} date={date} off={off ?? null} wide={wide} onClose={() => onEdit(false)} />
       </div>
     );
@@ -77,7 +78,7 @@ export function DayPanel({ date, today, map, year, wide, editing, onEdit, onDay,
   // No taller than the figure it follows, or the map over it moves from a day with one to a day without.
   const unit = "ml-1 text-lg leading-0 font-[450] tracking-normal text-muted";
   return (
-    <div className={panel}>
+    <div ref={ref} className={panel}>
       <div className="flex items-center justify-between lg:gap-1.5">
         <h2 aria-live="polite" className="place min-w-0 text-[1.1875rem] tracking-[-0.02em] lg:text-[clamp(20px,1.5vw,27px)]">
           {heading}

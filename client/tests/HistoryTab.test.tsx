@@ -357,6 +357,8 @@ describe("History, a session in full", () => {
     expect(await screen.findByText("Treadmill")).toBeInTheDocument();
     expect(screen.getByText("3 mi, 30 min")).toBeInTheDocument();
     expect(screen.getByText("L9 R8").closest("li")).toHaveTextContent("100 ×L9 R8");
+    // Seen as well as heard: "100" over "L9 R8" read as two numbers.
+    expect(screen.getByText("L9 R8").closest("li")!.querySelector(".sr-only")).toBeNull();
   });
 });
 

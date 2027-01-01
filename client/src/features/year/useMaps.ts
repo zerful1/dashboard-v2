@@ -41,6 +41,7 @@ export function useMaps(map: YearMap, picked: string, { wide, zoom, up }: {
   const near = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   const row = wide ? ROW.desk : ROW.phone;
   const size = {
@@ -115,7 +116,7 @@ export function useMaps(map: YearMap, picked: string, { wide, zoom, up }: {
     return { x: left - from.left + GUTTER, y: top - from.top, w, h, dot: dotOf(close, h / map.weeks) };
   };
 
-  return { root, land, far, near, sheet, frame, size, at, showFrame, followed, lie };
+  return { root, land, far, near, sheet, frame, panel, size, at, showFrame, followed, lie };
 }
 
 export type Maps = ReturnType<typeof useMaps>;

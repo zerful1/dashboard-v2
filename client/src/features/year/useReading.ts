@@ -8,7 +8,7 @@ import { dayAt, spot, within, type YearMap } from "./yearMap";
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 7, ArrowDown: -7, PageUp: 28, PageDown: -28 };
 
 /** Picking a day off the land, with keys, a finger or a tap. */
-export function useReading(map: YearMap, picked: string, { far, sheet, size, followed }: Maps, { wide, onZoom, onDay, onEdit }: {
+export function useReading(map: YearMap, picked: string, { far, sheet, panel, size, followed }: Maps, { wide, onZoom, onDay, onEdit }: {
   wide: boolean;
   onZoom: (zoom: Zoom) => void;
   onDay: (day: string) => void;
@@ -21,11 +21,14 @@ export function useReading(map: YearMap, picked: string, { far, sheet, size, fol
     onEdit(false);
     onDay(next);
   };
+  /** What the day holds stands under the map, and with large text below the screen. Not as a finger reads: the land would move under it. */
+  const show = () => panel.current?.scrollIntoView?.({ block: "nearest" });
   const onKeys = (e: KeyboardEvent) => {
     const key = plainKey(e);
     if (key in STEPS) {
       e.preventDefault();
       pick(shiftISO(picked, STEPS[key]!));
+      show();
     } else if (e.key === "Enter" && e.currentTarget === far.current && !wide) onZoom("weeks");
   };
   /** The day under a finger. */
@@ -59,7 +62,10 @@ export function useReading(map: YearMap, picked: string, { far, sheet, size, fol
       tapped.current = false;
     },
     onClick: () => {
-      if (tapped.current && !wide) onZoom("weeks");
+      if (tapped.current && !wide) {
+        onZoom("weeks");
+        show();
+      }
       tapped.current = false;
     },
   };
@@ -68,6 +74,7 @@ export function useReading(map: YearMap, picked: string, { far, sheet, size, fol
   const onSheetClick = (e: { clientX: number; clientY: number }) => {
     followed.current = false;
     pick(under(e, sheet, size.nearW, size.row));
+    show();
   };
 
   /** The day under a mouse, marked without drawing the map again. */

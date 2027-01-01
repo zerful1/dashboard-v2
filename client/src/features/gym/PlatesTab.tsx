@@ -77,7 +77,7 @@ function Result({
           <>
             <p className={cn(size, "mb-1.5 font-[250] whitespace-nowrap")}>
               {kg(load.perSideKg)}
-              <small className="text-[1.625rem] text-muted"> kg</small>
+              <small className="text-[1.625rem] tracking-normal text-muted"> kg</small>
             </p>
             {total && <p className="lbl mt-3">{kg(load.perSideKg * 2)} kg of plates</p>}
           </>
@@ -137,10 +137,10 @@ function Stepper({
         />
       </div>
       <div className="flex">
-        <button type="button" aria-label={`Less ${label}`} onClick={() => nudge(-1)} className={btn}>
+        <button type="button" aria-label={`${label}, less`} onClick={() => nudge(-1)} className={btn}>
           <Sign />
         </button>
-        <button type="button" aria-label={`More ${label}`} onClick={() => nudge(1)} className={btn}>
+        <button type="button" aria-label={`${label}, more`} onClick={() => nudge(1)} className={btn}>
           <Sign plus />
         </button>
       </div>
