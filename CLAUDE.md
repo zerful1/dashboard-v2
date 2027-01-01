@@ -27,8 +27,9 @@ from the source is deliberately absent.
 Specs, plans and reviews are **not here**: they live in a separate, private
 repository, and `CLAUDE.local.md` (gitignored) says where it is on this machine.
 Searching only inside this repo makes every phase of work look unplanned, so
-read the plan from there before starting anything, and tell any subagent where
-it is. The plan is a proposal, not a record of what shipped; the two can drift.
+read the plan from there before building or changing a feature it covers, and
+tell a subagent doing that work where it is. A small fix or a question doesn't
+need it. The plan is a proposal, not a record of what shipped; the two can drift.
 
 ---
 
@@ -822,9 +823,8 @@ after the app is removed from the home screen and added again.
 `barcode-detector` ponyfill, whose `locateFile` points at
 `/static/wasm/zxing_reader-<version>.wasm`; `rsbuild.config.ts` copies that file
 into the build (`output.copy`) under zxing-wasm's own version. Remove the copy
-and the URL is a 404, so scanning fails on every iPhone (it no longer comes
-back as `index.html` to be cached as the decoder: see Offline). Remove
-`locateFile` and the ponyfill fetches from jsDelivr at scan time.
+and the URL is a 404, so scanning fails on every iPhone. Remove `locateFile` and
+the ponyfill fetches from jsDelivr at scan time.
 
 **The Content Security Policy is in `vercel.json`, so only the deployed site has
 it.** `npm run dev:web` sends no such header: something loaded from another
