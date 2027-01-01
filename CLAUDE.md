@@ -51,7 +51,8 @@ characters of `created_at`, which are UTC's.
 
 **A date says its year only from half a year away** (`saysYear` in `lib/dates.ts`). Going by the
 calendar year, every row for weeks back said "2026" on New Year's Day. Anything in the year to
-come says it too, since time off is listed beside what has been.
+come says it too, since time off is listed beside what has been. So a date is written by a function that is given today
+(`listDate`, `longDate`, or `shortDate` where the weekday and the year don't both fit), headings included.
 
 **One clock per page.** A page that keeps `useToday()` hands that today to its
 children rather than letting them call `toLocalISO()` again, and to shared rules
@@ -728,7 +729,8 @@ disabled (`Step`). What only the screen shows, such as a set landing in its row,
 also said (`announce`), and only once it has saved. A toast is read out already, so
 nothing it says is announced. Its time stops while the focus is in it, as it does
 under a mouse (`hold` in `keepFocus`). A closing sheet is `inert`: a toast gives the focus
-back to what had it, which may be a row going away with the sheet. The first Tab after an Undo or Retry comes up goes to
+back to what had it, which may be a row going away with the sheet. An open one is `aria-modal` except while a toast offers
+something, or VoiceOver could not reach its Undo. The first Tab after an Undo or Retry comes up goes to
 it, and the next one back, since toasts stand at the end of the page.
 
 **A row or a grid of days is one stop for Tab**, with the arrow keys between the
