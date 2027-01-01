@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import request from "supertest";
+import type { Goal } from "@dashboard/shared";
 import { createApp } from "../src/app";
 import { pool } from "../src/db/pool";
 import { T } from "../src/config";
@@ -67,10 +68,11 @@ describe("undoing a deleted set", () => {
   it("joins the session still there, and leaves that one's name alone", async () => {
     const { agent } = await signedIn(alice);
     await agent.post("/api/workouts/sets").send({ ...DAY, exercise_name: "Bench Press", set_number: 1, weight_kg: 60, reps: 8 }).expect(201);
-    const before = await sessionOf(agent);
+    const { sets: _one, ...before } = await sessionOf(agent);
     await agent.post("/api/workouts/sets/undo-delete").send({ session: SESSION, ...SET }).expect(201);
-    expect(await sessionOf(agent)).toEqual(before);
-    expect((await agent.get(`/api/workouts/sets?session_id=${before.id}`)).body).toHaveLength(2);
+    const { sets, ...after } = await sessionOf(agent);
+    expect(after).toEqual(before);
+    expect(sets).toHaveLength(2);
   });
 
   it("refuses when the set number has been logged again, and changes nothing", async () => {
@@ -169,6 +171,45 @@ describe("undoing a deleted exercise", () => {
   });
 });
 
+describe("undoing a removed goal", () => {
+  const goals = async (agent: Agent) => (await agent.get("/api/goals").expect(200)).body as Goal[];
+  const undo = (agent: Agent, { kind, exercise_name, target_kg, start_kg, created_at }: Goal) =>
+    agent.post("/api/goals/undo-delete").send({ kind, exercise_name, target_kg, start_kg, created_at });
+
+  it("brings it back with the start it had, in its old place", async () => {
+    const { agent } = await signedIn(alice);
+    await agent.post("/api/workouts/sets").send({ date: "2026-03-01", day_type: 1, exercise_name: "Row", set_number: 1, weight_kg: 60, reps: 8, is_bodyweight: false }).expect(201);
+    for (const exercise_name of ["Row", "Squat"]) await agent.post("/api/goals/lifts").send({ exercise_name, target_kg: 80 }).expect(201);
+    const [row] = await goals(agent);
+    await agent.delete(`/api/goals/${row!.id}`).expect(204);
+    // Heavier since: set again it would start from here, as if the way so far had not been come.
+    await agent.post("/api/workouts/sets").send({ date: "2026-03-08", day_type: 1, exercise_name: "Row", set_number: 1, weight_kg: 70, reps: 8, is_bodyweight: false }).expect(201);
+    await undo(agent, row!).expect(201);
+    expect((await goals(agent)).map((g) => [g.exercise_name, g.start_kg])).toEqual([["Row", 60], ["Squat", null]]);
+  });
+
+  it("never replaces a goal set since, nor makes a sixth lift", async () => {
+    const { agent } = await signedIn(alice);
+    await agent.put("/api/goals/weight").send({ target_kg: 78 }).expect(200);
+    const [old] = await goals(agent);
+    await agent.delete(`/api/goals/${old!.id}`).expect(204);
+    await agent.put("/api/goals/weight").send({ target_kg: 80 }).expect(200);
+    const res = await undo(agent, old!).expect(409);
+    expect(res.body.message).toMatch(/newer goal/);
+    expect((await goals(agent)).map((g) => g.target_kg)).toEqual([80]);
+    for (const exercise_name of ["A", "B", "C", "D", "E"]) await agent.post("/api/goals/lifts").send({ exercise_name, target_kg: 80 }).expect(201);
+    await undo(agent, { ...old!, kind: "lift", exercise_name: "F" }).expect(409);
+    expect(await goals(agent)).toHaveLength(6);
+  });
+
+  it("refuses a weight goal that names a lift, and a lift goal that doesn't", async () => {
+    const { agent } = await signedIn(alice);
+    const g = { target_kg: 80, start_kg: null, created_at: "2026-03-16T07:10:00.000Z" } as Goal;
+    await undo(agent, { ...g, kind: "weight", exercise_name: "Row" }).expect(400);
+    await undo(agent, { ...g, kind: "lift", exercise_name: null }).expect(400);
+  });
+});
+
 describe("undoing a deleted weigh-in", () => {
   const OLD = { date: "2026-03-16", weight_kg: 80.4, notes: "after a run", created_at: "2026-03-16T07:10:00.000Z" };
 
@@ -233,7 +274,7 @@ describe("restoring a download made before a delete and its Undo", () => {
     const { date, day_type, day_name, created_at } = session;
     await agent.post("/api/cardio/undo-delete").send({ ...ran, session: { date, day_type, day_name, created_at } }).expect(201);
 
-    const added = await restoreUserData(id, file.tables, { dryRun: false });
+    const { added } = await restoreUserData(id, file.tables, { dryRun: false });
     expect(added).toMatchObject({ food_log_entries: 0, cardio_entries: 0, workout_sessions: 0 });
     expect((await agent.get(`/api/nutrition/diary?date=${DAY.date}`)).body).toHaveLength(1);
     expect(await listCardio(id, (await sessionOf(agent)).id)).toHaveLength(1);

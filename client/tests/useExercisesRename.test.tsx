@@ -28,7 +28,7 @@ describe("useExercises rename", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     const invalidate = vi.spyOn(client, "invalidateQueries");
     const { result } = renderHook(() => useExercises(1), { wrapper: wrapper(client) });
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await waitFor(() => expect(result.current.isPending).toBe(false));
 
     act(() => {
       result.current.renameExercise.mutate({ oldName: "Lat Pulldown", newName: "Lat Pull Down" });

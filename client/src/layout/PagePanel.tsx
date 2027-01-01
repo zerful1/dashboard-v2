@@ -58,16 +58,24 @@ export const PagePanel = memo(function PagePanel({ index, near, open, address, v
     <Activity mode={near ? "visible" : "hidden"}>
       {/* No transform and no z-index at rest: a sheet opened inside a page is fixed to the screen and rises above the trail. */}
       <div data-panel={to} inert={!open} className="absolute inset-0">
-        {!wide && <PhoneLand index={index} view={view} />}
+        {/* High contrast has no halo round words, so its lines would run through them. */}
+        {!wide && (
+          <div className="contents forced-colors:hidden">
+            <PhoneLand index={index} view={view} />
+          </div>
+        )}
         <div ref={scroller} className="relative h-full overflow-x-hidden overflow-y-auto">
           <div className="relative lg:min-h-full">
             {wide && <DeskLand box={boxOf(index, { ...view, wide })} />}
             <div
               data-page
-              className="land-words relative mx-auto w-full max-w-[1680px] px-5 pt-28 pb-10 lg:px-(--m) lg:pt-[calc(var(--ts)*0.73+80px)] lg:pb-[72px]"
+              // The name on the land is a drawing. This says it when the focus comes here from another page.
+              role={named ? "group" : undefined}
+              aria-label={named ? label : undefined}
+              className="land-words relative mx-auto w-full max-w-[1680px] px-side pt-28 pb-10 sideways:pt-18 lg:px-(--m) lg:pt-(--top) lg:pb-(--end)"
             >
               {named && (
-                <div className="absolute inset-x-0 top-0 lg:inset-x-(--m)">
+                <div className="absolute inset-x-0 top-0 sideways:left-[max(0px,env(safe-area-inset-left)-1.25rem)] lg:inset-x-(--m)">
                   <PlaceName name={label} index={index} view={view} wide={wide} />
                 </div>
               )}

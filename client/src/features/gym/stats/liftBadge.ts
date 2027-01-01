@@ -1,4 +1,4 @@
-import type { LiftProgress } from "@dashboard/shared";
+import { round2, type LiftProgress } from "@dashboard/shared";
 
 export type BadgeTone = "good" | "muted" | "caution";
 
@@ -6,7 +6,7 @@ export type BadgeTone = "good" | "muted" | "caution";
 export const TONE: Record<BadgeTone, string> = { good: "text-good", muted: "text-muted", caution: "text-caution" };
 
 /** "2.5 kg": how far a bodyweight lift's added weight moved. */
-const kg = (n: number) => `${Math.abs(Math.round(n * 100) / 100)} kg`;
+const kg = (n: number) => `${Math.abs(round2(n))} kg`;
 
 /** A lift's badge. Not lately has none: its row shows its last date. */
 export function liftBadge(p: LiftProgress): { text: string; tone: BadgeTone } | null {

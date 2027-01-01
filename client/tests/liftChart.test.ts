@@ -26,15 +26,15 @@ describe("LiftChart's tap target", () => {
   });
 });
 
-// Counts over the bars need about 16 px for two digits; narrower, they run together.
+// Two digits are nearly 16 px wide: in columns of 17 they read as one long number.
 describe("LiftChart's rep counts", () => {
   it("shows every day's count when the columns have room", () => {
-    expect(repCountShown(16, 0, 5)).toBe(true);
+    expect(repCountShown(20, 0, 5)).toBe(true);
     expect(repCountShown(40, 3, 5)).toBe(true);
   });
 
   it("shows only the picked day's count on a crowded chart", () => {
-    expect(repCountShown(15.9, 0, 5)).toBe(false);
+    expect(repCountShown(17, 0, 5)).toBe(false);
     expect(repCountShown(6, 5, 5)).toBe(true);
   });
 });
@@ -51,7 +51,7 @@ describe("LiftChart's readout", () => {
 
   it("shows both sides, bodyweight, and the year outside today's", () => {
     expect(liftReadout(point("2026-10-02", { weight_kg: 30, reps: 9, reps_left: 10, reps_right: 9 }), "2026-11-07")).toEqual([
-      "30 × L10 R9",
+      "30 × L10\u00a0R9",
       "2 Oct",
     ]);
     expect(liftReadout(point("2025-03-14", { reps: 12, is_bodyweight: true }), "2026-11-07")).toEqual(["BW × 12", "14 Mar 2025"]);

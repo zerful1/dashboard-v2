@@ -140,11 +140,11 @@ async function fly() {
 
 describe("the flight over the year", () => {
   it("goes from the first day up to today by itself, and can go again", async () => {
-    await show();
     slowFrames();
-    await fly();
+    await show();
+    const it = await fly();
     expect(at()).toMatch(/^8 April, 8\d\.\d kg$/);
-    expect(await flight()).toHaveFocus();
+    expect(it).toHaveFocus();
     expect(screen.getByText("Lift 2026-06-05")).toHaveTextContent("72.5 kg");
     expect(screen.getAllByText("Time off")).toHaveLength(1);
     pass(40_000);
@@ -257,6 +257,10 @@ describe("the flight over the year", () => {
     /** Which way it looks, to the right of straight ahead, in radians. */
     const aside = () => Math.atan2(drawn.seen.told.uView![3]!, -drawn.seen.told.uView![11]!);
     const ahead = aside();
+    // Alt and Left goes back a page: the land leaves it alone.
+    expect(fireEvent.keyDown(it, { key: "ArrowLeft", altKey: true })).toBe(true);
+    pass(2000);
+    expect(aside()).toBeCloseTo(ahead, 1);
     fireEvent.keyDown(it, { key: "ArrowLeft" });
     pass(2000);
     expect(aside() - ahead).toBeCloseTo(-0.3, 1);
@@ -579,7 +583,8 @@ describe("the flight over the year", () => {
     fireEvent.scroll(it);
     pass(4000);
     expect(at()).toMatch(/^24 June, 8\d\.\d kg$/);
-    expect(screen.getByText("Weight, 7-day average")).toBeInTheDocument();
+    // White like the date: grey is lost on the black and white of the hills.
+    expect(screen.getByText("Weight, 7-day average")).not.toHaveClass("text-muted");
     fireEvent.keyDown(it, { key: "ArrowUp" });
     pass(2000);
     expect(at()).toBe("1 July, no weigh-in in 7 days");

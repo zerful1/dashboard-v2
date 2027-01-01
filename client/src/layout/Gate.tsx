@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Decor } from "@/components/ui/Decor";
+import { useRem } from "@/hooks/useRem";
 import { useViewport } from "@/hooks/useViewport";
 import { useWide } from "@/hooks/useWide";
 import { CutTitle } from "@/land/CutTitle";
@@ -29,8 +30,9 @@ const SIDE = 440;
 export function Beside({ rows, children }: { rows: readonly string[]; children: ReactNode }) {
   const view = useViewport();
   const wide = useWide();
+  const rem = useRem();
   const gap = Math.min(150, Math.max(60, view.w * 0.08));
-  const width = wide ? view.w - 2 * pageEdge(view.w) - gap - SIDE : view.w - 2 * 24;
+  const width = wide ? view.w - 2 * pageEdge(view.w) - gap - SIDE : view.w - 3 * rem;
   return (
     <div className="grid gap-x-[clamp(60px,8vw,150px)] gap-y-[30px] lg:grid-cols-[minmax(0,1fr)_440px] lg:items-center">
       <Decor>

@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { API_TIMEOUT_MS } from "@/lib/api";
 import { persister } from "@/lib/persister";
 
 /** Swallows a step's failure: a recovery button must reach its reload. */
@@ -10,10 +11,10 @@ const tryTo = async (step: () => unknown) => {
   }
 };
 
-/** True only when the API answers as itself: onLine is true on dead wifi and a captive portal answers 200. */
+/** True only when the API answers as itself, and in time: onLine is true on dead wifi and a captive portal answers 200. */
 async function serverReachable(): Promise<boolean> {
   try {
-    const res = await fetch("/api/health", { cache: "no-store" });
+    const res = await fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout?.(API_TIMEOUT_MS) });
     return res.ok && (await res.json())?.ok === true;
   } catch {
     return false;

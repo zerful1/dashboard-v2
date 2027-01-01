@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
 import { offerUndo } from "../src/lib/undoToast";
+import { persister } from "../src/lib/persister";
 
 function Probe() {
   const { user, loading, sessionError, login, logout, refreshAuth } = useAuth();
@@ -99,7 +100,7 @@ describe("AuthProvider", () => {
       const dismiss = vi.spyOn(toast, "dismiss");
       renderAuth();
       await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("in:a@b.com"));
-      offerUndo("Weigh-in", () => {});
+      offerUndo("Weigh-in", () => Promise.resolve());
       expect(dismiss).not.toHaveBeenCalled();
       ended = button === "refresh";
       await act(async () => { screen.getByText(button).click(); });
@@ -264,5 +265,49 @@ describe("AuthProvider — the query cache does not survive an identity change",
 
     expect(qc.getQueryData(["profile"])).not.toEqual({ timezone: "Europe/London" });
     await waitFor(() => expect(screen.getByTestId("profile")).toHaveTextContent("Asia/Tokyo"));
+  });
+});
+
+describe("AuthProvider — every change of who is signed in purges both copies of the cache", () => {
+  function PurgeProbe() {
+    const { user, login, register, enterDemo, logout, refreshAuth } = useAuth();
+    return (
+      <div>
+        <span data-testid="who">{user?.email ?? "out"}</span>
+        <button onClick={() => void login("bob@x.com", "password-1")}>sign in</button>
+        <button onClick={() => void register("bob@x.com", "password-1")}>register</button>
+        <button onClick={() => void enterDemo()}>try the demo</button>
+        <button onClick={() => void logout()}>sign out</button>
+        <button onClick={() => void refreshAuth()}>check</button>
+      </div>
+    );
+  }
+
+  it.each([
+    ["signing in", "sign in", "bob"],
+    ["registering", "register", "bob"],
+    ["entering the demo", "try the demo", "bob"],
+    ["signing out", "sign out", null],
+    ["/me answering 401", "check", null],
+    ["another tab's sign-in", "check", "bob"],
+  ])("on %s", async (_what, button, next) => {
+    localStorage.clear();
+    let session: string | null = "alice";
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path !== "/api/auth/me") return undefined as never;
+      if (!session) throw new ApiError(401, "Not authenticated");
+      return { id: session, email: `${session}@x.com` } as never;
+    });
+    const { qc } = renderAuth(<PurgeProbe />);
+    await waitFor(() => expect(screen.getByTestId("who")).toHaveTextContent("alice@x.com"));
+    qc.setQueryData(["diary", "alice"], ["Oats"]);
+    const removeSaved = vi.spyOn(persister, "removeClient");
+
+    session = next;
+    await act(async () => { screen.getByText(button).click(); });
+    await waitFor(() => expect(screen.getByTestId("who")).toHaveTextContent(next ? `${next}@x.com` : "out"));
+
+    expect(qc.getQueryData(["diary", "alice"])).toBeUndefined();
+    expect(removeSaved).toHaveBeenCalled();
   });
 });

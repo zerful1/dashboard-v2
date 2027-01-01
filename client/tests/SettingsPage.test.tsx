@@ -1,12 +1,21 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { SettingsPage } from "../src/pages/SettingsPage";
 import { AuthProvider } from "../src/auth/AuthProvider";
+import { readSavedUser } from "../src/auth/savedUser";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
+import { pressEnter } from "./pressEnter";
+
+/** As a person does: the list is whole once the box is opened. */
+async function pickZone(zone: string) {
+  const box = await screen.findByRole("combobox", { name: "Timezone" });
+  await userEvent.click(box);
+  await userEvent.selectOptions(box, zone);
+}
 
 function renderPage() {
   return render(
@@ -66,8 +75,7 @@ function mockWithDelete(summary: unknown = SUMMARY, profile = PROFILE, { slow = 
     if (path === "/api/profile" && (init?.method ?? "GET") === "GET") return kept as never;
     if (path === "/api/profile" && init?.method === "DELETE") {
       calls.push({ path, init });
-      // Never resolves: onSuccess would assign window.location, which jsdom cannot do.
-      return new Promise(() => {}) as never;
+      return undefined as never;
     }
     throw new Error(`unexpected ${init?.method ?? "GET"} ${path}`);
   });
@@ -122,6 +130,28 @@ describe("SettingsPage account deletion", () => {
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]!.init?.method).toBe("DELETE");
     expect(JSON.parse(String(calls[0]!.init?.body))).toEqual({ password: "hunter2" });
+  });
+
+  // The app opened again on the deleted account's data, and stayed on it until the server had answered.
+  it("leaves nothing of the account on this device", async () => {
+    mockWithDelete();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPage();
+    const sheet = await openDelete();
+    expect(readSavedUser()?.email).toBe("a@b.com");
+    await userEvent.type(screen.getByLabelText(/confirm with your password/i), "hunter2");
+    await userEvent.click(sheet.getByRole("button", { name: "Delete account" }));
+    await waitFor(() => expect(readSavedUser()).toBeNull());
+  });
+
+  it("asks on Enter too", async () => {
+    const calls = mockWithDelete();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPage();
+    await openDelete();
+    await userEvent.type(screen.getByLabelText(/confirm with your password/i), "hunter2{Enter}");
+    expect(confirm).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(calls).toHaveLength(1));
   });
 
   it("sends nothing when the confirm is refused", async () => {
@@ -185,6 +215,61 @@ describe("SettingsPage password", () => {
   });
 });
 
+// Each went by as a toast over the sheet, and nothing then said why the button had done nothing.
+describe("SettingsPage, a password that is refused", () => {
+  const fails = (at: string, err: Error) => {
+    mockWithDelete();
+    const answer = vi.mocked(apiModule.api).getMockImplementation()!;
+    let down = true;
+    vi.mocked(apiModule.api).mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path !== at || !init?.method || init.method === "GET" || !down) return answer(path, init);
+      down = false;
+      throw err;
+    });
+  };
+
+  it("says so under the box, with the focus back in it, until it goes through", async () => {
+    fails("/api/auth/change-password", new ApiError(401, "Current password is incorrect", "unauthorized"));
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Change password" }));
+    const box = screen.getByLabelText("Current password");
+    await userEvent.type(screen.getByLabelText("New password"), "a-new-password-1");
+    await userEvent.type(box, "wrong");
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Change password" }));
+    await waitFor(() => expect(box).toHaveAccessibleDescription("Current password is incorrect"));
+    expect(box).toBeInvalid();
+    expect(box).toHaveFocus();
+    await userEvent.type(box, "right");
+    pressEnter();
+    await waitFor(() => expect(screen.queryByLabelText("New password")).toBeNull());
+  });
+
+  it("says it of an account to delete too, and forgets it on Close", async () => {
+    fails("/api/profile", new ApiError(401, "Password is incorrect", "unauthorized"));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPage();
+    await openDelete();
+    const box = screen.getByLabelText(/confirm with your password/i);
+    await userEvent.type(box, "wrong{Enter}");
+    await waitFor(() => expect(box).toHaveAccessibleDescription("Password is incorrect"));
+    expect(readSavedUser()?.email).toBe("a@b.com");
+    await closeSheet();
+    await openDelete();
+    expect(screen.getByLabelText(/confirm with your password/i)).not.toBeInvalid();
+  });
+
+  it("doesn't blame the password when the request never got there", async () => {
+    fails("/api/auth/change-password", new TypeError("Failed to fetch"));
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Change password" }));
+    await userEvent.type(screen.getByLabelText("New password"), "a-new-password-1");
+    await userEvent.type(screen.getByLabelText("Current password"), "right");
+    pressEnter();
+    expect(await screen.findByRole("alert")).toHaveTextContent("No answer from the server — may not have saved");
+    expect(screen.getByLabelText("Current password")).not.toBeInvalid();
+  });
+});
+
 describe("SettingsPage", () => {
   // Silent by construction: a settled-with-error v5 query has isLoading false and data undefined.
   it("renders an error with a retry, not a spinner, when the profile query fails", async () => {
@@ -195,14 +280,14 @@ describe("SettingsPage", () => {
 
     renderPage();
 
-    const retry = await screen.findByRole("button", { name: /try again/i });
-    // Restyled like Insights: red words, a plain underlined retry.
-    expect(screen.getByRole("alert")).toHaveClass("text-negative");
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    // The same Problem as every page: its words, and a plain underlined retry.
+    expect(screen.getByText("Couldn't load your profile")).toBeInTheDocument();
     expect(retry).toHaveClass("underline");
     expect(retry).not.toHaveClass("bg-accent");
 
     // Both halves matter: an error beside a permanent spinner would satisfy "an error is shown".
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading your profile" })).not.toBeInTheDocument();
     expect(retry).toBeInTheDocument();
 
     // And the retry is wired to a refetch rather than being decoration.
@@ -268,7 +353,7 @@ describe("SettingsPage, redesigned", () => {
   it("says when nothing is logged yet", async () => {
     mockWithDelete({ since: null, weighIns: 0, sessions: 0, foodDays: 0, habits: 0 });
     renderPage();
-    expect(await screen.findByText("Nothing logged yet.")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing logged yet")).toBeInTheDocument();
   });
 
   it("shows the email and the timezone under Account", async () => {
@@ -278,19 +363,38 @@ describe("SettingsPage, redesigned", () => {
     expect(screen.getByText("Used to keep times right when you copy a day of food.")).toBeInTheDocument();
     expect(screen.getByText("a@b.com")).toBeInTheDocument();
     expect(tz).toHaveValue("Europe/London");
-    await userEvent.selectOptions(tz, "Europe/Warsaw");
+    await pickZone("Europe/Warsaw");
     await waitFor(() => expect(calls.filter((c) => c.init?.method === "PATCH")).toHaveLength(1));
     expect(JSON.parse(String(calls.find((c) => c.init?.method === "PATCH")!.init!.body))).toEqual({ timezone: "Europe/Warsaw" });
   });
 
   // The browser's list names each zone once, and not always as it was saved.
   it("keeps a saved timezone the browser does not list", async () => {
+    deviceZone("Europe/London");
     vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/London", "Europe/Warsaw"]);
     mockWithDelete(SUMMARY, { ...PROFILE, timezone: "Asia/Kolkata" });
     renderPage();
     const tz = await screen.findByLabelText("Timezone");
     expect(tz).toHaveValue("Asia/Kolkata");
-    expect(screen.getByRole("option", { name: "Europe/Warsaw" })).toBeInTheDocument();
+    await userEvent.click(tz);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Asia/Kolkata", "Europe/London", "Europe/Warsaw"]);
+  });
+
+  // Some 420 options, drawn with the page, took most of the tap that opens Settings.
+  it("lists every timezone only once the page has been up a moment, or the box is reached by the keyboard", async () => {
+    deviceZone("Europe/London");
+    vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/London", "Europe/Warsaw"]);
+    mockWithDelete();
+    renderPage();
+    const tz = await screen.findByLabelText("Timezone");
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    act(() => tz.focus());
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    cleanup();
+    renderPage();
+    await screen.findByLabelText("Timezone");
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(await screen.findByRole("option", { name: "Europe/Warsaw" }, { timeout: 2000 })).toBeInTheDocument();
   });
 
   it("offers this device's timezone when it differs, and saves it", async () => {
@@ -327,7 +431,7 @@ describe("SettingsPage, redesigned", () => {
   it("keeps the timezone and the body apart: saving one leaves the other as it is on screen", async () => {
     mockWithDelete(SUMMARY, { ...PROFILE, map_body: "female" });
     renderPage();
-    await userEvent.selectOptions(await screen.findByRole("combobox"), "Europe/Warsaw");
+    await pickZone("Europe/Warsaw");
     expect(screen.getByRole("button", { name: "Female" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(screen.getByRole("button", { name: "Male" }));
     expect(screen.getByRole("combobox")).toHaveValue("Europe/Warsaw");
@@ -336,7 +440,7 @@ describe("SettingsPage, redesigned", () => {
   it("shows both when one is changed while the other is still saving", async () => {
     mockWithDelete(SUMMARY, PROFILE, { slow: true });
     renderPage();
-    await userEvent.selectOptions(await screen.findByRole("combobox"), "Europe/Warsaw");
+    await pickZone("Europe/Warsaw");
     await userEvent.click(screen.getByRole("button", { name: "Female" }));
     expect(screen.getByRole("button", { name: "Female" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("combobox")).toHaveValue("Europe/Warsaw");
@@ -348,5 +452,64 @@ describe("SettingsPage, redesigned", () => {
     await screen.findByRole("heading", { level: 1, name: "Settings" });
     expect(screen.queryByLabelText("Display name")).toBeNull();
     expect(screen.queryByText("Units")).toBeNull();
+  });
+});
+
+describe("SettingsPage, when the profile can't load", () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  function renderWith(qc: QueryClient) {
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <AuthProvider>
+            <SettingsPage />
+          </AuthProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+  }
+  const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const failProfile = (now: { down: boolean }) => {
+    mockWithDelete();
+    const answer = vi.mocked(apiModule.api).getMockImplementation()!;
+    vi.mocked(apiModule.api).mockImplementation(async (path: string, init?: RequestInit) => {
+      if (now.down && path === "/api/profile") throw new ApiError(500, "boom");
+      return answer(path, init);
+    });
+  };
+
+  it("says so with Retry, which asks again", async () => {
+    const now = { down: true };
+    failProfile(now);
+    renderWith(client());
+    expect(await screen.findByText("Couldn't load your profile")).toBeInTheDocument();
+    // Neither of these needs it.
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Download my data/ })).toBeInTheDocument();
+    now.down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("combobox", { name: "Timezone" })).toBeInTheDocument();
+  });
+
+  it("says so with no signal and nothing saved, rather than loading for ever", async () => {
+    failProfile({ down: false });
+    onlineManager.setOnline(false);
+    renderWith(client());
+    expect(await screen.findByText("Couldn't load your profile")).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading your profile" })).toBeNull();
+  });
+
+  it("keeps the page it has when a refresh fails", async () => {
+    const now = { down: false };
+    failProfile(now);
+    const qc = client();
+    renderWith(qc);
+    await screen.findByRole("combobox", { name: "Timezone" });
+    now.down = true;
+    await act(() => qc.refetchQueries({ queryKey: ["profile"] }));
+    await waitFor(() => expect(qc.getQueryState(["profile", "1"])?.status).toBe("error"));
+    expect(screen.getByRole("combobox", { name: "Timezone" })).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load your profile")).toBeNull();
   });
 });

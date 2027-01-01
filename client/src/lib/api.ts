@@ -10,45 +10,33 @@ export class ApiError extends Error {
   }
 }
 
+/** A write's method and body, for `api`. */
+export const json = (method: "POST" | "PUT" | "PATCH" | "DELETE", body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+
 /** How long a request waits for the server to start answering; dead wifi would otherwise spin forever. */
 export const API_TIMEOUT_MS = 15_000;
 
 /** The only fetch call; credentials 'include' sends the cookie, and only the wait for the answer to start is timed. */
-export async function api<T = unknown>(path: string, options?: RequestInit): Promise<T> {
-  // Our own controller so the timer can abort; the caller's signal is forwarded by hand (no AbortSignal.any).
+export async function api<T = unknown>(path: string, options?: Omit<RequestInit, "signal">): Promise<T> {
   const controller = new AbortController();
-  const caller = options?.signal;
-  const forward = () => controller.abort(caller?.reason);
-  if (caller?.aborted) forward();
-  else caller?.addEventListener("abort", forward);
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, API_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
+  let res: Response;
   try {
-    let res: Response;
-    try {
-      res = await fetch(path, {
-        ...options,
-        signal: controller.signal,
-        credentials: "include",
-        headers: {
-          ...(!(options?.body instanceof FormData) && { "Content-Type": "application/json" }),
-          ...options?.headers,
-        },
-      });
-    } catch (err) {
-      if (timedOut) throw new ApiError(0, "Timed out", "timeout");
-      throw err;
-    } finally {
-      clearTimeout(timer);
-    }
-    return await read<T>(res);
+    res = await fetch(path, {
+      ...options,
+      signal: controller.signal,
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+    });
+  } catch (err) {
+    // Only the timer aborts.
+    if (controller.signal.aborted) throw new ApiError(0, "Timed out", "timeout");
+    throw err;
   } finally {
-    caller?.removeEventListener("abort", forward);
+    clearTimeout(timer);
   }
+  return read<T>(res);
 }
 
 /** The answer's JSON, or the ApiError it describes. */

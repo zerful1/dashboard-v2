@@ -1,25 +1,29 @@
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { RouterProvider } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/auth/AuthProvider";
+import { Announcer } from "@/components/ui/Announcer";
 import { router } from "@/router";
-import { MAX_AGE, persister } from "@/lib/persister";
+import { keepFocus } from "@/lib/keepFocus";
+import { MAX_AGE, persister, savesWhatIsSaved } from "@/lib/persister";
 import { shouldPersistQuery } from "@/lib/persistFilter";
 import { createQueryClient } from "@/lib/queryClient";
 
 // Error presentation and query defaults live in lib/queryClient.ts.
 const queryClient = createQueryClient();
+const saver = savesWhatIsSaved(persister, queryClient);
 
 export function App() {
+  useEffect(keepFocus, []);
   return (
     <PersistQueryClientProvider
       client={queryClient}
       persistOptions={{
-        persister,
+        persister: saver,
         maxAge: MAX_AGE,
         // Bump on ANY change to a cached query's shape, or the restored cache reaches components expecting the new one.
-        buster: "v9",
+        buster: "v10",
         dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
       }}
       // The copy on disk can miss the last second before the app closed, so it is shown at once but always asked for again.
@@ -27,6 +31,7 @@ export function App() {
     >
       <AuthProvider>
         <RouterProvider router={router} />
+        <Announcer />
         <Toaster
           theme="dark"
           position="top-center"
@@ -54,7 +59,7 @@ function ToastDot({ className, children }: { className: string; children: string
   return (
     <span
       aria-hidden
-      className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-bg ${className}`}
+      className={`flex h-4 w-4 items-center justify-center rounded-full text-[0.625rem] font-bold text-bg ${className}`}
     >
       {children}
     </span>

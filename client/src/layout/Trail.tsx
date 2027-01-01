@@ -6,7 +6,7 @@ import { Lens, MapIcon } from "./TrailParts";
 
 /** Drawn on a strip 390 wide, the design's own; everything is placed as a share of it. */
 const WIDTH = 390;
-/** The last name keeps clear of the corners round the map's button. */
+/** The last name keeps clear of the corners round the map's button, and under 367 px the names shrink to go on doing so. */
 const STOPS = [32, 77, 122, 167, 212, 257, 302];
 const CORNER = 364;
 /** The road climbs and falls by turns, which gives each name its own side. */
@@ -30,7 +30,8 @@ const ROAD = (() => {
 export function Trail({ mapOpen, onMap, onGo, at }: { mapOpen: boolean; onMap: () => void; onGo: (e: MouseEvent, to: string) => void; at: string | null }) {
   const up = isUp(NAV_ITEMS.findIndex((n) => n.to === at));
   return (
-    <nav aria-label="Pages" className="relative z-20 shrink-0 border-t border-raised bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden">
+    // Its places are in px, so its spacing is too: sizes that grow with large text would run the names together.
+    <nav aria-label="Pages" className="relative z-20 shrink-0 border-t border-raised bg-bg pb-[env(safe-area-inset-bottom)] [--spacing:4px] lg:hidden">
       <div className="relative h-[63px]">
         <svg aria-hidden="true" viewBox={`0 0 ${WIDTH} 63`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
           <path d={ROAD} fill="none" className="stroke-dim" strokeDasharray="7 4" vectorEffect="non-scaling-stroke" />
@@ -57,7 +58,7 @@ export function Trail({ mapOpen, onMap, onGo, at }: { mapOpen: boolean; onMap: (
               />
               <span
                 data-label={to}
-                className={cn("place absolute -translate-x-1/2 px-0.5 py-2 text-[11px] leading-3 font-bold tracking-[0.05em] whitespace-nowrap uppercase transition-colors", isUp(i) ? "top-0" : "bottom-0")}
+                className={cn("place absolute -translate-x-1/2 px-0.5 py-2 text-[min(11px,3vw)] leading-3 font-bold tracking-[0.05em] whitespace-nowrap uppercase transition-colors", isUp(i) ? "top-0" : "bottom-0")}
                 style={{ left: `${((x - left) / (right - left)) * 100}%` }}
               >
                 {label}

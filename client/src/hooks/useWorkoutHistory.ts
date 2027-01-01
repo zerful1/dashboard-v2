@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { gymApi } from "@/api/gym";
+import { loadState } from "@/lib/loadState";
 
 const PAGE_SIZE = 20;
 
@@ -23,15 +24,17 @@ export function useWorkoutHistory(dayName: string | null) {
     enabled: !!user,
   });
 
+  const { isPending, isError } = loadState(query);
   return {
     sessions: query.data?.pages.flat() ?? [],
     hasMore: query.hasNextPage,
     loadMore: query.fetchNextPage,
     // isPending, not isLoading: a disabled query reports isLoading false and would show "No sessions logged yet".
-    isPending: query.isPending,
+    isPending,
     // Failed with nothing to show, which is not the same as nothing logged.
-    failed: query.isError && !query.data,
+    failed: isError && !query.data,
     isFetchingMore: query.isFetchingNextPage,
+    moreFailed: query.isFetchNextPageError,
   };
 }
 

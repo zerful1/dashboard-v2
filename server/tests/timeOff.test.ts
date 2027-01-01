@@ -86,8 +86,8 @@ describe("time off", () => {
     const added = (await agent.post("/api/time-off").send(HOLIDAY)).body as TimeOff;
     const { tables } = await exportUserData(id);
     await agent.delete(`/api/time-off/${added.id}`);
-    expect((await restoreUserData(id, tables, { dryRun: false })).time_off).toBe(1);
-    expect((await restoreUserData(id, tables, { dryRun: false })).time_off).toBe(0);
+    expect((await restoreUserData(id, tables, { dryRun: false })).added.time_off).toBe(1);
+    expect((await restoreUserData(id, tables, { dryRun: false })).added.time_off).toBe(0);
     expect(await listTimeOff(id)).toMatchObject([HOLIDAY]);
   });
 });

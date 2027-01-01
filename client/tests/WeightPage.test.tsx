@@ -222,11 +222,13 @@ describe("Weight page", () => {
     expect(screen.getByLabelText("Notes")).toHaveValue("after a run");
   });
 
-  it("says so, with no range, when there are no weigh-ins", async () => {
+  it("says so, with no range and no average to be missing, when there are no weigh-ins", async () => {
     mockApi({ weights: [] });
     renderPage();
     expect(await screen.findByText("No weigh-ins yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "3M" })).toBeNull();
+    expect(screen.queryByText("7-day average")).toBeNull();
+    expect(screen.queryByText("—")).toBeNull();
   });
 });
 
@@ -289,7 +291,7 @@ describe("Weight page, when loading fails", () => {
   it("says so when there is nothing to show, and tries again", async () => {
     const { state } = mockApi({ weights: new ApiError(500, "boom") });
     renderPage();
-    expect(await screen.findByText("Couldn't load your weight history.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your weight history")).toBeInTheDocument();
     // Retry asks again, and what comes back is drawn.
     state.weights = HISTORY;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));

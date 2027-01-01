@@ -14,15 +14,15 @@ async function signedIn(who: typeof alice) {
 }
 
 describe("goals endpoints", () => {
-  it("sets the weight goal, adds lift goals, and refuses a sixth or a duplicate", async () => {
+  it("sets the weight goal, adds lift goals, changes one, and refuses a sixth", async () => {
     const agent = await signedIn(alice);
     expect((await agent.put("/api/goals/weight").send({ target_kg: 75 }).expect(200)).body).toMatchObject({ kind: "weight", target_kg: 75 });
     await agent.post("/api/goals/lifts").send({ exercise_name: "Lat Pulldown", target_kg: 75 }).expect(201);
-    const dup = await agent.post("/api/goals/lifts").send({ exercise_name: "Lat Pulldown", target_kg: 80 }).expect(409);
-    expect(dup.body.message).toMatch(/already/i);
+    const changed = await agent.post("/api/goals/lifts").send({ exercise_name: "Lat Pulldown", target_kg: 80 }).expect(201);
+    expect(changed.body).toMatchObject({ exercise_name: "Lat Pulldown", target_kg: 80 });
     for (const name of ["A", "B", "C", "D"]) await agent.post("/api/goals/lifts").send({ exercise_name: name, target_kg: 50 }).expect(201);
     const full = await agent.post("/api/goals/lifts").send({ exercise_name: "E", target_kg: 50 }).expect(409);
-    expect(full.body.message).toMatch(/5/);
+    expect(full.body.message).toBe("You can have up to 5 lift goals");
     expect((await agent.get("/api/goals").expect(200)).body).toHaveLength(6);
   });
 
@@ -60,13 +60,13 @@ describe("projections endpoint", () => {
   });
 
   // With no start, direction was re-derived from the trend, so a goal set before any weigh-in could never be reached.
-  it("reaches a weight goal set before any weigh-in, once the trend passes it", async () => {
+  it("reaches a weight goal set before any weigh-in, once the average passes it", async () => {
     const agent = await signedIn(alice);
     const today = "2026-09-30";
     expect((await agent.put("/api/goals/weight").send({ target_kg: 78 })).body.start_kg).toBeNull();
-    // Oldest first, falling from 80 to 77.5: the first weigh-in becomes the start.
+    // Oldest first, falling from 80 to 77: the first weigh-in becomes the start.
     for (let i = 13; i >= 0; i--) {
-      await agent.post("/api/weight").send({ date: shiftISO(today, -i), weight_kg: 77.5 + (2.5 * i) / 13 }).expect(201);
+      await agent.post("/api/weight").send({ date: shiftISO(today, -i), weight_kg: 77 + (3 * i) / 13 }).expect(201);
     }
     expect((await agent.get("/api/goals")).body[0].start_kg).toBe(80);
     const res = await agent.get(`/api/insights/projections?today=${today}`).expect(200);

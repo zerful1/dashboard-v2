@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager, QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { DEFAULT_SPLIT, type LiftProgress, type LiftSetRow } from "@dashboard/shared";
+import { Announcer } from "../src/components/ui/Announcer";
 import { StatsTab } from "../src/features/gym/StatsTab";
 import { createQueryClient } from "../src/lib/queryClient";
 import * as apiModule from "../src/lib/api";
@@ -69,7 +70,7 @@ const group = (name: string) => within(screen.getByRole("region", { name }));
 
 /** jsdom has no media queries, so a test is a phone unless it says otherwise. */
 function desktop() {
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 1024px)", addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 64rem)", addEventListener() {}, removeEventListener() {} }));
 }
 
 afterEach(() => {
@@ -79,18 +80,18 @@ afterEach(() => {
 });
 
 describe("Stats, the overview", () => {
-  it("groups lifts as moving, stalled and going back, with their badges", async () => {
+  it("groups lifts as moving, new, stalled and going back, with their badges", async () => {
     mockApi({ "/api/workouts/progress": LIFTS });
     renderTab();
     await screen.findByRole("region", { name: "Moving" });
     expect(group("Moving").getAllByRole("button").map((b) => b.textContent)).toEqual([
       expect.stringContaining("Lat Pulldown"),
-      expect.stringContaining("Chest Fly"),
     ]);
-    expect(group("Moving").getByText("▲ 4%")).toBeInTheDocument();
-    expect(group("Moving").getByText("New")).toBeInTheDocument();
+    expect(group("New").getAllByRole("button").map((b) => b.textContent)).toEqual([expect.stringContaining("Chest Fly")]);
+    // The arrow is said as a word: read out as it is, it is "black up-pointing triangle".
+    expect(group("Moving").getByRole("button", { name: /Lat Pulldown.* up 4%/ })).toHaveTextContent("▲");
     expect(group("Stalled").getByText("No best in 7 wk")).toBeInTheDocument();
-    expect(group("Going back").getByText("▼ 6%")).toBeInTheDocument();
+    expect(group("Going back").getByRole("button", { name: / down 6%/ })).toHaveTextContent("▼");
     expect(screen.getByText(/Best 75 × 8/)).toBeInTheDocument();
   });
 
@@ -128,6 +129,20 @@ describe("Stats, the overview", () => {
     expect(screen.getByText(/No lifts match/)).toBeInTheDocument();
   });
 
+  // The line stands under the box, where a screen reader hears nothing of it.
+  it("reads out what the search found, once the typing has stopped", async () => {
+    mockApi({ "/api/workouts/progress": LIFTS });
+    render(<Announcer />);
+    renderTab();
+    const said = document.getElementById("announcer");
+    const box = await screen.findByRole("textbox", { name: "Search lifts" });
+    await userEvent.type(box, "row");
+    expect(said).toBeEmptyDOMElement();
+    await waitFor(() => expect(said).toHaveTextContent("1 lift found"), { timeout: 2000 });
+    await userEvent.type(box, "zzz");
+    await waitFor(() => expect(said).toHaveTextContent("No matches"), { timeout: 2000 });
+  });
+
   it("prompts when there are no lifts", async () => {
     mockApi({ "/api/workouts/progress": [] });
     renderTab();
@@ -144,7 +159,7 @@ describe("Stats, the overview", () => {
   it("says when the lifts fail to load", async () => {
     mockApi({ "/api/workouts/progress": () => { throw new ApiError(500, "boom"); } });
     renderTab();
-    expect(await screen.findByText("Couldn't load your lifts.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your lifts")).toBeInTheDocument();
   });
 });
 
@@ -195,7 +210,7 @@ describe("Stats, a lift's detail", () => {
     expect(recent.getByRole("heading", { name: "Recent sessions" })).toBeInTheDocument();
     expect(recent.getByText("7 in all")).toBeInTheDocument();
     // Each set is its own element, so a row is read whole: its two sets, in order, and nothing else.
-    const rows = () => recent.queryAllByText("70 × 8").map((set) => set.parentElement!.parentElement!.textContent!.trim().replace(/\s+/g, " "));
+    const rows = () => recent.queryAllByText("70 × 8").map((set) => set.parentElement!.textContent!.trim().replace(/\s+/g, " "));
     expect(rows()).toEqual(Array(5).fill("70 × 8 70 × 7"));
     await userEvent.click(recent.getByRole("button", { name: "Show all" }));
     expect(rows()).toEqual(Array(7).fill("70 × 8 70 × 7"));
@@ -253,7 +268,7 @@ describe("Stats, a lift's detail", () => {
     mockApi({ "/api/workouts/progress": LIFTS, "/api/workouts/stats": () => { throw new ApiError(500, "boom"); } });
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: /Lat Pulldown/ }));
-    await waitFor(() => expect(screen.getByText("Couldn't load this lift.")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Couldn't load this lift")).toBeInTheDocument());
   });
 });
 
@@ -372,7 +387,7 @@ describe("Stats, offline on a new day", () => {
     mockApi({ "/api/workouts/progress": [] });
     onlineManager.setOnline(false);
     renderTab((qc) => qc.setQueryData(["liftProgress", "u2", "2026-10-05"], LIFTS));
-    expect(await screen.findByText("Couldn't load your lifts.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your lifts")).toBeInTheDocument();
     expect(screen.queryByText("Lat Pulldown")).toBeNull();
   });
 
@@ -387,11 +402,11 @@ describe("Stats, offline on a new day", () => {
     });
     await userEvent.click(await screen.findByRole("button", { name: /Lat Pulldown/ }));
     const sheet = within(await screen.findByRole("dialog"));
-    expect(await sheet.findByText("Couldn't load this lift.")).toBeInTheDocument();
+    expect(await sheet.findByText("Couldn't load this lift")).toBeInTheDocument();
     expect(sheet.queryByRole("status")).toBeNull();
     expect(sheet.getByRole("button", { name: /^Works lats/ })).toBeInTheDocument();
     act(() => onlineManager.setOnline(true));
     expect(await sheet.findByText("75 × 8", { selector: "p" })).toBeInTheDocument();
-    expect(sheet.queryByText("Couldn't load this lift.")).toBeNull();
+    expect(sheet.queryByText("Couldn't load this lift")).toBeNull();
   });
 });

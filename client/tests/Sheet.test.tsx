@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { Sheet } from "../src/components/ui/Sheet";
@@ -74,7 +74,7 @@ describe("Sheet focus", () => {
     expect(screen.getByText("behind")).not.toHaveFocus();
   });
 
-  it("leaves Tab alone in a toast over the sheet, so its Undo can be reached", async () => {
+  it("lets Tab reach what a toast over the sheet offers", async () => {
     const user = userEvent.setup();
     render(
       <>
@@ -86,6 +86,15 @@ describe("Sheet focus", () => {
     );
     await user.click(screen.getByText("open"));
     screen.getByRole("list").focus();
+    await user.tab();
+    expect(screen.getByText("Undo")).toHaveFocus();
+    // Alt+T is a shortcut few know: Tab alone gets there too, after Close, and on round to the sheet.
+    await user.tab();
+    expect(screen.getByLabelText("first")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByText("Undo")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(closeButton()).toHaveFocus();
     await user.tab();
     expect(screen.getByText("Undo")).toHaveFocus();
   });
@@ -150,7 +159,22 @@ describe("Sheet focus", () => {
   });
 
   // A row deleted, or moved off the list it was in, by the very sheet it opened.
-  it("gives focus to what the opener was in when the opener has gone", async () => {
+  // A toast gives the focus back to what had it, a row in the sheet that was closing, and it went with the row.
+  it("takes no focus while it is closing, and does again once it is open", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByText("open"));
+    const closing = dialog();
+    expect(closing).not.toHaveAttribute("inert");
+    await user.click(closeButton());
+    expect(closing).toBeInTheDocument();
+    expect(closing).toHaveAttribute("inert");
+    await user.click(screen.getByText("open"));
+    expect(dialog()).not.toHaveAttribute("inert");
+    expect(dialog()).toHaveFocus();
+  });
+
+  it("gives focus to the row that took the place of the opener's when that has gone", async () => {
     const user = userEvent.setup();
     function List() {
       const [open, setOpen] = useState(false);
@@ -173,12 +197,26 @@ describe("Sheet focus", () => {
     render(<List />);
     await user.click(screen.getByText("bench"));
     await user.click(screen.getByText("delete"));
-    expect(screen.getByRole("list")).toHaveFocus();
-    // It can't be pressed, so nothing is drawn round it.
-    expect(screen.getByRole("list").style.outline).toBe("none");
+    expect(screen.getByRole("listitem")).toHaveFocus();
     // Tab goes on from there.
     await user.tab();
     expect(screen.getByText("squat")).toHaveFocus();
+  });
+
+  // Copy day's meals are one stop between them: with the rest counted, Tab left the sheet for the page behind it.
+  it("doesn't take a button the arrows reach for the end of the sheet", async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness>
+        <button tabIndex={-1}>breakfast</button>
+        <button>lunch</button>
+      </Harness>,
+    );
+    await user.click(screen.getByText("open"));
+    await user.tab();
+    expect(screen.getByText("lunch")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(closeButton()).toHaveFocus();
   });
 
   it("does not trap Tab on a hidden last stop", async () => {
@@ -202,6 +240,54 @@ describe("Sheet focus", () => {
     expect(screen.getByLabelText("first")).toHaveFocus();
     await user.tab({ shift: true });
     expect(closeButton()).toHaveFocus();
+  });
+});
+
+// The row a sheet is about is often let go of as it closes, and the words in it went before the sheet had.
+describe("Sheet, on its way out", () => {
+  function Editor() {
+    const [row, setRow] = useState<string | null>("Bench");
+    return (
+      <Sheet open={row !== null} onClose={() => setRow(null)} title={row ?? ""}>
+        {row && <p>{row} is being edited</p>}
+      </Sheet>
+    );
+  }
+
+  it("keeps what it held until it has gone", async () => {
+    render(<Editor />);
+    fireEvent.click(closeButton());
+    const sheet = screen.getByRole("dialog", { name: "Bench", hidden: true });
+    expect(sheet).toHaveTextContent("Bench is being edited");
+    expect(sheet).toHaveAttribute("data-closing");
+    await waitFor(() => expect(sheet).not.toBeInTheDocument());
+  });
+
+  it("goes at once where motion is reduced", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query.includes("reduced-motion") }));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    render(<Editor />);
+    fireEvent.click(closeButton());
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+  });
+});
+
+// Save and Close stand at the foot of the sheet, right over the menu: a double tap on either opened another page.
+describe("a double tap that closes the sheet", () => {
+  it("presses nothing on the page behind", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByText("open"));
+    const at = { clientX: 50, clientY: 740, detail: 1 };
+    fireEvent.pointerDown(closeButton(), at);
+    fireEvent.click(closeButton(), at);
+    const behind = screen.getByText("behind");
+    const pressed = vi.fn();
+    behind.addEventListener("click", pressed);
+    fireEvent.click(behind, { ...at, detail: 2 });
+    expect(pressed).not.toHaveBeenCalled();
+    fireEvent.click(behind, { ...at, clientX: 300 });
+    expect(pressed).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -39,6 +39,9 @@ describe("reading the weight chart", () => {
     expect(slider()).toHaveAttribute("aria-valuetext", expect.stringMatching(/^82\.0 kg/));
     press("ArrowLeft");
     expect(slider()).toHaveAttribute("aria-valuenow", "1");
+    // Alt and Right is the browser's.
+    expect(fireEvent.keyDown(slider(), { key: "ArrowRight", altKey: true })).toBe(true);
+    expect(slider()).toHaveAttribute("aria-valuenow", "1");
   });
 
   it("lets go of the day when a mouse leaves, and keeps it when a finger lifts", () => {
@@ -48,6 +51,26 @@ describe("reading the weight chart", () => {
     expect(screen.getByText("80.0 kg")).toBeInTheDocument();
     fireEvent.pointerLeave(slider(), { pointerType: "mouse" });
     expect(screen.queryByText("80.0 kg")).toBeNull();
+  });
+
+  // The day being read is written over the top of the chart, and cut the goal's name in half.
+  it("takes the goal's name away while a day is read, and covers the whole width with the day", () => {
+    render(chart(82));
+    const name = screen.getByText("Goal 82 kg");
+    expect(name).toHaveClass("group-data-reading/chart:invisible");
+    expect(slider()).not.toHaveAttribute("data-reading");
+    press("Home");
+    expect(slider()).toHaveClass("group/chart");
+    expect(slider()).toHaveAttribute("data-reading");
+    expect(screen.getByText("82.0 kg").parentElement).toHaveStyle({ paddingInline: "20px" });
+  });
+
+  // "Jan 2027" is 55 px wide, and was cut to "Jan 202" through the first days of a year.
+  it("keeps the newest month's name inside the chart when it says its year", () => {
+    const points = ["2026-10-02", "2026-11-20", "2026-12-31"].map((date) => ({ date, kg: 80 }));
+    render(<WeightChart points={points} line={rollingAverage(points)} start="2026-10-01" today="2027-01-01" goalKg={null} span="3 months" weekly={false} />);
+    expect(Number(screen.getByText("Jan 2027").getAttribute("x"))).toBeLessThanOrEqual(390 - 58);
+    expect(screen.getByText("Dec")).toBeInTheDocument();
   });
 
   it("lets go of the day when the range changes", () => {
@@ -67,6 +90,15 @@ describe("reading the weight chart", () => {
     expect(container.querySelectorAll("[data-flag]")).toHaveLength(1);
   });
 
+  // Past the plot it ran into the scale's figures.
+  it("flies the last day's flag back over the chart", () => {
+    const noted = POINTS.map((p, i) => (i === POINTS.length - 1 ? { ...p, note: "after a flight" } : p));
+    const { container } = render(chart(null, noted));
+    const [first, last] = [...container.querySelectorAll("[data-flag]")].map((f) => f.getAttribute("d"));
+    expect(first).toMatch(/v-16h9/);
+    expect(last).toMatch(/v-16h-9/);
+  });
+
   it("draws a goal inside the range, and only names one outside it", () => {
     const { container, rerender } = render(chart(81));
     expect(container.querySelector("[data-goal]")).not.toBeNull();
@@ -78,6 +110,6 @@ describe("reading the weight chart", () => {
 
   it("says so when the range has none", () => {
     render(chart(null, [{ date: "2026-08-01", kg: 82 }]));
-    expect(screen.getByText("No weigh-ins in this range.")).toBeInTheDocument();
+    expect(screen.getByText("No weigh-ins in this range")).toBeInTheDocument();
   });
 });

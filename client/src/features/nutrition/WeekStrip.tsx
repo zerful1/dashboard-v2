@@ -1,12 +1,15 @@
-import { useId } from "react";
-import { stripDates, type StripDay, type WeekStrip as Strip } from "@dashboard/shared";
-import { prettyDate, rangeLabel, spokenDate } from "@/lib/dates";
+import { useId, useState } from "react";
+import { lastSevenDays, type StripDay, type WeekStrip as Strip } from "@dashboard/shared";
+import { Step } from "@/components/ui/Step";
+import { listDate, rangeLabel, spokenDate } from "@/lib/dates";
+import { alongRow } from "@/lib/arrows";
 import { FOCUS } from "@/lib/focus";
 import { cn } from "@/lib/cn";
+import { n0 } from "@/lib/number";
 
 /** "2.3k" from 1,000 up, whole numbers below: the number under a bar. */
 export function shortKcal(kcal: number): string {
-  return kcal >= 1000 ? `${(kcal / 1000).toFixed(1)}k` : String(kcal);
+  return kcal >= 1000 ? `${(Math.round(kcal / 100) / 10).toFixed(1)}k` : String(kcal);
 }
 
 /** The day button's name: the date, then only what is known about it. */
@@ -14,8 +17,8 @@ function spoken(date: string, d: StripDay | undefined, known: boolean): string {
   const when = spokenDate(date);
   if (!d || !known) return when;
   if (d.kcal === null) return `${when}: nothing logged`;
-  const parts = [`${d.kcal.toLocaleString("en-GB")} kcal`];
-  if (d.over && d.target) parts.push(`${(d.kcal - d.target.calories).toLocaleString("en-GB")} over target`);
+  const parts = [`${n0(d.kcal)} kcal`];
+  if (d.over && d.target) parts.push(`${n0(d.kcal - d.target.calories)} over target`);
   if (d.protein !== null) parts.push(d.target ? `protein ${d.protein} of ${d.target.protein_g} g` : `protein ${d.protein} g`);
   return `${when}: ${parts.join(", ")}`;
 }
@@ -39,18 +42,28 @@ interface Props {
 /** Food's 7-day strip: each day's kcal against its own target, and the day picker, in plain elements. */
 export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpen, onPrev, onNext }: Props) {
   const labelId = useId();
-  const dates = stripDates(end);
+  const dates = lastSevenDays(end);
+  /** The day Tab stops at: the last one it was on, else the open one, or the newest of another week. */
+  const [stop, setStop] = useState("");
+  const first = [stop, open].find((d) => dates.includes(d)) ?? end;
   const label = end === today ? "Last 7 days" : rangeLabel(dates[0]!, end, today);
   // One scale for the week: the biggest of every day's kcal and target.
   const scale = strip ? Math.max(0, ...strip.days.map((d) => Math.max(d.kcal ?? 0, d.target?.calories ?? 0))) : 0;
+  /** A week without a single bar says so, as Insights does. Blank, it looked like a chart that had failed. */
+  const none = !!strip && !todayUnknown && strip.days.every((d) => d.kcal === null);
   const pct = (n: number) => `${(n / scale) * 100}%`;
 
   return (
     <section>
       {failed ? (
-        <p className="py-6 text-muted">Couldn't load the week.</p>
+        <p className="py-6 text-muted">Couldn&apos;t load the week</p>
       ) : (
-        <div role="group" aria-labelledby={labelId} className="no-halo -mx-1.5 grid grid-cols-7">
+        <div role="toolbar" aria-labelledby={labelId} onKeyDown={(e) => alongRow(e, "button")} className="relative -mx-1.5 grid grid-cols-7">
+          {none && (
+            <p aria-hidden="true" className="absolute inset-x-1.5 top-12 text-center text-muted">
+              No food logged
+            </p>
+          )}
           {dates.map((date, i) => {
             const d = strip?.days[i];
             const known = !!d && !(d.inProgress && todayUnknown);
@@ -63,11 +76,14 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
                 type="button"
                 aria-pressed={selected}
                 aria-label={spoken(date, d, known)}
+                tabIndex={date === first ? 0 : -1}
+                onFocus={() => setStop(date)}
                 onClick={() => onOpen(date)}
                 className={cn(
-                  "relative h-[156px] min-w-0",
+                  "relative h-39 min-w-0",
                   // A tint: the open day is the selected item in a set.
-                  selected ? "bg-accent/10" : "hover:bg-accent/5",
+                  selected ? "halo halo-tint-10" : "hover:bg-accent/5",
+                  selected && (none ? "before:absolute before:inset-x-0 before:bottom-0 before:h-12 before:bg-accent/10" : "bg-accent/10"),
                   FOCUS,
                 )}
               >
@@ -124,7 +140,7 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
                     selected ? "font-extrabold text-text font-stretch-[115%] max-[360px]:font-stretch-[85%] lg:max-xl:font-stretch-[85%]" : "text-muted max-[360px]:font-stretch-[85%]",
                   )}
                 >
-                  {date === today ? "Today" : prettyDate(date).replace(",", "").split(" ").slice(0, 2).join(" ")}
+                  {date === today ? "Today" : listDate(date, today).split(" ").slice(0, 2).join(" ")}
                 </span>
               </button>
             );
@@ -133,31 +149,15 @@ export function WeekStrip({ end, today, open, strip, failed, todayUnknown, onOpe
       )}
       <div className="mt-1 flex items-center justify-between gap-2">
         <p className="tnum flex flex-wrap gap-x-4 text-muted">
-          <span id={labelId}>{label}</span>{" "}
+          <span id={labelId} aria-live="polite">{label}</span>{" "}
           {strip && !failed && strip.over !== null && <span>{strip.over === 0 ? "none over" : `${strip.over} over`}</span>}{" "}
-          {strip && !failed && strip.avg !== null && <span>avg {strip.avg.toLocaleString("en-GB")}</span>}
+          {strip && !failed && strip.avg !== null && <span>avg {n0(strip.avg)}</span>}
         </p>
         <div className="-mr-3 flex shrink-0">
-          <Week label="Previous week" d="M9 1L1 9l8 8" onClick={onPrev} />
-          <Week label="Next week" d="M1 1l8 8-8 8" onClick={onNext} disabled={end >= today} />
+          <Step label="Previous week" back onClick={onPrev} />
+          <Step label="Next week" end={end >= today} onClick={onNext} />
         </div>
       </div>
     </section>
-  );
-}
-
-function Week({ label, d, onClick, disabled }: { label: string; d: string; onClick: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      disabled={disabled}
-      className={cn("grid h-11 w-11 place-items-center text-muted hover:text-text disabled:opacity-30", FOCUS)}
-    >
-      <svg aria-hidden="true" width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="1.7">
-        <path d={d} />
-      </svg>
-    </button>
   );
 }

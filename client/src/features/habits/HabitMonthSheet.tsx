@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { doneThisWeek, lastSevenDays, mondayOf, monthGrid, shiftISO, shiftMonth, weekTarget, weekText, type HabitSummary, type TimeOff } from "@dashboard/shared";
+import { doneThisWeek, lastSevenDays, mondayOf, monthGrid, shiftISO, shiftMonth, weekdayInitial, weekTarget, weekText, type HabitSummary, type TimeOff } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
 import { ScaleBar } from "@/components/ui/ScaleBar";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { Spinner } from "@/components/ui/Spinner";
+import { Step } from "@/components/ui/Step";
 import { useHabitMonth } from "@/hooks/useHabits";
+import { alongRow } from "@/lib/arrows";
 import { cn } from "@/lib/cn";
-import { monthLabel, spokenDate, weekdayInitial } from "@/lib/dates";
+import { monthLabel, spokenDate } from "@/lib/dates";
 import { habitBest } from "./habitBest";
 
 interface Props {
@@ -26,7 +28,7 @@ export function HabitMonthSheet({ habit, onClose, onEdit, ...rest }: Props & { h
           <HabitMonth key={habit.id} habit={habit} {...rest} />
           <SheetAction>
             <Button variant="ghost" className="ml-2" onClick={onEdit}>
-              Edit
+              Edit habits
             </Button>
           </SheetAction>
         </>
@@ -39,7 +41,7 @@ export function HabitMonthSheet({ habit, onClose, onEdit, ...rest }: Props & { h
 function Streak({ count, words, quiet }: { count: number; words: string; quiet?: boolean }) {
   return (
     <p>
-      <span className={cn("figure block text-[92px] lg:text-[132px]", quiet && "text-muted")}>{count}</span>{" "}
+      <span className={cn("figure block text-[92px] lg:text-[132px] short:text-[84px]", quiet && "text-muted")}>{count}</span>{" "}
       <span className="mt-2 block text-muted">{words}</span>
     </p>
   );
@@ -54,21 +56,23 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
     const to = shiftMonth(month, by);
     setPicked(to >= latest ? null : to);
   };
-  const { data, isError, isPaused, refetch } = useHabitMonth(habit.id, month, today);
+  const { data, isError, refetch } = useHabitMonth(habit.id, month, today);
   const { blanks, days } = monthGrid(month);
+  /** The day Tab stops at: the last one it was on, else the newest. A month was 31 presses. */
+  const [stop, setStop] = useState("");
+  const first = days.includes(stop) ? stop : days.filter((d) => d <= today).at(-1);
   const monday = mondayOf(today);
   const label = monthLabel(`${month}-01`, today);
   const week = weekText(habit, today, off);
-  const target = habit.per_week === null ? 0 : weekTarget(habit.per_week, habit.recent, today, off);
+  const target = weekTarget(habit, today, off);
   const unit = habit.per_week === null ? "day" : "week";
   const best = habitBest(habit, data);
-  const arrow = "grid h-11 w-11 place-items-center text-muted hover:text-text disabled:opacity-30";
 
   return (
     <div>
       {/* A fixed height, so the arrows stay put when the best arrives. */}
-      <div className="mt-3 flex min-h-[104px] items-end gap-[34px] lg:mt-1 lg:min-h-[140px]">
-        {habit.streak > 0 ? <Streak count={habit.streak} words={`${unit} streak`} /> : <p className="text-muted">No streak yet</p>}
+      <div className="mt-3 flex min-h-[104px] items-end gap-[34px] lg:mt-1 lg:min-h-[140px] short:min-h-[96px]">
+        {habit.streak > 0 ? <Streak count={habit.streak} words={`${unit} streak`} /> : <p className="text-muted">{best > 0 ? "No streak now" : "No streak yet"}</p>}
         {best > 0 && <Streak count={best} words="best streak" quiet />}
       </div>
       {week && (
@@ -78,18 +82,10 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
         </div>
       )}
 
-      <div className="mt-6 mb-2 flex items-center">
-        <h3 aria-live="polite" className="place mr-auto text-[19px]">{label}</h3>
-        <button type="button" aria-label="Previous month" onClick={() => step(-1)} className={arrow}>
-          <svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <path d="M9 1L1 9l8 8" />
-          </svg>
-        </button>
-        <button type="button" aria-label="Next month" disabled={month >= latest} onClick={() => step(1)} className={arrow}>
-          <svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <path d="M1 1l8 8-8 8" />
-          </svg>
-        </button>
+      <div className="mt-6 mb-2 flex items-center short:mt-3 short:mb-0">
+        <h3 aria-live="polite" className="place mr-auto text-[1.1875rem]">{label}</h3>
+        <Step label="Previous month" back onClick={() => step(-1)} />
+        <Step label="Next month" end={month >= latest} onClick={() => step(1)} />
       </div>
 
       {data ? (
@@ -99,7 +95,7 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
               <span key={d}>{weekdayInitial(d)}</span>
             ))}
           </div>
-          <div role="group" aria-label={label} className="-mx-1.5 grid grid-cols-7">
+          <div role="toolbar" aria-label={label} onKeyDown={(e) => alongRow(e, "button:enabled", false, 7)} className="-mx-1.5 grid grid-cols-7">
             {days.map((d, i) => {
               const done = data.days.includes(d);
               return (
@@ -110,9 +106,11 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
                   aria-pressed={done}
                   aria-current={d === today ? "date" : undefined}
                   disabled={d > today}
+                  tabIndex={d === first ? 0 : -1}
+                  onFocus={() => setStop(d)}
                   onClick={() => onToggle(habit.id, d, !done)}
                   style={i === 0 ? { gridColumnStart: blanks + 1 } : undefined}
-                  className="relative grid h-[52px] place-items-center disabled:opacity-40 lg:h-[clamp(48px,7.6vh,66px)]"
+                  className="group relative grid h-[52px] place-items-center lg:h-[clamp(48px,7.6vh,66px)] short:h-11"
                 >
                   {d === today && <span aria-hidden className="absolute h-[34px] w-[34px] rounded-full border border-accent" />}
                   <span
@@ -120,7 +118,8 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
                     className={cn(
                       "figure relative grid h-6 w-6 place-items-center rounded-full leading-none",
                       done ? "bg-accent text-[17px] font-semibold text-bg" : "text-[21px]",
-                      !done && (d === today ? "text-text" : "text-muted"),
+                      !done && (d === today ? "text-text" : d > today ? "text-dim" : "text-muted"),
+                      d < today && "group-hover:outline-1 group-hover:outline-offset-[4px] group-hover:outline-muted group-hover:outline-solid",
                     )}
                   >
                     {Number(d.slice(8))}
@@ -130,9 +129,8 @@ function HabitMonth({ habit, today, off, onToggle }: Props & { habit: HabitSumma
             })}
           </div>
         </>
-      ) : isError || isPaused ? (
-        // Paused is offline with this month never opened: a spinner would never end.
-        <Problem onRetry={() => void refetch()}>Couldn&apos;t load this month.</Problem>
+      ) : isError ? (
+        <Problem onRetry={() => void refetch()}>Couldn&apos;t load this month</Problem>
       ) : (
         <Spinner label="Loading the month" />
       )}

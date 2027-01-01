@@ -1,11 +1,9 @@
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useOpenSheet } from "@/lib/openSheets";
-import { cn } from "@/lib/cn";
+import { dropSecondTap } from "@/lib/doubleTap";
 import { focusBack, wayBack } from "@/lib/focusBack";
 import { lastTap } from "@/lib/lastTap";
 import { useMotionSafe } from "@/lib/motion";
-import { useWide } from "@/hooks/useWide";
 import { SheetBar } from "./SheetAction";
 
 interface Props {
@@ -19,10 +17,12 @@ interface Props {
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** How long it takes to come and go (`sheet` in styles.css). */
+const SHEET_MS = 220;
+
 /** Where something is edited: the whole screen on a phone, a panel from the right on a desktop. */
 export function Sheet({ open, onClose, title, children }: Props) {
   const safe = useMotionSafe();
-  const wide = useWide();
   // So Back closes it (layout/useBackClosesSheet.ts).
   useOpenSheet(open, onClose);
   const panel = useRef<HTMLDivElement>(null);
@@ -42,8 +42,14 @@ export function Sheet({ open, onClose, title, children }: Props) {
     // A row can be gone by the time its sheet closes.
     const back = wayBack(opener.current);
     const el = panel.current;
+    // While it fades out it takes no focus: a toast gives it back to a row in here, and it went with the row.
+    el?.removeAttribute("inert");
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
-    return () => focusBack(back);
+    return () => {
+      el?.setAttribute("inert", "");
+      dropSecondTap();
+      focusBack(back);
+    };
   }, [open]);
 
   // Escape closes, Tab stays inside, and the page behind must not scroll.
@@ -57,27 +63,27 @@ export function Sheet({ open, onClose, title, children }: Props) {
       const hasLayout = root.getClientRects().length > 0;
       const stops = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
         (n) =>
+          n.tabIndex >= 0 &&
           !n.closest("[hidden], [inert]") &&
           !n.closest("fieldset:disabled") &&
           (!hasLayout || n.getClientRects().length > 0),
       );
       const first = stops[0];
       const last = stops[stops.length - 1];
-      const at = document.activeElement;
-      // A toast over the sheet (Alt+T) keeps its focus, or the keyboard could never reach its Undo.
-      if (at?.closest("[data-sonner-toaster]")) return;
+      const at = document.activeElement as HTMLElement;
+      // What a toast over the sheet offers comes after the sheet's own, or a deleted set's Undo is out of reach.
+      const offers = [...document.querySelectorAll<HTMLElement>("[data-sonner-toaster] button")];
+      const round = [...stops, ...offers];
+      const i = round.indexOf(at);
       if (!first || !last) {
         // Nothing to move to: stay on the sheet rather than fall behind it.
         e.preventDefault();
-      } else if (!panel.current.contains(at) || at === panel.current) {
+      } else if (offers.includes(at) || at === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        round.at((i + (e.shiftKey ? -1 : 1)) % round.length)!.focus();
+      } else if (at === root || !(root.contains(at) || at.closest("[data-sonner-toaster]"))) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();
-      } else if (e.shiftKey && at === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && at === last) {
-        e.preventDefault();
-        first.focus();
       }
     };
     document.addEventListener("keydown", onKey);
@@ -100,64 +106,65 @@ export function Sheet({ open, onClose, title, children }: Props) {
     return () => vv.removeEventListener("resize", fit);
   }, [open]);
 
-  // A phone goes in through what was tapped; a desktop keeps the page and brings a panel in from the right.
-  const from = wide ? { x: safe ? 60 : 0, opacity: 0 } : { scale: safe ? 0.7 : 1, opacity: 0 };
+  // Still there while it goes, with what it held: whoever opened it has often let go of that by then.
+  const [there, setThere] = useState(open);
+  if (open && !there) setThere(true);
+  useEffect(() => {
+    if (open || !there) return;
+    const gone = setTimeout(() => setThere(false), safe ? SHEET_MS : 0);
+    return () => clearTimeout(gone);
+  }, [open, there, safe]);
   const tap = lastTap();
-  const origin = wide || !tap ? "50% 50%" : `${tap.x}px ${tap.y}px`;
+  const held = useRef({ title, children, from: "50% 50%" });
+  if (open) held.current = { title, children, from: tap ? `${tap.x}px ${tap.y}px` : "50% 50%" };
+  const { title: heading, children: inside, from } = held.current;
 
+  if (!there) return null;
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            className="fixed inset-0 z-40 bg-black/70"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: safe ? 0.16 : 0 }}
-            onClick={onClose}
-          />
-          <motion.div
-            ref={panel}
-            role="dialog"
-            aria-modal="true"
-            aria-label={title}
-            // Focusable by script only, as the place focus lands on opening.
-            tabIndex={-1}
-            className="no-halo fixed inset-x-0 top-0 z-50 flex h-[var(--seen,100dvh)] flex-col bg-bg text-left outline-hidden
-                       lg:left-auto lg:w-[min(540px,48vw)] lg:border-l lg:border-accent"
-            style={{ transformOrigin: origin }}
-            initial={from}
-            animate={{ x: 0, scale: 1, opacity: 1 }}
-            exit={from}
-            transition={{ duration: safe ? 0.22 : 0, ease: [0.2, 0.8, 0.2, 1] }}
+    <>
+      <div data-closing={open ? undefined : ""} className="sheet-ground visible fixed inset-0 z-40 bg-black/70" onClick={onClose} />
+      <div
+        ref={panel}
+        role="dialog"
+        // Off while a toast has an Undo to offer (keepFocus).
+        aria-modal="true"
+        aria-label={heading}
+        data-closing={open ? undefined : ""}
+        // Focusable by script only, as the place focus lands on opening.
+        tabIndex={-1}
+        // Visible even inside a block that is held back while its page fills in (fill-down).
+        className="sheet no-halo visible fixed inset-x-0 top-0 z-50 flex h-[var(--seen,100dvh)] flex-col bg-bg text-left outline-hidden
+                   lg:left-auto lg:w-[min(540px,48vw)] lg:border-l lg:border-accent"
+        style={{ "--from": from } as CSSProperties}
+      >
+        <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-side pt-[max(14px,env(safe-area-inset-top))] pb-6 lg:px-9 lg:pt-[30px]">
+          {/* As large as fits on one line, down to a size where two are better. */}
+          <h2
+            className="place pb-3 text-[length:clamp(1.4375rem,var(--fits),2.125rem)] text-balance [overflow-wrap:anywhere] [--fits:calc((100vw-40px)/var(--ems))] lg:pr-12 lg:pb-[22px] lg:text-[length:clamp(1.75rem,var(--fits),2.5rem)] lg:[--fits:calc((min(540px,48vw)-120px)/var(--ems))]"
+            style={{ "--ems": heading.length * 0.7 } as CSSProperties}
           >
-            <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-[max(14px,env(safe-area-inset-top))] pb-6 lg:px-9 lg:pt-[30px]">
-              <h2 className={cn("place pb-3 text-balance [overflow-wrap:anywhere] lg:pr-12 lg:pb-[22px]", title.length > 20 ? "text-[23px] lg:text-[28px]" : "text-[34px] lg:text-[40px]")}>
-                {title}
-              </h2>
-              <SheetBar.Provider value={bar}>{children}</SheetBar.Provider>
-            </div>
-            {/* The sheet's action, then Close last in the order: by the thumb on a phone, the usual cross on a desktop. */}
-            <div className="flex flex-row-reverse gap-2.5 border-t border-edge px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+14px)] lg:px-9 lg:pb-[30px] lg:has-[[data-action]:empty]:border-0 lg:has-[[data-action]:empty]:p-0">
-              <div ref={setBar} data-action className="flex min-w-0 flex-1 items-center gap-2.5 *:[&.block-action]:min-h-16 *:[&.block-action]:flex-1" />
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close"
-                className="grid h-16 w-[58px] shrink-0 place-items-center border border-edge lg:absolute lg:top-6 lg:right-6 lg:h-11 lg:w-11 lg:border-0 lg:text-muted lg:hover:text-text"
-              >
-                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" className="lg:hidden">
-                  <path d="M8 1v7H1M14 1v7h7M8 21v-7H1M14 21v-7h7" />
-                </svg>
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" className="hidden lg:block">
-                  <path d="M1 1l14 14M15 1L1 15" />
-                </svg>
-              </button>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+            {heading}
+          </h2>
+          <SheetBar.Provider value={bar}>{inside}</SheetBar.Provider>
+        </div>
+        {/* The sheet's action, then Close last in the order: by the thumb on a phone, the usual cross on a desktop. */}
+        <div className="flex flex-row-reverse gap-2.5 large-text:items-end border-t border-edge px-side pt-3 pb-[calc(env(safe-area-inset-bottom)+14px)] lg:px-9 lg:pb-[30px] lg:has-[[data-action]:empty]:border-0 lg:has-[[data-action]:empty]:p-0">
+          <div ref={setBar} data-action className="flex min-w-0 flex-1 items-center gap-2.5 large-text:flex-wrap *:[&.block-action]:min-h-16 *:[&.block-action]:flex-1" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid h-16 w-[58px] shrink-0 place-items-center border border-edge lg:absolute lg:top-6 lg:right-6 lg:z-20 lg:h-11 lg:w-11 lg:border-0 lg:bg-bg lg:text-muted lg:hover:text-text"
+          >
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" className="lg:hidden">
+              <path d="M8 1v7H1M14 1v7h7M8 21v-7H1M14 21v-7h7" />
+            </svg>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" className="hidden lg:block">
+              <path d="M1 1l14 14M15 1L1 15" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </>
   );
 }

@@ -1,11 +1,5 @@
 // Identity
 
-export interface User {
-  id: string;
-  email: string;
-  created_at: string;
-}
-
 export type Sex = "male" | "female";
 export type ActivityLevel = "sedentary" | "light" | "moderate" | "very" | "extra";
 
@@ -71,7 +65,7 @@ export interface Goal {
   /** Null for the weight goal. */
   exercise_name: string | null;
   target_kg: number;
-  /** The latest weigh-in, or the lift's heaviest set, when the goal was set. */
+  /** When the goal was set: the week's average weight, or the lift's heaviest set of its last 12 weeks (of all time, with none in those). */
   start_kg: number | null;
   created_at: string;
 }
@@ -109,9 +103,18 @@ export interface CardioEntry {
   speed: number | null;
   incline: number | null;
   calories_burned: number | null;
-  /** When it was logged, for Undo; null on old entries, absent from the session detail. */
-  created_at?: string | null;
+  /** When it was logged, for Undo; null on old entries. */
+  created_at: string | null;
 }
+
+export interface SessionContents {
+  /** By exercise, then set number. */
+  sets: WorkoutSet[];
+  cardio: CardioEntry[];
+}
+
+/** A day's session with all that is in it: one answer for Gym and Home to wait for. */
+export interface LoggedSession extends WorkoutSession, SessionContents {}
 
 // Habits
 
@@ -139,9 +142,6 @@ export interface ExerciseNote {
   note: string;
 }
 
-/** The longest machine note: two lines on a phone. */
-export const NOTE_MAX = 120;
-
 /** Days away or ill, both ends included (011_time_off). */
 export interface TimeOff {
   id: string;
@@ -154,6 +154,8 @@ export interface TimeOff {
 
 /** GET /api/habits: a habit with what the screens show of it. */
 export interface HabitSummary extends Habit {
+  /** The user's own day it was added; `created_at` is in UTC. */
+  created: string;
   /** Consecutive days, or weeks for a habit with a `per_week`, up to now (habitStreak). */
   streak: number;
   /** Days done within the 7 days ending today, ascending. */
@@ -228,7 +230,6 @@ export interface FoodItem {
   sugar_per_serving: number | null;
   sat_fat_per_serving: number | null;
   salt_per_serving: number | null;
-  is_favourite: boolean;
   external_source: FoodExternalSource;
   external_id: string | null;
   barcode: string | null;
@@ -315,9 +316,9 @@ export interface DiaryEntryInput extends LabelTotals {
   protein_g: number;
   fat_g: number;
   carbs_g: number;
-  /** Set only by Undo: when it was first logged. Otherwise the server says now. */
+  /** When it was eaten: a past day's food, or one that Undo puts back. Otherwise the server says now. */
   logged_at?: string;
-  /** Set only by Undo: the id it had, so restoring an older download doesn't add it a second time. */
+  /** From Undo, the id it had, so restoring an older download doesn't add it again. From the rest, a new one: sent twice, it is kept once. */
   id?: string;
   /** Link to a food already in the caller's library... */
   food_item_id?: string;
@@ -346,8 +347,10 @@ export interface RecentFood {
 export interface TdeeHint {
   formula: { kcal: number; weight_kg: number; age: number } | null;
   adaptive: { kcal: number; days_logged: number; weigh_ins: number } | null;
-  /** Days with any food in the 28-day window, for "N of 14" while adaptive is null. */
+  /** Whole days of food in the 28-day window, for "N of 14" while adaptive is null. */
   days_logged: number;
+  /** Days in it with too little logged to be a whole one, left out of both. */
+  short_days: number;
 }
 
 /** GET /api/nutrition/days: one day's totals, for a day with entries. */

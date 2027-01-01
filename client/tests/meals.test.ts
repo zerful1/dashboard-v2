@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { FoodLogEntry } from "@dashboard/shared";
-import { clockOf, groupByMeal, instantOn, mealAt } from "../src/features/nutrition/meals";
+import { clockOf, groupByMeal, instantOn, mealAt, timeLabel } from "../src/features/nutrition/meals";
 import { brandLabel } from "../src/features/nutrition/brandLabel";
 
 /** Built from local parts, so these hold in any timezone. */
@@ -26,6 +26,12 @@ describe("mealAt", () => {
   });
 });
 
+describe("timeLabel", () => {
+  it("names the meal a time puts the food in, and none for an empty box", () => {
+    expect(["09:12", "11:00", "16:59", "19:30", ""].map(timeLabel)).toEqual(["Time, breakfast", "Time, lunch", "Time, snacks", "Time, dinner", "Time"]);
+  });
+});
+
 describe("groupByMeal", () => {
   it("leaves out meals with nothing in them, and keeps the day's order", () => {
     const groups = groupByMeal([entry({ id: "d", logged_at: at(19) }), entry({ id: "b", logged_at: at(8) })]);
@@ -33,9 +39,9 @@ describe("groupByMeal", () => {
     expect(groupByMeal([])).toEqual([]);
   });
 
-  it("adds the unrounded calories", () => {
-    const [g] = groupByMeal([entry({ calories: 100.4 }), entry({ id: "e2", calories: 100.4 })]);
-    expect(Math.round(g!.kcal)).toBe(201);
+  it("adds the calories its rows show", () => {
+    const [g] = groupByMeal([entry({ calories: 100.4 }), entry({ id: "e2", calories: 100.4 }), entry({ id: "e3", calories: 100.4 })]);
+    expect(g!.kcal).toBe(300);
   });
 
   // Food added to a past day keeps the instant it was typed in, on a later date.

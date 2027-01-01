@@ -1,13 +1,14 @@
+/** The most lines to draw. */
+const MOST = 120;
+
 /** An amount as thin lines, one for every `each`, with a tall one every `tall`; the words beside it say the figure. */
-export function Ticks({ value, each, tall = 4, height = 11, max = 120 }: {
+export function Ticks({ value, each, tall = 4, height = 11 }: {
   value: number;
   each: number;
   tall?: number;
   height?: number;
-  /** The most lines to draw. */
-  max?: number;
 }) {
-  const n = Math.min(max, Math.round(value / each));
+  const n = Math.min(MOST, Math.round(value / each));
   if (n < 1) return null;
   const lines = Array.from({ length: n }, (_, i) => `M${0.5 + i * 2.7} ${i % tall ? height * 0.28 : 0}V${height}`).join("");
   return (

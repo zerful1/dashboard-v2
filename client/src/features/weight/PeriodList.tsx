@@ -1,7 +1,9 @@
 import { trendTone, type BodyWeightEntry, type PeriodKind, type PeriodRow } from "@dashboard/shared";
+import { useRem } from "@/hooks/useRem";
 import { useSize } from "@/hooks/useSize";
 import { cn } from "@/lib/cn";
 import { listDate, monthRangeLabel, rangeLabel } from "@/lib/dates";
+import { kg1, plural } from "@/lib/number";
 import { signed } from "@/features/insights/format";
 
 type Period = Extract<PeriodRow, { kind: "period" }>;
@@ -24,7 +26,7 @@ interface Props {
 /** The empty "—": decoration, so dim (CLAUDE.md). */
 const Dash = () => <span className="text-dim">—</span>;
 
-const weighIns = (n: number) => `${n} ${n === 1 ? "weigh-in" : "weigh-ins"}`;
+const weighIns = (n: number) => plural(n, "weigh-in");
 
 export function periodLabel(row: PeriodRow, kind: PeriodKind, today: string): string {
   if (row.kind === "period" && row.current) return kind === "week" ? "This week" : "This month";
@@ -59,22 +61,22 @@ export function PeriodDays({ row, entries, today, onSelect, big = false }: {
         )}
       >
         <span className="text-muted">{listDate(e.date, today)}</span>
-        <span className={big ? "figure text-[32px] font-[350]" : "tnum"}>{e.weight_kg.toFixed(1)} kg</span>
-        {e.notes && <span className={cn("text-sm text-muted wrap-anywhere", big ? "col-start-2 mt-1.5 text-[15px]" : "col-span-2")}>{e.notes}</span>}
+        <span className={big ? "figure text-[32px] font-[350]" : "tnum"}>{kg1(e.weight_kg)} kg</span>
+        {e.notes && <span className={cn("text-sm text-muted wrap-anywhere", big ? "col-start-2 mt-1.5 text-[0.9375rem]" : "col-span-2")}>{e.notes}</span>}
       </button>
     ));
 }
 
-const ROW = 52;
-/** Room to the right of the lightest and heaviest points for their figure. */
-const FIGURE = 62;
-
 /** History by week or month as a descent: every average stands at its true weight, joined to the ones either side. */
 export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle, onSelect, beside = false }: Props) {
   const [road, { w }] = useSize<HTMLDivElement>({ w: 190, h: 0 });
+  const rem = useRem();
+  /** A row's height, and the room right of the heaviest point for its figure. Both grow with the words. */
+  const [ROW, FIGURE] = [3.25 * rem, 3.875 * rem];
   const averages = rows.flatMap((r) => (r.kind === "period" && r.average !== null ? [r.average] : []));
   const lo = Math.min(...averages);
-  const perKg = (w - FIGURE - 6) / Math.max(0.1, Math.max(...averages) - lo);
+  // With no room to spare it stands straight: under nothing, it ran the wrong way.
+  const perKg = Math.max(0, w - FIGURE - 6) / Math.max(0.1, Math.max(...averages) - lo);
   const known = rows.map((r) => (r.kind === "period" && r.average !== null ? 6 + (r.average - lo) * perKg : null));
   // A row with no average lets the road pass, halfway between its neighbours.
   const xs = known.map((x, i) => {
@@ -85,9 +87,10 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
   });
 
   return (
-    <div>
-      <h2 className="place mb-2.5 text-[19px]">{kind === "week" ? "Weeks" : "Months"}</h2>
-      <div className="relative grid grid-cols-[112px_minmax(0,1fr)_46px] lg:grid-cols-[150px_minmax(0,1fr)_60px]" aria-hidden="true">
+    // The names' column grows with the words, up to a share of the page.
+    <div className="[--names:max(112px,min(7rem,38%))] lg:[--names:150px]">
+      <h2 className="place mb-2.5 text-[1.1875rem]">{kind === "week" ? "Weeks" : "Months"}</h2>
+      <div className="relative grid grid-cols-[var(--names)_minmax(0,1fr)_2.875rem] large-text:grid-cols-[var(--names)_minmax(0,1fr)] lg:grid-cols-[var(--names)_minmax(0,1fr)_3.75rem]" aria-hidden="true">
         <div ref={road} className="col-start-2" />
       </div>
       {rows.map((row, i) => {
@@ -107,7 +110,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
             )}
           </svg>
         );
-        const grid = "relative grid w-full grid-cols-[112px_minmax(0,1fr)_46px] items-center text-left lg:grid-cols-[150px_minmax(0,1fr)_60px]";
+        const grid = "relative grid w-full grid-cols-[var(--names)_minmax(0,1fr)_2.875rem] large-text:grid-cols-[var(--names)_minmax(0,1fr)] items-center text-left lg:grid-cols-[var(--names)_minmax(0,1fr)_3.75rem]";
         if (row.kind === "empty") {
           return (
             <div key={row.start} className={grid} style={{ height: ROW }}>
@@ -124,7 +127,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
             <button
               type="button"
               {...(beside ? { "aria-pressed": isOpen } : { "aria-expanded": isOpen })}
-              aria-label={`${name}: average ${row.average === null ? "none yet" : `${row.average.toFixed(1)} kg`}, ${spokenChange(row)}, ${weighIns(row.weighIns)}`}
+              aria-label={`${name}: average ${row.average === null ? "none yet" : `${kg1(row.average)} kg`}, ${spokenChange(row)}, ${weighIns(row.weighIns)}`}
               onClick={() => onToggle(row.start)}
               className={cn(grid, beside && isOpen ? "bg-accent/10 shadow-[-12px_0_0_rgb(255_255_255/.1),12px_0_0_rgb(255_255_255/.1)]" : "hover:bg-accent/5")}
               style={{ height: ROW }}
@@ -141,21 +144,21 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
                           <span key={k} data-part="mark" className={cn("h-[5px] w-[5px] rounded-full", d === "weighed" ? "bg-accent" : "border border-dim")} />
                         ),
                       )
-                    : <span className="-mt-1 text-[13px] text-muted">{weighIns(row.weighIns)}</span>}
+                    : <span className="-mt-1 text-[0.8125rem] text-muted">{weighIns(row.weighIns)}</span>}
                 </span>
               </span>
               <span className="relative h-full">
                 {line}
-                <span className="figure absolute text-[23px] font-normal [-webkit-text-stroke:7px_var(--color-bg)] [paint-order:stroke_fill]" style={{ left: x + 10, top: ROW / 2, transform: "translateY(-50%)", lineHeight: 1 }}>
-                  {row.average === null ? <Dash /> : row.average.toFixed(1)}
+                <span className="figure absolute text-[1.4375rem] font-normal [-webkit-text-stroke:7px_var(--color-bg)] [paint-order:stroke_fill]" style={{ left: x + 10, top: ROW / 2, transform: "translateY(-50%)", lineHeight: 1 }}>
+                  {row.average === null ? <Dash /> : kg1(row.average)}
                 </span>
               </span>
-              <span data-tone={tone ?? undefined} className={cn("tnum text-right text-sm lg:text-[15px]", tone === "good" && "text-good")}>
+              <span data-tone={tone ?? undefined} className={cn("tnum text-right text-sm large-text:absolute large-text:right-0 large-text:bottom-0 large-text:leading-none lg:text-[0.9375rem]", tone === "good" && "text-good")}>
                 {row.current ? <span className="text-muted">so far</span> : row.change === null ? <Dash /> : signed(row.change, 1)}
               </span>
             </button>
             {isOpen && !beside && (
-              <div className="arrive ml-[112px] border-l border-dim py-1 pl-3.5">
+              <div className="arrive ml-(--names) border-l border-dim py-1 pl-3.5">
                 <PeriodDays row={row} entries={entries} today={today} onSelect={onSelect} />
               </div>
             )}
@@ -163,7 +166,7 @@ export function PeriodList({ rows, kind, entries, goalKg, today, open, onToggle,
         );
       })}
       {averages.length > 1 && perKg > 16 && perKg < w && (
-        <p className="ml-[118px] flex items-center gap-2 pt-3.5 text-sm text-muted lg:ml-[156px]">
+        <p className="ml-[calc(var(--names)+6px)] flex items-center gap-2 pt-3.5 text-sm text-muted">
           <svg width={perKg} height="8" aria-hidden="true">
             <path d={`M.5 0V7H${perKg - 0.5}V0`} fill="none" stroke="var(--color-muted)" />
           </svg>

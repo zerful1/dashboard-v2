@@ -18,7 +18,7 @@ function renderAt(workout: HomeWorkout, prominent: boolean) {
   render(
     <MemoryRouter>
       <Routes>
-        <Route path="/" element={<WorkoutSection workout={workout} prominent={prominent} today={TODAY} />} />
+        <Route path="/" element={<WorkoutSection workout={workout} prominent={prominent} room={{ width: 350, most: 88 }} today={TODAY} />} />
         <Route path="/gym" element={<GymProbe />} />
       </Routes>
     </MemoryRouter>,

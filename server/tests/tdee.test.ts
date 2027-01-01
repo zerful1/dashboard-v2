@@ -46,7 +46,7 @@ describe("TDEE hint", () => {
       .toEqual({ kcal: 2759, weight_kg: 80, age: 30 });
   });
 
-  // Break-check: swap averageDailyIntake into tdeeFromLog and this reads 1000.
+  // Break-check: divide by all 28 days in tdeeFromLog, not the 14 logged, and this reads 1000.
   it("estimates from logged days only, over the 28 days ending yesterday", async () => {
     const { agent, id } = await signedIn(alice);
     await seedFlatMonth(id);
@@ -56,6 +56,15 @@ describe("TDEE hint", () => {
     expect(res.body.adaptive).toEqual({ kcal: 2000, days_logged: 14, weigh_ins: 28 });
     expect(res.body.days_logged).toBe(14);
   });
+
+  it("leaves out a day with only breakfast logged, and says how many it left out", async () => {
+    const { agent, id } = await signedIn(alice);
+    await seedFlatMonth(id);
+    await addEntry(id, meal(shiftISO(START, 1), 400) as never);
+    const res = await agent.get(`/api/nutrition/tdee?today=${TODAY}`).expect(200);
+    expect(res.body).toMatchObject({ adaptive: { kcal: 2000, days_logged: 14 }, days_logged: 14, short_days: 1 });
+  });
+
   // #17: partial logging and noisy weigh-ins could show an absurd figure.
   it("hides an adaptive figure outside the human range", async () => {
     const { agent, id } = await signedIn(alice);
@@ -86,6 +95,6 @@ describe("TDEE hint ownership scoping", () => {
     await seedFlatMonth(aliceId);
 
     const res = await bobAgent.get(`/api/nutrition/tdee?today=${TODAY}`).expect(200);
-    expect(res.body).toEqual({ formula: null, adaptive: null, days_logged: 0 });
+    expect(res.body).toEqual({ formula: null, adaptive: null, days_logged: 0, short_days: 0 });
   });
 });

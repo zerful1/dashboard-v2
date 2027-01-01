@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { DEFAULT_SPLIT } from "@dashboard/shared";
 import { useHomeDay } from "../src/hooks/useHomeDay";
@@ -31,10 +31,10 @@ const NEVER = () => new Promise(() => {});
 interface Data {
   split?: () => unknown;
   sessions?: unknown[];
-  cardio?: () => unknown;
+  cardio?: unknown[];
   weights?: () => unknown;
   exercises?: unknown[];
-  sets?: () => unknown;
+  sets?: unknown[];
   timeOff?: unknown[];
   /** A path prefix that never answers. */
   pending?: string;
@@ -43,7 +43,7 @@ interface Data {
 }
 
 /** The sources Home shows a failure for, which a flaky refetch can fail. */
-const REFETCHED = ["/api/weight", "/api/nutrition/diary", "/api/nutrition/targets", "/api/exercises", "/api/workouts/session?", "/api/workouts/sets"];
+const REFETCHED = ["/api/weight", "/api/nutrition/diary", "/api/nutrition/targets", "/api/exercises", "/api/workouts/session?"];
 
 /** By path, longest prefix first (CLAUDE.md). Returns every path asked for. */
 function mockApi(d: Data = {}) {
@@ -51,10 +51,10 @@ function mockApi(d: Data = {}) {
   const routes: [string, () => unknown][] = [
     ["/api/split", d.split ?? (() => DEFAULT_SPLIT)],
     ["/api/workouts/sessions", () => d.sessions ?? []],
-    ["/api/workouts/session?", () => ({ id: "s1", user_id: "u1", date: WED, day_type: 1, day_name: "Legs", notes: null, created_at: "" })],
-    ["/api/workouts/sets", d.sets ?? (() => [])],
+    ["/api/workouts/session?", () => ({
+      id: "s1", user_id: "u1", date: WED, day_type: 1, day_name: "Legs", notes: null, created_at: "", sets: d.sets ?? [], cardio: d.cardio ?? [],
+    })],
     ["/api/exercises", () => d.exercises ?? [exercise("Squat"), exercise("Lunge")]],
-    ["/api/cardio", d.cardio ?? (() => [])],
     ["/api/weight", d.weights ?? (() => [])],
     ["/api/nutrition/diary", () => []],
     ["/api/nutrition/targets", () => []],
@@ -107,7 +107,7 @@ describe("useHomeDay", () => {
 
   it("puts the workout on top once weighed in, with its progress", async () => {
     freeze(WED);
-    mockApi({ weights: () => [weighIn(WED)], sets: () => [set("Squat"), set("Squat")] });
+    mockApi({ weights: () => [weighIn(WED)], sets: [set("Squat"), set("Squat")] });
     const { result } = run(WED);
     await waitFor(() => expect(result.current.isPending).toBe(false));
     expect(result.current.top).toBe("workout");
@@ -116,7 +116,7 @@ describe("useHomeDay", () => {
 
   it("hands over to food once every exercise has a set", async () => {
     freeze(WED);
-    mockApi({ weights: () => [weighIn(WED)], sets: () => [set("Squat"), set("Lunge")] });
+    mockApi({ weights: () => [weighIn(WED)], sets: [set("Squat"), set("Lunge")] });
     const { result } = run(WED);
     await waitFor(() => expect(result.current.isPending).toBe(false));
     expect(result.current.top).toBe("food");
@@ -150,8 +150,7 @@ describe("useHomeDay", () => {
     ["the targets", "/api/nutrition/targets"],
     ["the goals", "/api/goals"],
     ["today's exercise list", "/api/exercises"],
-    ["today's sets", "/api/workouts/sets"],
-    ["today's cardio", "/api/cardio"],
+    ["what was logged today", "/api/workouts/session?"],
   ])("stays pending while waiting for %s on a training day", async (_source, path) => {
     freeze(WED);
     mockApi({ weights: () => [weighIn(WED)], pending: path });
@@ -200,7 +199,7 @@ describe("useHomeDay", () => {
 
   it("counts a cardio-only session as the workout done, and hands the slot to food", async () => {
     freeze(WED);
-    mockApi({ weights: () => [weighIn(WED)], cardio: () => [treadmill] });
+    mockApi({ weights: () => [weighIn(WED)], cardio: [treadmill] });
     const { result } = run(WED);
     await waitFor(() => expect(result.current.isPending).toBe(false));
     expect(result.current.workout.progress).toMatchObject({ sets: 0, cardio: 1, finished: true });
@@ -259,5 +258,33 @@ describe("useHomeDay, with time off this week", () => {
     const { result } = run(WED);
     await waitFor(() => expect(result.current.isPending).toBe(false));
     expect(result.current.week.target).toBeNull();
+  });
+});
+
+describe("useHomeDay, with no signal on a new day", () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  /** With no signal, and only `saved` in the cache: nothing of today's own. */
+  function offline(saved: [string, unknown][]) {
+    freeze(WED);
+    onlineManager.setOnline(false);
+    const qc = client();
+    for (const [key, data] of saved) qc.setQueryData([key, "u1"], data);
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    return renderHook(() => useHomeDay(WED), { wrapper }).result.current;
+  }
+
+  it("shows what is saved and marks what only today could tell", () => {
+    const home = offline([["split", DEFAULT_SPLIT], ["recentSessions", []], ["weight", [weighIn("2026-08-25")]], ["targets", []], ["goals", []], ["timeOff", []]]);
+    expect(home.isPending).toBe(false);
+    expect([home.food.isError, home.workout.isError, home.weight.isError, home.week.isError]).toEqual([true, true, false, false]);
+    expect(home.weight.summary.latest).toBe(80.6);
+  });
+
+  it("claims no weigh-in due and no rest day with nothing saved", () => {
+    const home = offline([]);
+    expect(home.isPending).toBe(false);
+    expect([home.food.isError, home.workout.isError, home.weight.isError, home.week.isError]).toEqual([true, true, true, true]);
+    expect(home.top).toBe("food");
   });
 });

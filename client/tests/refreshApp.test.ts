@@ -47,6 +47,16 @@ describe("refreshApp", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  // On a signal that stalls neither an answer nor a failure comes, and the button turned for ever.
+  it("gives up on a server that never answers", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => AbortSignal.abort());
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => new Promise((_, no) => init?.signal?.aborted && no(new Error("aborted")))));
+    const reload = vi.fn();
+    expect(await refreshApp(new QueryClient(), reload)).toBe(false);
+    expect(timeout).toHaveBeenCalledWith(15_000);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   // Dead wifi reports online; emptying the caches then would leave nothing to open until there is signal.
   it("clears nothing when the server can't be reached", async () => {
     const qc = new QueryClient();

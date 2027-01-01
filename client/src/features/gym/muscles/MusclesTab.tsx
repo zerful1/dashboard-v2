@@ -10,7 +10,8 @@ import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { COUNTED_WEEKS, useSetCounts } from "@/hooks/useSetCounts";
 import { useTimeOff } from "@/hooks/useTimeOff";
 import { useToday } from "@/hooks/useToday";
-import { shortDate } from "@/lib/dates";
+import { cn } from "@/lib/cn";
+import { dayMonth } from "@/lib/dates";
 import { useMotionSafe } from "@/lib/motion";
 import { LiftDetailView } from "../stats/LiftDetailView";
 import { MuscleMap } from "./MuscleMap";
@@ -35,7 +36,7 @@ function Line({ words, most, last, children }: { words: { text: string; go: () =
   const shown = all || words.length <= most ? words : [...words.slice(0, first), { text: `${words.length - first} more`, go: () => setAll(true) }];
   return (
     // On black, not in a halo: the halo of each word would cover the comma or the underline beside it.
-    <p ref={line} className="no-halo border-t border-raised py-3 leading-8 text-muted">
+    <p ref={line} className={cn("no-halo border-t border-raised py-3 text-muted", words.length > 0 && "leading-8")}>
       <span className="box-decoration-clone bg-bg">
         {children}
         {shown.map(({ text, go }, i) => (
@@ -81,12 +82,12 @@ function Behind({ top, muscle, weeks, map, days, own, today, onLift }: {
       {/* On a phone the margins are the map's own height (`mapMost`), and the first three lifts (`ROW`): only one on a short screen, or the number pressed would be gone. On a desktop the page stays put if it can, or the mouse would end up on another number. */}
       <div
         ref={top}
-        className="flex scroll-mt-[min(520px,48vh)] scroll-mb-[58px] items-end gap-4 pb-[18px] lg:scroll-mt-14 lg:scroll-mb-4 lg:pt-5 max-lg:[@media(min-height:740px)]:scroll-mb-[150px]"
+        className="flex scroll-mt-[min(520px,48vh)] scroll-mb-[58px] items-end gap-4 large-text:flex-wrap pb-[18px] lg:scroll-mt-14 lg:scroll-mb-4 lg:pt-5 max-lg:[@media(min-height:740px)]:scroll-mb-[150px]"
       >
         {/* Its box is taller than its line, and would take the clicks meant for the words above it, or hide them in high contrast. */}
         <p className="figure pointer-events-none -ml-[3px] text-[84px] forced-color-adjust-none xl:text-[128px]">{halves(n)}</p>
         <div className="min-w-0">
-          <h2 className="place text-2xl">{MUSCLE_NAMES[muscle]}</h2>
+          <h2 className="place text-2xl [overflow-wrap:anywhere]">{MUSCLE_NAMES[muscle]}</h2>
           <p className="lbl tnum mt-[3px]">{said}</p>
         </div>
       </div>
@@ -103,19 +104,19 @@ function Behind({ top, muscle, weeks, map, days, own, today, onLift }: {
           >
             <span className={LIFT}>{l.name}</span>
             {half && <span className="lbl tnum shrink-0">{half}</span>}
-            <span className="figure min-w-[22px] text-right text-[23px]">{parts[i]}</span>
+            <span className="figure min-w-[22px] text-right text-[1.4375rem]">{parts[i]}</span>
           </button>
         );
       })}
       {past.map((l) => (
         <button key={l.name} type="button" onClick={() => onLift(l.name)} className={ROW}>
           <span className={LIFT}>{l.name}</span>
-          <span className="lbl tnum shrink-0">Last {shortDate(l.date, today)}</span>
+          <span className="lbl tnum shrink-0">Last {dayMonth(l.date, today)}</span>
         </button>
       ))}
       {stacks.some((n) => n > 0) ? (
         <div className="border-t border-raised pt-4 pb-3">
-          <h3 className="place pb-4 text-[19px]">{COUNTED_WEEKS} weeks</h3>
+          <h3 className="place pb-4 text-[1.1875rem]">{COUNTED_WEEKS} weeks</h3>
           <WeekStacks weeks={stacks} lit={weeks} today={today} />
         </div>
       ) : (
@@ -202,7 +203,7 @@ export function MusclesTab() {
             {empty ? blank : "Nothing for "}
             {before && (
               <>
-                {" "}<span className="whitespace-nowrap">Last worked {shortDate(before.date, today)}:</span>{" "}
+                {" "}<span className="whitespace-nowrap">Last worked {dayMonth(before.date, today)}:</span>{" "}
               </>
             )}
           </Line>
@@ -230,4 +231,4 @@ export function MusclesTab() {
   );
 }
 
-const Failed = ({ onRetry }: { onRetry: () => void }) => <Problem onRetry={onRetry}>Couldn&apos;t load your sets.</Problem>;
+const Failed = ({ onRetry }: { onRetry: () => void }) => <Problem onRetry={onRetry}>Couldn&apos;t load your sets</Problem>;

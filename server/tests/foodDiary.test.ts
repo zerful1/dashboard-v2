@@ -1,9 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
 import { pool } from "../src/db/pool";
 import { T } from "../src/config";
-import { addEntry, copyDay, dayTotals, listDiary, updateEntry, deleteEntry } from "../src/repositories/foodLog";
+import { addEntry, copyDay, dayTotals, deleteEntries, listDiary, updateEntry, deleteEntry } from "../src/repositories/foodLog";
 import { findUserByEmail } from "../src/repositories/users";
 
 const app = createApp();
@@ -48,6 +49,18 @@ describe("food diary", () => {
     expect(first.body.food_item_id).toEqual(expect.any(String));
     expect(await count(T.foodItems)).toBe(1);
     expect(await count(T.foodLogEntries)).toBe(2);
+  });
+
+  it("stores a typed-in food once when it is sent again because its answer was lost", async () => {
+    const { agent } = await signedIn(alice);
+    const wrap = { ...OATS, source: "manual", external_id: null, name: "Chicken wrap" };
+    const sent = entry({ id: randomUUID(), food: wrap });
+    const first = await agent.post("/api/nutrition/diary").send(sent).expect(201);
+    const again = await agent.post("/api/nutrition/diary").send(sent).expect(201);
+    expect(again.body).toEqual(first.body);
+    expect(await count(T.foodLogEntries)).toBe(1);
+    // The one the entry is of, not the second one.
+    expect((await pool.query(`SELECT id FROM ${T.foodItems}`)).rows).toEqual([{ id: first.body.food_item_id }]);
   });
 
   it("stores a typed-in food every time: manual foods have no id to match on", async () => {
@@ -132,6 +145,33 @@ describe("food diary", () => {
     expect(res.body.map((e: { name: string }) => e.name)).toEqual(["Oats", "Eggs"]);
     expect(res.body[0].logged_at).toBe("2026-09-22T07:10:00.000Z");
     expect(await listDiary(id, "2026-09-22")).toHaveLength(2);
+  });
+
+  // Its answer was lost the first time, so the app sends it again.
+  it("makes one copy of a day, and one of a food, sent twice under one id", async () => {
+    const { agent, id } = await signedIn(alice);
+    await addEntry(id, entry({ name: "Oats", logged_at: "2026-09-21T07:10:00Z" }) as never);
+    await addEntry(id, entry({ name: "Eggs", logged_at: "2026-09-21T07:20:00Z" }) as never);
+    const copy = { from: "2026-09-21", to: "2026-09-22", id: randomUUID() };
+    const first = (await agent.post("/api/nutrition/diary/copy").send(copy).expect(201)).body as { id: string }[];
+    const again = await agent.post("/api/nutrition/diary/copy").send(copy).expect(201);
+    expect(first).toHaveLength(2);
+    expect(again.body).toEqual(first);
+    // Their ids are ones the other routes take.
+    await agent.post("/api/nutrition/diary/undo-copy").send({ ids: first.map((e) => e.id) }).expect(204);
+
+    const food = { ...entry({ name: "Banana", date: "2026-09-22" }), id: randomUUID() };
+    const banana = (await agent.post("/api/nutrition/diary").send(food).expect(201)).body;
+    expect((await agent.post("/api/nutrition/diary").send(food).expect(201)).body).toEqual(banana);
+    // The same copy twice on purpose has an id of its own each time.
+    for (let i = 0; i < 2; i++) await agent.post("/api/nutrition/diary/copy").send({ ...copy, id: randomUUID() }).expect(201);
+    expect(await listDiary(id, "2026-09-22")).toHaveLength(5);
+
+    // Someone else's id is refused, and says nothing of the food that has it.
+    const { agent: bobs } = await signedIn(bob);
+    const refused = await bobs.post("/api/nutrition/diary").send(food).expect(409);
+    expect(JSON.stringify(refused.body)).not.toContain("Banana");
+    expect((await bobs.get("/api/nutrition/diary?date=2026-09-22").expect(200)).body).toEqual([]);
   });
 
   // The ids narrow the source day; they never reach past it.
@@ -231,6 +271,24 @@ describe("food diary", () => {
     expect(res.body).toEqual([]);
   });
 
+  it("takes a copied day back out, and nothing else", async () => {
+    const { agent, id } = await signedIn(alice);
+    await addEntry(id, entry({ name: "Oats" }) as never);
+    await addEntry(id, entry({ name: "Eggs" }) as never);
+    const kept = await addEntry(id, entry({ date: "2026-09-22", name: "Wrap" }) as never);
+    const copied = (await agent.post("/api/nutrition/diary/copy").send({ from: "2026-09-21", to: "2026-09-22" }).expect(201)).body;
+    const ids = copied.map((e: { id: string }) => e.id);
+    expect(ids).toHaveLength(2);
+
+    await agent.post("/api/nutrition/diary/undo-copy").send({ ids }).expect(204);
+    expect(await listDiary(id, "2026-09-22")).toEqual([kept]);
+    expect(await listDiary(id, "2026-09-21")).toHaveLength(2);
+    // Already gone: said, not passed off as done.
+    await agent.post("/api/nutrition/diary/undo-copy").send({ ids }).expect(404);
+    await agent.post("/api/nutrition/diary/undo-copy").send({ ids: [] }).expect(400);
+    await agent.post("/api/nutrition/diary/undo-copy").send({ ids: ["lunch"] }).expect(400);
+  });
+
   it("deletes its own entry", async () => {
     const { agent } = await signedIn(alice);
     const created = await agent.post("/api/nutrition/diary").send(entry()).expect(201);
@@ -258,7 +316,8 @@ describe("food diary, day totals", () => {
     const res = await agent.get("/api/nutrition/days?from=2026-09-15&to=2026-09-21").expect(200);
     expect(res.body).toEqual([
       { date: "2026-09-15", calories: 100, protein_g: 5 },
-      { date: "2026-09-21", calories: 500.5, protein_g: 30.5 },
+      // Halves up, as Math.round takes them.
+      { date: "2026-09-21", calories: 501, protein_g: 31 },
     ]);
   });
 
@@ -310,6 +369,18 @@ describe("food diary ownership scoping", () => {
     expect(await listDiary(aliceId, "2026-09-22")).toEqual([]);
   });
 
+  it("takes out only one's own rows, whatever ids are sent", async () => {
+    const { id: aliceId } = await signedIn(alice);
+    const { agent: bobAgent, id: bobId } = await signedIn(bob);
+    const theirs = await addEntry(aliceId, entry() as never);
+    const own = await addEntry(bobId, entry({ name: "Eggs" }) as never);
+
+    await bobAgent.post("/api/nutrition/diary/undo-copy").send({ ids: [theirs!.id] }).expect(404);
+    expect(await deleteEntries(bobId, [theirs!.id, own!.id])).toBe(1);
+    expect(await listDiary(aliceId, "2026-09-21")).toEqual([theirs]);
+    expect(await listDiary(bobId, "2026-09-21")).toEqual([]);
+  });
+
   // Linking to someone else's food would leak it back out through Recent.
   it("will not link an entry to another user's food", async () => {
     const { agent: aliceAgent } = await signedIn(alice);
@@ -318,6 +389,12 @@ describe("food diary ownership scoping", () => {
 
     await bobAgent.post("/api/nutrition/diary").send(entry({ food_item_id: aliceFood })).expect(404);
     expect(await count(T.foodLogEntries)).toBe(1);
+  });
+
+  it("adds a day up from the figures its rows show", async () => {
+    const { id } = await signedIn(alice);
+    for (let i = 0; i < 3; i++) await addEntry(id, entry({ calories: 100.4, protein_g: 7.4 }) as never);
+    expect(await dayTotals(id, "2026-09-15", "2026-09-21")).toEqual([{ date: "2026-09-21", calories: 300, protein_g: 21 }]);
   });
 
   it("never counts another user's entries in the day totals", async () => {

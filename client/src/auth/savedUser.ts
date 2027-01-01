@@ -1,4 +1,4 @@
-import type { AuthUser } from "./AuthProvider";
+import type { AuthUser } from "@/api/account";
 
 const KEY = "dashboard-last-user";
 

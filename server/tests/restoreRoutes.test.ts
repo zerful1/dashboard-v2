@@ -125,6 +125,14 @@ describe("POST /api/restore/preview and /api/restore", () => {
     expect(res.body.message).toBe(COULDNT);
   });
 
+  it("answers a file nested too deep to read the same way", async () => {
+    const a = await aliceMissingAWeighIn();
+    const deep = "[".repeat(100_000) + "]".repeat(100_000);
+    const file = JSON.stringify({ ...a.file, tables: { body_weight: [{ notes: "deep" }] } }).replace('"deep"', deep);
+    const res = await send(a.agent, "/api/restore", file, false).expect(400);
+    expect(res.body.message).toBe(COULDNT);
+  });
+
   it("answers tables that aren't lists of rows the same way", async () => {
     const a = await aliceMissingAWeighIn();
     const res = await send(a.agent, "/api/restore", gz({ ...a.file, tables: { body_weight: "nope" } })).expect(400);
@@ -140,5 +148,135 @@ describe("POST /api/restore/preview and /api/restore", () => {
     await agent.post("/api/auth/demo").expect(200);
     await send(agent, "/api/restore/preview", gz({})).expect(403);
     await send(agent, "/api/restore", gz({})).expect(403);
+  });
+});
+
+describe("restoring the split, the exercises and the body details", () => {
+  const SPLIT = {
+    days: [
+      { day_type: 1, label: "Chest" },
+      { day_type: 2, label: "Back" },
+    ],
+    week: [1, 2, "rest", 1, 2, "rest", "rest"],
+  };
+  const OWN_SPLIT = { days: [{ day_type: 1, label: "Arms" }], week: [1, "rest", "rest", "rest", "rest", "rest", "rest"] };
+  const DETAILS = { height_cm: 181, birth_year: 1994, sex: "male", activity_level: "moderate" };
+
+  type Agent = ReturnType<typeof request.agent>;
+
+  const add = (agent: Agent, day_type: number, exercise_name: string) => agent.post("/api/exercises").send({ day_type, exercise_name }).expect(201);
+  const exercises = async (userId: string) =>
+    (await pool.query(`SELECT day_type, exercise_name, sort_order FROM ${T.exercises} WHERE user_id = $1 ORDER BY 1, 3`, [userId])).rows;
+  const profile = async (userId: string) =>
+    (await pool.query(`SELECT height_cm::float, birth_year, sex, activity_level, timezone, map_body FROM ${T.profiles} WHERE user_id = $1`, [userId]))
+      .rows[0];
+  const splits = async (userId: string) =>
+    (await pool.query(`SELECT config FROM ${T.workoutSplit} WHERE user_id = $1`, [userId])).rows.map((r) => r.config);
+
+  /** Alice's download, taken before she deletes the account and registers again. */
+  async function aliceStartingAgain() {
+    const a = await signedIn(alice);
+    await a.agent.patch("/api/profile").send({ ...DETAILS, timezone: "Asia/Tokyo", map_body: "female" }).expect(200);
+    await a.agent.put("/api/split").send(SPLIT).expect(200);
+    await add(a.agent, 1, "Bench Press");
+    await add(a.agent, 1, "Cable Fly");
+    await add(a.agent, 2, "Lat Pulldown");
+    const file = await exportUserData(a.id);
+    const had = await exercises(a.id);
+    await a.agent.delete("/api/profile").send({ password: alice.password }).expect(204);
+    return { ...(await signedIn(alice)), file, had };
+  }
+
+  const restore = async (agent: Agent, file: unknown) => (await send(agent, "/api/restore", gz(file)).expect(200)).body;
+
+  it("brings all three back to a new account, as the preview said", async () => {
+    const a = await aliceStartingAgain();
+    const preview = await send(a.agent, "/api/restore/preview", gz(a.file)).expect(200);
+    expect(preview.body.added).toMatchObject({ profiles: 4, workout_split: 1, exercises: 3 });
+    expect(preview.body.kept).toEqual([]);
+    expect(await splits(a.id)).toEqual([]);
+    expect(await exercises(a.id)).toEqual([]);
+    expect((await profile(a.id)).height_cm).toBeNull();
+
+    expect(await restore(a.agent, a.file)).toEqual(preview.body);
+    expect(await splits(a.id)).toEqual([SPLIT]);
+    expect(await exercises(a.id)).toEqual(a.had);
+    // The time zone and the drawing are this account's to choose.
+    expect(await profile(a.id)).toEqual({ ...DETAILS, timezone: "Europe/London", map_body: null });
+    expect((await restore(a.agent, a.file)).kept).toEqual([]);
+  });
+
+  it("keeps the account's own split, exercises and details, and says which stood in the way", async () => {
+    const a = await aliceStartingAgain();
+    await a.agent.patch("/api/profile").send({ height_cm: 170 }).expect(200);
+    await a.agent.put("/api/split").send(OWN_SPLIT).expect(200);
+    await add(a.agent, 1, "Curl");
+
+    const body = await restore(a.agent, a.file);
+    expect(body.added).toMatchObject({ profiles: 3, workout_split: 0, exercises: 0 });
+    expect(body.kept).toEqual(["workout_split", "exercises", "profiles"]);
+    expect(await splits(a.id)).toEqual([OWN_SPLIT]);
+    expect((await exercises(a.id)).map((e) => e.exercise_name)).toEqual(["Curl"]);
+    expect(await profile(a.id)).toMatchObject({ height_cm: 170, birth_year: 1994 });
+  });
+
+  it("names only the one that differs", async () => {
+    const a = await aliceStartingAgain();
+    await a.agent.put("/api/split").send(SPLIT).expect(200);
+    await add(a.agent, 2, "Row");
+    expect((await restore(a.agent, a.file)).kept).toEqual(["exercises"]);
+  });
+
+  it("takes an older download that names none of them", async () => {
+    const a = await aliceStartingAgain();
+    const { profiles, workout_split: _s, exercises: _e, ...rest } = a.file.tables;
+    const bare = profiles!.map(({ height_cm: _h, birth_year: _b, sex: _x, activity_level: _a, ...p }) => p);
+    const body = await restore(a.agent, { ...a.file, tables: { ...rest, profiles: bare } });
+    expect(body.added).toMatchObject({ profiles: 0, workout_split: 0, exercises: 0 });
+    expect(body.kept).toEqual([]);
+  });
+
+  it("writes to the signed-in account, whoever the file names", async () => {
+    const b = await signedIn(bob);
+    const a = await aliceStartingAgain();
+    const theirs = structuredClone(a.file);
+    for (const t of ["profiles", "workout_split", "exercises"] as const) for (const r of theirs.tables[t]!) r.user_id = b.id;
+
+    expect((await restore(a.agent, theirs)).added).toMatchObject({ profiles: 4, workout_split: 1, exercises: 3 });
+    expect(await splits(b.id)).toEqual([]);
+    expect(await exercises(b.id)).toEqual([]);
+    expect((await profile(b.id)).height_cm).toBeNull();
+    expect(await exercises(a.id)).toEqual(a.had);
+  });
+
+  // The database takes these names, so an account's own download may hold them.
+  it("holds an exercise only to what the database checks", async () => {
+    const a = await aliceStartingAgain();
+    const own = structuredClone(a.file);
+    own.tables.exercises![0]!.exercise_name = "x".repeat(200);
+    expect((await restore(a.agent, own)).added.exercises).toBe(3);
+  });
+
+  type Spoil = (tables: ExportFile["tables"]) => void;
+  const BAD: [string, Spoil][] = [
+    ["a height no one has", (t) => (t.profiles![0]!.height_cm = 9999)],
+    ["a birth year in the future", (t) => (t.profiles![0]!.birth_year = 3000)],
+    ["a sex the app has none of", (t) => (t.profiles![0]!.sex = "other")],
+    ["a split with no days", (t) => (t.workout_split![0]!.config = { days: [], week: [] })],
+    ["a split naming a day it lacks", (t) => (t.workout_split![0]!.config = { ...SPLIT, week: [9, 2, "rest", 1, 2, "rest", "rest"] })],
+    ["a split with no config", (t) => delete t.workout_split![0]!.config],
+    ["an exercise with no place", (t) => delete t.exercises![0]!.sort_order],
+    ["an exercise on no day", (t) => (t.exercises![0]!.day_type = "Chest")],
+  ];
+
+  it.each(BAD)("refuses %s, changing nothing", async (_, spoil) => {
+    const a = await aliceStartingAgain();
+    const bad = structuredClone(a.file);
+    spoil(bad.tables);
+    const res = await send(a.agent, "/api/restore", gz(bad)).expect(400);
+    expect(res.body.message).toBe(COULDNT);
+    expect(await splits(a.id)).toEqual([]);
+    expect(await exercises(a.id)).toEqual([]);
+    expect((await profile(a.id)).height_cm).toBeNull();
   });
 });

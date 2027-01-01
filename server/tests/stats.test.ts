@@ -157,9 +157,11 @@ describe("session detail", () => {
     const s = (await agent.get("/api/workouts/session?date=2026-08-16&day_type=3")).body;
     const res = await agent.get(`/api/workouts/session-detail?session_id=${s.id}`).expect(200);
 
-    expect(res.body.sets).toHaveLength(1);
-    expect(res.body.cardio).toHaveLength(1);
     expect(res.body.cardio[0].distance_miles).toBe(2);
+    // The same rows as the day itself has, field for field: one entry had two shapes.
+    expect(s.sets).toHaveLength(1);
+    expect(s.cardio).toHaveLength(1);
+    expect(res.body).toEqual({ sets: s.sets, cardio: s.cardio });
   });
 
   it("preserves set_number beyond four, so a long session is not truncated", async () => {

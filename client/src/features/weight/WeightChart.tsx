@@ -1,10 +1,11 @@
 import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { daysBetweenISO, nextMonthStart, setCell, shiftISO, type AveragePoint, type LiftChartPoint, type LiftProgress } from "@dashboard/shared";
 import { useSize, type Size } from "@/hooks/useSize";
-import { listDate, monthTick } from "@/lib/dates";
-import { dayMonth } from "@/features/insights/format";
+import { dayMonth, listDate, monthTick } from "@/lib/dates";
 import { axisDomain } from "@/lib/axisDomain";
 import { cn } from "@/lib/cn";
+import { kg1 } from "@/lib/number";
+import { plainKey } from "@/lib/plainKey";
 import { goalPlacement } from "./deriveWeight";
 
 /* Every line drawing in the app, by hand: ground seen from the side, a white line with its echoes fading below it. */
@@ -117,7 +118,7 @@ const WORDS = "text-[13px] font-medium";
 
 /** Left and Right (and Home and End) walk the days; anything else is left alone. */
 function stepBy(e: KeyboardEvent, at: number | null, last: number): number | null {
-  const to = { ArrowLeft: (at ?? last + 1) - 1, ArrowRight: (at ?? last) + 1, Home: 0, End: last }[e.key];
+  const to = { ArrowLeft: (at ?? last + 1) - 1, ArrowRight: (at ?? last) + 1, Home: 0, End: last }[plainKey(e)];
   if (to === undefined) return null;
   e.preventDefault();
   return Math.min(last, Math.max(0, to));
@@ -152,7 +153,7 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly, 
   const moved = useRef(false);
   if (opened.current !== start) moved.current = true;
 
-  if (rows.length === 0) return <p className="py-14 text-muted">No weigh-ins in this range.</p>;
+  if (rows.length === 0) return <p className="py-14 text-muted">No weigh-ins in this range</p>;
 
   const left = margin || 8;
   const right = margin + 40;
@@ -173,8 +174,9 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly, 
     });
     setAt(near);
   };
-  const words = day && `${day.kg.toFixed(1)} kg`;
-  const rest = day && `${listDate(day.date, today)}, average ${day.avg.toFixed(1)}`;
+  const side = { paddingInline: margin || 20 };
+  const words = day && `${kg1(day.kg)} kg`;
+  const rest = day && `${listDate(day.date, today)}, average ${kg1(day.avg)}`;
 
   return (
     <div
@@ -197,7 +199,8 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly, 
       // A finger lifting off keeps the day it read; a mouse leaving lets go of it.
       onPointerLeave={(e) => e.pointerType === "mouse" && setAt(null)}
       onBlur={() => setAt(null)}
-      className="no-halo relative h-full cursor-crosshair touch-pan-y touch-pinch-zoom overflow-hidden bg-bg outline-offset-[-2px]"
+      data-reading={day ? "" : undefined}
+      className="group/chart no-halo relative h-full cursor-crosshair touch-pan-y touch-pinch-zoom overflow-hidden bg-bg outline-offset-[-2px]"
     >
       <WeightGround
         rows={rows}
@@ -218,9 +221,10 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly, 
           <circle cx={x(day.x)} cy={y(day.kg)} r="5" fill="var(--color-accent)" />
         </svg>
       )}
-      <div className="pointer-events-none absolute top-0 min-h-6 text-[15px] lg:text-[17px]" style={{ left: margin || 20, right: margin || 20 }}>
+      <div className="pointer-events-none absolute inset-x-0 top-0 min-h-6 text-[15px] lg:text-[17px]">
         {day ? (
-          <p className="flex flex-wrap items-baseline gap-x-2.5 bg-bg">
+          // From edge to edge, or a note of two lines left ends of the goal's line sticking out on either side.
+          <p className="flex flex-wrap items-baseline gap-x-2.5 bg-bg" style={side}>
             <b className="place text-[17px] lg:text-[21px]">{words}</b>
             <span className="text-muted">{rest}</span>
             {day.note && <span className="line-clamp-2 basis-full wrap-anywhere">{day.note}</span>}
@@ -228,7 +232,7 @@ export function WeightChart({ points, line, start, today, goalKg, span, weekly, 
         ) : (
           // A goal outside the chart's range is named, not reached for: stretching the axis squashed the line.
           (goal === "below" || goal === "above") && (
-            <p className="tnum text-right text-sm text-muted">
+            <p className="tnum text-right text-sm text-muted" style={side}>
               Goal {goalKg} kg {goal === "below" ? "↓" : "↑"}
             </p>
           )
@@ -273,7 +277,7 @@ const WeightGround = memo(
           {goal !== null && (
             <>
               <path data-goal d={`M0 ${y(goal)}H${size.w - right + 4}`} stroke="var(--color-muted)" strokeDasharray="6 4" />
-              <text x={size.w - right - 4} y={y(goal) - 6} textAnchor="end" fill="var(--color-muted)" stroke="var(--color-bg)" strokeWidth="4" paintOrder="stroke">
+              <text x={size.w - right - 4} y={y(goal) - 6} textAnchor="end" fill="var(--color-muted)" stroke="var(--color-bg)" strokeWidth="4" paintOrder="stroke" className={y(goal) < 80 ? "group-data-reading/chart:invisible" : undefined}>
                 {`Goal ${goal} kg`}
               </text>
             </>
@@ -285,8 +289,8 @@ const WeightGround = memo(
               <circle key={r.date} data-dot cx={x(r.x)} cy={y(r.kg)} r={dot} fill={r.note ? "var(--color-accent)" : "var(--color-muted)"} stroke="var(--color-bg)" />
             ),
           )}
-          {/* A flag stands on a day with a note. */}
-          {rows.map((r) => r.note && <path key={r.date} data-flag d={`M${x(r.x)} ${y(r.kg) - 4}v-16h9l-3 3.5 3 3.5h-9`} fill="var(--color-bg)" stroke="var(--color-accent)" strokeWidth="1.2" />)}
+          {/* A flag stands on a day with a note, and flies back over the chart from its last day. */}
+          {rows.map((r) => r.note && <path key={r.date} data-flag d={`M${x(r.x)} ${y(r.kg) - 4}v-16${x(r.x) > size.w - right - 10 ? "h-9l3 3.5-3 3.5h9" : "h9l-3 3.5 3 3.5h-9"}`} fill="var(--color-bg)" stroke="var(--color-accent)" strokeWidth="1.2" />)}
         </svg>
         {fresh && <rect key={rows[0]!.date + rows.length} width={size.w} height={base} fill="var(--color-bg)" className="uncover" />}
         {scale.map((kg) => (
@@ -299,7 +303,7 @@ const WeightGround = memo(
           <path key={t.x} d={`M${x(t.x)} ${base}v6`} stroke="var(--color-muted)" />
         ))}
         {/* The newest is pulled in from the edge, and the one before it gives way if they would meet. */}
-        {spaced(ticks.map((t) => ({ at: Math.min(x(t.x), size.w - 50), label: t.label })), 58).map((t) => (
+        {spaced(ticks.map((t) => ({ at: Math.min(x(t.x), size.w - (t.label.length > 6 ? 60 : 50)), label: t.label })), 58).map((t) => (
           <text key={t.at} data-tick x={t.at} y={size.h - 4} fill="var(--color-muted)">
             {t.label}
           </text>
@@ -348,7 +352,7 @@ export function dayAt(x: number, plot: { x: number; width: number }, count: numb
 }
 
 /** Two digits need about this much room to stand clear of the next. */
-const COUNT_ROOM = 16;
+const COUNT_ROOM = 20;
 
 /** Every day's count when they fit side by side; on a crowded chart, only the picked day's. */
 export function repCountShown(columnWidth: number, index: number, shown: number): boolean {
@@ -366,16 +370,19 @@ export function LiftChart({
   unit,
   today,
   allHistory = false,
+  best,
 }: {
   points: LiftChartPoint[];
   /** "added": a bodyweight lift's added kg. */
   unit: "kg" | "added" | "reps";
   today: string;
   allHistory?: boolean;
+  /** The day of the best set already named above: said again only once a day is picked. */
+  best?: string;
 }) {
   const [box, size] = useSize<HTMLDivElement>({ w: 350, h: 300 });
   const [picked, setPicked] = useState<number | null>(null);
-  if (points.length < 2) return <p className="py-6 text-muted">Not enough sessions to chart yet.</p>;
+  if (points.length < 2) return <p className="py-6 text-muted">Not enough sessions to chart yet</p>;
 
   const weighted = unit !== "reps";
   const count = points.length;
@@ -400,7 +407,7 @@ export function LiftChart({
 
   return (
     <div>
-      <p className="flex flex-wrap items-baseline gap-x-2.5">
+      <p className={cn("flex flex-wrap items-baseline gap-x-2.5", picked === null && points[shown]!.date === best && "invisible")}>
         <b className="place text-[17px] lg:text-[21px]">{set}</b>
         <span className="text-muted">{rest}</span>
       </p>
@@ -422,7 +429,7 @@ export function LiftChart({
         onPointerDown={pickAt}
         // Hover picks on a desktop; on a touch screen a move may be a scroll, not a pick.
         onPointerMove={(e) => e.pointerType === "mouse" && pickAt(e)}
-        className="no-halo relative mt-1.5 h-[300px] cursor-crosshair touch-pan-y touch-pinch-zoom bg-bg lg:h-[340px]"
+        className="no-halo relative mt-1.5 h-[300px] cursor-crosshair touch-pan-y touch-pinch-zoom bg-bg lg:h-[clamp(235px,100vh-665px,340px)] short:h-[clamp(200px,34vh,300px)]"
       >
         <svg width={size.w} height={size.h} aria-hidden="true" className={cn("absolute inset-0", WORDS)}>
           <svg width={size.w} height={base}>

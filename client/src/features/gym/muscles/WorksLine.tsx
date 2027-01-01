@@ -8,6 +8,7 @@ import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { useSize } from "@/hooks/useSize";
 import { useViewport } from "@/hooks/useViewport";
 import { cn } from "@/lib/cn";
+import { adrift } from "@/lib/focusBack";
 import { useMotionSafe } from "@/lib/motion";
 import { standing } from "./body";
 import { FULL } from "./drawMuscles";
@@ -35,27 +36,13 @@ export function WorksLine({ exercise }: { exercise: string }) {
     }
     edited.current = editing;
   }, [editing]);
-  // Nor is it left on nothing when a second try answers: the word pressed for it gives way to the line.
-  const retried = useRef(false);
-  useEffect(() => {
-    if (retried.current && !isLoading && document.activeElement === document.body) line.current?.focus({ preventScroll: true });
-    if (!isLoading) retried.current = false;
-  }, [isLoading]);
 
   // Not known is not "the app's guess": showing that over an answer that didn't load would say it was lost.
   if (!own) {
     return isLoading ? (
       <div className="min-h-11" />
     ) : (
-      <button
-        ref={line}
-        type="button"
-        onClick={() => {
-          retried.current = true;
-          retry();
-        }}
-        className={cn(LINE, "text-muted")}
-      >
+      <button type="button" onClick={retry} className={cn(LINE, "text-muted")}>
         Couldn&apos;t load what this works. Retry
       </button>
     );
@@ -127,7 +114,7 @@ function WorksEditor({ start, guess, mine, saving, onSave, onCancel }: {
   const action = useRef<HTMLButtonElement>(null);
   const saved = useRef(false);
   useEffect(() => {
-    if (saved.current && !saving && document.activeElement === document.body) action.current?.focus({ preventScroll: true });
+    if (saved.current && !saving && adrift()) action.current?.focus({ preventScroll: true });
     saved.current = saving;
   }, [saving]);
   const [host, { w }] = useSize<HTMLDivElement>({ w: 353, h: 0 });

@@ -1,11 +1,13 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
 import { act, render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { DEFAULT_SPLIT } from "@dashboard/shared";
+import { Announcer } from "../src/components/ui/Announcer";
 import { GymPage } from "../src/features/gym/GymPage";
 import { createQueryClient } from "../src/lib/queryClient";
+import { keepFocus } from "../src/lib/keepFocus";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
 import { toast } from "sonner";
@@ -30,21 +32,19 @@ const ROUTES: [string, unknown][] = [
   ["/api/workouts/session-detail", { sets: [], cardio: [] }],
   ["/api/workouts/sessions", []],
   ["/api/workouts/session", null],
-  ["/api/workouts/sets", []],
   ["/api/workouts/last-times", {}],
   ["/api/workouts/day-names", []],
   ["/api/workouts/exercise-names", []],
   ["/api/workouts/set-counts", { first: null, days: [] }],
-  ["/api/cardio", []],
   ["/api/time-off", []],
   ["/api/profile", { map_body: null }],
 ];
 
-function mockByPath() {
+function mockByPath(first: [string, unknown][] = []) {
   const calls: string[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
     calls.push(path);
-    const hit = ROUTES.find(([p]) => path.startsWith(p));
+    const hit = [...first, ...ROUTES].find(([p]) => path.startsWith(p));
     if (!hit) throw new Error(`unmocked path: ${path}`);
     return hit[1] as never;
   });
@@ -65,6 +65,37 @@ function renderPage(gymDay?: number, search = "") {
   );
   return qc;
 }
+
+const BEGUN = { id: "s1", user_id: "u1", date: TUE, day_type: 5, day_name: "Upper", notes: null, created_at: "", lifts: 1, sets: 1, volume_kg: 0 };
+
+describe("GymPage's day", () => {
+  const heading = () => screen.getByRole("heading", { level: 1 });
+
+  // After a restart it showed the scheduled day with nothing done, beside a Home that said to carry on with this one.
+  it("is the one begun today, whatever the schedule says", async () => {
+    freeze();
+    mockByPath([["/api/workouts/sessions", [BEGUN]]]);
+    renderPage();
+    expect(await screen.findByRole("button", { name: /^Training day/ })).toBeInTheDocument();
+    expect(heading()).toHaveTextContent("Upper");
+  });
+
+  it("is not named until the sessions are in, and is the scheduled one when they can't be had", async () => {
+    freeze();
+    let fail!: (e: Error) => void;
+    const spy = vi.spyOn(apiModule, "api").mockImplementation((path: string) => {
+      if (path === "/api/workouts/sessions?limit=20") return new Promise((_, reject) => (fail = reject)) as never;
+      return Promise.resolve(ROUTES.find(([p]) => path.startsWith(p))?.[1]) as never;
+    });
+    renderPage();
+    await waitFor(() => expect(spy).toHaveBeenCalledWith("/api/split"));
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: /^Training day/ })).toBeNull();
+    await act(async () => fail(new ApiError(500, "no")));
+    expect(await screen.findByRole("button", { name: /^Training day/ })).toBeInTheDocument();
+    expect(heading()).toHaveTextContent("Pull");
+  });
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -90,6 +121,24 @@ describe("Gym's header", () => {
     expect(screen.getByLabelText(/change date/i)).toHaveValue(TUE);
   });
 
+  // The history entry kept it, so a reload two days later opened Gym on that day again.
+  it("takes the day Home sent once: a reload opens on the split's own", async () => {
+    freeze();
+    mockByPath();
+    let state: unknown = "unread";
+    const Entry = () => ((state = useLocation().state), null);
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/gym", state: { gymDay: 1 } }]}>
+        <QueryClientProvider client={createQueryClient()}>
+          <GymPage />
+          <Entry />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Legs"));
+    expect(state).toBeNull();
+  });
+
   it("offers Back to today only on another date, and it returns to today", async () => {
     freeze();
     mockByPath();
@@ -110,6 +159,53 @@ describe("Gym's header", () => {
     await userEvent.click(within(sheet).getByRole("button", { name: "Legs" }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Legs");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Training day" })).toBeNull());
+  });
+
+  // Only Log has the date and the day. Above the tabs they moved them, and a double tap on Stats landed in its search box.
+  it("stands under the tabs on a phone, so they stay where they are from tab to tab", async () => {
+    freeze();
+    mockByPath();
+    renderPage();
+    const day = await screen.findByRole("heading", { level: 1, name: /Pull/ });
+    expect(screen.getByRole("tablist").compareDocumentPosition(day)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole("tabpanel", { name: "Log" })).toContainElement(day);
+  });
+
+  it("starts an empty day with adding its exercises", async () => {
+    freeze();
+    mockByPath([["/api/exercises?", []]]);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Add exercises" }));
+    expect(screen.getByRole("textbox", { name: "New exercise name" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Done editing" }));
+    expect(screen.getByRole("button", { name: "Add exercises" })).toBeInTheDocument();
+    // The same thing under two names.
+    expect(screen.queryByRole("button", { name: "Edit exercises" })).toBeNull();
+  });
+
+  it("doesn't say a day has no exercises before its list is in, or when it couldn't be loaded", async () => {
+    freeze();
+    let answer: { list?: unknown; fail?: (e: Error) => void } = {};
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path === "/api/exercises?day_type=2" || path.startsWith("/api/exercises?")) {
+        if (answer.list) return answer.list as never;
+        return new Promise((_, no) => (answer.fail = no)) as never;
+      }
+      const hit = ROUTES.find(([p]) => path.startsWith(p));
+      if (!hit) throw new Error(`unmocked path: ${path}`);
+      return hit[1] as never;
+    });
+    renderPage();
+    expect(await screen.findByRole("status", { name: "Loading the day" })).toBeInTheDocument();
+    expect(screen.queryByText(/No exercises on this day/)).toBeNull();
+
+    await act(async () => answer.fail!(new ApiError(500, "boom")));
+    expect(await screen.findByText("Couldn't load this day's exercises")).toBeInTheDocument();
+    expect(screen.queryByText(/No exercises on this day/)).toBeNull();
+
+    answer = { list: [] };
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("No exercises on this day yet")).toBeInTheDocument();
   });
 
   // Deferred from #32: Add before today's sets loaded overwrote set 1.
@@ -144,7 +240,7 @@ describe("Gym's header", () => {
     await userEvent.type(sheet.getByLabelText(/weight/i), "90");
     await userEvent.type(sheet.getByLabelText(/reps/i), "6");
     await userEvent.click(sheet.getByRole("button", { name: /add set 1/i }));
-    await waitFor(() => expect(sheet.getByLabelText(/reps/i)).toHaveValue(6));
+    await waitFor(() => expect(sheet.getByLabelText(/reps/i)).toHaveValue("6"));
     expect(sheet.getByLabelText(/weight/i)).toHaveValue("90");
   });
 
@@ -160,7 +256,7 @@ describe("Gym's header", () => {
     renderPage();
     await userEvent.click(await screen.findByText("Row & Press"));
     const sheet = within(await screen.findByRole("dialog", { name: "Row & Press" }));
-    expect(await sheet.findByText("Couldn't load today's sets.")).toBeInTheDocument();
+    expect(await sheet.findByText("Couldn't load your sets")).toBeInTheDocument();
     await userEvent.type(sheet.getByLabelText(/weight/i), "90");
     await userEvent.type(sheet.getByLabelText(/reps/i), "6");
     expect(sheet.getByRole("button", { name: "Add set" })).toBeDisabled();
@@ -176,6 +272,18 @@ describe("Gym's header", () => {
     fireEvent.change(screen.getByLabelText(/change date/i), { target: { value: "2026-05-20" } });
     await waitFor(() => expect(calls).toContain("/api/workouts/last-times?before=2026-05-20&name=Row%20%26%20Press"));
   });
+
+  it("heads the sets with that date, and with Today only today", async () => {
+    freeze();
+    const set = { id: "s1", user_id: "u1", session_id: "sess", exercise_name: "Row & Press", set_number: 1, weight_kg: 80, reps: 8, reps_left: null, reps_right: null, is_bodyweight: false };
+    mockByPath([["/api/workouts/session?", { id: "sess", user_id: "u1", date: TUE, day_type: 2, day_name: "Pull", notes: null, created_at: "", sets: [set], cardio: [] }]]);
+    renderPage();
+    const heading = async () => within(await screen.findByRole("dialog")).getAllByRole("columnheader").at(-1);
+    await userEvent.click(await screen.findByRole("button", { name: /^Row & Press/ }));
+    expect(await heading()).toHaveTextContent("Today");
+    fireEvent.change(screen.getByLabelText(/change date/i), { target: { value: "2026-05-20" } });
+    await waitFor(async () => expect(await heading()).toHaveTextContent("Wed 20 May"));
+  });
 });
 
 // useSplit falls back to DEFAULT_SPLIT, so a split that failed with nothing cached named the default's day.
@@ -184,6 +292,133 @@ describe("Gym, opened from Settings", () => {
     mockByPath();
     renderPage(undefined, "?open=split");
     expect(await screen.findByRole("dialog", { name: /split/i })).toBeInTheDocument();
+  });
+});
+
+/** One part of the day down, the rest of ROUTES as they are. */
+function mockDown(part: string, up: unknown) {
+  const state = { down: true };
+  vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+    if (path.startsWith(part)) {
+      if (state.down) throw new ApiError(500, "boom");
+      return up as never;
+    }
+    const hit = ROUTES.find(([p]) => path.startsWith(p));
+    if (!hit) throw new Error(`unmocked path: ${path}`);
+    return hit[1] as never;
+  });
+  return state;
+}
+
+describe("Gym, while last time is on its way", () => {
+  /** Last time's answer comes when `answer` is called. It is asked for once the day's lifts are in, and "Loading the day" shows before that. */
+  function slow() {
+    let answer: (() => void) | undefined;
+    vi.spyOn(apiModule, "api").mockImplementation((path: string) => {
+      const hit = ROUTES.find(([p]) => path.startsWith(p));
+      if (!hit) throw new Error(`unmocked path: ${path}`);
+      return path.startsWith("/api/workouts/last-times") ? new Promise((r) => (answer = () => r(hit[1] as never))) : Promise.resolve(hit[1] as never);
+    });
+    return { asked: () => waitFor(() => expect(answer).toBeDefined()), answer: () => act(async () => answer!()) };
+  }
+
+  // A stop moves east by its weight and a long name then wraps, so the list jumped as the figures came.
+  it("holds the list back for its figures", async () => {
+    freeze();
+    const last = slow();
+    renderPage();
+    await last.asked();
+    expect(screen.getByText("Loading the day")).toBeInTheDocument();
+    expect(screen.queryByText("Row & Press")).toBeNull();
+    await last.answer();
+    expect(await screen.findByText("No history")).toBeInTheDocument();
+    expect(screen.getByText("Row & Press")).toBeInTheDocument();
+  });
+
+  it("but not for long", async () => {
+    freeze();
+    const last = slow();
+    renderPage();
+    await last.asked();
+    expect(screen.getByText("Loading the day")).toBeInTheDocument();
+    expect(await screen.findByText("Row & Press", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByText("No history")).toBeNull();
+  });
+});
+
+describe("Gym, when part of the day fails to load", () => {
+  // Every lift said "No history", and its sheet that this was the first time.
+  it("says last time didn't load, rather than that there wasn't one", async () => {
+    freeze();
+    vi.mocked(toast.error).mockClear();
+    const set = { id: "s1", session_id: "x", exercise_name: "Row & Press", set_number: 1, weight_kg: 60, reps: 8, reps_left: null, reps_right: null, is_bodyweight: false, created_at: "" };
+    const state = mockDown("/api/workouts/last-times", { "Row & Press": { date: "2026-08-18", sets: [set] } });
+    renderPage();
+    expect(await screen.findByText("Couldn't load last time")).toBeInTheDocument();
+    expect(screen.getByText("Row & Press")).toBeInTheDocument();
+    expect(screen.queryByText("No history")).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
+    state.down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText("Couldn't load last time")).toBeNull());
+    expect(screen.queryByText("No history")).toBeNull();
+  });
+
+  // The sets and the run logged an hour ago were missing, as if they had been deleted.
+  it("says that what was logged didn't load, rather than leaving it out", async () => {
+    freeze();
+    const run = { id: "c1", session_id: "s9", exercise: "Treadmill", distance_miles: 2, duration_minutes: 15, speed: null, incline: null, calories_burned: null, created_at: "" };
+    const state = mockDown("/api/workouts/session?", {
+      id: "s9", user_id: "u1", date: TUE, day_type: 2, day_name: "Pull", notes: null, created_at: "", sets: [], cardio: [run],
+    });
+    renderPage();
+    expect(await screen.findByText("Couldn't load what you logged")).toBeInTheDocument();
+    state.down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(/Treadmill/)).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load what you logged")).toBeNull();
+  });
+
+  // Three lifts logged out of six read "3 / 3", a finished day.
+  it("counts nothing when the day's exercises didn't load, and says so over what was logged", async () => {
+    freeze();
+    const set = { id: "x1", user_id: "u1", session_id: "s9", exercise_name: "Curl", set_number: 1, weight_kg: 30, reps: 8, reps_left: null, reps_right: null, is_bodyweight: false };
+    const day = { id: "s9", user_id: "u1", date: TUE, day_type: 2, day_name: "Pull", notes: null, created_at: "", sets: [set], cardio: [] };
+    const state = { down: true };
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/exercises?") && state.down) throw new ApiError(500, "boom");
+      return (path.startsWith("/api/workouts/session?") ? day : ROUTES.find(([p]) => path.startsWith(p))![1]) as never;
+    });
+    renderPage();
+    expect(await screen.findByText("Couldn't load the rest of this day")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Curl/ })).toBeInTheDocument();
+    expect(screen.queryByText(/exercises done/)).toBeNull();
+    state.down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("1 of 2 exercises done")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load the rest of this day")).toBeNull();
+  });
+
+  it("says one thing when both what was logged and last time failed, and asks for both again", async () => {
+    freeze();
+    const state = { down: true };
+    const asked: string[] = [];
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (/session\?|last-times/.test(path)) {
+        asked.push(path);
+        if (state.down) throw new ApiError(500, "boom");
+      }
+      return ROUTES.find(([p]) => path.startsWith(p))![1] as never;
+    });
+    renderPage();
+    await screen.findByText("Couldn't load what you logged");
+    expect(screen.getAllByRole("button", { name: "Retry" })).toHaveLength(1);
+    expect(screen.queryByText("Couldn't load last time")).toBeNull();
+    state.down = false;
+    asked.length = 0;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText("Couldn't load what you logged")).toBeNull());
+    expect(asked).toHaveLength(2);
   });
 });
 
@@ -204,7 +439,7 @@ describe("Gym, when the split fails to load", () => {
     vi.mocked(toast.error).mockClear();
     mockSplit(() => { throw new ApiError(500, "boom"); });
     renderPage();
-    expect(await screen.findByText("Couldn't load your split.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your split")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     // One failure, one message: the page's line, not a toast as well.
     expect(toast.error).not.toHaveBeenCalled();
@@ -215,7 +450,7 @@ describe("Gym, when the split fails to load", () => {
     let down = true;
     mockSplit(() => { if (down) throw new ApiError(500, "boom"); return DEFAULT_SPLIT; });
     renderPage();
-    expect(await screen.findByText("Couldn't load your split.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your split")).toBeInTheDocument();
     down = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Pull");
@@ -230,6 +465,8 @@ describe("Gym, when the split fails to load", () => {
       }
       return ROUTES.find(([p]) => path.startsWith(p))![1] as never;
     });
+    // As the app does, for every page.
+    onTestFinished(keepFocus());
     renderPage();
     await userEvent.click(await screen.findByRole("tab", { name: "Muscles" }));
     const first = await screen.findByRole("button", { name: "Retry" });
@@ -252,7 +489,7 @@ describe("Gym, when the split fails to load", () => {
       [{ id: "s0", user_id: "u1", date: "2026-08-24", day_type: 5, day_name: "Upper", notes: null, created_at: "", lifts: 1, sets: 1 }],
     );
     const qc = renderPage();
-    await screen.findByText("Couldn't load your split.");
+    await screen.findByText("Couldn't load your split");
     down = false;
     await act(() => qc.refetchQueries({ queryKey: ["split"] }));
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Push");
@@ -295,8 +532,7 @@ describe("Gym's count and the next stop", () => {
   function mockDay(exercises: unknown = two) {
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
       if (path.startsWith("/api/exercises")) return (typeof exercises === "function" ? exercises() : exercises) as never;
-      if (path.startsWith("/api/workouts/session?")) return session as never;
-      if (path.startsWith("/api/workouts/sets")) return [logged] as never;
+      if (path.startsWith("/api/workouts/session?")) return { ...session, sets: [logged], cardio: [] } as never;
       if (path.startsWith("/api/workouts/coaching")) return null as never;
       const hit = ROUTES.find(([p]) => path.startsWith(p));
       if (!hit) throw new Error(`unmocked path: ${path}`);
@@ -315,7 +551,7 @@ describe("Gym's count and the next stop", () => {
     mockDay();
     renderPage();
     expect(await screen.findByText("1 of 2 exercises done")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Curl/ })).toHaveAttribute("aria-current", "step");
+    expect(await screen.findByRole("button", { name: /^Curl/ })).toHaveAttribute("aria-current", "step");
     expect(screen.getByRole("button", { name: /^Row & Press, done, 1 set, top 90 × 6/ })).not.toHaveAttribute("aria-current");
   });
 
@@ -329,7 +565,7 @@ describe("Gym's count and the next stop", () => {
     });
     renderPage();
     await userEvent.click(await screen.findByText("Row & Press"));
-    await screen.findByText("Couldn't load today's sets.");
+    await screen.findByText("Couldn't load your sets");
     expect(screen.queryByText(/exercises done/)).toBeNull();
     expect(document.querySelector('[aria-current="step"]')).toBeNull();
   });
@@ -346,7 +582,7 @@ describe("Gym's count and the next stop", () => {
     await userEvent.type(panel.getByLabelText("Reps"), "11");
     await act(() => qc.refetchQueries({ queryKey: ["exercises"] }));
     expect(n).toBeGreaterThan(2);
-    expect(panel.getByLabelText("Reps")).toHaveValue(11);
+    expect(panel.getByLabelText("Reps")).toHaveValue("11");
   });
 
   it("goes to the next exercise and back from inside the sheet, and stops at each end", async () => {
@@ -356,8 +592,11 @@ describe("Gym's count and the next stop", () => {
     await userEvent.click(await screen.findByRole("button", { name: /^Row & Press/ }));
     expect(await screen.findByRole("dialog", { name: "Row & Press" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "No previous exercise" })).toHaveAttribute("aria-disabled", "true");
+    render(<Announcer />);
     await userEvent.click(screen.getByRole("button", { name: "Next exercise: Curl" }));
     expect(await screen.findByRole("dialog", { name: "Curl" })).toBeInTheDocument();
+    // The button that was pressed has the focus still, and names the exercise after.
+    await waitFor(() => expect(document.getElementById("announcer")).toHaveTextContent("Curl"));
     // At the end the button stays and does nothing.
     await userEvent.click(screen.getByRole("button", { name: "No next exercise" }));
     expect(screen.getByRole("dialog", { name: "Curl" })).toBeInTheDocument();
@@ -374,7 +613,7 @@ describe("Gym's count and the next stop", () => {
     await userEvent.click(screen.getByRole("tab", { name: "History" }));
     expect(screen.queryByRole("region", { name: "Curl" })).toBeNull();
     await userEvent.click(screen.getByRole("tab", { name: "Log" }));
-    expect(screen.getByLabelText("Reps")).toHaveValue(7);
+    expect(screen.getByLabelText("Reps")).toHaveValue("7");
   });
 
   it("edits exercises from the word under the road, and Done leaves", async () => {
@@ -383,8 +622,11 @@ describe("Gym's count and the next stop", () => {
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Edit exercises" }));
     expect(screen.getByRole("button", { name: "Drag Curl" })).toBeInTheDocument();
+    // The button is gone and stood under all this, so the next Tab would have left the page.
+    expect(screen.getByRole("heading", { level: 2 })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Done editing" }));
     expect(screen.queryByRole("button", { name: "Drag Curl" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit exercises" })).toHaveFocus();
   });
 });
 
@@ -400,8 +642,7 @@ describe("a date that already has a session", () => {
     let sets = initial;
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
       if (init?.method === "DELETE") return void (sets = []) as never;
-      if (path.startsWith("/api/workouts/session?")) return SESSION as never;
-      if (path.startsWith("/api/workouts/sets?")) return sets as never;
+      if (path.startsWith("/api/workouts/session?")) return { ...SESSION, sets, cardio: [] } as never;
       const hit = ROUTES.find(([p]) => path.startsWith(p));
       if (!hit) throw new Error(`unmocked path: ${path}`);
       return hit[1] as never;
@@ -430,6 +671,22 @@ describe("a date that already has a session", () => {
     mock([set("x1", "Row & Press", 1)]);
     renderPage();
     await screen.findByText("1 of 1 exercises done");
-    expect(screen.getAllByRole("button", { name: /Row & Press/ })).toHaveLength(1);
+    expect(await screen.findAllByRole("button", { name: /Row & Press/ })).toHaveLength(1);
+  });
+});
+
+describe("Gym, adding an exercise", () => {
+  it("gives the name back when the save fails", async () => {
+    freeze();
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === "POST" && path === "/api/exercises") throw new ApiError(0, "Offline", "network");
+      return ROUTES.find(([p]) => path.startsWith(p))![1] as never;
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit exercises" }));
+    const box = screen.getByLabelText("New exercise name");
+    await userEvent.type(box, "Cable Curl{Enter}");
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(box).toHaveValue("Cable Curl");
   });
 });

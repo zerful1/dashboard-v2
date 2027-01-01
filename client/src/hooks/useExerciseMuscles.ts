@@ -8,8 +8,6 @@ const musclesQueryOptions = (userId: string | undefined) =>
     queryKey: ["exerciseMuscles", userId ?? "anon"],
     queryFn: gymApi.listMuscles,
     enabled: !!userId,
-    // The map and the line on a lift each say so themselves when it fails.
-    meta: { errorToast: false },
   });
 
 type Choice = { exercise_name: string; works: Worked | null };

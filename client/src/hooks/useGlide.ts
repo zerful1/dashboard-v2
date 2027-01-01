@@ -4,6 +4,13 @@ import { useMotionSafe } from "@/lib/motion";
 type Place = { x: number; y: number; h: number };
 const MOVE = { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" } as const;
 
+/** The blocks still on their way: measured now, they would be somewhere in between. */
+export const gliding = (host: HTMLElement): Animation[] =>
+  (host.getAnimations?.({ subtree: true }) ?? []).filter((a) => {
+    const on = a.effect instanceof KeyframeEffect ? a.effect.target : null;
+    return on instanceof HTMLElement && on.dataset.glide !== undefined;
+  });
+
 /** When `key` changes, everything marked `data-glide` moves from where it was to where it is, and what's new rises in. */
 export function useGlide(host: RefObject<HTMLElement | null>, key: string): void {
   const safe = useMotionSafe();
@@ -14,6 +21,8 @@ export function useGlide(host: RefObject<HTMLElement | null>, key: string): void
     if (!el) return;
     const at = el.getBoundingClientRect();
     const was = last.current;
+    // Where they are going is known already.
+    if (was?.key === key && gliding(el).length) return;
     const places = new Map<string, Place>();
     el.querySelectorAll<HTMLElement>("[data-glide]").forEach((e) => {
       const r = e.getBoundingClientRect();

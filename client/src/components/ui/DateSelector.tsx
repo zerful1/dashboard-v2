@@ -1,6 +1,6 @@
 import { Calendar } from "lucide-react";
 import { toLocalISO } from "@dashboard/shared";
-import { prettyDate } from "@/lib/dates";
+import { listDate } from "@/lib/dates";
 import { DateOver } from "./DateOver";
 
 /** A date as one line to write on: the day in words, with the native picker over it. */
@@ -15,7 +15,7 @@ export function DateSelector({
   today?: string;
 }) {
   const today = pageToday ?? toLocalISO();
-  const words = value === today ? "Today" : prettyDate(value);
+  const words = value === today ? "Today" : listDate(value, today);
   return (
     <DateOver
       date={value}

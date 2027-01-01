@@ -41,7 +41,7 @@ export function DayPickerSheet({
                 aria-hidden="true"
                 className={cn("absolute left-0 size-[15px] rounded-full border", active ? "border-accent bg-accent" : "border-muted bg-bg")}
               />
-              <span className="place min-w-0 text-[28px] [overflow-wrap:anywhere]">{label}</span>
+              <span className="place min-w-0 text-[1.75rem] [overflow-wrap:anywhere]">{label}</span>
             </button>
           );
         })}

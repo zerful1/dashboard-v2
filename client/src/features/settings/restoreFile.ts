@@ -1,4 +1,4 @@
-import { RESTORE_MAX_BYTES, type RestoreCounts, type RestoredTable } from "@dashboard/shared";
+import { RESTORE_MAX_BYTES, type RestoreCounts, type RestoreResult, type RestoredTable } from "@dashboard/shared";
 
 export interface PackedBody {
   body: BodyInit;
@@ -44,6 +44,9 @@ const counted = (one: string, many: string) => (n: number) => `${n} ${n === 1 ? 
 /** The sheet's order: weight, then gym, food, goals and habits, each parent before its children. */
 const LABELS: [RestoredTable, (n: number) => string][] = [
   ["body_weight", (n) => `Weigh-ins ${n}`],
+  ["profiles", counted("body detail", "body details")],
+  ["workout_split", counted("split", "splits")],
+  ["exercises", counted("exercise", "exercises")],
   ["workout_sessions", (n) => `Gym sessions ${n}`],
   ["workout_sets", counted("set", "sets")],
   ["cardio_entries", counted("cardio entry", "cardio entries")],
@@ -65,4 +68,15 @@ export function missingParts(c: RestoreCounts): string[] {
 
 export function total(c: RestoreCounts): number {
   return Object.values(c).reduce((sum, n) => sum + n, 0);
+}
+
+const KEPT: Record<RestoreResult["kept"][number], string> = { workout_split: "split", exercises: "exercises", profiles: "body details" };
+
+/** "Your split stays as it is now": what the account's own stood in the way of, or null. */
+export function staysLine(kept: RestoreResult["kept"]): string | null {
+  const names = kept.map((k) => KEPT[k]);
+  const last = names.pop();
+  if (last === undefined) return null;
+  if (names.length === 0 && last === KEPT.workout_split) return "Your split stays as it is now";
+  return `Your ${names.length > 0 ? `${names.join(", ")} and ${last}` : last} stay as they are now`;
 }

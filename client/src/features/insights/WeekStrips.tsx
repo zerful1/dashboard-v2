@@ -1,5 +1,6 @@
-import type { ReviewDay } from "@dashboard/shared";
-import { spokenDate, weekdayInitial } from "@/lib/dates";
+import { weekdayInitial, type ReviewDay } from "@dashboard/shared";
+import { spokenDate } from "@/lib/dates";
+import { kg1 } from "@/lib/number";
 import { EchoLine } from "@/features/weight/WeightChart";
 
 /** The Monday-to-Sunday drawings of the week: seven equal columns, so they line up down the page. */
@@ -45,13 +46,26 @@ export function TrainingDots({ days }: { days: ReviewDay[] }) {
   );
 }
 
-export function FoodBars({ days, target }: { days: ReviewDay[]; target: number | null }) {
-  const scale = Math.max(target ?? 0, ...days.map((d) => d.kcal ?? 0));
+/** The target's line across the week, in pieces where it changed. */
+export function targetLines(days: ReviewDay[]): { from: number; to: number; target: number }[] {
+  const lines: { from: number; to: number; target: number }[] = [];
+  days.forEach(({ target }, i) => {
+    const last = lines.at(-1);
+    if (target === null) return;
+    if (last?.to === i && last.target === target) last.to = i + 1;
+    else lines.push({ from: i, to: i + 1, target });
+  });
+  return lines;
+}
+
+export function FoodBars({ days }: { days: ReviewDay[] }) {
+  const scale = Math.max(0, ...days.flatMap((d) => [d.kcal ?? 0, d.target ?? 0]));
+  const share = (n: number) => `${n * 100}%`;
   return (
     <span aria-hidden className="relative mt-3 block h-[88px] lg:mt-0 lg:h-[127px]">
       <span className="grid h-full grid-cols-7">
         {days.map((d) => {
-          const bar = foodBar(d.kcal, target, scale);
+          const bar = foodBar(d.kcal, d.target, scale);
           return (
             <span key={d.date} className="relative h-full w-[18px] justify-self-center lg:w-[34px]">
               {bar ? (
@@ -66,10 +80,16 @@ export function FoodBars({ days, target }: { days: ReviewDay[]; target: number |
           );
         })}
       </span>
-      {/* No target line over an empty week: it marked a level nothing reached. */}
-      {target !== null && scale > 0 && days.some((d) => d.kcal !== null) && (
-        <span className="absolute inset-x-0 border-t border-dashed border-text" style={{ bottom: `${(target / scale) * 100}%` }} />
-      )}
+      {/* No target line over an empty week: it would mark a level nothing reached. */}
+      {days.some((d) => d.kcal !== null) &&
+        targetLines(days).map((l) => (
+          <span
+            key={l.from}
+            data-part="target"
+            className="absolute border-t border-dashed border-text"
+            style={{ left: share(l.from / 7), width: share((l.to - l.from) / 7), bottom: share(l.target / scale) }}
+          />
+        ))}
     </span>
   );
 }
@@ -91,7 +111,7 @@ export function WeightLine({ days }: { days: ReviewDay[] }) {
       </svg>
       {pts.map((p) => (
         <span key={p.x} data-part="weigh-in" className="absolute h-[7px] w-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" style={{ left: left(p.x), top: p.y }}>
-          <span className="figure absolute bottom-3 left-1/2 hidden -translate-x-1/2 text-lg font-medium lg:block">{p.kg}</span>
+          <span className="figure absolute bottom-3 left-1/2 hidden -translate-x-1/2 text-lg font-medium lg:block">{kg1(p.kg)}</span>
         </span>
       ))}
     </span>

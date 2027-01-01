@@ -76,7 +76,7 @@ describe("restoreUserData", () => {
     await q(`DELETE FROM ${T.workoutSessions} WHERE id = $1`, [a.s]);
     await q(`DELETE FROM ${T.habits} WHERE id = $1`, [a.h]);
 
-    const added = await restoreUserData(a.id, before.tables, { dryRun: false });
+    const { added } = await restoreUserData(a.id, before.tables, { dryRun: false });
     expect(added).toEqual({ ...zero, body_weight: 1, workout_sessions: 1, workout_sets: 3, habits: 1, habit_completions: 2 });
     expect((await exportUserData(a.id)).tables).toEqual(before.tables);
   });
@@ -96,7 +96,7 @@ describe("restoreUserData", () => {
     const file = await exportUserData(a.id);
     await q(`UPDATE ${T.bodyWeight} SET weight_kg = 70 WHERE id = $1`, [a.w1]);
 
-    expect(await restoreUserData(a.id, file.tables, { dryRun: false })).toEqual(zero);
+    expect((await restoreUserData(a.id, file.tables, { dryRun: false })).added).toEqual(zero);
     const { rows } = await q(`SELECT weight_kg::float AS kg FROM ${T.bodyWeight} WHERE id = $1`, [a.w1]);
     expect(rows[0].kg).toBe(70);
   });
@@ -107,7 +107,7 @@ describe("restoreUserData", () => {
     await q(`DELETE FROM ${T.bodyWeight} WHERE id = $1`, [a.w1]);
     await weighIn(a.id, "2026-10-01", 81);
 
-    expect((await restoreUserData(a.id, file.tables, { dryRun: false })).body_weight).toBe(0);
+    expect((await restoreUserData(a.id, file.tables, { dryRun: false })).added.body_weight).toBe(0);
     const { rows } = await q(`SELECT weight_kg::float AS kg FROM ${T.bodyWeight} WHERE user_id = $1 AND date = '2026-10-01'`, [a.id]);
     expect(rows).toEqual([{ kg: 81 }]);
   });
@@ -118,7 +118,7 @@ describe("restoreUserData", () => {
     await q(`DELETE FROM ${T.workoutSessions} WHERE id = $1`, [a.s]);
     const mine = await session(a.id, "2026-10-02", [1]);
 
-    const added = await restoreUserData(a.id, file.tables, { dryRun: false });
+    const { added } = await restoreUserData(a.id, file.tables, { dryRun: false });
     expect(added).toMatchObject({ workout_sessions: 0, workout_sets: 2 });
     const { rows } = await q(`SELECT set_number FROM ${T.workoutSets} WHERE session_id = $1 ORDER BY 1`, [mine]);
     expect(rows.map((r) => r.set_number)).toEqual([1, 2, 3]);
@@ -130,7 +130,7 @@ describe("restoreUserData", () => {
     await q(`DELETE FROM ${T.workoutSessions} WHERE id = $1`, [a.s]);
 
     await restoreUserData(a.id, file.tables, { dryRun: false });
-    expect(await restoreUserData(a.id, file.tables, { dryRun: false })).toEqual(zero);
+    expect((await restoreUserData(a.id, file.tables, { dryRun: false })).added).toEqual(zero);
     expect(await count(T.workoutSets, a.id)).toBe(3);
   });
 
@@ -151,7 +151,7 @@ describe("restoreUserData", () => {
       carbs_g: 18,
     });
     const nowhere = randomUUID();
-    const added = await restoreUserData(id, { food_log_entries: [entry(null), entry(nowhere)] }, { dryRun: false });
+    const { added } = await restoreUserData(id, { food_log_entries: [entry(null), entry(nowhere)] }, { dryRun: false });
 
     expect(added.food_log_entries).toBe(2);
     const { rows } = await q(`SELECT food_item_id FROM ${T.foodLogEntries} WHERE user_id = $1`, [id]);
@@ -166,7 +166,7 @@ describe("restoreUserData", () => {
       [mine, id],
     );
     const theirs = randomUUID();
-    const added = await restoreUserData(
+    const { added } = await restoreUserData(
       id,
       {
         food_items: [{ id: theirs, user_id: id, name: "Gala apples", external_source: "off", external_id: "0324", is_favourite: false, created_at: "2026-10-01T08:00:00+00:00" }],
@@ -188,7 +188,7 @@ describe("restoreUserData", () => {
     const bobsSession = await session(b, "2026-10-02", []);
     const bobsHabit = await habit(b, []);
 
-    const added = await restoreUserData(
+    const { added } = await restoreUserData(
       a,
       {
         workout_sets: [{ id: randomUUID(), user_id: a, session_id: bobsSession, exercise_name: "Bench Press", set_number: 1, weight_kg: 80, reps: 8, is_bodyweight: false }],
@@ -212,7 +212,7 @@ describe("restoreUserData", () => {
     const alicesSession = await session(a, "2026-10-02", []);
     const at = "2026-10-02T08:00:00+00:00";
 
-    const added = await restoreUserData(
+    const { added } = await restoreUserData(
       a,
       {
         body_weight: [{ id: bobsWeighIn, user_id: a, date: "2026-10-05", weight_kg: 50, notes: null, created_at: at }],
@@ -252,7 +252,7 @@ describe("restoreUserData", () => {
     file.tables.time_off!.push({ ...file.tables.time_off![1]!, id: randomUUID(), start_date: "2026-09-02" });
 
     const preview = await restoreUserData(id, file.tables, { dryRun: true });
-    expect(preview.time_off).toBe(1);
+    expect(preview.added.time_off).toBe(1);
     expect(await restoreUserData(id, file.tables, { dryRun: false })).toEqual(preview);
     const { rows } = await q(`SELECT start_date::text AS s FROM ${T.timeOff} WHERE user_id = $1 ORDER BY start_date`, [id]);
     expect(rows.map((r) => r.s)).toEqual(["2026-08-02", "2026-09-01"]);
@@ -264,9 +264,21 @@ describe("restoreUserData", () => {
     await q(`DELETE FROM ${T.workoutSessions} WHERE id = $1`, [a.s]);
 
     const preview = await restoreUserData(a.id, file.tables, { dryRun: true });
-    expect(preview).toMatchObject({ workout_sessions: 1, workout_sets: 3 });
+    expect(preview.added).toMatchObject({ workout_sessions: 1, workout_sets: 3 });
     expect(await count(T.workoutSessions, a.id)).toBe(0);
     expect(await restoreUserData(a.id, file.tables, { dryRun: false })).toEqual(preview);
+  });
+
+  // Until they are, Postgres plans for one row: with 24,000 sets back, Gym's last times took 20 seconds.
+  it("leaves the new rows counted", async () => {
+    const id = await signedIn(alice);
+    const s = { id: randomUUID(), date: "2026-10-01", day_type: 3, day_name: "Push", created_at: "2026-10-01T10:00:00Z" };
+    const sets = Array.from({ length: 30 }, (_, i) => ({
+      id: randomUUID(), session_id: s.id, exercise_name: "Bench Press", set_number: i + 1, weight_kg: 80, reps: 8, is_bodyweight: false,
+    }));
+    await restoreUserData(id, { workout_sessions: [s], workout_sets: sets }, { dryRun: false });
+    const { rows } = await q("SELECT reltuples::int AS n FROM pg_class WHERE oid = $1::regclass", [T.workoutSets]);
+    expect(rows[0].n).toBe(30);
   });
 
   it("rolls back everything when one row is bad", async () => {
@@ -292,7 +304,7 @@ describe("restoreUserData", () => {
     await q(`DELETE FROM ${T.habits} WHERE user_id = $1 AND name <> 'Stretch'`, [id]);
     await add("Walk", 3);
 
-    expect((await restoreUserData(id, file.tables, { dryRun: false })).habits).toBe(2);
+    expect((await restoreUserData(id, file.tables, { dryRun: false })).added.habits).toBe(2);
     const { rows } = await q(`SELECT name, sort_order FROM ${T.habits} WHERE user_id = $1 ORDER BY sort_order, created_at`, [id]);
     expect(rows.map((r) => r.name)).toEqual(["Stretch", "Walk", "Read", "Floss"]);
     expect(new Set(rows.map((r) => r.sort_order)).size).toBe(4);
@@ -314,7 +326,7 @@ describe("restoreUserData", () => {
     // A download from before the column has no such key.
     const older = file.tables.habits!.map(({ per_week: _, ...h }) => h);
     await q(`DELETE FROM ${T.habits} WHERE user_id = $1`, [id]);
-    expect((await restoreUserData(id, { habits: older }, { dryRun: false })).habits).toBe(2);
+    expect((await restoreUserData(id, { habits: older }, { dryRun: false })).added.habits).toBe(2);
     expect((await perWeek()).map((h) => h.per_week)).toEqual([null, null]);
   });
 
@@ -322,7 +334,7 @@ describe("restoreUserData", () => {
     const a = await aliceWithData();
     const file = await exportUserData(a.id);
     await q(`DELETE FROM ${T.bodyWeight} WHERE id = $1`, [a.w1]);
-    const added = await restoreUserData(a.id, { ...file.tables, media: [{ id: randomUUID(), title: "x" }], progress_photos: [] }, { dryRun: false });
+    const { added } = await restoreUserData(a.id, { ...file.tables, media: [{ id: randomUUID(), title: "x" }], progress_photos: [] }, { dryRun: false });
     expect(added).toEqual({ ...zero, body_weight: 1 });
   });
 
@@ -347,7 +359,7 @@ describe("restoring what exercises work", () => {
     await q(`DELETE FROM ${T.exerciseMuscles} WHERE user_id = $1`, [id]);
     await add(id, "Pull", ["upper-back"], ["biceps"]);
 
-    expect(await restoreUserData(id, file.tables, { dryRun: false })).toEqual({ ...zero, exercise_muscles: 2 });
+    expect((await restoreUserData(id, file.tables, { dryRun: false })).added).toEqual({ ...zero, exercise_muscles: 2 });
     expect(await rows(id)).toEqual([
       { exercise_name: "Neck Curl", main: [], also: [] },
       { exercise_name: "Press", main: ["chest"], also: ["front-delts", "triceps"] },

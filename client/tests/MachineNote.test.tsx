@@ -14,14 +14,14 @@ vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", emai
 
 const SEAT = { exercise_name: "Hack Squat", note: "Seat 4, pin 7" };
 
-/** By path. Notes are kept, so a save shows in the refetch. */
-function mockApi({ start = [SEAT], down = false, refuse = false }: { start?: ExerciseNote[]; down?: boolean; refuse?: boolean } = {}) {
+/** By path. Notes are kept, so a save shows in the refetch. `down` is asked each time. */
+function mockApi({ start = [SEAT], down = () => false, refuse = false }: { start?: ExerciseNote[]; down?: () => boolean; refuse?: boolean } = {}) {
   let notes = start;
   const saved: ExerciseNote[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
     if (path.startsWith("/api/workouts/coaching")) return null as never;
     if (!path.startsWith("/api/exercises/notes")) throw new Error(`unmocked path: ${path}`);
-    if (down) throw new ApiError(400, "down");
+    if (down()) throw new ApiError(400, "down");
     if (init?.method !== "PUT") return notes as never;
     if (refuse) throw new ApiError(400, "No");
     const n = JSON.parse(String(init.body)) as ExerciseNote;
@@ -88,6 +88,31 @@ describe("machine note", () => {
     expect(screen.queryByLabelText("Machine note")).not.toBeInTheDocument();
   });
 
+  // Close and Next threw away a note that was never saved, without a word.
+  it("is saved on going to the next exercise with the field still open", async () => {
+    const saved = mockApi();
+    const { go } = show();
+    await userEvent.click(await line(/Seat 4/));
+    await userEvent.type(screen.getByLabelText("Machine note"), "{End}, wide");
+    go("Leg Curl");
+    await waitFor(() => expect(saved).toEqual([{ exercise_name: "Hack Squat", note: "Seat 4, pin 7, wide" }]));
+    go("Hack Squat");
+    expect(await line(/Seat 4, pin 7, wide/)).toBeInTheDocument();
+  });
+
+  it("is let be on leaving it unchanged or emptied: only Save takes a note away", async () => {
+    const saved = mockApi();
+    const { go } = show();
+    await userEvent.click(await line(/Seat 4/));
+    go("Leg Curl");
+    go("Hack Squat");
+    await userEvent.click(await line(/Seat 4/));
+    await userEvent.clear(screen.getByLabelText("Machine note"));
+    go("Leg Curl");
+    await line(/Add a machine note/);
+    expect(saved).toEqual([]);
+  });
+
   it("Escape leaves the field without saving or closing the sheet", async () => {
     const saved = mockApi();
     const { onClose } = show();
@@ -98,20 +123,28 @@ describe("machine note", () => {
     expect(saved).toEqual([]);
   });
 
-  it("keeps what was typed when the save fails, and says so", async () => {
+  it("keeps what was typed when the save fails, and says so, and tries once more on leaving it", async () => {
     mockApi({ refuse: true });
-    show();
+    const { go } = show();
     await userEvent.click(await line(/Seat 4/));
     await userEvent.type(screen.getByLabelText("Machine note"), ", wide{Enter}");
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
     expect(screen.getByLabelText("Machine note")).toHaveValue("Seat 4, pin 7, wide");
+    go("Leg Curl");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
   });
 
-  it("never offers to add one over notes that didn't load", async () => {
-    mockApi({ down: true });
+  it("never offers to add one over notes that didn't load, but says so and tries again", async () => {
+    let down = true;
+    mockApi({ down: () => down });
     show();
-    await waitFor(() => expect(toast.error).toHaveBeenCalled(), { timeout: 4000 });
+    const failed = await screen.findByRole("button", { name: "Couldn't load your note. Retry" }, { timeout: 4000 });
     expect(screen.queryByRole("button", { name: /machine note/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Add set/ })).toBeInTheDocument();
+    // Said once, in the note's place.
+    expect(toast.error).not.toHaveBeenCalled();
+    down = false;
+    await userEvent.click(failed);
+    expect(await line(/Seat 4, pin 7/)).toBeInTheDocument();
   });
 });

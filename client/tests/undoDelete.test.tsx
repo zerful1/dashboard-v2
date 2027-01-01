@@ -4,10 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
 import type { ReactNode } from "react";
-import type { BodyWeightEntry, CardioEntry, Exercise, FoodLogEntry, WorkoutSession, WorkoutSet } from "@dashboard/shared";
+import type { BodyWeightEntry, CardioEntry, Exercise, FoodLogEntry, Goal, WorkoutSession, WorkoutSet } from "@dashboard/shared";
+import { Announcer } from "../src/components/ui/Announcer";
 import { useCardio } from "../src/hooks/useCardio";
 import { useDiary } from "../src/hooks/useDiary";
 import { useExercises } from "../src/hooks/useExercises";
+import { useGoals } from "../src/hooks/useGoals";
 import { useWeights } from "../src/hooks/useWeights";
 import { useWorkoutDay } from "../src/hooks/useWorkoutDay";
 import { dismissUndos } from "../src/lib/undoToast";
@@ -39,6 +41,9 @@ const FOOD: FoodLogEntry = {
   id: "f1", user_id: "u1", date: DATE, logged_at: "2026-03-16T07:45:00.000Z", food_item_id: "item-1", name: "Oats", quantity: 80,
   unit: "g", calories: 304.4, protein_g: 10.4, fat_g: 5.6, carbs_g: 52, fibre_g: 7.2, sugar_g: null, sat_fat_g: 0.96, salt_g: 0.016,
 };
+const GOAL: Goal = {
+  id: "g1", user_id: "u1", kind: "lift", exercise_name: "Bench Press", target_kg: 95, start_kg: 82.5, created_at: "2026-02-01T09:00:00.000Z",
+};
 const LATER: FoodLogEntry = { ...FOOD, id: "f2", name: "Banana", logged_at: "2026-03-16T10:00:00.000Z" };
 const SNAPSHOT = { date: DATE, day_type: 1, day_name: "Upper A", created_at: SESSION.created_at };
 
@@ -53,11 +58,10 @@ function mockApi(over: { undo?: () => unknown; remove?: () => unknown } = {}) {
       return r;
     }],
     ["POST ", () => (over.undo ? over.undo() : {})],
-    ["GET /api/workouts/session?", () => (deleted ? null : SESSION)],
-    ["GET /api/workouts/sets?", () => (deleted ? [] : [SET])],
-    ["GET /api/cardio?", () => (deleted ? [] : [CARDIO])],
+    ["GET /api/workouts/session?", () => (deleted ? null : { ...SESSION, sets: [SET], cardio: [CARDIO] })],
     ["GET /api/exercises?", () => (deleted ? [] : [EXERCISE])],
     ["GET /api/weight", () => (deleted ? [] : [WEIGHT])],
+    ["GET /api/goals", () => (deleted ? [] : [GOAL])],
     ["GET /api/nutrition/diary?", () => (deleted ? [LATER] : [FOOD, LATER])],
   ];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
@@ -78,8 +82,7 @@ function SetRow() {
   return <Row name="set" ready={sets.length > 0} remove={() => deleteSet.mutate("s2")} />;
 }
 function CardioRow() {
-  const { session } = useWorkoutDay(1, DATE);
-  const { entries, deleteCardio } = useCardio(session?.id ?? null, DATE, 1);
+  const { entries, deleteCardio } = useCardio(1, DATE);
   return <Row name="cardio" ready={entries.length > 0} remove={() => deleteCardio.mutate("c1")} />;
 }
 function ExerciseBin() {
@@ -89,6 +92,10 @@ function ExerciseBin() {
 function WeightRow() {
   const { entries, deleteWeight } = useWeights();
   return <Row name="weight" ready={entries.length > 0} remove={() => deleteWeight.mutate("w1")} />;
+}
+function GoalRow() {
+  const { goals, remove } = useGoals();
+  return <Row name="goal" ready={goals.length > 0} remove={() => remove.mutate(GOAL)} />;
 }
 function FoodRow() {
   const { entries, removeEntry } = useDiary(DATE);
@@ -108,6 +115,7 @@ function renderWith(ui: ReactNode) {
     <QueryClientProvider client={qc}>
       {inside}
       <Toaster />
+      <Announcer />
     </QueryClientProvider>
   );
   const { rerender } = render(page(ui));
@@ -139,6 +147,9 @@ describe("Undo after a delete", () => {
     ["weight", <WeightRow key="w" />, "Weigh-in deleted", "POST /api/weight/undo-delete", {
       date: DATE, weight_kg: 80.4, notes: "after a run", created_at: WEIGHT.created_at,
     }],
+    ["goal", <GoalRow key="g" />, "Bench Press goal removed", "POST /api/goals/undo-delete", {
+      kind: "lift", exercise_name: "Bench Press", target_kg: 95, start_kg: 82.5, created_at: GOAL.created_at,
+    }],
     ["food", <FoodRow key="f" />, "Oats deleted", "POST /api/nutrition/diary", {
       id: "f1", date: DATE, logged_at: FOOD.logged_at, food_item_id: "item-1", name: "Oats", quantity: 80, unit: "g", calories: 304.4,
       protein_g: 10.4, fat_g: 5.6, carbs_g: 52, fibre_g: 7.2, sugar_g: null, sat_fat_g: 0.96, salt_g: 0.016,
@@ -154,13 +165,15 @@ describe("Undo after a delete", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(posts()).toEqual([{ key: path, body }]));
+    // The row coming back is only seen, so it is said.
+    await waitFor(() => expect(document.querySelector("#announcer")).toHaveTextContent(says.replace(/deleted|removed/, "restored")));
   });
 
   it("offers nothing when the delete failed", async () => {
     mockApi({ remove: () => { throw new ApiError(500, "Could not delete"); } });
     renderWith(<SetRow />);
     await userEvent.click(await screen.findByText("bin set"));
-    expect(await screen.findByText("Could not delete")).toBeInTheDocument();
+    expect(await screen.findByText("Something went wrong — not saved")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
@@ -170,6 +183,35 @@ describe("Undo after a delete", () => {
     await userEvent.click(await screen.findByText("bin weight"));
     await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
     expect(await screen.findByText("That day has a new weigh-in, so the old one stays deleted")).toBeInTheDocument();
+    await new Promise((done) => setTimeout(done, 80));
+    expect(document.querySelector("#announcer")).toBeEmptyDOMElement();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  // The toast went when it was pressed, and what it would have brought back went with it.
+  it("can be tried again when it failed, until it has worked", async () => {
+    let fails = 1;
+    const { posts } = mockApi({ undo: () => { if (fails-- > 0) throw new TypeError("Failed to fetch"); return {}; } });
+    renderWith(<WeightRow />);
+    await userEvent.click(await screen.findByText("bin weight"));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Weigh-in not restored")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(document.querySelector("#announcer")).toHaveTextContent("Weigh-in restored"));
+    const [first, second] = posts();
+    expect(second).toEqual(first);
+  });
+
+  it("isn't offered again to whoever signs in next", async () => {
+    let answer = () => {};
+    mockApi({ undo: () => new Promise((_, no) => (answer = () => no(new TypeError("Failed to fetch")))) });
+    renderWith(<WeightRow />);
+    await userEvent.click(await screen.findByText("bin weight"));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    act(() => dismissUndos());
+    await act(async () => answer());
+    expect(await screen.findByText("No answer from the server — may not have saved")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("puts food back in its place in the day at once, and takes it out again if that fails", async () => {
@@ -183,7 +225,7 @@ describe("Undo after a delete", () => {
     await waitFor(() => expect(screen.getByTestId("diary")).toHaveTextContent(/^Oats, Banana$/));
     await act(async () => fail());
     await waitFor(() => expect(screen.getByTestId("diary")).toHaveTextContent(/^Banana$/));
-    expect(await screen.findByText("boom")).toBeInTheDocument();
+    expect(await screen.findByText("Something went wrong — not saved")).toBeInTheDocument();
   });
 
   it("still works after leaving the page", async () => {
@@ -218,10 +260,10 @@ describe("Undo after a delete", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
   });
 
-  it("is an outline, not a second white action, and 36px tall", async () => {
+  it("is an outline, not a second white action, as tall as a thumb needs and square like every other button", async () => {
     mockApi();
     renderWith(<WeightRow />);
     await userEvent.click(await screen.findByText("bin weight"));
-    expect(await screen.findByRole("button", { name: "Undo" })).toHaveStyle({ background: "transparent", height: "36px" });
+    expect(await screen.findByRole("button", { name: "Undo" })).toHaveStyle({ background: "transparent", height: "44px", borderRadius: "0" });
   });
 });

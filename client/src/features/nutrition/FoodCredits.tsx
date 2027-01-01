@@ -11,7 +11,7 @@ function Out({ href, children }: { href: string; children: ReactNode }) {
 /** The credit both food databases ask for, kept short; public/licences.txt has the full wording. */
 export function FoodCredits() {
   return (
-    <p className="mt-6 text-[13px] leading-snug text-muted">
+    <p className="mt-6 text-[0.8125rem] leading-snug text-muted">
       Food data: <Out href="https://world.openfoodfacts.org">Open Food Facts</Out> (
       <Out href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</Out>),{" "}
       <Out href="https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid">CoFID 2021</Out> (

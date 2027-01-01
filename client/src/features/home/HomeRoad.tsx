@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { gliding } from "@/hooks/useGlide";
+import { svgPath, type Point } from "@/lib/svgPath";
 
-type Point = [number, number];
 interface Drawn {
   w: number;
   h: number;
@@ -10,11 +11,13 @@ interface Drawn {
   fan: string;
 }
 
-const path = (p: Point[]) => (p.length > 1 ? "M" + p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L") : "");
 const centre = (el: Element, at: DOMRect): Point => {
   const r = el.getBoundingClientRect();
   return [r.left + r.width / 2 - at.left, r.top + r.height / 2 - at.top];
 };
+
+/** Well above the top of the screen, whatever stands over the day: from any lower it began in mid-air, beside the page's name. */
+const ABOVE = -600;
 
 /** Down the page: along the margin, and across only in the open ground between two items. */
 function downwards(nodes: HTMLElement[], at: DOMRect): Point[] {
@@ -22,7 +25,7 @@ function downwards(nodes: HTMLElement[], at: DOMRect): Point[] {
   nodes.forEach((n, i) => {
     const p = centre(n, at);
     // It comes down the margin from above the page; a failure's cross stands under the date, so there it starts at the cross.
-    if (!i && n.dataset.node !== "problem") out.push([p[0], -140]);
+    if (!i && n.dataset.node !== "problem") out.push([p[0], ABOVE]);
     const [x] = out[out.length - 1] ?? p;
     if (i && Math.abs(x - p[0]) > 2) {
       const before = nodes[i - 1]!.closest("[data-item]")?.getBoundingClientRect();
@@ -59,6 +62,9 @@ export function HomeRoad({ wide }: { wide: boolean }) {
     const host = ref.current?.parentElement;
     if (!host) return;
     const draw = () => {
+      // Drawn through blocks still sliding, it stayed where they had passed.
+      const moving = gliding(host);
+      if (moving.length) return void Promise.allSettled(moving.map((a) => a.finished)).then(draw);
       const at = host.getBoundingClientRect();
       if (!at.width) return;
       // A desktop's stops stand clear of their words, so there a failure's cross isn't one.
@@ -73,9 +79,9 @@ export function HomeRoad({ wide }: { wide: boolean }) {
       const next: Drawn = {
         w: at.width,
         h: at.height,
-        done: path(points.slice(0, cut + 1)),
-        ahead: path(points.slice(cut)),
-        fan: j ? leaves.map((l) => path([j, [j[0] + 14, l[1]], l])).join("") : "",
+        done: svgPath(points.slice(0, cut + 1)),
+        ahead: svgPath(points.slice(cut)),
+        fan: j ? leaves.map((l) => svgPath([j, [j[0] + 14, l[1]], l])).join("") : "",
       };
       setDrawn((was) => (was && JSON.stringify(was) === JSON.stringify(next) ? was : next));
     };

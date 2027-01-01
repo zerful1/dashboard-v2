@@ -1,9 +1,9 @@
 import { api } from "@/lib/api";
-import type { RestoreCounts } from "@dashboard/shared";
+import type { RestoreResult } from "@dashboard/shared";
 import type { PackedBody } from "@/features/settings/restoreFile";
 
 const post = (path: string, { body, gzipped }: PackedBody) =>
-  api<{ added: RestoreCounts }>(path, {
+  api<RestoreResult>(path, {
     method: "POST",
     body,
     headers: gzipped ? { "Content-Encoding": "gzip" } : undefined,

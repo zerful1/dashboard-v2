@@ -28,7 +28,7 @@ describe("reorder lists are bounded", () => {
   it("refuses a habit order past 500 ids as too long, not as the wrong list", async () => {
     const agent = await signedIn();
     const res = await agent.post("/api/habits/reorder").send({ ids: ids(501) }).expect(400);
-    expect(res.body.message).toBe("Validation failed");
+    expect(res.body.message).toBe("Ids: up to 500");
     // At the limit it reaches the repository, which refuses it for what it is.
     const wrong = await agent.post("/api/habits/reorder").send({ ids: ids(500) }).expect(400);
     expect(wrong.body.message).toBe("That isn't your full list of habits");

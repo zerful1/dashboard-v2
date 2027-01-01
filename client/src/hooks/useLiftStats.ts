@@ -17,8 +17,6 @@ export function useLiftProgress(today: string): { lifts: LiftProgress[] | undefi
     enabled: !!user,
     // Keyed by day: offline on a new day, yesterday's overview stands in.
     placeholderData: () => newestCached<LiftProgress[]>(qc, ["liftProgress", userId]),
-    // The tab says so itself when it fails.
-    meta: { errorToast: false },
   });
   return { lifts: query.data, ...loadState(query) };
 }
@@ -31,7 +29,6 @@ export function useLiftDetail(name: string, today: string): { detail: LiftDetail
     queryFn: () => gymApi.stats(name),
     enabled: !!user,
     staleTime: 60_000,
-    meta: { errorToast: false },
   });
   // A useMemo over the data, not a callback: a callback would keep the first render's data and go stale.
   const detail = useMemo(() => (query.data ? liftDetail(name, query.data, today) : null), [query.data, name, today]);

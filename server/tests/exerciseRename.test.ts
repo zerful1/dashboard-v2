@@ -184,6 +184,37 @@ describe("rename carries lift goals", () => {
 });
 
 describe("rename ownership scoping", () => {
+  // It writes to five tables by the lift's name, and two accounts often share those.
+  it.each([["a rename", ["Bench"]], ["a merge", ["Bench", "Bench Press"]]] as const)("%s leaves another user's rows of the same names alone", async (_how, names) => {
+    const [mine, theirs] = [await signedIn(alice), await signedIn(bob)];
+    for (const agent of [mine, theirs]) {
+      for (const [i, name] of names.entries()) {
+        await agent.post("/api/exercises").send({ day_type: i + 1, exercise_name: name }).expect(201);
+        await agent.post("/api/workouts/sets")
+          .send({ date: `2026-08-1${i}`, day_type: i + 1, exercise_name: name, set_number: 1, weight_kg: 80, reps: 8, is_bodyweight: false }).expect(201);
+        await agent.post("/api/goals/lifts").send({ exercise_name: name, target_kg: 100 + i }).expect(201);
+        await agent.put("/api/exercises/notes").send({ exercise_name: name, note: `Seat ${i}` }).expect(204);
+        await agent.put("/api/exercises/muscles").send({ exercise_name: name, works: { main: ["triceps"], also: [] } }).expect(204);
+        // A day since taken out of the split can hold both names.
+        await addExercise((await findUserByEmail(agent === mine ? alice.email : bob.email))!.id, 9, name);
+      }
+    }
+    const rows = async (email: string) => {
+      const { id } = (await findUserByEmail(email))!;
+      const all: { exercise_name: string }[][] = [];
+      for (const table of [T.exercises, T.workoutSets, T.goals, T.exerciseNotes, T.exerciseMuscles]) {
+        all.push((await pool.query<{ exercise_name: string }>(`SELECT * FROM ${table} WHERE user_id = $1 ORDER BY exercise_name`, [id])).rows);
+      }
+      return all;
+    };
+    const before = await rows(bob.email);
+    // Each table holds what a filter left out would change.
+    expect(before.map((r) => r.length / names.length)).toEqual([2, 1, 1, 1, 1]);
+    await mine.post("/api/exercises/rename").send({ old_name: "Bench", day_type: 1, new_name: "Bench Press" }).expect(200);
+    expect(await rows(bob.email)).toEqual(before);
+    expect((await rows(alice.email)).flat().map((r) => r.exercise_name)).not.toContain("Bench");
+  });
+
   it("never renames another user's exercises, sets or answers", async () => {
     const aliceAgent = await signedIn(alice);
     const bobAgent = await signedIn(bob);

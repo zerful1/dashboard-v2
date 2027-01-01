@@ -1,8 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-
-type Point = [number, number];
-
-const path = (p: Point[]) => (p.length > 1 ? "M" + p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L") : "");
+import { svgPath, type Point } from "@/lib/svgPath";
 
 /** The day's road down through the stops on the page: white as far as the next one, where you stand. */
 export function GymRoad() {
@@ -25,8 +22,8 @@ export function GymRoad() {
       const next = {
         w: at.width,
         h: at.height,
-        all: path(points),
-        done: i < 0 ? "" : path(points.slice(0, i + 2)),
+        all: svgPath(points),
+        done: i < 0 ? "" : svgPath(points.slice(0, i + 2)),
         here: points[i + 1] && i >= 0 ? points[i + 1]! : null,
       };
       setDrawn((was) => (was && JSON.stringify(was) === JSON.stringify(next) ? was : next));

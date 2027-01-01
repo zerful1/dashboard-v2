@@ -20,8 +20,6 @@ export function useSetCounts(today: string): { counts: SetCounts | undefined; is
     enabled: !!user,
     // Keyed by day: offline on a new day, yesterday's counts stand in.
     placeholderData: newest,
-    // The map says so itself when it fails.
-    meta: { errorToast: false },
   });
   // Online with no internet, the fetch fails rather than pauses, and a placeholder is only for the wait.
   return { counts: query.data ?? (query.isError ? newest() : undefined), ...loadState(query) };

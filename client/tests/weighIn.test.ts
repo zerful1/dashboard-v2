@@ -15,6 +15,8 @@ describe("parseWeighIn", () => {
     expect(parseWeighIn("80,4,1")).toBeNull();
   });
   it("refuses what cannot be a body weight", () => {
-    for (const raw of ["", "abc", "0", "-3", "500", "1000"]) expect(parseWeighIn(raw), raw).toBeNull();
+    for (const raw of ["", "abc", "0", "-3", "500.1", "1000"]) expect(parseWeighIn(raw), raw).toBeNull();
+    // As far as the server goes, and no further.
+    expect(parseWeighIn("500")).toBe(500);
   });
 });

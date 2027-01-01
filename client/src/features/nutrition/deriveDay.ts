@@ -1,4 +1,4 @@
-import { latestActiveTarget, sumLabelNutrients, type LabelSums } from "@dashboard/shared";
+import { latestActiveTarget, rowSum, sumLabelNutrients, type LabelSums } from "@dashboard/shared";
 import type { FoodLogEntry, NutritionTarget } from "@dashboard/shared";
 
 export interface MacroBar {
@@ -21,8 +21,7 @@ export interface DaySummary {
 
 /** Everything the day's card and strip show, in one pure pass. `date` is asserted by the caller. */
 export function deriveDay(entries: FoodLogEntry[], targets: NutritionTarget[], date: string): DaySummary {
-  const sum = (k: "calories" | "protein_g" | "carbs_g" | "fat_g") =>
-    Math.round(entries.reduce((s, e) => s + e[k], 0));
+  const sum = (k: "calories" | "protein_g" | "carbs_g" | "fat_g") => rowSum(entries.map((e) => e[k]));
   const kcal = sum("calories");
   const target = latestActiveTarget(targets, date);
   const protein = sum("protein_g");

@@ -1,15 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { hitToChoice, itemToChoice, type FoodChoice } from "@dashboard/shared";
+import { BARCODE, hitToChoice, itemToChoice, type FoodChoice } from "@dashboard/shared";
 import { nutritionApi } from "@/api/nutrition";
 import { ApiError } from "@/lib/api";
+import { announce } from "@/lib/announce";
+import { failureMessage } from "@/lib/queryClient";
 import { useOnline } from "@/hooks/useOnline";
+import { useSaid } from "@/hooks/useSaid";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Spinner } from "@/components/ui/Spinner";
 import { useBarcodeCamera, type CameraState } from "./useBarcodeCamera";
 
-const CODE = /^\d{8,14}$/;
 const CAMERA_TEXT: Record<CameraState, string> = {
   starting: "Starting the camera…",
   scanning: "Point the camera at a barcode.",
@@ -20,7 +22,7 @@ const CAMERA_TEXT: Record<CameraState, string> = {
 type Status =
   | { kind: "scanning" }
   | { kind: "looking" }
-  | { kind: "missing"; code: string }
+  | { kind: "missing"; code: string; message: string }
   | { kind: "failed"; message: string };
 
 /** A barcode's food as a choice; one already in the library comes back as saved. */
@@ -33,6 +35,8 @@ export async function barcodeChoice(code: string): Promise<FoodChoice> {
 function CameraView({ onCode, ignore }: { onCode: (code: string) => void; ignore: string | null }) {
   const video = useRef<HTMLVideoElement>(null);
   const state = useBarcodeCamera(video, onCode, ignore);
+  // Only what changes what to do next.
+  useSaid(state === "denied" || state === "unavailable" ? CAMERA_TEXT[state] : "");
   return (
     <div>
       {(state === "starting" || state === "scanning") && (
@@ -76,15 +80,17 @@ export function ScanTab({ onFound, onAddYourself, ignore = null }: {
       onFound(choice, code);
     } catch (err) {
       if (ask !== latest.current) return;
-      if (err instanceof ApiError && err.status === 404) setStatus({ kind: "missing", code });
-      else setStatus({ kind: "failed", message: err instanceof ApiError ? err.message : "Product lookup is unavailable right now" });
+      const missing = err instanceof ApiError && err.status === 404;
+      const message = missing ? "That barcode isn't in Open Food Facts" : failureMessage(err);
+      setStatus(missing ? { kind: "missing", code, message } : { kind: "failed", message });
+      announce(message);
     }
   }
 
   function submitTyped(e: FormEvent) {
     e.preventDefault();
     const code = typed.trim();
-    if (CODE.test(code)) void lookUp(code);
+    if (BARCODE.test(code)) void lookUp(code);
   }
 
   if (!online) return <p className="pt-[18px] text-muted">Scanning needs a connection.</p>;
@@ -95,7 +101,7 @@ export function ScanTab({ onFound, onAddYourself, ignore = null }: {
       {status.kind === "looking" && <Spinner label="Looking up the barcode" />}
       {status.kind === "missing" && (
         <div className="space-y-2 pt-3">
-          <p className="font-semibold">That barcode isn&apos;t in Open Food Facts</p>
+          <p className="font-semibold">{status.message}</p>
           <div className="flex flex-wrap gap-x-6">
             <Button variant="ghost" onClick={() => onAddYourself(status.code)}>Add it yourself</Button>
             <Button variant="subtle" className="px-0 underline underline-offset-[6px]" onClick={() => setStatus({ kind: "scanning" })}>Scan again</Button>
@@ -114,7 +120,7 @@ export function ScanTab({ onFound, onAddYourself, ignore = null }: {
             <Input id={codeId} inputMode="numeric" value={typed} onChange={(e) => setTyped(e.target.value)} />
           </Field>
         </div>
-        <Button type="submit" variant="ghost" disabled={!CODE.test(typed.trim())}>Look up</Button>
+        <Button type="submit" variant="ghost" disabled={!BARCODE.test(typed.trim())}>Look up</Button>
       </form>
     </div>
   );

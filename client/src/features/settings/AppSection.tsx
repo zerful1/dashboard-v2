@@ -14,7 +14,7 @@ export function AppSection({ children }: { children?: ReactNode }) {
   const [unreachable, setUnreachable] = useState(false);
 
   return (
-    <div className="flex flex-col items-start">
+    <div className="flex w-full flex-col items-start">
       <h2 className="sr-only">App</h2>
       <p className="tnum">{versionText(BUILD_SHA, BUILD_DATE)}</p>
       {/* Not offline: with the caches emptied and no signal, nothing could load again. */}

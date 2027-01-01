@@ -1,8 +1,9 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { Problem } from "../src/components/ui/Problem";
+import { keepFocus } from "../src/lib/keepFocus";
 
 /** A section that failed, and what it shows once it has loaded. */
 function Page({ children }: { children: ReactNode }) {
@@ -10,13 +11,18 @@ function Page({ children }: { children: ReactNode }) {
   return (
     <main>
       <button onClick={() => setLoaded(true)}>load</button>
-      <section aria-label="Sets">{loaded ? children : <Problem onRetry={() => setLoaded(true)}>Couldn&apos;t load your sets.</Problem>}</section>
+      <section aria-label="Sets">{loaded ? children : <Problem onRetry={() => setLoaded(true)}>Couldn&apos;t load your sets</Problem>}</section>
     </main>
   );
 }
 const later = () => act(() => new Promise((done) => setTimeout(done, 20)));
 
 describe("something that failed", () => {
+  // As the app does, for every page.
+  let stop: () => void;
+  beforeEach(() => void (stop = keepFocus()));
+  afterEach(() => stop());
+
   it("leaves the focus where it was once a retry loads, so Tab goes on from there", async () => {
     const user = userEvent.setup();
     render(<Page><button>Bench Press</button></Page>);
@@ -27,6 +33,12 @@ describe("something that failed", () => {
     expect(screen.getByRole("region").style.outline).toMatch(/none/);
     await user.tab();
     expect(screen.getByRole("button", { name: "Bench Press" })).toHaveFocus();
+  });
+
+  // The halo over the land painted out a plain button's underline, and Retry looked like more of the message.
+  it("underlines Retry the way the app's other words to press are", () => {
+    render(<Problem onRetry={() => {}}>Couldn&apos;t load your sets</Problem>);
+    expect(screen.getByRole("button", { name: "Retry" })).toHaveClass("inline-flex", "underline");
   });
 
   it("moves no focus when its button didn't have it", async () => {

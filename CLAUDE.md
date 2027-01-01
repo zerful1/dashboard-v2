@@ -27,8 +27,9 @@ from the source is deliberately absent.
 Specs, plans and reviews are **not here**: they live in a separate, private
 repository, and `CLAUDE.local.md` (gitignored) says where it is on this machine.
 Searching only inside this repo makes every phase of work look unplanned, so
-read the plan from there before starting anything, and tell any subagent where
-it is. The plan is a proposal, not a record of what shipped; the two can drift.
+read the plan from there before building or changing a feature it covers, and
+tell a subagent doing that work where it is. A small fix or a question doesn't
+need it. The plan is a proposal, not a record of what shipped; the two can drift.
 
 ---
 
@@ -38,19 +39,25 @@ it is. The plan is a proposal, not a record of what shipped; the two can drift.
 BST `toISOString()` gives the previous day. Half a year's rows shift by one and
 the other half do not, which looks like corruption rather than a bug. So every
 query selects `date::text`, calendar arithmetic uses `shiftISO` (pure string
-maths), and the charts place points by day count, never by parsing a date.
+maths), and the charts place points by day count, never by parsing a date. A time
+is selected as text too (`isoText`), so `ORDER BY` has to name the table, or it
+sorts by that text.
 
 **`toLocalISO()` is for the client, `todayISO(timeZone)` for the server.** A
 deployed server is UTC for everyone, so server-side work must be handed the
 user's `profiles.timezone`. `toLocalISO()` on the server is right in local
-development and wrong in production, the worst way for it to be wrong.
+development and wrong in production, the worst way for it to be wrong. The day
+something was saved is the user's own too: `localDay` (`sql.ts`), never the first ten
+characters of `created_at`, which are UTC's.
 
 **A date says its year only from half a year away** (`saysYear` in `lib/dates.ts`). Going by the
 calendar year, every row for weeks back said "2026" on New Year's Day. Anything in the year to
-come says it too, since time off is listed beside what has been.
+come says it too, since time off is listed beside what has been. So a date is written by a function that is given today
+(`listDate`, `longDate`, or `shortDate` where the weekday and the year don't both fit), headings included.
 
 **One clock per page.** A page that keeps `useToday()` hands that today to its
-children rather than letting them call `toLocalISO()` again. `useToday` catches
+children rather than letting them call `toLocalISO()` again, and to shared rules
+such as `getTodayDayType(split, date)`. `useToday` catches
 up on focus or once a minute, so a second clock runs up to a minute ahead after
 midnight, and one's today is the other's tomorrow.
 
@@ -83,6 +90,15 @@ Client-side, query keys are scoped by user id for the same reason.
    `NOT_RESTORED` (`server/src/repositories/restore.ts`). A child table also
    needs its parent in `CHILD`, or its rows point at a parent the account may
    hold under another id.
+
+**A restore never changes what the account has.** The split comes back only to an
+account with none, the exercises only to one with no exercise at all, and from
+the profile only the body details in `BODY_DETAILS`, into empty fields: a new
+profile column isn't restored until it is listed there. What was left alone
+because it differs is named in the answer (`kept`), and the sheet says so. Sets
+and exercises are held only to what the database checks, so an account's own
+download always goes back in. The split and the body details are held to the
+rules their routes use.
 
 **Old downloads must stay restorable**, so a column added to a restored table
 must be nullable. The insert fills a key the file lacks with NULL, not the
@@ -137,7 +153,8 @@ the limits are approximate by design. `createApp` leaves them off under
 `NODE_ENV=test`, where every request comes from one address; a test that needs
 them builds `createApp({ rateLimits: true })`, so **no other test proves a route
 works with them on**. A new route that costs something per call (a hash, an
-email, an outbound request) needs a limit mounted in `createApp`.
+email, an outbound request) needs a limit mounted in `createApp`. Sign-ins are
+also counted per account, since guesses can come from many addresses.
 
 ---
 
@@ -175,6 +192,11 @@ when the command ends. An edited `.env` is inherited by the next test run.
 there.** Vercel's default is Washington, which put an Atlantic crossing on every
 query. If the database moves, move both.
 
+**Right after a big restore Postgres plans for one row**, because it hasn't
+counted the new ones yet. A join to a grouped list was then worked out again for
+every row it met, so a look-up per row is written with `LATERAL` (`lastTimes`,
+`listSessions`), and a restore runs `ANALYZE` on the tables it filled.
+
 **A migration's shape decides its side of the deploy**, because merging
 auto-deploys. An additive one runs on production **before** the merge: the old
 code ignores a new column and the new code needs it. A dropping one runs
@@ -185,6 +207,10 @@ code ignores a new column and the new code needs it. A dropping one runs
 refuses any schema not ending in `_dev`; `tests/setup.ts` refuses anything but
 `app_test` and a non-test `NODE_ENV`. A misconfigured environment then cannot
 reach real data. New writing scripts get the same treatment.
+
+**`food_items.is_favourite` is unused**, and so are its index
+(`food_items_user_fav_idx`) and `cofid_foods_name_idx`, which no search can use.
+Drop them with the next dropping migration; they aren't worth one of their own.
 
 **`importV1.ts` is a historical record, not live code.** It produced the
 migrated data and cannot run again, since the tables it reads are gone. Leave
@@ -211,9 +237,34 @@ leave these sets out. Among themselves, more added weight beats more reps
 (`outranks` in shared). The comment in `002_domain.sql` saying it is forced to 0
 and ignored is out of date.
 
+**A best is a heavier weight or a better estimate**, in Stats as in Insights'
+records. By the estimate alone, a heavier set for fewer reps was no best. Stats takes an
+estimate from any number of reps, or a lift always done for 15 would never move. A
+record prints the figure, so it takes one only from 2 to 10.
+
+**Home and Gym read today's workout from one query** (`useRecentSessions`), or
+they would name two. A picked date opens on the workout done that day. After
+midnight Gym opens on yesterday while a workout begun then is under three hours old
+(`opensOn`), or its last sets become a second session.
+
+**A lift can be called anything, "constructor" included**, so a look-up by lift
+name is a `Map`, never a plain object.
+
+**A past week is held to a target only if every session in it is on today's split**, by
+`day_name` (`trainingTarget` in shared's `review.ts`). A week trained on an older split says
+"4 days" and not "4 of 5 days", since nothing records what that split asked for.
+
 **"Last time" is per exercise, across day types** (`/api/workouts/last-times`).
 Comparing against the last session of the same `day_type` reached into another
 split era, and showed nothing when that session skipped the exercise.
+
+**The advice on a lift is from the sessions before the day being logged**
+(`before` on `/coaching`). Counting the day's own sets, one warm-up set of eight
+said to go up in weight.
+
+**While today repeats last time's weights, the box goes on to the next of them**
+(`carriesOn` in shared), or a lift done at 60, 80 and 100 is offered 60 three
+times.
 
 **A machine note belongs to an exercise name** (`exercise_notes`), as goals and
 sets do, so one note holds on every day and survives a pruned template. A rename
@@ -292,7 +343,8 @@ average or target, but **anything logged on one still counts**. So a figure
 leaves out the days off with nothing logged (`emptyDaysOff`, and
 `plannedDays` for the split, in `shared/src/domain/timeOff.ts`). A new streak,
 average or weekly target must take time off too, or two screens disagree in the
-week after a holiday. Two spells can't overlap: the server answers 409, because
+week after a holiday. What a habit is asked for in a week, its first one included, is
+`daysAsked`, for its target and its streak alike. Two spells can't overlap: the server answers 409, because
 replacing one would delete it without asking.
 
 ---
@@ -315,9 +367,10 @@ top slot (`useHomeDay`) waits for every source it reads, for the same reason.
 **Offline:**
 - A query keyed by today is a new key every day, so offline on a new day it
   has nothing cached and pauses.
-- A paused query stays `pending`, so its spinner never ends. A screen that can
-  say it couldn't load reads `loadState` (`lib/loadState.ts`), which counts a
-  paused query with nothing saved as failed.
+- A paused query stays `pending`, so its spinner would never end. A hook that a
+  screen waits for answers through `loadState` (`lib/loadState.ts`), which counts
+  a paused query with nothing saved as failed. `loadingOffline.test.tsx` lists
+  those hooks, and a new one goes on that list.
 - `onlineManager` changes only on `online`/`offline` events, so
   `createQueryClient` starts it offline when `navigator.onLine` is false.
 - A device online with no internet still fetches. `api()` gives up after 15 s
@@ -333,12 +386,16 @@ top slot (`useHomeDay`) waits for every source it reads, for the same reason.
   reads a missing date as "nothing logged", so any other window invents empty
   days. It stands in for a failed fetch too (`useFoodDays`).
 - Home's diary and workout are keyed by today, and yesterday's answer is wrong
-  there, so Home waits behind its spinner: a known gap.
+  there, so on a new day with no signal Home says what it couldn't load.
 
 **Query options are shared, not re-declared.** `goalsQueryOptions`,
 `exercisesQueryOptions` and `workoutDayQueryOptions` are the one definition of
 their query; a second reader spreads them and overrides only `enabled`. Two
 declarations of one key is how a cache entry ends up with two shapes.
+
+**The saved cache waits for writes.** Nothing is written to it while a write is on its
+way (`savesWhatIsSaved` in `lib/persister.ts`). A set shown early was saved with the rest,
+and after the app was closed it came back looking logged when it had never reached the server.
 
 **Two version constants**, neither discoverable from the code that depends on
 them, and independent of each other:
@@ -362,9 +419,12 @@ is a catch-all added above it. `/api` is same-origin here, so caching it would
 store one user's data where it outlives sign-out and the next person to open
 the browser can read it.
 
+**Every `/api` answer is `no-store`**, set once in `createApp`, or the browser's
+own cache keeps health data on the disk past a sign-out.
+
 Offline reads come from the persisted query cache instead, purged at every
 identity change in `AuthProvider` (sign-in, registration, entering the demo,
-sign-out, and `/me` answering 401). `qc.clear()` empties memory only, so
+sign-out, deleting the account, and `/me` answering 401). `qc.clear()` empties memory only, so
 `persister.removeClient()` accompanies every one.
 
 **A session can end without anyone pressing sign-out**: it expires, or a
@@ -380,16 +440,18 @@ Without it the device signs itself back in. The cookie is also shared by every t
 one that finds a different remembered user asks `/me` again, or it would write to
 the new account while showing the old one.
 
-**A start with no signal opens on the remembered user.** `/me` can't answer, so
-`AuthProvider` falls back to the identity `savedUser.ts` keeps in localStorage,
-and the saved cache has a name to be read under. Only when the server was not
-reached at all (fetch failed, or `api()` timed out): a 5xx is an answer, and
-still shows the retry card. The remembered user is not a credential and must
-never outlive the cache, so **it is forgotten wherever the cache is purged**,
-and on the way into a new sign-in, so a dropped signal can't open the app as
-the previous person. When the signal returns `/me` is asked again. The cost,
-accepted: a device signed out elsewhere shows its cached data until it next
-reaches the server.
+**Every start opens on the remembered user, and `/me` is asked behind the page.**
+With one person using the app its server is nearly always asleep, and the first
+answer takes about a second. `AuthProvider` starts from the identity
+`savedUser.ts` keeps in localStorage, so the saved cache has a name to be read
+under, and then `/me` decides: 401 signs out and purges, someone else's id clears
+the cache, and no answer at all (fetch failed, or `api()` timed out) leaves the
+saved data up until the signal returns and `/me` is asked again. A 5xx is an
+answer, and still shows the retry card. The remembered user is not a credential
+and must never outlive the cache, so **it is forgotten wherever the cache is
+purged**, and on the way into a new sign-in, so a dropped signal can't open the app
+as the previous person. The cost, accepted: a device signed out elsewhere shows its
+cached data, a day old at most, until the server has answered.
 
 **The page saves the other pages' code, not the worker.** Every page is its own
 chunk and `sw.js` saves a chunk only when asked for it, so after a deploy a page
@@ -413,8 +475,27 @@ pauses a write and replays it on reconnect, so it looks saved and is lost if the
 app closes first. No hook should set its own `networkMode`. Tests use
 `createQueryClient()`, since a bare `new QueryClient()` lacks the rule. The
 toast says **"You're offline — not saved"** (`writeFailureMessage`), matching
-the banner, or **"Timed out — may not have saved"**, since a slow write can
-still land.
+the banner, or **"may not have saved"** whenever the write could have landed: a
+time-out, no answer at all, or a 502 to 504 from the host.
+
+**Something new carries an id the browser made** (`useResend`, for food, cardio,
+a copied day and a habit). Sent again within two minutes of a failure it has the same id,
+and the server keeps the one it has, or a lost answer would leave two. A new
+route that adds a row nothing else identifies needs the same. A set has its number
+instead, and goes with `is_new`: two screens can both be on set 1, so the server
+answers 409 to a second one unless it is the same set sent again. Home's weigh-in
+sends no `notes`, which leaves the day's note alone; only `null` clears it.
+
+**A page waits three seconds for the network, then the saved app opens** (`page` in
+`sw.js`), and it opens over the host's 5xx too. A signal that stalls gives no
+answer and no failure, and the installed app stood blank for most of a minute.
+The late answer is saved for next time, with the code it starts with saved first.
+So an older app can be running while the newer one's code arrives, and the warm-up
+drops nothing until the page is on the newest.
+
+**The saved app is an HTML answer, and nothing else** (`sw.js`). A plain file such
+as `licences.txt`, opened as a page, was once saved as the app and opened in its
+place offline.
 
 ---
 
@@ -438,6 +519,7 @@ production build; the dev server is about 60% slower.
 - **A page beside the open one sees its own plain address**, never the router's, or it could take what a link sent to another page.
 - **A swipe opens a page at the halfway point, but the address changes only when the strip rests**, so passing over a page leaves nothing in the history.
 - **For a tap, slide the pages, never their places on the strip.** A snap point moves with its element, and the browser followed one to the wrong page.
+- **The browser scrolls the strip for a sideways arrow too**, even with the focus on nothing, and brought up a page that wasn't open. `useStrip` stops it for the whole document. A box that scrolls sideways itself needs the class `overflow-x-auto`, or its arrows are stopped as well.
 - **No transform on a page or the strip at rest.** A sheet is `fixed` inside its page, and a transform would pin it to the page instead of the screen.
 - The routes for the seven have no element. `AppLayout` shows them from `PAGES` in `routes.tsx`.
 - **A page fails alone.** Each has its own error boundary in `PagePanel`, because all seven are built whether or not they are opened, and one missing chunk offline used to replace the whole app.
@@ -445,7 +527,8 @@ production build; the dev server is about 60% slower.
 
 **The menu moves at the tap, before the address does** (`useTapped`), and a page from further along follows a moment later. A desktop builds one page at a time and keeps the old one up until the next is ready. `DataAhead` asks for every
 page's figures once, 1.5 s after the app opens, through the pages' own hooks. A
-page that gains a query needs it added there, or its first visit fills in late.
+page that gains a query needs it added there and in `DataAhead.test.tsx`, or its
+first visit fills in late.
 
 **The same map is a diary** (`client/src/features/year/`): one row a week, newest
 at the top, for the last 53 weeks. It isn't a calendar year, which would be blank
@@ -513,6 +596,9 @@ progress advice. `caution` (amber): over a target, or a warning. `negative`
 (red): an error or a destructive action. A weight trend is only ever `good` or
 white (`trendTone`): whether a weight is bad depends on the phase.
 
+**A slow rate is written to the hundredth** (`rateText`): under 0.2 kg a week, one decimal
+put the rate and the weeks to the goal at odds.
+
 **One weight rate.** Weight's rate line, Home's weight line and Insights' goal
 projection all come from `trendFit` in shared: least squares over the last 56
 days, at least 14 weigh-ins, "flat" under 0.05 kg a week. The composition line
@@ -520,7 +606,12 @@ reads the same fit and takes its colour from `rateTone`, so a moving weight
 can't read green beside a white rate; a steady weight reads green only for its
 lifts. Agreement was chosen over a faster smoothed rate, so changing the method
 in one place makes screens contradict each other. The big figure above is the
-7-day average on purpose.
+7-day average on purpose, and a weight goal is reached when that average gets
+there, not the fitted line: "reached" beside a big figure still short of it read as
+a mistake. A goal set at the weight itself is to stay there: it is met within half a
+kilo (`HOLD_KG`) and points back otherwise. A lift goal starts from the best of the 12
+weeks it is judged by, since from an old best the way there looked nearly done. After a
+week with no weigh-in, a weight goal says nothing about where the weight is.
 
 **No boxes, and no " · " between facts.** Space and hairlines group things;
 facts in a row are separated by a comma or a gap. `rounded-card` is for media
@@ -531,26 +622,41 @@ only (the barcode camera).
 sentence-case label. None of them uppercases, so write words the way they should
 read. **`raised` is borders and gridlines only**, never data.
 
+**Words are sized in rem**, or they stay small for someone who has set large text
+in the browser. The exception is words inside a drawing, which would run into
+each other: `tests/textSize.test.ts` lists those files. `large-text:` is a phone
+with that text at one and a half times or more, where a row lets its figure go
+under its name. A figure and its unit are joined by a space that doesn't break
+(`\u00a0`), so a test that compares the words needs one too.
+
 **Words over the land need a clear ground, and get it two ways.** On a phone
 they carry a black halo (`land-words`; `no-halo` where the ground is already
 plain or white). On a desktop `DeskLand` measures the page and leaves lines out
-near text, drawings and anything marked `data-solid`. High contrast paints a halo
+near text, drawings and anything marked `data-solid`. Gym's road isn't part of
+the land, so the words beside it carry the halo there too, in the colour of their
+row (`halo-tint-10` goes with `bg-accent/10`). High contrast paints a halo
 in the text's own colour, so `styles.css` drops them all there. It leaves drawings
 in the app's own colours, so there each `--color-*` is one of the system's.
 Chromium also lays a box in the page's colour behind every line of text, which
 hides the words on a white block, so text on a solid fill needs
-`forced-color-adjust: none` there (`text-bg` has it).
+`forced-color-adjust: none` there (`text-bg` has it). So does anything drawn with
+a gradient, which high contrast drops.
 
 ---
 
 ## Client gotchas
 
-**Optimistic mutations:** `onMutate` snapshots and writes, `onError` rolls back
-*only*, `onSettled` invalidates. The global handler owns the message, so one
-failure gives one message. It lives on the **`MutationCache`** in
-`client/src/lib/queryClient.ts` and must stay there: TanStack spreads a hook's
-options over `defaultOptions.mutations`, so a handler there is replaced by every
-hook's rollback `onError`. (A plain option such as `networkMode` is safe there.)
+**A write shown before its answer goes through `showAtOnce`**, called in `onMutate`
+and settled in `onSettled`. Never put back a snapshot. One taken while another write
+was on its way holds that write too, so when two sets failed together one stayed on the
+screen as saved. A failed write is left out, and the others are done again over what
+the server last said. `lastToSettle` says when to fetch again.
+
+**The failure message comes from the global handler**, so one failure gives one
+message. It lives on the **`MutationCache`** in `client/src/lib/queryClient.ts` and
+must stay there: TanStack spreads a hook's options over `defaultOptions.mutations`, so
+a handler there is replaced by any hook's own `onError`. (A plain option such as
+`networkMode` is safe there.)
 
 **Undo is a new write, and only fills an empty place.** A delete happens at once;
 its hook's `onSuccess` calls `offerUndo` (`lib/undoToast.ts`), and Undo posts the
@@ -558,7 +664,9 @@ row to an `undo-delete` route (food: `POST /diary` with `logged_at`). Those
 routes insert and never replace, so a slot logged again since answers 409. A
 session that went with its last entry comes back under the `day_name` it had;
 the ordinary POST would name it from today's split. Food and cardio go back under
-their old id: a restore knows them by nothing else, and would add them twice.
+their old id: a restore knows them by nothing else, and would add them twice. An
+Undo that fails can be tried again, except after a 4xx, which is final, or a change
+of user.
 
 **An effect must not return what a scroll returns.** In newer Chrome
 `scrollIntoView` and `scrollTo` return a promise. React calls whatever an effect
@@ -571,10 +679,78 @@ nothing, and Safari's really do. A lint rule refuses it.
 breaks it. `Sheet` registers itself; an overlay that isn't a `Sheet` calls
 `useOpenSheet`.
 
-**A query or mutation whose screen shows its own failure** opts out of the toast
-with `meta: { errorToast: false }`; otherwise the failure goes unreported. A
-query shows its error card only when it has no data: a failed refetch keeps the
-last good data, so `isError` alone doesn't mean nothing to show.
+**There is no animation library.** A sheet comes and goes in CSS (`sheet` in
+`styles.css`), which carries on while the page is busy drawing. It keeps what it held
+until it has gone, because whoever opened it has often let go of the row by then.
+
+**Something measured to be drawn waits for `gliding`** (`useGlide`). Home's road was
+measured while the blocks were still sliding, and stayed drawn where they had passed.
+
+**A failure is said once, in one place:**
+- Nothing loaded: the screen says "Couldn't load your X" where X would have been,
+  with Retry (`Problem`), and there is no toast. A failed refetch keeps the last
+  good data, so `isError` alone doesn't mean there is nothing to show.
+- Old figures still on the screen: one toast, `STALE`, however many queries failed.
+- A list's next page: the button that asked for it.
+- A write: a toast that always says whether it saved. A form that shows the failure
+  itself, such as a wrong password under its box, opts out with
+  `meta: useFormFailure(open)`. That holds only while it is open, since a form closed
+  on a slow signal took the news with it.
+
+**Nothing already read may be pushed away.** A page's blocks stand in a
+`fill-down`, which hides whatever comes after one still waiting, and a block
+fetched again for another day keeps its height meanwhile (`KeepRoom`). What would
+only move things a little is waited for once and for 0.6 s at most
+(`useShortWait`).
+
+**What a number may be is in `shared/src/limits.ts`, for both sides.** The server
+refuses with `within`, and the box says why before anything is sent
+(`NumberField`, `refusal`). A new number needs both halves. The longest name or
+note is there too, and its box takes `maxLength` from it.
+
+**Enter works in every sheet with boxes**: each is a form, with its button linked
+by `form` because the button stands in the sheet's bar. Never by a key handler: Rename closed
+as the key went down, and the rest of the same press opened it again from the button behind. `Button` is
+`type="button"` unless told otherwise. user-event looks for the button only inside
+the form, so a test presses Enter through `pressEnter`.
+
+**A figure is rounded in one place.** `weightAverage` gives an average weight,
+`rowSum` a total that stands over its rows, `n0` writes a whole number, `kg1` a
+weight and `plural` a count with its word. Rounded where it was shown, one average
+read 80.3 on one screen and 80.4 on the next. Dates are written by `lib/dates.ts`
+with fixed names, since Safari's September is "Sept".
+
+**The focus is looked after for the whole app.** `keepFocus` gives it to the
+nearest thing left when what had it is taken away, which for a deleted row is the row
+that took its place (`data-row` on one that isn't a `li`, `tr` or `listitem`), `AppLayout` hands it from a
+link in a page to the page it opened, and `takesFocus` goes on the heading of
+something whose button gave way to it. An effect that calls `focus()` for any of
+these fights them. A button that greys out hands the focus on and gets it back
+(`keepFocus`), and an arrow with nowhere left to go is `aria-disabled`, not
+disabled (`Step`). What only the screen shows, such as a set landing in its row, is
+also said (`announce`), and only once it has saved. A toast is read out already, so
+nothing it says is announced. Its time stops while the focus is in it, as it does
+under a mouse (`hold` in `keepFocus`). A closing sheet is `inert`: a toast gives the focus
+back to what had it, which may be a row going away with the sheet. An open one is `aria-modal` except while a toast offers
+something, or VoiceOver could not reach its Undo. The first Tab after an Undo or Retry comes up goes to
+it, and the next one back, since toasts stand at the end of the page.
+
+**A row or a grid of days is one stop for Tab**, with the arrow keys between the
+days (`alongRow`), Up and Down by a week in a grid. A month of them was 31 presses for
+every habit.
+
+**A date is a button with a mouse, and the box itself under a finger** (`DateOver`).
+The box lies unseen over the words, so by keyboard it was four stops that looked
+alike, and a digit typed on one changed part of a date nobody could see.
+
+**An arrow key held with Alt, Ctrl or Cmd belongs to the browser**: Alt and Left is
+Back. A handler reads the key through `plainKey`, which answers "" for those.
+
+**A double tap must not do a second thing.** A press that moves what is under the
+finger goes through `useOneTap`, with one for the whole list: the second half of a
+double tap on Add landed on the new row's Delete. A press that takes away what it was on,
+as Save does with its sheet, calls `dropSecondTap`: the second half went through to the
+menu behind and opened another page.
 
 **Every line chart is drawn in `client/src/features/weight/WeightChart.tsx`**, by
 hand, in SVG. There is no charting library. A new chart is a new export from it.
@@ -592,6 +768,11 @@ the whole page sideways for it; Chromium doesn't, so no desktop check sees it.
 pans too; pinch zoom stays, so never lock the viewport.
 `tests/viewportFit.test.ts` pins both.
 
+**A phone's side margin is `px-side`, never `px-5`,** on anything that goes from edge to edge.
+Held sideways, an iPhone keeps the first 59 px for its camera, and 590 read as 90. iOS takes no
+notice of `orientation` in the manifest. No desktop browser shows it, but Chromium does over CDP
+(`Emulation.setSafeAreaInsetsOverride`).
+
 **iOS 26 and later blur the top of an installed app** (Liquid Glass's scroll edge
 effect), and no meta tag or CSS property turns it off. WebKit leaves the blur out
 only when a fixed, full-width, coloured box over 10px tall is uppermost at the
@@ -606,7 +787,24 @@ blur, so check it on an iPhone, from the home screen.
 widths with no navigation, and jsdom never evaluates media queries;
 `tests/navBreakpoints.test.tsx` can only compare the class names. `useWide()` is
 for markup that truly differs. It answers false in jsdom, so a test sees the
-phone unless it stubs `matchMedia`.
+phone unless it stubs `matchMedia`. **A width is written in rem, never px**: large
+text set in the browser moves every width in rem, and one in px then drew a page
+half as each layout. A list whose rows have a set height takes it from `useRem`.
+
+**A box that scrolls has to be positioned** (`relative`). Otherwise the `sr-only`
+words in it are placed on the page and stretch it: Food ran on into 800 px of
+black.
+
+**A laptop's window is short.** Under the browser's own bars a 1366 × 768 screen
+leaves the page about 640 px, and a 1440 × 900 one 790. `short:` is a desktop
+window up to 820 px high, and there Gym's Add set, Home's one action, Food's Add and
+the charts in Weight and Stats, dates included, must be in view without scrolling. It comes after `xl:` in the built styles, so it wins over
+it. Home has to fit whole, so it has two more: `snug:` up to 950 px, for a 1440 × 900
+screen's window, and `low:` up to 720 px. Measure it in all four states of the day,
+since a change to one block moves the others: weigh-in next, workout next, one under
+way, food next. A page's content starts at `--top`, which it also sets, and ends `--end`
+above the window's edge. What stands beside a list is a `SidePanel`, which ends there
+too.
 
 **A shared link's card names the production domain.** `og:image` and `og:url`
 in `src/index.html` must be absolute, so they spell out
@@ -625,9 +823,8 @@ after the app is removed from the home screen and added again.
 `barcode-detector` ponyfill, whose `locateFile` points at
 `/static/wasm/zxing_reader-<version>.wasm`; `rsbuild.config.ts` copies that file
 into the build (`output.copy`) under zxing-wasm's own version. Remove the copy
-and the URL is a 404, so scanning fails on every iPhone (it no longer comes
-back as `index.html` to be cached as the decoder: see Offline). Remove
-`locateFile` and the ponyfill fetches from jsDelivr at scan time.
+and the URL is a 404, so scanning fails on every iPhone. Remove `locateFile` and
+the ponyfill fetches from jsDelivr at scan time.
 
 **The Content Security Policy is in `vercel.json`, so only the deployed site has
 it.** `npm run dev:web` sends no such header: something loaded from another
@@ -657,6 +854,10 @@ The server's tests still run on the real day, since Postgres has its own clock.
 satisfied by a handler that does nothing, so it sits beside "does serve hashed
 build output".
 
+**A sheet that is closing is still in the document** while it fades, so finding the
+dialog doesn't show that it stayed open. Type in it again. A number box selects
+its text when it gets the focus, so in a test typing replaces what was there.
+
 **Don't name a `.tsx` test after a `.ts` one**, even in another case: Windows
 takes `Flight.test.tsx` and `flight.test.ts` for one name, TypeScript keeps the
 `.ts`, and the other is neither type-checked nor linted.
@@ -665,10 +866,13 @@ takes `Flight.test.tsx` and `flight.test.ts` for one name, TypeScript keeps the
 `main` runs lint, typecheck, build and all three suites, the server's against a
 throwaway Postgres 17 (`.github/workflows/ci.yml`). Vercel runs the highest Node
 major that `engines` in `package.json` allows, whatever its own project setting
-says, so raise that cap and CI's `node-version` together. supertest starts and closes a
-server per request, and several fired at once reset a connection now and then
-on Linux, so send a test's requests one at a time unless concurrency is the
-point.
+says, so raise that cap and CI's `node-version` together. Both may run a newer Node than
+yours, and both keep UTC. Before a push, run the suites on that Node with `TZ=UTC`: an older
+one refused a file nested too deep by itself, and on theirs it reached Postgres, whose error
+the route didn't know. A test that shows the device's time zone pins it (`deviceZone`).
+supertest starts and closes a server per request, and several fired at once
+reset a connection now and then on Linux, so send a test's requests one at a
+time unless concurrency is the point.
 
 Tests run against `app_test`, and the suite refuses to start against anything
 else.
@@ -681,6 +885,10 @@ else.
 npm run dev:api      # Express on :3001
 npm run dev:web      # RSBuild on :5173, proxying /api to :3001
 ```
+
+**The other two workspaces read `shared` as it was last built.** After a change in
+`shared/src`, run `npm run build -w @dashboard/shared`, or the app and its tests go on
+using the old code and nothing says so.
 
 The proxy gives the browser **one origin**. Without it the session cookie is
 cross-site and dropped, and nothing authenticated works locally.

@@ -1,8 +1,11 @@
-import { parseDecimal } from "@/lib/number";
+import { LIMITS } from "@dashboard/shared";
+import { kg1, numberIn, refusal } from "@/lib/number";
 
-/** A typed weigh-in as kg, or null when it can't be saved (not 0 < x < 500); one rule for Weight and Home. */
-export function parseWeighIn(raw: string): number | null {
-  // Not parseFloat: it reads "80,4" as 80, a wrong weigh-in saved without a word.
-  const kg = parseDecimal(raw);
-  return kg !== null && kg > 0 && kg < 500 ? kg : null;
-}
+/** A typed weigh-in as kg, or null when it can't be saved; one rule for Weight and Home. */
+export const parseWeighIn = (raw: string) => numberIn(raw, LIMITS.bodyKg);
+
+/** Why it can't be. */
+export const weighInRefusal = (raw: string) => refusal(raw, LIMITS.bodyKg, "kg");
+
+/** Grey in an empty box: the last weigh-in, or a figure nobody could take for one. */
+export const weighInHint = (latest: number | null | undefined) => (latest == null ? "0.0" : kg1(latest));

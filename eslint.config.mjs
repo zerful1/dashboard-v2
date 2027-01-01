@@ -11,7 +11,7 @@ export default defineConfig(
     languageOptions: { parserOptions: { project: ["tsconfig.json", "client/tsconfig.json", "server/tsconfig.test.json", "shared/tsconfig.test.json"], tsconfigRootDir: import.meta.dirname } },
     rules: {
       "@typescript-eslint/no-floating-promises": "error",
-      // tsc's noUnusedLocals and noUnusedParameters already cover this.
+      // tsc's noUnusedLocals and noUnusedParameters, on in every package, cover this.
       "@typescript-eslint/no-unused-vars": "off",
     },
   },

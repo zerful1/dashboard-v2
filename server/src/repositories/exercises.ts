@@ -79,13 +79,12 @@ export async function reorderExercises(
   orderedIds: string[],
 ): Promise<Exercise[]> {
   return withTransaction(async (client) => {
-    for (const [index, id] of orderedIds.entries()) {
-      await client.query(
-        `UPDATE ${T.exercises} SET sort_order = $3
-          WHERE user_id = $1 AND id = $2 AND day_type = $4`,
-        [userId, id, index + 1, dayType],
-      );
-    }
+    await client.query(
+      `UPDATE ${T.exercises} e SET sort_order = o.n
+         FROM unnest($3::uuid[]) WITH ORDINALITY AS o(id, n)
+        WHERE e.id = o.id AND e.user_id = $1 AND e.day_type = $2`,
+      [userId, dayType, orderedIds],
+    );
     const { rows } = await client.query<Exercise>(
       `SELECT id, user_id, day_type, exercise_name, sort_order
          FROM ${T.exercises} WHERE user_id = $1 AND day_type = $2 ORDER BY sort_order`,

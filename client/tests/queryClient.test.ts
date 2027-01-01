@@ -10,7 +10,7 @@ beforeEach(() => vi.mocked(toast.error).mockClear());
 
 async function failWith(options: { onError?: () => void; meta?: Record<string, unknown> }): Promise<void> {
   const observer = new MutationObserver(createQueryClient(), {
-    mutationFn: () => Promise.reject(new ApiError(500, "Could not save")),
+    mutationFn: () => Promise.reject(new ApiError(409, "That name is taken")),
     retry: false,
     ...options,
   });
@@ -24,7 +24,7 @@ describe("mutation failures", () => {
     await failWith({ onError: rollback });
     expect(rollback).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(toast.error).toHaveBeenCalledWith("Could not save");
+    expect(toast.error).toHaveBeenCalledWith("That name is taken");
   });
 
   // The complement: moving the handler must not double up where there is no hook-level onError at all.
@@ -37,6 +37,38 @@ describe("mutation failures", () => {
   it("stays quiet for a write whose screen shows its own failure", async () => {
     await failWith({ meta: { errorToast: false } });
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+const toastFor = async (err: Error) => {
+  const observer = new MutationObserver(createQueryClient(), { mutationFn: () => Promise.reject(err), retry: false });
+  await observer.mutate(undefined).catch(() => {});
+  return vi.mocked(toast.error).mock.calls.at(-1)![0];
+};
+
+describe("a failed save says whether it saved", () => {
+  it("when the server hits a fault of its own", async () => {
+    expect(await toastFor(new ApiError(500, "Something went wrong"))).toBe("Something went wrong — not saved");
+  });
+
+  // Vercel's own answer when it gave up on the server, whose write may have gone through.
+  it.each([502, 504])("when the host answers %i in its place", async (status) => {
+    expect(await toastFor(new ApiError(status, "Something went wrong"))).toBe("Something went wrong — may not have saved");
+  });
+
+  it("when the server can't be reached", async () => {
+    expect(await toastFor(new TypeError("Failed to fetch"))).toBe("No answer from the server — may not have saved");
+  });
+});
+
+describe("a save after the session ended elsewhere", () => {
+  it("says it is signed out and nothing was saved", async () => {
+    expect(await toastFor(new ApiError(401, "Not authenticated", "unauthorized"))).toBe("You're signed out — not saved");
+  });
+
+  // The same status and code, but the session still stands.
+  it.each(["Current password is incorrect", "Password is incorrect", "Invalid email or password"])("leaves '%s' as it is", async (words) => {
+    expect(await toastFor(new ApiError(401, words, "unauthorized"))).toBe(words);
   });
 });
 
@@ -90,15 +122,6 @@ describe("writes made offline", () => {
     });
     await observer.mutate(undefined).catch(() => {});
     expect(toast.error).toHaveBeenCalledWith("Timed out — may not have saved");
-  });
-
-  it("keep the general message for a network failure while online", async () => {
-    const observer = new MutationObserver(createQueryClient(), {
-      mutationFn: () => Promise.reject(new TypeError("Failed to fetch")),
-      retry: false,
-    });
-    await observer.mutate(undefined).catch(() => {});
-    expect(toast.error).toHaveBeenCalledWith("Something went wrong");
   });
 });
 
@@ -158,16 +181,32 @@ describe("createQueryClient's retry", () => {
 });
 
 describe("query failures", () => {
-  const fail = (qc: ReturnType<typeof createQueryClient>, key: string, message: string) =>
-    qc.fetchQuery({ queryKey: [key], queryFn: () => Promise.reject(new ApiError(500, message)), retry: false }).catch(() => {});
+  const fail = (qc: ReturnType<typeof createQueryClient>, key: string, err = new ApiError(500, "boom")) =>
+    qc.fetchQuery({ queryKey: [key], queryFn: () => Promise.reject(err), retry: false, staleTime: 0 }).catch(() => {});
 
-  // The menu's figures read several lists at once; sonner shows one toast per id.
-  it("share one toast when the message is the same, and not when it differs", async () => {
+  // The screen says it where the figures would have been, and a toast as well would say one thing twice.
+  it("say nothing when there was nothing to show", async () => {
+    await fail(createQueryClient(), "a");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  // Old figures look as good as new. Several lists fail at once, and sonner shows one toast per id.
+  it("say once that what is on the screen is the last that loaded", async () => {
     const qc = createQueryClient();
-    await Promise.all([fail(qc, "a", "Something went wrong"), fail(qc, "b", "Something went wrong"), fail(qc, "c", "Too many searches")]);
-    const ids = vi.mocked(toast.error).mock.calls.map(([, options]) => options?.id);
-    expect(ids).toHaveLength(3);
-    expect(ids.every(Boolean)).toBe(true);
-    expect(new Set(ids).size).toBe(2);
+    qc.setQueryData(["a"], "old");
+    qc.setQueryData(["b"], "old");
+    await Promise.all([fail(qc, "a"), fail(qc, "b")]);
+    const calls = vi.mocked(toast.error).mock.calls;
+    expect(calls.map(([message]) => message)).toEqual(["Couldn't refresh — showing saved data", "Couldn't refresh — showing saved data"]);
+    expect(new Set(calls.map(([, options]) => options?.id)).size).toBe(1);
+    expect(calls[0]![1]?.id).toBeTruthy();
+  });
+
+  // Auth handles it: the session ended, or a password was wrong.
+  it("leave a 401 to the sign-in check", async () => {
+    const qc = createQueryClient();
+    qc.setQueryData(["a"], "old");
+    await fail(qc, "a", new ApiError(401, "Not authenticated"));
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

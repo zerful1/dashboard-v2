@@ -1,13 +1,16 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { buddyLoadFor, loadFor, stepFor, STANDARD_PLATES_KG, type Load } from "@dashboard/shared";
+import { buddyLoadFor, loadFor, round2, stepFor, STANDARD_PLATES_KG, type Load } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { NoFigure } from "@/components/ui/NoFigure";
+import { useWide } from "@/hooks/useWide";
+import { useSaid } from "@/hooks/useSaid";
 import { cn } from "@/lib/cn";
 import { parseDecimal } from "@/lib/number";
 import { PlateSleeve } from "./PlateSleeve";
 import { readPrefs, writePrefs, type PlateMode } from "./platePrefs";
 
-const kg = (n: number) => String(Math.round(n * 100) / 100);
+const kg = (n: number) => String(round2(n));
 
 /** A weight worth answering for: a number from 0 to 1000 kg (the cap bounds the plate search). */
 const usable = (n: number | null): n is number => n !== null && n >= 0 && n <= 1000;
@@ -15,7 +18,7 @@ const usable = (n: number | null): n is number => n !== null && n >= 0 && n <= 1
 function Closest({ load }: { load: Extract<Load, { kind: "ok" }> }) {
   if (load.offByKg === 0) return null;
   return (
-    <p className="mt-2 text-[15px] text-caution xl:col-span-2">
+    <p className="mt-2 text-[0.9375rem] text-caution xl:col-span-2">
       Closest you can load: {kg(load.loadedKg)} kg, {kg(Math.abs(load.offByKg))} kg{" "}
       {load.offByKg < 0 ? "under" : "over"}
     </p>
@@ -25,7 +28,7 @@ function Closest({ load }: { load: Extract<Load, { kind: "ok" }> }) {
 /** One side in words, like plates counted together: "2 × 20, 1.25 each side". */
 function PlateWords({ plates }: { plates: number[] }) {
   return (
-    <div className="text-[17px]">
+    <div className="text-[1.0625rem]">
       <ul aria-label="Plates each side" className="inline font-bold">
         {[...new Set(plates)].map((p) => {
           const n = plates.filter((q) => q === p).length;
@@ -43,42 +46,47 @@ function PlateWords({ plates }: { plates: number[] }) {
 
 const RESULT = "border-t border-raised pt-4 pb-[18px] lg:border-0 lg:pt-0 lg:pb-9";
 
-/** One side as a huge figure, with what goes on the sleeve drawn and said. */
+/** One side as a huge figure, with what goes on the sleeve drawn and said. A desktop draws the bare sleeve until there is an
+ *  answer: that half of the page would be empty. */
 function Result({
   label,
   load,
   inner,
   outer = [],
   total,
+  paired = false,
 }: {
   label: string;
   load: Load | null;
   inner?: number[];
   outer?: number[];
   total?: boolean;
+  paired?: boolean;
 }) {
+  const wide = useWide();
   const plates = load?.kind === "ok" ? load.plates : [];
+  const size = cn("figure mt-3 text-[92px]", paired ? "lg:text-[clamp(92px,calc(100dvh-800px),150px)] short:mt-2 short:text-[72px]" : "lg:text-[150px]");
   return (
-    <div className={cn(RESULT, "xl:grid xl:grid-cols-[clamp(230px,21vw,330px)_minmax(0,1fr)] xl:items-end xl:gap-x-12")}>
+    <div className={cn(RESULT, paired ? "short:pb-5" : "xl:grid xl:grid-cols-[minmax(clamp(230px,21vw,330px),max-content)_minmax(0,1fr)] xl:items-end xl:gap-x-12")}>
       <div>
         <p className="lbl">{label}</p>
-        {load === null && <p className="figure mt-3 text-[92px] text-muted lg:text-[150px]">—</p>}
+        {load === null && <p className={size}><NoFigure /></p>}
         {load?.kind === "below" && <p className="mt-2">Less than the machine on its own</p>}
         {load?.kind === "ok" && plates.length === 0 && <p className="mt-2">Just the machine</p>}
         {load?.kind === "ok" && plates.length > 0 && (
           <>
-            <p className="figure mt-3 mb-1.5 text-[92px] font-[250] lg:text-[150px]">
+            <p className={cn(size, "mb-1.5 font-[250] whitespace-nowrap")}>
               {kg(load.perSideKg)}
-              <small className="text-[26px] text-muted"> kg</small>
+              <small className="text-[1.625rem] tracking-normal text-muted"> kg</small>
             </p>
             {total && <p className="lbl mt-3">{kg(load.perSideKg * 2)} kg of plates</p>}
           </>
         )}
       </div>
-      {plates.length > 0 && (
-        <div className="mt-2 min-w-0">
-          <PlateSleeve inner={inner ?? plates} outer={outer} />
-          <PlateWords plates={plates} />
+      {(plates.length > 0 || (wide && !load)) && (
+        <div className={cn("mt-2 min-w-0", paired && "lg:mt-4")}>
+          <PlateSleeve inner={inner ?? plates} outer={outer} paired={paired} />
+          {plates.length > 0 && <PlateWords plates={plates} />}
         </div>
       )}
       {load?.kind === "ok" && <Closest load={load} />}
@@ -112,8 +120,8 @@ function Stepper({
   };
   const btn = "grid h-14 w-14 shrink-0 place-items-center hover:bg-raised";
   return (
-    <div className="flex items-end gap-3 border-t border-raised pt-2.5 pb-3">
-      <div className="min-w-0 flex-1">
+    <div className="flex items-end gap-3 border-t border-raised pt-2.5 pb-3 large-text:flex-wrap large-text:justify-end">
+      <div className="min-w-0 flex-1 large-text:basis-full">
         <label htmlFor={id} className="lbl block">
           {label}
         </label>
@@ -121,16 +129,18 @@ function Stepper({
           id={id}
           inputMode="decimal"
           autoComplete="off"
+          // An empty box counts as 0, as + and - do, and would otherwise be blank space.
+          placeholder="0"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="figure h-[58px] border-b-0 text-[64px] font-[275] lg:h-[68px] lg:text-[76px]"
         />
       </div>
       <div className="flex">
-        <button type="button" aria-label={`Less ${label}`} onClick={() => nudge(-1)} className={btn}>
+        <button type="button" aria-label={`${label}, less`} onClick={() => nudge(-1)} className={btn}>
           <Sign />
         </button>
-        <button type="button" aria-label={`More ${label}`} onClick={() => nudge(1)} className={btn}>
+        <button type="button" aria-label={`${label}, more`} onClick={() => nudge(1)} className={btn}>
           <Sign plus />
         </button>
       </div>
@@ -143,7 +153,15 @@ const RACK: Record<number, [number, number]> = {
   25: [62, 22], 20: [55, 19], 15: [47, 17], 10: [40, 14], 5: [32, 12], 2.5: [25, 9], 1.25: [17, 9],
 };
 
+/** A weight and what it takes, as one thing to read out. */
+function spokenLoad(total: number | null, load: Load | null): string {
+  if (!load || total === null) return "";
+  const side = load.kind === "below" ? "less than the machine" : load.plates.length === 0 ? "just the machine" : `${kg(load.perSideKg)} kg each side${load.offByKg === 0 ? "" : `, closest ${kg(load.loadedKg)} kg`}`;
+  return `${kg(total)} kg, ${side}`;
+}
+
 export function PlatesTab() {
+  const wide = useWide();
   const platesLabelId = useId();
   const [saved] = useState(readPrefs);
   const [mode, setMode] = useState<PlateMode>(saved.mode);
@@ -159,7 +177,8 @@ export function PlatesTab() {
   };
   useEffect(() => writePrefs({ mode, start, plates: available }), [mode, start, available]);
   const step = stepFor(available);
-  const startKg = parseDecimal(start);
+  // Left empty it is the 0 it shows. An empty total has no answer.
+  const startKg = start.trim() === "" ? 0 : parseDecimal(start);
   const totalKg = parseDecimal(total);
   const youKg = parseDecimal(you);
   const buddyKg = parseDecimal(buddy);
@@ -174,6 +193,9 @@ export function PlatesTab() {
           buddy: usable(startKg) && usable(buddyKg) ? loadFor(startKg, buddyKg, available) : null,
           swap: null,
         };
+  // Only the screen shows the answer.
+  const [mine, theirs] = [spokenLoad(youKg, pair.you), spokenLoad(buddyKg, pair.buddy)];
+  useSaid(mode === "me" ? spokenLoad(totalKg, load) : [mine && `You ${mine}`, theirs && `Buddy ${theirs}`].filter(Boolean).join(". "));
   const swap = pair.swap;
   const hasDashed = swap !== null && swap.outer.length > 0;
   /** A lifter's figure and sleeve; the heavier one's outer plates are drawn dashed. */
@@ -183,7 +205,7 @@ export function PlatesTab() {
     const label = hasDashed ? `${name}, ${inside ? "solid" : "solid and dashed"}` : name;
     const moving = swap && !inside;
     return (
-      <Result key={who} label={label} load={pair[who]} inner={moving ? swap.inner : undefined} outer={moving ? swap.outer : undefined} />
+      <Result key={who} paired label={label} load={pair[who]} inner={moving ? swap.inner : undefined} outer={moving ? swap.outer : undefined} />
     );
   };
   return (
@@ -202,7 +224,7 @@ export function PlatesTab() {
               variant={mode === key ? "selected" : "subtle"}
               aria-pressed={mode === key}
               onClick={() => setMode(key)}
-              className="px-0 text-[19px]"
+              className="px-0 text-[1.1875rem]"
             >
               {text}
             </Button>
@@ -220,6 +242,7 @@ export function PlatesTab() {
         {tooBig && <p className="pb-3 text-muted">Up to 1000 kg</p>}
       </div>
       <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        {mode === "me" && !load && wide && <Result label="Each side" load={null} />}
         {mode === "me" && load?.kind === "below" && (
           <p className={RESULT}>Less than the machine on its own</p>
         )}
@@ -234,14 +257,17 @@ export function PlatesTab() {
           ))}
         {mode === "buddy" && (
           <>
-            {swap?.inside === "you" ? [lifter("you"), lifter("buddy")] : [lifter("buddy"), lifter("you")]}
+            {/* The one whose plates stay on comes first. Side by side on a desktop, or what to swap was under the window's edge. */}
+            <div className="lg:grid lg:grid-cols-2 lg:gap-x-10">
+              {swap?.inside === "buddy" ? [lifter("buddy"), lifter("you")] : [lifter("you"), lifter("buddy")]}
+            </div>
             {swap && (
               <div className="border-t border-accent pt-3.5">
                 {swap.outer.length === 0 ? (
                   <p className="text-muted">{youKg === buddyKg ? "Same weight" : "Same plates for both"}, nothing to swap</p>
                 ) : (
                   <>
-                    <p className="place text-[19px]">To swap</p>
+                    <p className="place text-[1.1875rem]">To swap</p>
                     <p className="mt-1">Take off or add {swap.outer.map(kg).join(", ")} each side</p>
                   </>
                 )}
@@ -251,10 +277,10 @@ export function PlatesTab() {
         )}
       </div>
       <div className="mt-[30px]">
-        <h2 id={platesLabelId} className="place text-[19px]">
+        <h2 id={platesLabelId} className="place text-[1.1875rem]">
           Plates at your gym
         </h2>
-        <div role="group" aria-labelledby={platesLabelId} className="mt-2 grid max-w-[480px] grid-cols-7 items-end">
+        <div role="group" aria-labelledby={platesLabelId} className="mt-2 grid max-w-[480px] grid-cols-7 items-end large-text:grid-cols-4 large-text:gap-y-3">
           {STANDARD_PLATES_KG.map((p) => {
             const isOn = on.includes(p);
             // The only plate left on ignores taps: aria-disabled keeps it focusable, and it reads muted.

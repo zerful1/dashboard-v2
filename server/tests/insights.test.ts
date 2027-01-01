@@ -71,6 +71,18 @@ describe("weekly review endpoint", () => {
   });
 });
 
+describe("a week trained on another split", () => {
+  it("has no target, once a day it was logged under is gone from the split", async () => {
+    const agent = await signedIn(alice);
+    await logSet(agent, "2026-09-22", 60, 5);
+    const target = async () => (await agent.get("/api/insights/review?week=2026-09-21").expect(200)).body.trainingTarget as number;
+    expect(await target()).toBe(5);
+    const split = (await agent.get("/api/split").expect(200)).body as { week: unknown[]; days: { day_type: number; label: string }[] };
+    await agent.put("/api/split").send({ ...split, days: split.days.map((d) => ({ ...d, label: `New ${d.label}` })) }).expect(200);
+    expect(await target()).toBe(0);
+  });
+});
+
 // Two saves in a day tie on effective_from, and created_at must compare as a Date, not a string.
 describe("weekly review with targets saved twice in a day", () => {
   it("answers with the later target instead of failing", async () => {

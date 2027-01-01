@@ -128,6 +128,98 @@ describe("starting with no signal", () => {
   });
 });
 
+describe("starting with a signal", () => {
+  /** /me left unanswered until the test says so, as from a server that has been asleep. */
+  function slowMe() {
+    let answer!: (me: unknown) => void;
+    let refuse!: (err: unknown) => void;
+    const said = new Promise((yes, no) => {
+      answer = yes;
+      refuse = no;
+    });
+    const spy = mockApi({ "/api/auth/me": () => said });
+    return { spy, answer, refuse };
+  }
+
+  it("shows the remembered user at once, while the server is still being asked", async () => {
+    saveUser(ME);
+    const { spy, answer } = slowMe();
+    renderAuth();
+    // The first picture, not one that waits.
+    expect(state()).toHaveTextContent("in:a@b.com");
+    expect(spy.mock.calls.map((c) => c[0])).toEqual(["/api/auth/me"]);
+
+    await act(async () => answer(ME));
+    expect(state()).toHaveTextContent("in:a@b.com");
+    // Confirmed: the signal coming and going is no reason to ask again.
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the server when nobody is remembered", async () => {
+    const { answer } = slowMe();
+    renderAuth();
+    expect(state()).toHaveTextContent("loading");
+    await act(async () => answer(ME));
+    expect(state()).toHaveTextContent("in:a@b.com");
+  });
+
+  it("signs out and empties both copies of the cache if that session has ended", async () => {
+    saveUser(ME);
+    const { refuse } = slowMe();
+    const purge = vi.spyOn(persister, "removeClient");
+    const qc = renderAuth();
+    qc.setQueryData(["weights", ME.id], [80, 81]);
+    expect(state()).toHaveTextContent("in:a@b.com");
+
+    await act(async () => refuse(new ApiError(401, "Not authenticated", "unauthorized")));
+    expect(state()).toHaveTextContent("out");
+    expect(screen.getByTestId("session-error")).toHaveTextContent("none");
+    expect(qc.getQueryData(["weights", ME.id])).toBeUndefined();
+    expect(purge).toHaveBeenCalled();
+    expect(readSavedUser()).toBeNull();
+  });
+
+  it("keeps nothing of the remembered user if the session turns out to be someone else's", async () => {
+    saveUser(ME);
+    const { answer } = slowMe();
+    const purge = vi.spyOn(persister, "removeClient");
+    const qc = renderAuth();
+    qc.setQueryData(["weights", ME.id], [80, 81]);
+
+    await act(async () => answer({ id: "2", email: "c@d.com", demo: false }));
+    expect(state()).toHaveTextContent("in:c@d.com");
+    expect(qc.getQueryData(["weights", ME.id])).toBeUndefined();
+    expect(purge).toHaveBeenCalled();
+    expect(readSavedUser()?.id).toBe("2");
+  });
+
+  it("asks /me once when the open page's requests are refused before it answers", async () => {
+    saveUser(ME);
+    const { spy, refuse } = slowMe();
+    const qc = renderAuth();
+    await act(async () => {
+      await qc
+        .fetchQuery({ queryKey: ["weights"], queryFn: () => Promise.reject(new ApiError(401, "Not authenticated", "unauthorized")), retry: false })
+        .catch(() => undefined);
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
+    await act(async () => refuse(new ApiError(401, "Not authenticated", "unauthorized")));
+    expect(state()).toHaveTextContent("out");
+  });
+
+  it("does not show whoever signed out here while the server still has to be told", async () => {
+    saveUser(ME);
+    window.localStorage.setItem("dashboard-sign-out-owed", "1");
+    mockApi({ "/api/auth/logout": () => undefined, "/api/auth/me": () => { throw new ApiError(401, "Not authenticated", "unauthorized"); } });
+    renderAuth();
+    expect(state()).toHaveTextContent("loading");
+    await waitFor(() => expect(state()).toHaveTextContent("out"));
+  });
+});
+
 describe("the remembered user is settled by the server", () => {
   it("asks again when the signal returns, and signs out and purges if the session had ended", async () => {
     saveUser(ME);

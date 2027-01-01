@@ -55,10 +55,29 @@ describe("the palette", () => {
     expect(CSS.slice(CSS.indexOf("@media (forced-colors"))).toMatch(/\.text-bg \{\s*forced-color-adjust: none;/);
   });
 
+  // The tint is dropped, and nothing else marked the row that was picked.
+  it("draws a line round what is picked in high contrast", () => {
+    const forced = CSS.slice(CSS.indexOf("@media (forced-colors"));
+    expect(forced.slice(0, forced.indexOf("\n}"))).toMatch(/\.bg-accent\\\/10 \{\s*outline: 2px solid;/);
+  });
+
   // The box of one line covers the foot of the line above it.
   it("draws page names solid there, and big figures without a box", () => {
     expect(CSS).toMatch(/@utility cut-edge \{[^}]*@media \(forced-colors: active\) \{\s*color: var\(--color-text\);\s*forced-color-adjust: none;/);
-    expect(CSS).toMatch(/@media \(min-width: 1024px\) \{\s*\.figure:not\(input\) \{\s*forced-color-adjust: none;/);
+    // At every width: on a phone the box covered "Today", over Home's figure.
+    const forced = CSS.slice(CSS.indexOf("@media (forced-colors"));
+    expect(forced.slice(0, forced.indexOf("\n}"))).toMatch(/\n {2}\.figure:not\(input\) \{\s*forced-color-adjust: none;/);
+  });
+
+  // Drawn for a black page, the maps' names stood in black smears on a white theme.
+  it("turns the land over on a white theme, and leaves the muscles on their black body", () => {
+    expect(CSS).toMatch(/@media \(forced-colors: active\) and \(prefers-color-scheme: light\) \{\s*canvas:not\(\[data-own-ground\] canvas\) \{\s*filter: invert\(1\);/);
+    expect(readFileSync(clientPath("src/features/gym/muscles/MuscleBodies.tsx"), "utf8")).toContain("<div ref={host} data-own-ground ");
+  });
+
+  // It leaves gradients out, and this one is all that marks a day that went over.
+  it("keeps the stripes of a day over its target there", () => {
+    expect(CSS).toMatch(/@utility bar-over \{[^}]*forced-color-adjust: none;/);
   });
 
   it("names colours by their job, so sage and gold are gone", () => {

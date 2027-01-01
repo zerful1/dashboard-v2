@@ -21,7 +21,7 @@ export function Field({ label, htmlFor, error, hint, children }: Props) {
         "aria-describedby":
           [children.props["aria-describedby"], ownDescribedBy].filter(Boolean).join(" ") || undefined,
         // A boolean true or undefined, never "false": Input's `aria-[invalid=true]` selector keys on it.
-        "aria-invalid": error ? true : undefined,
+        "aria-invalid": error ? true : children.props["aria-invalid"],
       })
     : children;
 

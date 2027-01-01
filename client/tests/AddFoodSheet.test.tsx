@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Announcer } from "../src/components/ui/Announcer";
 import { AddFood } from "../src/features/nutrition/AddFood";
 import { AddFoodSheet } from "../src/features/nutrition/AddFoodSheet";
 import * as apiModule from "../src/lib/api";
-import type { FoodSearchResult, RecentFood } from "@dashboard/shared";
+import { ApiError } from "../src/lib/api";
+import { pressEnter } from "./pressEnter";
+import { FOOD_SEARCH_MAX, type FoodSearchResult, type RecentFood } from "@dashboard/shared";
 
 vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }),
@@ -30,11 +33,13 @@ const RECENT: RecentFood[] = [
   },
 ];
 
-function mockApi(recent: () => Promise<RecentFood[]> = async () => RECENT) {
+/** `logged`: the foods eaten before that a search finds. */
+function mockApi(recent: () => Promise<RecentFood[]> = async () => RECENT, logged: () => Promise<RecentFood[]> = async () => []) {
   const calls: string[] = [];
   vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
     calls.push(path);
     if (path.startsWith("/api/food/search")) return SEARCH as never;
+    if (path.startsWith("/api/nutrition/recents?q=")) return (await logged()) as never;
     if (path.startsWith("/api/nutrition/recents")) return (await recent()) as never;
     throw new Error(`unexpected ${path}`);
   });
@@ -42,11 +47,11 @@ function mockApi(recent: () => Promise<RecentFood[]> = async () => RECENT) {
 }
 
 let lastClient: QueryClient;
-function renderSheet(addEntry = { mutate: vi.fn(), isPending: false }) {
+function renderSheet(addEntry = { mutate: vi.fn(), isPending: false }, past = false) {
   lastClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={lastClient}>
-      <AddFoodSheet open onClose={() => {}} date="2026-09-23" addEntry={addEntry as never} />
+      <AddFoodSheet open onClose={() => {}} date="2026-09-23" today={past ? "2026-09-24" : undefined} addEntry={addEntry as never} />
     </QueryClientProvider>,
   );
   return addEntry;
@@ -58,6 +63,74 @@ afterEach(() => {
 });
 
 describe("AddFoodSheet", () => {
+  // Browsing an old day, it was the only word of where the food would go.
+  it.each([
+    [false, "Add food"],
+    [true, "Add food to Wed 23 Sep"],
+  ])("names the day when it is a past one (%s)", (past, name) => {
+    mockApi();
+    renderSheet(undefined, past);
+    expect(screen.getByRole("dialog", { name })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["how many it found", SEARCH, "2 foods found"],
+    ["that nothing matches", { hits: [] }, "No matches"],
+    ["that it failed", null, "Search failed"],
+  ])("says aloud %s, as the list fills in without a word", async (_what, answer, words) => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (!path.startsWith("/api/food/search")) return [] as never;
+      if (!answer) throw new ApiError(500, "boom");
+      return answer as never;
+    });
+    renderSheet();
+    render(<Announcer />);
+    await userEvent.type(await screen.findByLabelText("Search foods"), "oats");
+    await waitFor(() => expect(document.getElementById("announcer")).toHaveTextContent(words));
+  });
+
+  // "Try again" is the wrong advice to someone searching too fast.
+  it.each([
+    [new ApiError(429, "Too many searches. Try again in a few minutes."), "Too many searches. Try again in a few minutes."],
+    [new ApiError(500, "Something went wrong"), "Search failed"],
+  ])("says why a search failed (%#)", async (err, says) => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/food/search")) throw err;
+      return [] as never;
+    });
+    renderSheet();
+    await userEvent.type(await screen.findByLabelText("Search foods"), "oats");
+    expect(await screen.findByText(says)).toBeInTheDocument();
+  });
+
+  // "Try again" had nothing to try with: only another word searched again.
+  it.each([
+    ["a search", "Search failed", "/api/food/search", "Oat bar"],
+    ["the recent foods", "Couldn't load your recent foods", "/api/nutrition/recents", "Oats, rolled"],
+  ])("tries %s again on Retry", async (what, says, fails, found) => {
+    mockApi();
+    const answers = vi.mocked(apiModule.api).getMockImplementation()!;
+    let down = true;
+    vi.mocked(apiModule.api).mockImplementation(async (path: string, init?: RequestInit) => {
+      if (down && path.startsWith(fails)) throw new ApiError(500, "boom");
+      return answers(path, init) as never;
+    });
+    renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: what === "a search" ? "Search" : "Recent" }));
+    if (what === "a search") await userEvent.type(screen.getByLabelText("Search foods"), "oats");
+    expect(await screen.findByText(says)).toBeInTheDocument();
+    down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(found)).toBeInTheDocument();
+  });
+
+  it("takes a search no longer than the server will look for", async () => {
+    mockApi();
+    renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Search" }));
+    expect(screen.getByLabelText("Search foods")).toHaveAttribute("maxlength", String(FOOD_SEARCH_MAX));
+  });
+
   it("searches, shows branded then generic hits with any warning, and logs the pick", async () => {
     mockApi();
     const addEntry = renderSheet();
@@ -105,13 +178,17 @@ describe("AddFoodSheet", () => {
     });
     renderSheet();
     await userEvent.type(await screen.findByLabelText("Search foods"), "beans");
+    render(<Announcer />);
     await userEvent.click(await screen.findByText("Heinz Beans"));
-    expect(await screen.findByText("Open Food Facts has no nutrition for that product")).toBeInTheDocument();
+    // Under the food that was pressed: over the results it could be off the screen, or beside another food.
+    const said = await screen.findByText("Open Food Facts has no nutrition for that product", { ignore: "#announcer" });
+    expect(said.closest("button")).toHaveTextContent("Heinz Beans");
+    await waitFor(() => expect(document.getElementById("announcer")).toHaveTextContent("Open Food Facts has no nutrition for that product"));
     // A new search's results don't carry the old failure.
     await userEvent.clear(screen.getByLabelText("Search foods"));
     await userEvent.type(screen.getByLabelText("Search foods"), "oats");
     await screen.findByText("Oat bar");
-    expect(screen.queryByText("Open Food Facts has no nutrition for that product")).toBeNull();
+    expect(screen.queryByText("Open Food Facts has no nutrition for that product", { ignore: "#announcer" })).toBeNull();
   });
 
   it("does not search offline, and says why", async () => {
@@ -151,6 +228,18 @@ describe("AddFoodSheet", () => {
       // What to do if the save fails.
       { onError: expect.any(Function) },
     );
+  });
+
+  it("goes on to the amount on Enter, once the food is filled in", async () => {
+    mockApi();
+    renderSheet();
+    await userEvent.click(screen.getByRole("tab", { name: "Custom" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Chicken wrap");
+    pressEnter();
+    expect(screen.getByLabelText("Name")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Calories (kcal)"), "610");
+    pressEnter();
+    expect(await screen.findByLabelText("Amount (g)")).toBeInTheDocument();
   });
 
   it("credits the food data", () => {
@@ -337,6 +426,18 @@ describe("AddFoodSheet, after an add", () => {
     expect(screen.getByRole("tab", { name: "Search" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("keeps the foods it had when a refresh fails", async () => {
+    let fail = false;
+    mockApi(async () => { if (fail) throw new Error("down"); return RECENT; });
+    renderSheet();
+    expect(await screen.findByText("Oats, rolled")).toBeInTheDocument();
+    fail = true;
+    await act(async () => lastClient.invalidateQueries({ queryKey: ["recents"] }));
+    await waitFor(() => expect(lastClient.getQueryState(["recents", "u1"])?.status).toBe("error"));
+    expect(screen.getByText("Oats, rolled")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load your recent foods")).toBeNull();
+  });
+
   // The closing sheet can still be tapped, after its reset has run.
   it("opens clean after an add made while it was closing", async () => {
     mockApi();
@@ -392,12 +493,24 @@ describe("AddFoodSheet, finding a food", () => {
     const box = await screen.findByLabelText("Filter recent foods");
     expect(screen.getByText("Food 3")).toBeInTheDocument();
     // The figure is drawn bare; its unit is still said.
-    expect(screen.getByRole("button", { name: /^Food 3 50 g\s*103\s*kcal$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Food 3 50\sg\s*103\s*kcal$/ })).toBeInTheDocument();
     await userEvent.type(box, "PLAIN greek");
     expect(screen.getByText("Greek yoghurt, plain")).toBeInTheDocument();
     expect(screen.queryByText("Food 3")).not.toBeInTheDocument();
     await userEvent.type(box, "x");
-    expect(screen.getByText("No recent foods match.")).toBeInTheDocument();
+    expect(screen.getByText("No recent foods match")).toBeInTheDocument();
+  });
+
+  it("reads out what the filter found", async () => {
+    mockApi(async () => many(7));
+    render(<Announcer />);
+    renderSheet();
+    const said = document.getElementById("announcer");
+    const box = await screen.findByLabelText("Filter recent foods");
+    await userEvent.type(box, "food");
+    await waitFor(() => expect(said).toHaveTextContent("6 foods found"), { timeout: 2000 });
+    await userEvent.type(box, "x");
+    await waitFor(() => expect(said).toHaveTextContent("No matches"), { timeout: 2000 });
   });
 
   it("keeps the filter on Back, and clears it after an add", async () => {
@@ -465,6 +578,8 @@ describe("AddFood in a page", () => {
       </QueryClientProvider>,
     );
     await userEvent.click(await screen.findByText("Oats, rolled"));
+    // In sight at the foot of the column. Custom's Next isn't: it lay over the boxes it waits for.
+    expect(screen.getByRole("button", { name: "Add" }).closest(".sticky")).not.toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(addEntry.mutate).toHaveBeenCalledTimes(1);
     expect(status()).toHaveTextContent("Added Oats, rolled");
@@ -472,6 +587,9 @@ describe("AddFood in a page", () => {
     expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
     // Focus must not fall to the page when the Add button goes.
     expect(screen.getByRole("tab", { name: "Recent" })).toHaveFocus();
+    await new Promise((done) => setTimeout(done, 500));
+    await userEvent.click(screen.getByRole("tab", { name: "Custom" }));
+    expect(screen.getByRole("button", { name: "Next" }).closest(".sticky")).toBeNull();
   });
 });
 
@@ -531,17 +649,38 @@ describe("AddFoodSheet, a typed-in food", () => {
     await userEvent.type(screen.getByLabelText("Calories (kcal)"), "300");
   };
 
-  it.each(["0", "6000", "abc"])("refuses a serving weight of %s at the field", async (weight) => {
+  it.each([
+    ["6000", "Up to 5,000 g"],
+    ["abc", "Numbers only"],
+  ])("refuses a serving weight of %s at the field", async (weight, why) => {
     mockApi();
     renderSheet();
     await typeWrap(weight);
     const box = screen.getByLabelText("Weight (g, optional)");
     expect(box).toHaveAttribute("aria-invalid", "true");
-    expect(box).toHaveAccessibleDescription("Above 0 and up to 5000, or leave it blank");
+    expect(box).toHaveAccessibleDescription(why);
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
     await userEvent.clear(box);
     expect(box).not.toHaveAttribute("aria-invalid");
     expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+  });
+
+  // Next went grey and nothing said why.
+  it("says how far a figure may go, and won't drop one it can't read", async () => {
+    mockApi();
+    renderSheet();
+    await typeWrap("80");
+    const kcal = screen.getByLabelText("Calories (kcal)");
+    await userEvent.type(kcal, "999");
+    expect(kcal).toHaveAccessibleDescription("Up to 20,000 kcal");
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    await userEvent.clear(kcal);
+    await userEvent.type(kcal, "300");
+    expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+    // Folded away or not, a figure that would be left out holds the food back.
+    await userEvent.type(screen.getByLabelText("Fibre (g)"), "2..5");
+    expect(screen.getByLabelText("Fibre (g)")).toHaveAccessibleDescription("Numbers only");
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
 
   const saveWrap = async () => {
@@ -578,5 +717,171 @@ describe("AddFoodSheet, a typed-in food", () => {
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByLabelText("Name")).toHaveValue("Wrap");
+  });
+});
+
+/** Rolled oats logged before, at 50 g: the food the UK table lists as 11-800. */
+const OATS_BEFORE: RecentFood = {
+  entry: RECENT[0]!.entry,
+  item: { ...CRISPS, id: "i1", source: undefined, external_source: "cofid", external_id: "11-800", name: "Oats, rolled", serving_description: null,
+    serving_grams: null, kcal_per_serving: null, protein_per_serving: null, fat_per_serving: null, carbs_per_serving: null, kcal_per_100g: 380 } as never,
+};
+
+describe("AddFoodSheet, a search of one's own foods", () => {
+  const search = async (words: string) => {
+    await userEvent.click(await screen.findByRole("tab", { name: "Search" }));
+    await userEvent.type(screen.getByLabelText("Search foods"), words);
+  };
+
+  it("puts a food logged before first, once, and opens it at its last amount", async () => {
+    mockApi(undefined, async () => [OATS_BEFORE]);
+    renderSheet();
+    await search("oat");
+    await screen.findByText("Oat bar");
+    const rows = screen.getAllByRole("button").map((b) => b.textContent).filter((t) => t?.includes("kcal"));
+    expect(rows).toEqual(["Oats, rolled 50\u00a0g190 kcal", "Oat bar Brand380 kcal/100 g"]);
+    await userEvent.click(screen.getByText("Oats, rolled"));
+    expect(screen.getByLabelText("Amount (g)")).toHaveValue("50");
+  });
+
+  // Open Food Facts can take seconds, and one's own foods are most of what is looked for.
+  it("shows them while the rest is still being looked up", async () => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/food/search")) return new Promise(() => {}) as never;
+      if (path.startsWith("/api/nutrition/recents")) return [OATS_BEFORE] as never;
+      throw new Error(`unexpected ${path}`);
+    });
+    renderSheet();
+    await search("oat");
+    expect(await screen.findByText("Oats, rolled")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Searching" })).toBeInTheDocument();
+  });
+
+  it("holds the rest back until they are in, so no row moves from under a finger", async () => {
+    let arrive!: () => void;
+    mockApi(undefined, () => new Promise((resolve) => (arrive = () => resolve([OATS_BEFORE]))));
+    renderSheet();
+    await search("oat");
+    await waitFor(() => expect(lastClient.getQueryState(["foodSearch", "u1", "oat"])?.status).toBe("success"));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+    expect(screen.queryByText("Oat bar")).not.toBeInTheDocument();
+    await act(async () => arrive());
+    expect(await screen.findByText("Oat bar")).toBeInTheDocument();
+  });
+
+  it("still lists the rest when they can't be read", async () => {
+    mockApi(undefined, () => Promise.reject(new apiModule.ApiError(500, "boom")));
+    renderSheet();
+    await search("oat");
+    expect(await screen.findByText("Oat bar")).toBeInTheDocument();
+    expect(screen.getByText("Oats, rolled")).toBeInTheDocument();
+  });
+});
+
+describe("AddFoodSheet, the amount", () => {
+  const pick = async () => {
+    await userEvent.click(await screen.findByText("Oats, rolled"));
+    return screen.getByLabelText("Amount (g)");
+  };
+  const type = async (box: HTMLElement, text: string) => {
+    await userEvent.clear(box);
+    await userEvent.type(box, text);
+  };
+
+  // It only went grey and said "Enter an amount".
+  it.each([
+    ["1000000", "Up to 100,000 g"],
+    ["15o", "Numbers only"],
+    // 380 kcal per 100 g.
+    ["6000", "Too much for one entry"],
+  ])("says why %s can't be added", async (text, why) => {
+    mockApi();
+    renderSheet();
+    const box = await pick();
+    await type(box, text);
+    expect(box).toHaveAccessibleDescription(why);
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    await type(box, "60");
+    expect(box).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
+  });
+
+  // The row that was pressed has gone, and the keyboard's place with it.
+  it("moves the focus to the food's name, and on a desktop to the amount", async () => {
+    mockApi();
+    renderSheet();
+    await pick();
+    expect(screen.getByRole("heading", { name: "Oats, rolled" })).toHaveFocus();
+    cleanup();
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      renderSheet();
+      expect(await pick()).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+// Yesterday's porridge, added at four in the afternoon, was filed under Snacks.
+describe("AddFoodSheet, on a day gone by", () => {
+  const at = (time: string) => new Date(`2026-09-23T${time}:00`).toISOString();
+  const addAt = async (time?: string) => {
+    await userEvent.click(await screen.findByText("Oats, rolled"));
+    if (time) fireEvent.change(screen.getByLabelText(/^Time/), { target: { value: time } });
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  };
+
+  it("asks when it was eaten, and starts the next food from there", async () => {
+    const time = clock();
+    mockApi();
+    const addEntry = renderSheet(undefined, true);
+    await addAt("08:15");
+    expect(addEntry.mutate).toHaveBeenLastCalledWith(expect.objectContaining({ date: "2026-09-23", logged_at: at("08:15") }));
+    time.pass(400);
+    await addAt();
+    expect(addEntry.mutate).toHaveBeenCalledTimes(2);
+    expect(addEntry.mutate).toHaveBeenLastCalledWith(expect.objectContaining({ logged_at: at("08:15") }));
+  });
+
+  it("starts from the time now, and won't add with none", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 8, 25, 16, 5) });
+    try {
+      mockApi();
+      renderSheet(undefined, true);
+      await userEvent.click(await screen.findByText("Oats, rolled"));
+      expect(screen.getByLabelText(/^Time/)).toHaveValue("16:05");
+      fireEvent.change(screen.getByLabelText(/^Time/), { target: { value: "" } });
+      expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts from the time now on the day itself, and leaves it to the server", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 8, 23, 16, 5) });
+    try {
+      mockApi();
+      const addEntry = renderSheet();
+      await userEvent.click(await screen.findByText("Oats, rolled"));
+      expect(screen.getByLabelText(/^Time/)).toHaveValue("16:05");
+      await userEvent.click(screen.getByRole("button", { name: "Add" }));
+      expect(addEntry.mutate.mock.calls[0]![0]).not.toHaveProperty("logged_at");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Lunch, logged at four. What comes after it is a snack, not more lunch.
+  it("sends a time given on the day itself, and starts the next food from now again", async () => {
+    const time = clock();
+    mockApi();
+    const addEntry = renderSheet();
+    await addAt("13:00");
+    expect(addEntry.mutate).toHaveBeenLastCalledWith(expect.objectContaining({ logged_at: at("13:00") }));
+    time.pass(400);
+    await addAt();
+    expect(addEntry.mutate).toHaveBeenCalledTimes(2);
+    expect(addEntry.mutate.mock.calls[1]![0]).not.toHaveProperty("logged_at");
   });
 });

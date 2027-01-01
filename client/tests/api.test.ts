@@ -23,15 +23,12 @@ describe("api", () => {
     expect(f.mock.calls[0]![1].credentials).toBe("include");
   });
 
-  it("sets JSON content type for a normal body but not for FormData", async () => {
+  it("sends a body as JSON", async () => {
     const f = mockFetch(200, {});
     vi.stubGlobal("fetch", f);
 
     await api("/x", { method: "POST", body: JSON.stringify({ a: 1 }) });
     expect(f.mock.calls[0]![1].headers["Content-Type"]).toBe("application/json");
-
-    await api("/y", { method: "POST", body: new FormData() });
-    expect(f.mock.calls[1]![1].headers["Content-Type"]).toBeUndefined();
   });
 
   it("returns undefined for an empty body rather than throwing", async () => {
@@ -135,15 +132,8 @@ describe("api, on a connection that never answers", () => {
     expect(call.value).toEqual({ a: 1 });
   });
 
-  it("still lets the caller abort", async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("fetch", slowFetch());
-    const caller = new AbortController();
-    const call = track(api("/api/x", { signal: caller.signal }));
-    caller.abort();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(call.settled).toBe(true);
-    expect(call.value).toBeInstanceOf(DOMException);
-    expect((call.value as { code?: unknown }).code).not.toBe("timeout");
+  it("passes on a request that fails by itself", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(api("/api/x")).rejects.toThrow(TypeError);
   });
 });

@@ -1,39 +1,46 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PASSWORD_MIN_LENGTH } from "@dashboard/shared";
-import { api } from "@/lib/api";
+import { accountApi } from "@/api/account";
+import { ApiError } from "@/lib/api";
+import { writeFailureMessage } from "@/lib/queryClient";
+import { useFormFailure } from "@/hooks/useFormFailure";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
+import { FormError } from "@/components/ui/FormError";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
 
-/** The "Change password" word and the sheet it opens; a failure toasts from the MutationCache. */
+/** The "Change password" word and the sheet it opens. */
 export function ChangePassword() {
   const form = useId();
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const box = useRef<HTMLInputElement>(null);
 
   // Closing clears: a typed password must not wait behind a closed sheet.
   const close = () => {
     setOpen(false);
     setCurrent("");
     setNext("");
+    // One still on its way isn't forgotten, or the sheet opened again would send a second.
+    if (!change.isPending) change.reset();
   };
 
   const change = useMutation({
-    mutationFn: () =>
-      api("/api/auth/change-password", {
-        method: "POST",
-        body: JSON.stringify({ currentPassword: current, newPassword: next }),
-      }),
+    mutationFn: () => accountApi.changePassword(current, next),
+    meta: useFormFailure(open),
+    onError: () => box.current?.focus(),
     onSuccess: () => {
       close();
       toast.success("Password changed — other devices signed out");
     },
   });
+  const failed = change.error && writeFailureMessage(change.error);
+  const wrong = change.error instanceof ApiError && change.error.status === 401;
 
   // The gate and hint read the same constant as the server's schema, so they can't drift.
   const ready = !!current && next.length >= PASSWORD_MIN_LENGTH;
@@ -52,8 +59,9 @@ export function ChangePassword() {
             if (ready && !change.isPending) change.mutate();
           }}
         >
-          <Field label="Current password" htmlFor="current">
+          <Field label="Current password" htmlFor="current" error={(wrong && failed) || undefined}>
             <Input
+              ref={box}
               id="current"
               type="password"
               autoComplete="current-password"
@@ -71,6 +79,7 @@ export function ChangePassword() {
               onChange={(e) => setNext(e.target.value)}
             />
           </Field>
+          {failed && !wrong && <FormError>{failed}</FormError>}
           <SheetAction>
             <Button type="submit" form={form} loading={change.isPending} disabled={!ready}>
               Change password

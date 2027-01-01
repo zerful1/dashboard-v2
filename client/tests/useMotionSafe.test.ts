@@ -1,34 +1,32 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook } from "@testing-library/react";
-
-const reducedMotion = vi.hoisted(() => ({ value: false as boolean | null }));
-
-vi.mock("motion/react", () => ({
-  useReducedMotion: () => reducedMotion.value,
-}));
-
-const { useMotionSafe } = await import("../src/lib/motion");
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { useMotionSafe } from "../src/lib/motion";
 
 /** The link between the OS preference and the boolean every animated component branches on. */
 describe("useMotionSafe", () => {
-  beforeEach(() => {
-    reducedMotion.value = false;
-  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const asks = (reduce: boolean) => {
+    const media = Object.assign(new EventTarget(), { matches: reduce });
+    vi.stubGlobal("matchMedia", (query: string) => (query === "(prefers-reduced-motion: reduce)" ? media : { matches: false }));
+    return media;
+  };
 
   it("is true when the OS has no reduced-motion preference", () => {
-    reducedMotion.value = false;
+    asks(false);
     expect(renderHook(() => useMotionSafe()).result.current).toBe(true);
   });
 
-  it("is FALSE when the OS asks for reduced motion", () => {
-    // The case that matters: Sheet, WeightHeadline and the Home card read this.
-    reducedMotion.value = true;
-    expect(renderHook(() => useMotionSafe()).result.current).toBe(false);
+  it("is FALSE when the OS asks for reduced motion, from the moment it does", () => {
+    const media = asks(false);
+    const { result } = renderHook(() => useMotionSafe());
+    media.matches = true;
+    act(() => void media.dispatchEvent(new Event("change")));
+    expect(result.current).toBe(false);
   });
 
-  it("treats an undetermined preference as motion-safe", () => {
-    // useReducedMotion returns null before the media query resolves.
-    reducedMotion.value = null;
+  it("is true where there is nothing to ask", () => {
+    vi.stubGlobal("matchMedia", undefined);
     expect(renderHook(() => useMotionSafe()).result.current).toBe(true);
   });
 });

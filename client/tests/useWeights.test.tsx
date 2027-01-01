@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { renderHook, waitFor, act } from "@testing-library/react";
+import { render, renderHook, screen, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useWeights, weightKey } from "../src/hooks/useWeights";
+import { Announcer } from "../src/components/ui/Announcer";
 import { INSIGHTS_READERS } from "../src/hooks/invalidate";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
@@ -65,6 +66,25 @@ describe("useWeights", () => {
     }
   });
 
+  // Home's box goes as it is logged, and nothing was read out.
+  it("has a weigh-in read out once it is saved, and not before", async () => {
+    render(<Announcer />);
+    let answer!: () => void;
+    vi.spyOn(apiModule, "api").mockImplementation(async (_path: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return [] as never;
+      await new Promise<void>((resolve) => (answer = resolve));
+      return entry("2026-09-22", 78.4) as never;
+    });
+    const { result } = renderHook(() => useWeights(), { wrapper: wrapper(fresh()) });
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    act(() => result.current.saveWeight.mutate({ date: "2026-09-22", weight_kg: 78.4 }));
+    await waitFor(() => expect(result.current.entries).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(screen.getByRole("status")).toHaveTextContent("");
+    await act(async () => answer());
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Logged 78.4 kg"));
+  });
+
   it("replaces rather than duplicates when saving an existing day", async () => {
     const spy = vi.spyOn(apiModule, "api");
     spy.mockResolvedValueOnce([entry("2026-08-15", 82.1)]); // list
@@ -82,6 +102,20 @@ describe("useWeights", () => {
       expect(result.current.entries).toHaveLength(1);
       expect(result.current.entries[0]!.weight_kg).toBe(81.4);
     });
+  });
+
+  // Home's box has only a weight in it, and what it sends must not empty a note.
+  it("keeps the day's note when only a weight is saved", async () => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (_path: string, init?: RequestInit) => {
+      if (init?.method === "POST") return new Promise(() => {}) as never;
+      return [{ ...entry("2026-08-15", 82.1), notes: "after a run" }] as never;
+    });
+    const { result } = renderHook(() => useWeights(), { wrapper: wrapper(fresh()) });
+    await waitFor(() => expect(result.current.entries).toHaveLength(1));
+    act(() => result.current.saveWeight.mutate({ date: "2026-08-15", weight_kg: 81.4 }));
+    await waitFor(() => expect(result.current.entries[0]).toMatchObject({ weight_kg: 81.4, notes: "after a run" }));
+    act(() => result.current.saveWeight.mutate({ date: "2026-08-15", weight_kg: 81.4, notes: null }));
+    await waitFor(() => expect(result.current.entries[0]!.notes).toBeNull());
   });
 
   it("rolls back the optimistic write when the save fails", async () => {

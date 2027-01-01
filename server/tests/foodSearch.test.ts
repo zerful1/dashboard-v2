@@ -133,7 +133,10 @@ describe("food search", () => {
   it("still answers with CoFID when Open Food Facts is down", async () => {
     const agent = await signedIn();
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await agent.get("/api/food/search?q=oat").expect(200);
+    // For whoever runs it, without the words searched for.
+    expect(logged.mock.calls).toEqual([["[food] Open Food Facts search failed:", "fetch failed"]]);
     expect(res.body.hits.map((h: { name: string }) => h.name)).toEqual(["Oats, rolled"]);
     expect(res.body.warnings).toEqual(["Branded foods are unavailable right now"]);
   });

@@ -2,8 +2,9 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Announcer } from "../src/components/ui/Announcer";
 import { SplitEditorSheet } from "../src/features/gym/SplitEditorSheet";
-import { DEFAULT_SPLIT } from "@dashboard/shared";
+import { DEFAULT_SPLIT, SPLIT_DAYS_MAX } from "@dashboard/shared";
 import * as apiModule from "../src/lib/api";
 
 vi.mock("@/auth/AuthProvider", () => ({
@@ -39,6 +40,17 @@ describe("SplitEditorSheet", () => {
     renderSheet();
     // By label, not display value: DEFAULT_SPLIT maps Wednesday to Legs.
     await waitFor(() => expect(screen.getByLabelText("Name for day 1")).toHaveValue("Legs"));
+  });
+
+  it("stops at the most days the server takes", async () => {
+    renderSheet();
+    const add = await screen.findByRole("button", { name: "Add day" });
+    const names = () => screen.getAllByLabelText(/^Name for day/);
+    while (names().length < SPLIT_DAYS_MAX - 1) await userEvent.click(add);
+    expect(add).toBeEnabled();
+    await userEvent.click(add);
+    expect(names()).toHaveLength(SPLIT_DAYS_MAX);
+    expect(add).toBeDisabled();
   });
 
   it("renames a day in the draft without saving", async () => {
@@ -93,6 +105,14 @@ describe("SplitEditorSheet", () => {
     await userEvent.click(screen.getByRole("button", { name: /add day/i }));
     // DEFAULT_SPLIT tops out at 5, so the new one is 6.
     expect(screen.getByLabelText("Name for day 6")).toBeInTheDocument();
+  });
+
+  it("says which day was removed", async () => {
+    render(<Announcer />);
+    renderSheet();
+    await userEvent.click(await screen.findByLabelText("Remove Pull"));
+    expect(screen.queryByLabelText("Remove Pull")).toBeNull();
+    await waitFor(() => expect(document.getElementById("announcer")).toHaveTextContent("Pull removed"));
   });
 
   it("refuses to remove the last remaining day", async () => {
@@ -168,6 +188,9 @@ describe("SplitEditorSheet day names", () => {
     await userEvent.clear(input);
     await userEvent.type(input, "pull ");
     expect(screen.getByRole("button", { name: /^save$/i })).toBeDisabled();
-    expect(screen.getByRole("alert")).toHaveTextContent("Two days have the same name");
+    // Under each of the two, so it is in sight of the one being typed. It was under seven weekdays, off a phone's screen.
+    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(Array(2).fill("Another day has this name"));
+    expect(input).toHaveAccessibleDescription("Another day has this name");
+    expect(input).toBeInvalid();
   });
 });

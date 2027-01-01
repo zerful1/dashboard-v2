@@ -1,5 +1,6 @@
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
+import { isoText } from "./sql";
 import type { ActivityLevel, Profile, Sex } from "@dashboard/shared";
 
 export interface ProfilePatch {
@@ -13,7 +14,7 @@ export interface ProfilePatch {
 }
 
 // height_cm is numeric, which arrives as a string without the cast.
-const PROFILE_COLS = `user_id, timezone, updated_at,
+const PROFILE_COLS = `user_id, timezone, ${isoText("updated_at")},
        height_cm::float8 AS height_cm, birth_year, sex, activity_level, map_body`;
 
 /** Every function takes `userId` first and scopes its WHERE by it: this replaces row-level security. */
