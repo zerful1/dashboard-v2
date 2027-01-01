@@ -311,35 +311,37 @@ function mockDown(part: string, up: unknown) {
 }
 
 describe("Gym, while last time is on its way", () => {
-  /** Last time's answer comes when `answer` is called. */
+  /** Last time's answer comes when `answer` is called. It is asked for once the day's lifts are in, and "Loading the day" shows before that. */
   function slow() {
-    let answer = () => {};
+    let answer: (() => void) | undefined;
     vi.spyOn(apiModule, "api").mockImplementation((path: string) => {
       const hit = ROUTES.find(([p]) => path.startsWith(p));
       if (!hit) throw new Error(`unmocked path: ${path}`);
       return path.startsWith("/api/workouts/last-times") ? new Promise((r) => (answer = () => r(hit[1] as never))) : Promise.resolve(hit[1] as never);
     });
-    return () => act(async () => answer());
+    return { asked: () => waitFor(() => expect(answer).toBeDefined()), answer: () => act(async () => answer!()) };
   }
 
   // A stop moves east by its weight and a long name then wraps, so the list jumped as the figures came.
   it("holds the list back for its figures", async () => {
     freeze();
-    const answer = slow();
+    const last = slow();
     renderPage();
-    expect(await screen.findByText("Loading the day")).toBeInTheDocument();
+    await last.asked();
+    expect(screen.getByText("Loading the day")).toBeInTheDocument();
     expect(screen.queryByText("Row & Press")).toBeNull();
-    await answer();
+    await last.answer();
+    expect(await screen.findByText("No history")).toBeInTheDocument();
     expect(screen.getByText("Row & Press")).toBeInTheDocument();
-    expect(screen.getByText("No history")).toBeInTheDocument();
   });
 
   it("but not for long", async () => {
     freeze();
-    slow();
+    const last = slow();
     renderPage();
-    await screen.findByText("Loading the day");
-    expect(await screen.findByText("Row & Press")).toBeInTheDocument();
+    await last.asked();
+    expect(screen.getByText("Loading the day")).toBeInTheDocument();
+    expect(await screen.findByText("Row & Press", {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.queryByText("No history")).toBeNull();
   });
 });

@@ -370,6 +370,7 @@ describe("SettingsPage, redesigned", () => {
 
   // The browser's list names each zone once, and not always as it was saved.
   it("keeps a saved timezone the browser does not list", async () => {
+    deviceZone("Europe/London");
     vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/London", "Europe/Warsaw"]);
     mockWithDelete(SUMMARY, { ...PROFILE, timezone: "Asia/Kolkata" });
     renderPage();
@@ -381,6 +382,7 @@ describe("SettingsPage, redesigned", () => {
 
   // Some 420 options, drawn with the page, took most of the tap that opens Settings.
   it("lists every timezone only once the page has been up a moment, or the box is reached by the keyboard", async () => {
+    deviceZone("Europe/London");
     vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/London", "Europe/Warsaw"]);
     mockWithDelete();
     renderPage();

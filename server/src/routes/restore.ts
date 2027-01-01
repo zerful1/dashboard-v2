@@ -30,9 +30,9 @@ restoreRouter.use(requireAuth);
 // Its own parser: the global one stops at 1 MB; the limit applies to the unpacked size of the gzipped file.
 restoreRouter.use(express.json({ limit: RESTORE_MAX_BYTES }));
 
-/** A pg error from a value or a constraint, rather than from the connection. */
+/** A pg error from a value, a constraint or a limit (54: nested too deep for it), rather than from the connection. */
 const isDataError = (err: unknown) =>
-  typeof err === "object" && err !== null && /^2[23]/.test(String((err as { code?: unknown }).code));
+  typeof err === "object" && err !== null && /^(2[23]|54)/.test(String((err as { code?: unknown }).code));
 
 function restoreRoute(dryRun: boolean) {
   return route(async (req, res) => {
@@ -50,7 +50,7 @@ function restoreRoute(dryRun: boolean) {
       const result = await restoreUserData(req.userId, parsed.data.tables, { dryRun });
       res.json(result);
     } catch (err) {
-      // A RangeError is a file nested so deep that reading it runs out of stack.
+      // A RangeError is a file nested so deep that writing it out again runs out of stack. Newer Nodes manage it, and pg refuses it.
       throw isDataError(err) || err instanceof RangeError ? new BadRequest(COULDNT) : err;
     }
   });

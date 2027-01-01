@@ -866,10 +866,13 @@ takes `Flight.test.tsx` and `flight.test.ts` for one name, TypeScript keeps the
 `main` runs lint, typecheck, build and all three suites, the server's against a
 throwaway Postgres 17 (`.github/workflows/ci.yml`). Vercel runs the highest Node
 major that `engines` in `package.json` allows, whatever its own project setting
-says, so raise that cap and CI's `node-version` together. supertest starts and closes a
-server per request, and several fired at once reset a connection now and then
-on Linux, so send a test's requests one at a time unless concurrency is the
-point.
+says, so raise that cap and CI's `node-version` together. Both may run a newer Node than
+yours, and both keep UTC. Before a push, run the suites on that Node with `TZ=UTC`: an older
+one refused a file nested too deep by itself, and on theirs it reached Postgres, whose error
+the route didn't know. A test that shows the device's time zone pins it (`deviceZone`).
+supertest starts and closes a server per request, and several fired at once
+reset a connection now and then on Linux, so send a test's requests one at a
+time unless concurrency is the point.
 
 Tests run against `app_test`, and the suite refuses to start against anything
 else.
