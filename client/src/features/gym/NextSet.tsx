@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type Ref } from "react";
+import { useRef, type CSSProperties, type KeyboardEvent, type Ref } from "react";
 import { Input } from "@/components/ui/Input";
 import { Refused, refusedBy } from "@/components/ui/Refused";
 import { cn } from "@/lib/cn";
@@ -78,14 +78,18 @@ export function NextSet({ fields: f, most, onSubmit }: {
 }) {
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const parts = f.sides ? SIDES : BOTH;
-  const total = parts.reduce((a, p, i) => a + ems(shown(f.reps[i]!, p.room)), ems(shown(f.kg, "00")));
+  // As large as the room allows, and never larger than two figures in each box would be.
+  const usual = (parts.length + 1) * ems("00");
+  const total = Math.max(usual, parts.reduce((a, p, i) => a + ems(shown(f.reps[i]!, p.room)), ems(shown(f.kg, "00"))));
   const cap = Math.round(Math.min(f.sides ? 128 : 168, most));
   const blank = ![f.kg, ...f.reps].some((b) => b.value || b.hint);
   // The room the cross and the gaps take, in px.
   const gaps = f.sides ? 72 : 54;
+  const size = (ems: number) => `min(${cap}px, calc((100cqw - ${gaps}px) / ${ems}))`;
 
   return (
-    <div className="flex items-start gap-2" style={{ fontSize: `min(${cap}px, calc((100cqw - ${gaps}px) / ${total}))` }}>
+    // They grow up from one line, so what is under them stays where it is while a number is typed.
+    <div className="flex items-start gap-2 pt-[calc(0.84*var(--usual)-0.84em)] text-(length:--now)" style={{ "--usual": size(usual), "--now": size(total) } as CSSProperties}>
       <Big
         id="set-weight"
         label={f.isBodyweight ? "Added (kg)" : "Weight (kg)"}

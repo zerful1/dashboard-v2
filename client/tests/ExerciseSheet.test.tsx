@@ -367,6 +367,25 @@ describe("ExerciseSheet, last time", () => {
     expect(cells[1]).toHaveTextContent("32.5 × L10 R10");
   });
 
+  // Written smaller, a longer number pulled Add set up by 50 px on a desktop while it was being typed.
+  it("keeps what is under the big numbers in its place, however long they are", async () => {
+    mockCoaching(null);
+    renderSheet({ last: lastTime([aSet(1, { weight_kg: 55, reps: 10 })]) });
+    const kg = screen.getByRole("textbox", { name: "Weight (kg)" });
+    const row = kg.parentElement!.parentElement!;
+    const [now, usual] = ["--now", "--usual"].map((v) => () => row.style.getPropertyValue(v)) as [() => string, () => string];
+    const set = usual();
+    // The row leaves above the numbers what they lose in height, so they stand on one line.
+    expect(row).toHaveClass("text-(length:--now)", "pt-[calc(0.84*var(--usual)-0.84em)]");
+    expect(now()).toBe(set);
+    await userEvent.clear(kg);
+    await userEvent.type(kg, "5");
+    expect([now(), usual()]).toEqual([set, set]);
+    await userEvent.type(kg, "02.5");
+    expect(usual()).toBe(set);
+    expect(now()).not.toBe(set);
+  });
+
   it("shows a deleted set as a gap, to be filled next, with the sets after it still below", () => {
     mockCoaching(null);
     renderSheet({ todaySets: [aSet(1), aSet(3)], last: lastTime([aSet(1), aSet(2, { reps: 7 })]) });
