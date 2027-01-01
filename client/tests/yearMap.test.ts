@@ -54,6 +54,19 @@ describe("the year as land", () => {
     small.slice(1).forEach((m, i) => expect(small[i]!.at - m.at).toBeGreaterThan(12));
   });
 
+  // In the first week of a month its name lay on the line along the top, as if crossed out.
+  it("keeps a month just begun below the line along the top, or leaves it out", () => {
+    const map = mapOf({ today: "2027-01-01" })!;
+    const names = (h: number) => monthLabels(map, h).map((m) => m.date.slice(0, 7));
+    const [nov, dec, jan] = monthLabels(map, 300).slice(-3);
+    expect(names(300).slice(-3)).toEqual(["2026-11", "2026-12", "2027-01"]);
+    expect(jan!.at).toBe(10);
+    expect(dec!.at - jan!.at).toBeGreaterThanOrEqual(14);
+    expect(nov!.at).toBeGreaterThan(dec!.at);
+    // On a map this low it would run into December.
+    expect(names(215).at(-1)).toBe("2026-12");
+  });
+
   it("names every month that starts on it", () => {
     expect(monthStarts(mapOf()!).map((m) => m.date.slice(0, 7))).toEqual(Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`));
   });

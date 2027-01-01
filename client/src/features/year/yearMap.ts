@@ -85,8 +85,10 @@ export function monthStarts(map: YearMap): { date: string; col: number; row: num
   return out;
 }
 
-/** Where each month's name goes down a map this tall. The oldest is kept on it, and left out if that runs it into the next. */
+/** Where each month's name goes down a map this tall. The newest and the oldest are kept on it, clear of the line along its
+ *  top, and left out if that runs them into the one beside. */
 export function monthLabels(map: YearMap, h: number): { date: string; at: number }[] {
-  const labels = monthStarts(map).map(({ date, row }) => ({ date, at: Math.min((row + 0.5) * (h / map.weeks), h - 8) }));
-  return labels.filter((l, i) => i > 0 || !labels[1] || l.at - labels[1].at >= 14);
+  const labels = monthStarts(map).map(({ date, row }) => ({ date, at: Math.max(10, Math.min((row + 0.5) * (h / map.weeks), h - 8)) }));
+  const clear = (a?: { at: number }, b?: { at: number }) => !a || !b || a.at - b.at >= 14;
+  return labels.filter((l, i) => (i > 0 || clear(l, labels[1])) && (i < labels.length - 1 || clear(labels[i - 1], l)));
 }
