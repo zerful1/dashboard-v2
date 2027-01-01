@@ -16,13 +16,16 @@ const centre = (el: Element, at: DOMRect): Point => {
   return [r.left + r.width / 2 - at.left, r.top + r.height / 2 - at.top];
 };
 
+/** Well above the top of the screen, whatever stands over the day: from any lower it began in mid-air, beside the page's name. */
+const ABOVE = -600;
+
 /** Down the page: along the margin, and across only in the open ground between two items. */
 function downwards(nodes: HTMLElement[], at: DOMRect): Point[] {
   const out: Point[] = [];
   nodes.forEach((n, i) => {
     const p = centre(n, at);
     // It comes down the margin from above the page; a failure's cross stands under the date, so there it starts at the cross.
-    if (!i && n.dataset.node !== "problem") out.push([p[0], -140]);
+    if (!i && n.dataset.node !== "problem") out.push([p[0], ABOVE]);
     const [x] = out[out.length - 1] ?? p;
     if (i && Math.abs(x - p[0]) > 2) {
       const before = nodes[i - 1]!.closest("[data-item]")?.getBoundingClientRect();

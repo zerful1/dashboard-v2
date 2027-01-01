@@ -103,7 +103,7 @@ export function EditEntrySheet({
         )}
         <Field label={timeLabel(time)} htmlFor="edit-time">
           {/* No native look: iOS gives a time field its own width, past the sheet's edge. */}
-          <Input id="edit-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="min-w-0 appearance-none" />
+          <Input id="edit-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="figure min-w-0 appearance-none text-[1.75rem] font-[350]" />
         </Field>
         <Button
           variant="ghost"

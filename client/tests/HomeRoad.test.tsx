@@ -24,6 +24,8 @@ describe("Home's road", () => {
     const { container, rerender } = render(day());
     const road = () => container.querySelector("[data-road]")!.innerHTML;
     expect(road()).toContain("105");
+    // From above the screen: it began in mid-air, beside the last letter of the page's name.
+    expect(road()).toContain("M5.0 -600.0");
 
     let arrive!: () => void;
     let moving = [{ effect: null as unknown, finished: new Promise<void>((done) => (arrive = done)) }];
