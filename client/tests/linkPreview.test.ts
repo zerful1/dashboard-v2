@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { clientPath } from "./clientRoot";
 
@@ -21,6 +22,13 @@ describe("the link preview", () => {
     expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
     expect(String(png.readUInt32BE(16))).toBe(meta("og:image:width"));
     expect(String(png.readUInt32BE(20))).toBe(meta("og:image:height"));
+  });
+
+  // A phone or a chat app keeps a picture by its address, so a redrawn one at the old address never shows.
+  it("gives a redrawn picture a new address", () => {
+    const image = new URL(meta("og:image")!);
+    const print = createHash("sha256").update(readFileSync(clientPath(`public${image.pathname}`))).digest("hex");
+    expect(image.searchParams.get("v")).toBe(print.slice(0, 8));
   });
 
   // Crawlers don't resolve a relative og:image against the page.

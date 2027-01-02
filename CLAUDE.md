@@ -813,6 +813,13 @@ silently loses its picture. `public/og.png` is rendered from
 `scripts/og-image.mts` (the commands are in its comment) at 1200 × 630
 (`linkPreview.test`). Redraw it there, not by hand.
 
+**A phone keeps the card's picture by its address.** Safari went on showing the
+old card after the redesign, because the new picture had the old one's address.
+So `og:image` ends in `?v=` and the start of the file's hash, and
+`linkPreview.test` fails with the new value when the picture changes. The address
+is production's, so don't open a page with a new `?v=` on a phone until the
+picture is live: the phone would save the old picture under it.
+
 **The logo is code**: `client/scripts/logo.mjs`. `generate-icons.mjs` writes
 every icon from it, the tab icon included, so change the drawing and run it
 again. A phone keeps the icon it was installed with, so a new one shows only
