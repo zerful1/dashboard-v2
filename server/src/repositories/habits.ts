@@ -1,16 +1,17 @@
 import { bestStreak, habitStreak, shiftISO, MAX_HABITS, type Habit, type HabitMonth, type HabitSummary } from "@dashboard/shared";
 import { pool, withTransaction } from "../db/pool";
+import { Conflict } from "../errors";
 import { T } from "../config";
+import { isoText, localDay } from "./sql";
 import { listTimeOff } from "./timeOff";
 
-// created_at as an ISO string, as the type says (see nutritionTargets.ts).
 const COLS = `id, user_id, name, emoji, per_week, sort_order,
-              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at`;
+              ${isoText("created_at")}`;
 
 /** Each habit with its streak and its days in the strip, both counted from the caller's `today`. */
 export async function listHabits(userId: string, today: string): Promise<HabitSummary[]> {
-  const habits = await pool.query<Habit>(
-    `SELECT ${COLS} FROM ${T.habits} WHERE user_id = $1 ORDER BY sort_order, created_at`,
+  const habits = await pool.query<Habit & { created: string }>(
+    `SELECT ${COLS}, ${localDay("h.created_at")} AS created FROM ${T.habits} h WHERE user_id = $1 ORDER BY sort_order, h.created_at`,
     [userId],
   );
   // Every date up to today, not just the strip: a streak can run back months.
@@ -23,15 +24,15 @@ export async function listHabits(userId: string, today: string): Promise<HabitSu
   const from = shiftISO(today, -6);
   return habits.rows.map((h) => {
     const dates = days.rows.filter((d) => d.habit_id === h.id).map((d) => d.date);
-    return { ...h, streak: habitStreak(dates, h.per_week, today, off), recent: dates.filter((d) => d >= from).sort() };
+    return { ...h, streak: habitStreak(dates, h.per_week, today, off, h.created), recent: dates.filter((d) => d >= from).sort() };
   });
 }
 
 /** One habit's days in `month` ('YYYY-MM') up to `today`, with its best streak. Null for another user's habit. */
 export async function habitMonth(userId: string, id: string, month: string, today: string): Promise<HabitMonth | null> {
   // The whole history, not the month: the best streak can be years back.
-  const { rows } = await pool.query<{ per_week: number | null; dates: string[] }>(
-    `SELECT h.per_week,
+  const { rows } = await pool.query<{ per_week: number | null; created: string; dates: string[] }>(
+    `SELECT h.per_week, ${localDay("h.created_at")} AS created,
             ARRAY(SELECT c.completed_date::text FROM ${T.habitCompletions} c
                    WHERE c.habit_id = h.id AND c.user_id = $1 AND c.completed_date <= $3::date
                    ORDER BY c.completed_date) AS dates
@@ -41,7 +42,7 @@ export async function habitMonth(userId: string, id: string, month: string, toda
   const h = rows[0];
   if (!h) return null;
   const off = await listTimeOff(userId);
-  return { days: h.dates.filter((d) => d.startsWith(month)), best: bestStreak(h.dates, h.per_week, today, off), per_week: h.per_week };
+  return { days: h.dates.filter((d) => d.startsWith(month)), best: bestStreak(h.dates, h.per_week, today, off, h.created), per_week: h.per_week };
 }
 
 export async function addHabit(
@@ -49,19 +50,24 @@ export async function addHabit(
   name: string,
   emoji: string | null,
   perWeek: number | null,
+  /** The browser's: sent again after its answer was lost, it is the same habit. */
+  id?: string,
 ): Promise<Habit | "full"> {
   const count = await pool.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM ${T.habits} WHERE user_id = $1`,
-    [userId],
+    `SELECT count(*)::int AS n FROM ${T.habits} WHERE user_id = $1 AND id IS DISTINCT FROM $2::uuid`,
+    [userId, id ?? null],
   );
   if (count.rows[0]!.n >= MAX_HABITS) return "full";
   const { rows } = await pool.query<Habit>(
-    `INSERT INTO ${T.habits} (user_id, name, emoji, per_week, sort_order)
-     VALUES ($1, $2, $3, $4, (SELECT coalesce(max(sort_order), 0) + 1 FROM ${T.habits} WHERE user_id = $1))
+    `INSERT INTO ${T.habits} AS h (user_id, name, emoji, per_week, sort_order, id)
+     VALUES ($1, $2, $3, $4, (SELECT coalesce(max(sort_order), 0) + 1 FROM ${T.habits} WHERE user_id = $1),
+             COALESCE($5::uuid, gen_random_uuid()))
+     ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id WHERE (h.user_id, h.name) = (EXCLUDED.user_id, EXCLUDED.name)
      RETURNING ${COLS}`,
-    [userId, name, emoji, perWeek],
+    [userId, name, emoji, perWeek, id ?? null],
   );
-  return rows[0]!;
+  if (!rows[0]) throw new Conflict();
+  return rows[0];
 }
 
 /** `emoji: null` clears it and `per_week: null` is every day; an absent field is left as it is. Null for another user's habit. */

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { Goal, HabitSummary, NutritionTarget, SplitConfig } from "@dashboard/shared";
+import type { Goal, HabitSummary, NutritionTarget, SplitConfig, TimeOff } from "@dashboard/shared";
 import { ShortcutList } from "../src/features/settings/ShortcutList";
 import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
@@ -22,9 +23,19 @@ const target = (effective_from: string): NutritionTarget => ({
 const GOALS: Goal[] = [{ id: "g", user_id: "u1", kind: "weight", exercise_name: null, target_kg: 78, start_kg: 80, created_at: "" }];
 const HABITS = [{ id: "h1" }, { id: "h2" }] as HabitSummary[];
 
+const spell = (id: string, start_date: string, end_date: string, reason: string | null = null): TimeOff => ({ id, user_id: "u1", start_date, end_date, reason, created_at: "" });
+
 /** By path, longest prefix first. `split: null` never answers; `"fail"` answers 500. */
-function mockApi({ split = SPLIT as SplitConfig | null | "fail", targets = [target("2026-06-09")] } = {}) {
-  vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+function mockApi({ split = SPLIT as SplitConfig | null | "fail", targets = [target("2026-06-09")], off = [] as TimeOff[] | "fail" } = {}) {
+  const sent: unknown[] = [];
+  vi.spyOn(apiModule, "api").mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.startsWith("/api/time-off")) {
+      if (off === "fail") throw new ApiError(500, "Server error");
+      if (!init?.method) return off as never;
+      const body = JSON.parse(init.body as string) as TimeOff;
+      sent.push([path, init.method, body]);
+      return { ...spell("new", body.start_date, body.end_date, body.reason) } as never;
+    }
     if (path.startsWith("/api/split")) {
       if (split === "fail") throw new ApiError(500, "Server error");
       return (split ?? new Promise(() => {})) as never;
@@ -34,6 +45,7 @@ function mockApi({ split = SPLIT as SplitConfig | null | "fail", targets = [targ
     if (path.startsWith("/api/habits")) return HABITS as never;
     throw new Error(`unexpected ${path}`);
   });
+  return sent;
 }
 
 function renderList() {
@@ -96,6 +108,38 @@ describe("ShortcutList", () => {
     await waitFor(() => expect(client.getQueryState(["split", "u1"])?.status).toBe("error"));
     expect(await screen.findByText("2 habits")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Gym split/ })).toHaveTextContent(/^Gym split$/);
+  });
+
+  it("says the time off booked next, and that there is none", async () => {
+    mockApi({ off: [spell("a", "2026-08-08", "2026-08-16"), spell("b", "2026-12-24", "2026-12-28"), spell("c", "2026-11-02", "2026-11-06")] });
+    renderList();
+    expect(await screen.findByRole("button", { name: "Time off 2–6 Nov" })).toBeInTheDocument();
+  });
+
+  // A failure read as "None booked" would be a claim about days it never saw.
+  it("leaves the time off blank when it failed to load", async () => {
+    mockApi({ off: "fail" });
+    const client = renderList();
+    await waitFor(() => expect(client.getQueryState(["timeOff", "u1"])?.status).toBe("error"));
+    expect(await screen.findByText("2 habits")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Time off/ })).toHaveTextContent(/^Time off$/);
+  });
+
+  // It could be booked only behind the map's button, which nothing says.
+  it("books time off from here, in a sheet, and gives the focus back", async () => {
+    const sent = mockApi();
+    renderList();
+    const row = await screen.findByRole("button", { name: "Time off None booked" });
+    await userEvent.click(row);
+    const sheet = within(screen.getByRole("dialog", { name: "Time off" }));
+    expect(sheet.getByRole("heading", { name: "Add time off" })).toHaveFocus();
+    expect(sheet.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(sheet.getByLabelText("From")).toHaveValue(TODAY);
+    fireEvent.change(sheet.getByLabelText("To"), { target: { value: "2026-10-20" } });
+    await userEvent.type(sheet.getByLabelText("What for, if you like"), "Spain");
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent).toEqual([["/api/time-off", "POST", { start_date: TODAY, end_date: "2026-10-20", reason: "Spain" }]]));
+    await waitFor(() => expect(row).toHaveFocus());
   });
 
   it("reads Not set for a target that starts after today", async () => {

@@ -1,10 +1,10 @@
 import type { TimeOff } from "@dashboard/shared";
 import { pool } from "../db/pool";
 import { T } from "../config";
+import { isoText } from "./sql";
 
-// created_at as an ISO string, as the type says (see nutritionTargets.ts).
 const COLS = `id, user_id, start_date::text AS start_date, end_date::text AS end_date, reason,
-              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at`;
+              ${isoText("created_at")}`;
 
 export async function listTimeOff(userId: string): Promise<TimeOff[]> {
   const { rows } = await pool.query<TimeOff>(

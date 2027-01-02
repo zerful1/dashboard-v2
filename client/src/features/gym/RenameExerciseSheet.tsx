@@ -1,16 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { evaluateRename, getDayName } from "@dashboard/shared";
-import type { ExerciseNameRow } from "@dashboard/shared";
+import { evaluateRename, getDayName, type ExerciseNameRow } from "@dashboard/shared";
+import { LIFT_BOX } from "@/lib/exerciseNames";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Field } from "@/components/ui/Field";
+import { Problem } from "@/components/ui/Problem";
 import { useAuth } from "@/auth/AuthProvider";
 import { useHistoryExerciseNames } from "@/hooks/useExerciseStats";
 import { useSplit } from "@/hooks/useSplit";
 import { gymApi } from "@/api/gym";
+import { loadState } from "@/lib/loadState";
 
 interface Props {
   oldName: string | null;
@@ -32,17 +34,20 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
   const { split, isPending: splitPending } = useSplit();
   // Logged sets hold names the template has dropped; renaming onto one merges too.
   const history = useHistoryExerciseNames();
-  const { data: names = [] } = useQuery<ExerciseNameRow[]>({
+  const names = useQuery<ExerciseNameRow[]>({
     queryKey: ["exerciseNames", user?.id ?? "anon"],
     queryFn: gymApi.listExerciseNames,
     enabled: !!user && !!oldName,
   });
+  // Until both are in, a merge can't be seen coming, and it can't be undone.
+  const known = !!names.data && !!history.data;
+  const failed = [names, history].some((q) => !q.data && loadState(q).isError);
 
   const trimmed = value.trim();
   const evaluation =
     oldName && trimmed
       ? evaluateRename(
-          [...names, ...(history.data ?? []).map((exercise_name) => ({ exercise_name, day_type: 0 }))],
+          [...(names.data ?? []), ...(history.data ?? []).map((exercise_name) => ({ exercise_name, day_type: 0 }))],
           oldName,
           dayType,
           trimmed,
@@ -52,11 +57,18 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
       : { sameDayCollision: false, collisionDay: null, mergeWith: null };
 
   const unchanged = trimmed === oldName;
-  const canSave = trimmed.length > 0 && !unchanged && !evaluation.sameDayCollision;
+  const canSave = known && trimmed.length > 0 && !unchanged && !evaluation.sameDayCollision;
+
+  const form = useId();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    // Adopt the existing casing when merging, or the merge creates a case-variant split.
+    if (canSave && !isPending) onRename(evaluation.mergeWith ?? trimmed);
+  };
 
   return (
     <Sheet open={!!oldName} onClose={onClose} title="Rename exercise">
-      <div className="space-y-4">
+      <form id={form} onSubmit={submit} className="space-y-4">
         <Field
           label="Name"
           htmlFor="rename-input"
@@ -70,13 +82,11 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
         >
           <Input
             id="rename-input"
+            {...LIFT_BOX}
             value={value}
             autoFocus
             aria-invalid={evaluation.sameDayCollision}
             onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && canSave) onRename(evaluation.mergeWith ?? trimmed);
-            }}
           />
         </Field>
 
@@ -88,17 +98,14 @@ export function RenameExerciseSheet({ oldName, dayType, onClose, onRename, isPen
           </p>
         )}
 
+        {failed && <Problem onRetry={() => void Promise.all([names.refetch(), history.refetch()])}>Couldn&apos;t load your other lifts</Problem>}
+
         <p className="text-sm text-muted">
           Renames everywhere this exercise appears, including past sessions.
         </p>
-      </div>
+      </form>
       <SheetAction>
-        <Button
-          disabled={!canSave}
-          loading={isPending}
-          // Adopt the existing casing when merging, or the merge creates a case-variant split.
-          onClick={() => onRename(evaluation.mergeWith ?? trimmed)}
-        >
+        <Button type="submit" form={form} disabled={!canSave} loading={isPending}>
           Rename
         </Button>
       </SheetAction>

@@ -1,93 +1,50 @@
 import { useState } from "react";
-import { cardioFacts } from "@dashboard/shared";
+import { cardioFacts, type CardioEntry } from "@dashboard/shared";
 import { Arrow } from "@/components/ui/Arrow";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Sheet } from "@/components/ui/Sheet";
-import { SheetAction } from "@/components/ui/SheetAction";
 import { useCardio } from "@/hooks/useCardio";
-import { parseDecimal } from "@/lib/number";
-
-const FIELDS = [
-  { key: "distance_miles", label: "Distance", unit: "mi" },
-  { key: "duration_minutes", label: "Duration", unit: "min" },
-  { key: "speed", label: "Speed", unit: "mph" },
-  { key: "incline", label: "Incline", unit: "%" },
-  { key: "calories_burned", label: "Calories", unit: "kcal" },
-] as const;
-
-const NAMES: Record<(typeof FIELDS)[number]["key"], string> = {
-  distance_miles: "Distance (mi)",
-  duration_minutes: "Duration (min)",
-  speed: "Speed",
-  incline: "Incline",
-  calories_burned: "Calories",
-};
+import { useOneTap } from "@/hooks/useOneTap";
+import { cn } from "@/lib/cn";
+import { FOCUS } from "@/lib/focus";
+import { CardioSheet } from "./CardioSheet";
 
 /** The last stops on the day's road: what was done, then adding more. */
-export function CardioSection({
-  sessionId,
-  date,
-  dayType,
-  here = false,
-}: {
-  sessionId: string | null;
-  date: string;
+export function CardioSection({ dayType, date, here = false }: {
   dayType: number;
+  date: string;
   /** Every exercise is done, so this is the next stop. */
   here?: boolean;
 }) {
-  const { entries, addCardio, deleteCardio } = useCardio(sessionId, date, dayType);
-  const [open, setOpen] = useState(false);
-  // Held here, so closing the sheet keeps what was typed.
-  const [exercise, setExercise] = useState("");
-  const [values, setValues] = useState<Record<string, string>>({});
+  const { entries, addCardio, updateCardio, deleteCardio } = useCardio(dayType, date);
+  const [adding, setAdding] = useState(false);
+  // Counted, so each opening starts from what is saved.
+  const [edit, setEdit] = useState<{ n: number; entry: CardioEntry; open: boolean } | null>(null);
 
-  const num = (k: string) => parseDecimal(values[k] ?? "");
-  // Minutes and calories are kept whole.
-  const whole = (k: string) => {
-    const v = num(k);
-    return v === null ? null : Math.round(v);
-  };
-  // A filled box that isn't a number would otherwise be dropped without a word.
-  const valid = !!exercise.trim() && FIELDS.every(({ key }) => !values[key]?.trim() || num(key) !== null);
-
-  const submit = () => {
-    if (!valid) return;
-    addCardio.mutate(
-      {
-        exercise: exercise.trim(),
-        distance_miles: num("distance_miles"),
-        duration_minutes: whole("duration_minutes"),
-        speed: num("speed"),
-        incline: num("incline"),
-        calories_burned: whole("calories_burned"),
-      },
-      // Only once saved: a failure leaves the sheet as it was, to try again.
-      {
-        onSuccess: () => {
-          setExercise("");
-          setValues({});
-          setOpen(false);
-        },
-      },
-    );
-  };
+  // One for the list: the second half of a double tap lands on the next entry, moved up under the finger.
+  const oneTap = useOneTap();
 
   return (
     <>
       {entries.map((e) => (
-        <div key={e.id} className="relative flex min-h-[64px] items-center gap-2 pl-11">
+        <div key={e.id} data-row className="relative flex min-h-[64px] items-center gap-2 pl-[max(2.75rem,var(--after,0px))]">
           <svg data-node="passed" aria-hidden="true" width="15" height="15" className="absolute top-1/2 left-[10.5px] -translate-y-1/2 text-accent">
             <circle cx="7.5" cy="7.5" r="7.5" fill="currentColor" />
           </svg>
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-            <span className="block font-bold">{e.exercise}</span>
-            <span className="text-muted tnum">{cardioFacts(e)}</span>
-          </span>
           <button
             type="button"
-            onClick={() => deleteCardio.mutate(e.id)}
+            aria-haspopup="dialog"
+            onClick={() => setEdit((was) => ({ n: (was?.n ?? 0) + 1, entry: e, open: true }))}
+            className={cn("group relative min-h-[60px] min-w-0 flex-1 py-[9px] text-left [overflow-wrap:anywhere]", FOCUS)}
+          >
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -inset-x-2 lg:group-hover:bg-accent/5" />
+            <span className="relative block lg:halo lg:group-hover:halo-tint-5">
+              <span className="block font-bold">{e.exercise} </span>
+              <span className="text-muted tnum">{cardioFacts(e)}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => oneTap() && deleteCardio.mutate(e.id)}
             aria-label={`Delete ${e.exercise}`}
             className="flex h-11 w-11 shrink-0 items-center justify-end pr-1 text-muted hover:text-negative"
           >
@@ -98,59 +55,34 @@ export function CardioSection({
         </div>
       ))}
 
-      <div className="relative flex min-h-[64px] items-center pl-11">
+      <div className={cn("relative flex min-h-[64px] items-center", entries.length > 0 ? "pl-[max(2.75rem,var(--after,0px))]" : "pl-11")}>
         <i
           data-node={here ? "here" : "ahead"}
           aria-hidden="true"
           className="absolute top-1/2 left-[18px] h-[15px] w-[15px] -translate-1/2 rounded-full border-[1.5px] border-dim bg-bg"
         />
-        <Button variant="ghost" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Button variant="ghost" aria-haspopup="dialog" onClick={() => setAdding(true)}>
           {entries.length > 0 ? "Add another" : "Add cardio"}
           <Arrow />
         </Button>
       </div>
 
-      <Sheet open={open} onClose={() => setOpen(false)} title="Cardio">
-        <label htmlFor="cardio-exercise" className="lbl block">
-          Exercise
-        </label>
-        <Input
-          id="cardio-exercise"
-          placeholder="e.g. Treadmill"
-          value={exercise}
-          onChange={(e) => setExercise(e.target.value)}
-          aria-label="Cardio exercise"
+      <CardioSheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        saving={addCardio.isPending}
+        onSave={(fields, onSaved) => addCardio.mutate(fields, { onSuccess: onSaved })}
+      />
+      {edit && (
+        <CardioSheet
+          key={edit.n}
+          entry={edit.entry}
+          open={edit.open}
+          onClose={() => setEdit({ ...edit, open: false })}
+          saving={updateCardio.isPending}
+          onSave={(fields, onSaved) => updateCardio.mutate({ id: edit.entry.id, fields }, { onSuccess: onSaved })}
         />
-        <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
-          {FIELDS.map(({ key, label, unit }) => (
-            <div key={key}>
-              <label htmlFor={`cardio-${key}`} className="lbl block">
-                {label}
-              </label>
-              <div className="relative">
-                <Input
-                  id={`cardio-${key}`}
-                  type="text"
-                  inputMode="decimal"
-                  aria-label={NAMES[key]}
-                  className="pr-12"
-                  value={values[key] ?? ""}
-                  onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
-                />
-                <span aria-hidden="true" className="pointer-events-none absolute right-0 bottom-3 text-muted">
-                  {unit}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-        {/* POST /api/cardio creates the session itself, so no "log a set first" guard. */}
-        <SheetAction>
-          <Button className="w-full" onClick={submit} disabled={!valid} loading={addCardio.isPending}>
-            Log cardio
-          </Button>
-        </SheetAction>
-      </Sheet>
+      )}
     </>
   );
 }

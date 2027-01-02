@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CopyDaySheet } from "../src/features/nutrition/CopyDaySheet";
-import { prettyDate } from "../src/lib/dates";
 import * as apiModule from "../src/lib/api";
 
 vi.mock("@/auth/AuthProvider", () => ({
@@ -25,7 +24,7 @@ function mockDiary(byDate: Record<string, unknown[]>) {
 function renderSheet(copy = { mutate: vi.fn(), isPending: false }) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <CopyDaySheet open onClose={() => {}} to="2026-09-23" copy={copy as never} />
+      <CopyDaySheet open onClose={() => {}} to="2026-09-23" today="2026-09-23" copy={copy as never} />
     </QueryClientProvider>,
   );
   return copy;
@@ -37,7 +36,7 @@ describe("CopyDaySheet", () => {
   it("offers yesterday's foods, and copies them", async () => {
     mockDiary({ "2026-09-22": [row("a"), row("b")] });
     const copy = renderSheet();
-    const button = await screen.findByRole("button", { name: `Copy 2 foods from ${prettyDate("2026-09-22")}` });
+    const button = await screen.findByRole("button", { name: "Copy 2 foods" });
     await userEvent.click(button);
     expect(copy.mutate).toHaveBeenCalledWith({ from: "2026-09-22", to: "2026-09-23" }, expect.anything());
   });
@@ -45,10 +44,33 @@ describe("CopyDaySheet", () => {
   it("lists what the button would copy, meal by meal", async () => {
     mockDiary({ "2026-09-22": [{ ...row("porridge"), logged_at: at(8) }, { ...row("curry"), logged_at: at(19) }] });
     renderSheet();
-    const listed = () => screen.getAllByRole("listitem").map((li) => li.textContent);
+    const listed = () => screen.getAllByRole("listitem").map((li) => li.textContent?.replaceAll("\u00a0", " "));
     await waitFor(() => expect(listed()).toEqual(["porridge 1 serving100", "curry 1 serving100"]));
     await userEvent.click(screen.getByRole("button", { name: "Dinner" }));
     expect(listed()).toEqual(["curry 1 serving100"]);
+  });
+
+  // Unmarked, an Arabic name takes the amount beside it along: its figure at one end and its "g" at the other.
+  it("sets each name apart from the amount beside it", async () => {
+    mockDiary({ "2026-09-22": [{ ...row("خبز"), logged_at: at(8) }] });
+    renderSheet();
+    expect((await screen.findByText("خبز")).tagName).toBe("BDI");
+  });
+
+  // It sat there with nothing but a grey button: not empty, and no word of what was wrong.
+  it("says when that day couldn't be loaded, and tries again", async () => {
+    let down = true;
+    vi.spyOn(apiModule, "api").mockImplementation(async () => {
+      if (down) throw new Error("down");
+      return [row("a")] as never;
+    });
+    renderSheet();
+    expect(await screen.findByText("Couldn't load that day")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing logged/)).toBeNull();
+    down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: "Copy 1 food" })).toBeEnabled();
+    expect(screen.queryByText("Couldn't load that day")).toBeNull();
   });
 
   const at = (h: number) => new Date(2026, 8, 22, h).toISOString();
@@ -83,18 +105,19 @@ describe("CopyDaySheet", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const ui = (open: boolean) => (
       <QueryClientProvider client={client}>
-        <CopyDaySheet open={open} onClose={() => {}} to="2026-09-23" copy={{ mutate: vi.fn(), isPending: false } as never} />
+        <CopyDaySheet open={open} onClose={() => {}} to="2026-09-23" today="2026-09-23" copy={{ mutate: vi.fn(), isPending: false } as never} />
       </QueryClientProvider>
     );
     const { rerender } = render(ui(true));
     await userEvent.click(await screen.findByRole("button", { name: "Lunch" }));
     fireEvent.change(screen.getByLabelText(/^Change date/), { target: { value: "2026-09-21" } });
-    expect(await screen.findByRole("button", { name: `Copy 3 foods from ${prettyDate("2026-09-21")}` })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Copy 3 foods" })).toBeEnabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Lunch" }));
     rerender(ui(false));
     rerender(ui(true));
-    expect(await screen.findByRole("button", { name: `Copy 3 foods from ${prettyDate("2026-09-22")}` })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Copy 3 foods" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Whole day" })).toHaveAttribute("aria-pressed", "true");
   });
 
   // The server has no such id, and would refuse the lot.
@@ -113,7 +136,7 @@ describe("CopyDaySheet", () => {
   it("cannot copy an empty day", async () => {
     mockDiary({});
     renderSheet();
-    await waitFor(() => expect(screen.getByText(`Nothing logged on ${prettyDate("2026-09-22")}.`)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(`Nothing logged on Tue 22 Sep.`)).toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Copy" })).toBeDisabled();
   });
 

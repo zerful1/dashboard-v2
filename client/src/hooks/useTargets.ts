@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { nutritionApi } from "@/api/nutrition";
+import { announce } from "@/lib/announce";
+import { loadState } from "@/lib/loadState";
+import { showAtOnce } from "@/lib/showAtOnce";
 import type { NutritionTarget, TargetInput } from "@dashboard/shared";
 
 export const targetsKey = (userId: string) => ["targets", userId] as const;
 
-export function useTargets({ errorToast = true }: { errorToast?: boolean } = {}) {
+export function useTargets() {
   const qc = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id ?? "anon";
@@ -15,31 +18,26 @@ export function useTargets({ errorToast = true }: { errorToast?: boolean } = {})
     queryKey: key,
     queryFn: nutritionApi.targets,
     enabled: !!user,
-    // false only for a caller that renders the failure itself (lib/queryClient.ts).
-    meta: { errorToast },
   });
 
   const addTarget = useMutation({
     mutationFn: nutritionApi.addTarget,
-    onMutate: async (input: TargetInput) => {
-      await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueryData<NutritionTarget[]>(key);
+    onMutate: (input: TargetInput) => {
       const optimistic: NutritionTarget = {
         ...input, id: `optimistic-${Date.now()}`, user_id: userId, created_at: new Date().toISOString(),
       };
-      qc.setQueryData<NutritionTarget[]>(key, [optimistic, ...(previous ?? [])]);
-      return { previous };
+      return showAtOnce<NutritionTarget[]>(qc, key, (list) => [optimistic, ...list]);
     },
-    onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+    onSuccess: () => announce("Targets saved"),
+    onSettled: (_d, err, _v, shown) => {
+      shown?.settled(!err);
+      void qc.invalidateQueries({ queryKey: ["targets"] });
     },
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["targets"] }),
   });
 
   return {
     targets: query.data ?? [],
-    isPending: query.isPending,
-    isError: query.isError,
+    ...loadState(query),
     hasData: query.data !== undefined,
     refetch: query.refetch,
     addTarget,

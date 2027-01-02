@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { shiftISO, type DayTotal } from "@dashboard/shared";
 import { useAuth } from "@/auth/AuthProvider";
 import { nutritionApi } from "@/api/nutrition";
+import { loadState } from "@/lib/loadState";
 
 export const foodDaysKey = (userId: string, from: string, to: string) => ["foodDays", userId, from, to] as const;
 
@@ -17,16 +18,15 @@ export function useFoodDays(from: string, to: string, today: string) {
     queryFn: () => nutritionApi.days(from, to),
     enabled: !!user,
     placeholderData: yesterday ? () => yesterday : undefined,
-    // The strip says so itself when it fails.
-    meta: { errorToast: false },
   });
+  const { isPending, isError } = loadState(query);
   // Online with no internet, the fetch fails rather than pauses, so yesterday's window stands in for that too.
-  const standIn = query.isError && query.data === undefined ? yesterday : undefined;
+  const standIn = isError && query.data === undefined ? yesterday : undefined;
   return {
     days: query.data ?? standIn,
-    isPending: query.isPending,
+    isPending,
     isPlaceholder: query.isPlaceholderData || standIn !== undefined,
     // Failed with nothing to show: a failed refresh keeps the last good days.
-    failed: query.isError && query.data === undefined && standIn === undefined,
+    failed: isError && query.data === undefined && standIn === undefined,
   };
 }

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor, act, cleanup } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
+import { render, screen, waitFor, act, cleanup, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -84,10 +84,8 @@ function mockApi(o: Overrides = {}) {
       return o.splitNeverResolves ? new Promise(() => {}) : DEFAULT_SPLIT;
     }],
     ["GET /api/workouts/sessions", () => { if (o.sessions instanceof Error) throw o.sessions; return o.sessions ?? []; }],
-    ["GET /api/workouts/session?", () => session(WED, 1, "Legs", "s1")],
-    ["GET /api/workouts/sets", () => o.sets ?? []],
+    ["GET /api/workouts/session?", () => ({ ...session(WED, 1, "Legs", "s1"), sets: o.sets ?? [], cardio: o.cardio ?? [] })],
     ["GET /api/exercises", () => o.exercises ?? [exercise("Squat"), exercise("Lunge")]],
-    ["GET /api/cardio", () => o.cardio ?? []],
     ["POST /api/weight", (body) => {
       if (o.weighInResult) return o.weighInResult();
       const e = weighIn(body!.date, body!.weight_kg);
@@ -167,6 +165,30 @@ describe("HomePage, today at a glance", () => {
     await userEvent.click(screen.getByRole("button", { name: "Log" }));
     expect(calls.find((c) => c.key === "POST /api/weight")?.body).toEqual({ date: WED, weight_kg: 80.6 });
     expect(await screen.findByRole("link", { name: /start workout/i })).toBeInTheDocument();
+    // Beside the day's first stop: the weight itself is now below the habits, where a slip in typing it went unseen.
+    expect(screen.getByRole("link", { name: "80.6\u00a0kg" })).toHaveAttribute("href", "/weight");
+  });
+
+  // The day moves up as it is pressed, so the second half of a double tap opened Add food.
+  it("does one thing for a double tap on Log", async () => {
+    freeze(WED);
+    mockApi({ weights: [weighIn("2026-08-25", 81)] });
+    renderPage();
+    await userEvent.type(await screen.findByLabelText("Today's weight (kg)"), "80.6");
+    const at = { clientX: 300, clientY: 500, detail: 1 };
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Log" }), at);
+    fireEvent.click(screen.getByRole("button", { name: "Log" }), at);
+    await screen.findByRole("link", { name: /start workout/i });
+    // Looked up at each press: Home draws the link again as the day moves up.
+    const next = () => screen.getByRole("link", { name: /start workout/i });
+    const pressed = vi.fn();
+    document.addEventListener("click", pressed);
+    onTestFinished(() => document.removeEventListener("click", pressed));
+    fireEvent.click(next(), { ...at, detail: 2 });
+    expect(pressed).not.toHaveBeenCalled();
+    // Anywhere else, a press is heard at once.
+    fireEvent.click(next(), { ...at, clientX: 60 });
+    expect(pressed).toHaveBeenCalledTimes(1);
   });
 
   it("logs a weight typed with a comma, and refuses one with letters in it", async () => {
@@ -283,7 +305,7 @@ describe("HomePage, today at a glance", () => {
     mockApi({ weights: new ApiError(500, "boom") });
     renderPage();
     expect(await screen.findByRole("link", { name: /start workout/i })).toBeInTheDocument();
-    expect(screen.getByText("Couldn't load your weight.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load your weight")).toBeInTheDocument();
   });
 
   // Deferred from #31: the default split named today's workout when the real one failed.
@@ -291,9 +313,9 @@ describe("HomePage, today at a glance", () => {
     freeze(WED);
     mockApi({ splitFails: true, weights: [weighIn(WED)], sessions: [session("2026-08-24", 3, "Push")] });
     renderPage();
-    expect(await screen.findByText("Couldn't load your workout.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your workout")).toBeInTheDocument();
     // No target: the count stands alone, not "1 of N".
-    expect(screen.getByRole("list", { name: "1 session this week" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "1 session this week" })).toBeInTheDocument();
     expect(screen.queryByText("Legs")).toBeNull();
   });
 
@@ -301,7 +323,7 @@ describe("HomePage, today at a glance", () => {
     freeze(WED);
     mockApi({ weights: [weighIn(WED)], sessions: new ApiError(500, "boom") });
     renderPage();
-    expect(await screen.findByText("Couldn't load your week.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your week")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: /sessions? this week/ })).toBeNull();
   });
 
@@ -310,7 +332,7 @@ describe("HomePage, today at a glance", () => {
     // Mon and Tue of this week; DEFAULT_SPLIT has five training days.
     mockApi({ weights: [weighIn(WED)], sessions: [session("2026-08-25", 2, "Pull"), session("2026-08-24", 3, "Push")] });
     renderPage();
-    expect(await screen.findByRole("list", { name: "2 of 5 sessions this week" })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "2 of 5 sessions this week" })).toBeInTheDocument();
   });
 
   it("shows today's habits", async () => {
@@ -320,7 +342,7 @@ describe("HomePage, today at a glance", () => {
       habits: [{ id: "h1", user_id: "1", name: "Skincare", emoji: null, per_week: null, sort_order: 1, created_at: "", streak: 0, recent: [] }],
     });
     renderPage();
-    expect(await screen.findByRole("button", { name: "Mark Skincare done" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Skincare" })).toBeInTheDocument();
   });
 
   // One filled white action in every state.

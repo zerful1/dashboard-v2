@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { AmountStep } from "../src/features/nutrition/AmountStep";
 import { hitToChoice, entryToChoice } from "@dashboard/shared";
 import type { FoodHit, FoodLogEntry } from "@dashboard/shared";
+import { pressEnter } from "./pressEnter";
 
 const per100g = { kcal: 380, p: 13, f: 7, c: 65 };
 const oats: FoodHit = { source: "cofid", externalId: "1", name: "Oats", servings: [{ label: "100 g", grams: 100, ...per100g }], per100g };
@@ -21,6 +22,21 @@ describe("AmountStep", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
     // The chosen day, not today.
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-09-20", quantity: 80, calories: 304 }));
+  });
+
+  it("logs on Enter, once, and not an amount it can't read", async () => {
+    const onAdd = vi.fn();
+    render(<AmountStep choice={hitToChoice(oats)} date="2026-09-20" onAdd={onAdd} onBack={() => {}} />);
+    const box = screen.getByLabelText("Amount (g)");
+    await userEvent.clear(box);
+    await userEvent.type(box, "abc");
+    pressEnter();
+    expect(onAdd).not.toHaveBeenCalled();
+    await userEvent.clear(box);
+    await userEvent.type(box, "80");
+    pressEnter();
+    pressEnter();
+    expect(onAdd.mock.calls.map(([entry]) => entry.quantity)).toEqual([80]);
   });
 
   // iPhone keypads in some regions type a decimal comma.

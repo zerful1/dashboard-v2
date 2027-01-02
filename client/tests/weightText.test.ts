@@ -3,12 +3,17 @@ import { shiftISO, type TrendFit } from "@dashboard/shared";
 import { goalLine, latestText, rateLine } from "../src/features/weight/weightText";
 
 const TODAY = "2026-10-14"; // a Wednesday
-const fit = (ratePerWeek: number, current = 82): TrendFit => ({ status: "fit", ratePerWeek, current, slope: ratePerWeek / 7 });
+const fit = (ratePerWeek: number, current = 82): TrendFit => ({ status: "fit", ratePerWeek, current, onLine: current, slope: ratePerWeek / 7 });
 const goal = (target_kg: number, start_kg: number | null = 84) => ({ id: "g", kind: "weight" as const, target_kg, start_kg });
 
 describe("rateLine", () => {
   it("words a falling rate, green toward a lower goal", () => {
     expect(rateLine(fit(-0.4), goal(78))).toEqual({ kind: "rate", arrow: "▼", text: "−0.4 kg a week", tone: "good" });
+  });
+  // +0.1 kg a week, with 0.9 kg to go, stood beside a date 24 weeks away.
+  it("gives a slow rate its second decimal", () => {
+    expect(rateLine(fit(0.059), goal(84))).toMatchObject({ text: "+0.06 kg a week" });
+    expect(rateLine(fit(-0.2), goal(78))).toMatchObject({ text: "−0.2 kg a week" });
   });
   it("leaves a rate away from the goal neutral, never amber or red", () => {
     expect(rateLine(fit(0.4), goal(78))).toMatchObject({ arrow: "▲", text: "+0.4 kg a week", tone: "neutral" });
@@ -27,6 +32,14 @@ describe("rateLine", () => {
   });
   it("says how many weigh-ins a rate still needs", () => {
     expect(rateLine({ status: "not-enough-data", have: 9, need: 14 }, goal(78))).toEqual({ kind: "none", have: 9, need: 14 });
+  });
+});
+
+describe("a week without a weigh-in", () => {
+  it("gives no rate, and only the goal's target", () => {
+    expect(rateLine({ status: "stale" }, goal(78))).toEqual({ kind: "stale" });
+    const old = daily(28, 80, -0.7).map((p) => ({ ...p, date: shiftISO(p.date, -10) }));
+    expect(goalLine(goal(79.2), old, TODAY)).toEqual({ target: "Goal 79.2 kg", status: null });
   });
 });
 

@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NAV_ITEMS } from "@/layout/navItems";
+import { useMotionSafe } from "@/lib/motion";
 import { useLand } from "./LandProvider";
 import { boxOf, type Box } from "./places";
 import { drawLetters, type NameLines } from "./draw";
@@ -10,6 +11,12 @@ import type { Viewport } from "@/hooks/useViewport";
 const MARGIN = 20;
 /** The size of a desktop page's name; --ts in styles.css is the same sum. */
 export const deskNameSize = (view: Viewport) => Math.min(view.w * 0.104, view.h * 0.172, 172);
+/** A phone on its side, as `sideways` in styles.css has it: too low for a name or a figure at its full size. */
+export const isSideways = (view: Viewport) => view.h < 500 && view.w > view.h;
+/** Whether a desktop window has as little height as the `short` styles in styles.css are for. */
+export const isShort = (view: Viewport) => view.h <= 820;
+/** A small laptop's (`low` there). */
+export const isLow = (view: Viewport) => view.h <= 720;
 
 /** The seven names at two screen sizes; past it the oldest goes. */
 const MOST = 16;
@@ -26,10 +33,26 @@ function linesFor(land: Land, name: string, size: number, track: number, box: Bo
   kept.set(key, lines);
   if (kept.size > MOST) {
     const [oldest, old] = kept.entries().next().value!;
-    if (old) URL.revokeObjectURL(old.url);
+    void old?.made.then(() => old.url && URL.revokeObjectURL(old.url));
     kept.delete(oldest);
   }
   return lines;
+}
+
+/** Draws again once a name's picture is made, and gives the lines it came for. A name drawn ahead has its picture already.
+ *  What was drawn decides, not what is there by the time the effect runs: Safari often makes the picture in between. */
+function useLate(lines: NameLines | null): NameLines | null {
+  const [late, setLate] = useState<NameLines | null>(null);
+  const drawn = !!lines?.url;
+  useEffect(() => {
+    if (!lines || drawn) return;
+    let here = true;
+    void lines.made.then(() => here && setLate(lines));
+    return () => {
+      here = false;
+    };
+  }, [lines, drawn]);
+  return late;
 }
 
 /** Where a name's box starts, from where the name itself starts and stands. */
@@ -52,6 +75,13 @@ export function CutName({ name, land, box, size, track, x, base }: {
     () => (land ? linesFor(land, name, size, track, box, left, top) : null),
     [land, name, size, track, box, left, top],
   );
+  const late = useLate(lines);
+  const safe = useMotionSafe();
+  const filled = useRef<HTMLSpanElement>(null);
+  // It comes a moment after its page, so it fades in as the land does.
+  useLayoutEffect(() => {
+    if (late && safe) filled.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], 200);
+  }, [late, safe]);
   return (
     <div
       aria-hidden="true"
@@ -63,21 +93,24 @@ export function CutName({ name, land, box, size, track, x, base }: {
           {c}
         </span>
       ))}
-      {lines &&
-        set.letters.map((c, i) => (
-          <span
-            key={i}
-            className="absolute top-0 bg-clip-text bg-no-repeat text-transparent"
-            style={{
-              left: set.xs[i],
-              backgroundImage: `url(${lines.url})`,
-              backgroundSize: `${set.width + 8}px ${lines.h}px`,
-              backgroundPosition: `${-set.xs[i]!}px ${lines.top}px`,
-            }}
-          >
-            {c}
-          </span>
-        ))}
+      {lines?.url && (
+        <span ref={filled}>
+          {set.letters.map((c, i) => (
+            <span
+              key={i}
+              className="absolute top-0 bg-clip-text bg-no-repeat text-transparent forced-colors:hidden"
+              style={{
+                left: set.xs[i],
+                backgroundImage: `url(${lines.url})`,
+                backgroundSize: `${set.width + 8}px ${lines.h}px`,
+                backgroundPosition: `${-set.xs[i]!}px ${lines.top}px`,
+              }}
+            >
+              {c}
+            </span>
+          ))}
+        </span>
+      )}
     </div>
   );
 }
@@ -88,7 +121,9 @@ function placed(name: string, view: Viewport, wide: boolean) {
     const size = deskNameSize(view);
     return { size, track: 0.05, x: 0, base: 32 + size * 0.73 };
   }
-  return { size: Math.min(sizeToFit(name, view.w - 2 * MARGIN, 0.06), 104), track: 0.06, x: MARGIN, base: 92 };
+  // Half as high on a phone on its side, where it took a quarter of the screen.
+  const flat = isSideways(view);
+  return { size: Math.min(sizeToFit(name, view.w - 2 * MARGIN, 0.06), flat ? 52 : 104), track: 0.06, x: MARGIN, base: flat ? 52 : 92 };
 }
 
 /** How long the open page has to itself, and the rest between two names. */

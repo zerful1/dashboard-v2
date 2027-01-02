@@ -1,9 +1,11 @@
 import { describe, it, expect } from "vitest";
 import request from "supertest";
+import { MAX_DAY_EXERCISES } from "@dashboard/shared";
 import { createApp } from "../src/app";
 import { pool } from "../src/db/pool";
 import { T } from "../src/config";
-import { findUserByEmail } from "../src/repositories/users";
+import { lastTimes as lastTimesOf } from "../src/repositories/sets";
+import { createUserWithProfile, findUserByEmail } from "../src/repositories/users";
 
 const app = createApp();
 const alice = { email: "alice@example.com", password: "correct-horse-9" };
@@ -47,6 +49,27 @@ describe("sets", () => {
     ]);
     expect(rows).toHaveLength(1);
     expect(rows[0].reps).toBe(8);
+  });
+
+  // Two screens open on one lift both offer set 1, and the second used to take the first one's place.
+  it("refuses a new set whose number is taken, but not the same one sent again", async () => {
+    const agent = await signedIn(alice);
+    const first = await agent.post("/api/workouts/sets").send(set({ is_new: true })).expect(201);
+    const again = await agent.post("/api/workouts/sets").send(set({ is_new: true })).expect(201);
+    expect(again.body.id).toBe(first.body.id);
+
+    const other = await agent.post("/api/workouts/sets").send(set({ is_new: true, weight_kg: 60 })).expect(409);
+    expect(other.body.message).toBe("Set 1 was already logged. This one isn't saved.");
+    const kept = await agent.get("/api/workouts/session?date=2026-08-16&day_type=1").expect(200);
+    expect(kept.body.sets).toMatchObject([{ weight_kg: 100, reps: 5 }]);
+  });
+
+  it("tells one side from another in a new set sent twice", async () => {
+    const agent = await signedIn(alice);
+    const sided = (left: number, right: number) => set({ is_new: true, reps: undefined, reps_left: left, reps_right: right });
+    await agent.post("/api/workouts/sets").send(sided(8, 10)).expect(201);
+    await agent.post("/api/workouts/sets").send(sided(8, 10)).expect(201);
+    await agent.post("/api/workouts/sets").send(sided(8, 9)).expect(409);
   });
 
   it("keeps the weight added to a bodyweight set, and 0 for a plain one", async () => {
@@ -147,14 +170,55 @@ describe("sets", () => {
     expect(Object.keys(res.body)).toEqual([name]);
   });
 
+  // In a plain object these are there already, so the whole day lost its last times.
+  it("last-times takes any name", async () => {
+    const agent = await signedIn(alice);
+    for (const name of ["constructor", "__proto__"]) {
+      await agent.post("/api/workouts/sets").send(set({ date: "2026-08-09", exercise_name: name })).expect(201);
+    }
+    const res = await lastTimes(agent, "2026-08-16", "constructor", "__proto__", "toString").expect(200);
+    const found = Object.entries(JSON.parse(res.text) as Record<string, { date: string; sets: unknown[] }>);
+    expect(found.map(([name, t]) => [name, t.date, t.sets.length]).sort()).toEqual([["__proto__", "2026-08-09", 1], ["constructor", "2026-08-09", 1]]);
+  });
+
   it("last-times validates its query", async () => {
     const agent = await signedIn(alice);
     await agent.get("/api/workouts/last-times?before=2026-08-16").expect(400);
     await lastTimes(agent, "16-08-2026", "Squat").expect(400);
     await lastTimes(agent, "2026-08-16", "x".repeat(81)).expect(400);
-    await lastTimes(agent, "2026-08-16", ...Array.from({ length: 51 }, (_, i) => `Lift ${i}`)).expect(400);
-    // The positive complement: fifty names is fine.
-    await lastTimes(agent, "2026-08-16", ...Array.from({ length: 50 }, (_, i) => `Lift ${i}`)).expect(200);
+    // As many as a day can hold, or Gym's last times would fail on a full day.
+    const names = Array.from({ length: MAX_DAY_EXERCISES + 1 }, (_, i) => `Lift ${i}`);
+    await lastTimes(agent, "2026-08-16", ...names).expect(400);
+    await lastTimes(agent, "2026-08-16", ...names.slice(1)).expect(200);
+  });
+
+  it("last-times answers at once for an account the database hasn't counted yet, as after a restore", async () => {
+    const lifts = ["Lift 1", "Lift 2", "Lift 3", "Lift 4", "Lift 5"];
+    const withAYear = async (email: string) => {
+      const { id } = await createUserWithProfile(email, "x");
+      await pool.query(
+        `WITH days AS (
+           INSERT INTO ${T.workoutSessions} (user_id, date, day_type, day_name)
+           SELECT $1::uuid, DATE '2025-08-01' + d, 1, 'Legs' FROM generate_series(0, 199) d RETURNING id
+         )
+         INSERT INTO ${T.workoutSets} (user_id, session_id, exercise_name, set_number, weight_kg, reps)
+         SELECT $1::uuid, days.id, 'Lift ' || lift, n, 50, 8
+           FROM days, generate_series(1, 5) lift, generate_series(1, 3) n`,
+        [id],
+      );
+      return id;
+    };
+    // Counted while it held only the first account, so Postgres expects one row for the second.
+    await withAYear(alice.email);
+    await pool.query(`ANALYZE ${T.workoutSets}`);
+    await pool.query(`ANALYZE ${T.workoutSessions}`);
+    const id = await withAYear(bob.email);
+
+    const started = performance.now();
+    const times = await lastTimesOf(id, lifts, "2026-08-16");
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(Object.keys(times)).toEqual(lifts);
+    expect(times["Lift 1"]).toMatchObject({ date: "2026-02-16", sets: [{ set_number: 1 }, { set_number: 2 }, { set_number: 3 }] });
   });
 
   it("last-times needs a session", async () => {

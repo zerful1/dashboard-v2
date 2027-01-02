@@ -157,9 +157,11 @@ describe("session detail", () => {
     const s = (await agent.get("/api/workouts/session?date=2026-08-16&day_type=3")).body;
     const res = await agent.get(`/api/workouts/session-detail?session_id=${s.id}`).expect(200);
 
-    expect(res.body.sets).toHaveLength(1);
-    expect(res.body.cardio).toHaveLength(1);
     expect(res.body.cardio[0].distance_miles).toBe(2);
+    // The same rows as the day itself has, field for field: one entry had two shapes.
+    expect(s.sets).toHaveLength(1);
+    expect(s.cardio).toHaveLength(1);
+    expect(res.body).toEqual({ sets: s.sets, cardio: s.cardio });
   });
 
   it("preserves set_number beyond four, so a long session is not truncated", async () => {
@@ -217,5 +219,51 @@ describe("stats ownership scoping", () => {
     expect(await liftRows(aliceId, "Bench Press")).toHaveLength(1);
     expect((await bobAgent.get("/api/workouts/progress?today=2026-08-20")).body).toEqual([]);
     expect(await liftRows(aliceId)).toHaveLength(1);
+  });
+});
+
+describe("set counts", () => {
+  const counts = async (agent: Agent, since: string) =>
+    (await agent.get(`/api/workouts/set-counts?since=${since}`).expect(200)).body as unknown;
+  const set = { w: 60, r: 8 };
+
+  it("counts sets a day and exercise from `since` on, in order", async () => {
+    const agent = await signedIn(alice);
+    await logSets(agent, "2026-08-17", [set], "Squat");
+    await logSets(agent, "2026-08-17", [set, set]);
+    await logSets(agent, "2026-08-16", [set, set, set]);
+    await logSets(agent, "2026-08-15", [set]);
+    expect(await counts(agent, "2026-08-16")).toEqual({
+      first: "2026-08-15",
+      days: [
+        { date: "2026-08-16", exercise_name: "Bench Press", sets: 3 },
+        { date: "2026-08-17", exercise_name: "Bench Press", sets: 2 },
+        { date: "2026-08-17", exercise_name: "Squat", sets: 1 },
+      ],
+    });
+  });
+
+  it("dates `first` from the first set, not from a day of cardio alone", async () => {
+    const agent = await signedIn(alice);
+    await agent
+      .post("/api/cardio")
+      .send({ date: "2026-08-01", day_type: 3, exercise: "Treadmill", duration_minutes: 20 })
+      .expect(201);
+    expect(await counts(agent, "2026-08-01")).toEqual({ first: null, days: [] });
+    await logSets(agent, "2026-08-10", [set]);
+    expect(await counts(agent, "2026-08-20")).toEqual({ first: "2026-08-10", days: [] });
+  });
+
+  it("never counts another user's sets", async () => {
+    const one = await signedIn(alice);
+    const two = await signedIn(bob);
+    await logSets(one, "2026-08-16", [set]);
+    expect(await counts(two, "2026-08-01")).toEqual({ first: null, days: [] });
+  });
+
+  it("needs a date that exists", async () => {
+    const agent = await signedIn(alice);
+    await agent.get("/api/workouts/set-counts").expect(400);
+    await agent.get("/api/workouts/set-counts?since=2026-02-31").expect(400);
   });
 });

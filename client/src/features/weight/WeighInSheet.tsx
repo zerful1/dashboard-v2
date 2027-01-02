@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import type { BodyWeightEntry } from "@dashboard/shared";
+import { WEIGH_IN_NOTE_MAX, type BodyWeightEntry } from "@dashboard/shared";
 import { Sheet } from "@/components/ui/Sheet";
 import { SheetAction } from "@/components/ui/SheetAction";
 import { Button } from "@/components/ui/Button";
@@ -8,7 +8,7 @@ import { Field } from "@/components/ui/Field";
 import { DateSelector } from "@/components/ui/DateSelector";
 import { listDate } from "@/lib/dates";
 import type { useWeights } from "@/hooks/useWeights";
-import { parseWeighIn } from "./weighIn";
+import { parseWeighIn, weighInHint, weighInRefusal } from "./weighIn";
 
 export type WeighInTarget = { mode: "log" } | { mode: "edit"; entry: BodyWeightEntry };
 
@@ -44,7 +44,7 @@ function WeighInForm({ target, onClose, entries, today, save, remove }: Props & 
     : { kg: existing?.weight_kg.toString() ?? "", notes: existing?.notes ?? "" };
   const [kg, setKg] = useState(fields.kg);
   const [notes, setNotes] = useState(fields.notes);
-  // The latest weigh-in by date is the likeliest next one; "82.4" only with none.
+  // The latest weigh-in by date is the likeliest next one.
   const latest = entries.reduce<BodyWeightEntry | null>((a, e) => (a === null || e.date > a.date ? e : a), null);
 
   /** Reload the fields when the DATE changes, and only then, so a refetch can't overwrite what is typed. */
@@ -72,19 +72,19 @@ function WeighInForm({ target, onClose, entries, today, save, remove }: Props & 
           <DateSelector value={date} onChange={setDate} today={today} />
         </div>
       )}
-      <Field label="Weight (kg)" htmlFor="weigh-in-kg">
+      <Field label="Weight (kg)" htmlFor="weigh-in-kg" error={weighInRefusal(kg)}>
         <Input
           className="figure h-[104px] text-[112px] leading-[104px] font-[250] tracking-[-0.045em]"
           id="weigh-in-kg"
           // Text, as on Home: a number field hands over "" for "80,4", so the comma could never be read.
           inputMode="decimal"
-          placeholder={latest ? latest.weight_kg.toFixed(1) : "82.4"}
+          placeholder={weighInHint(latest?.weight_kg)}
           value={kg}
           onChange={(e) => setKg(e.target.value)}
         />
       </Field>
       <Field label="Notes" htmlFor="weigh-in-notes">
-        <Input id="weigh-in-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <Input id="weigh-in-notes" maxLength={WEIGH_IN_NOTE_MAX} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
       {existing && (
         <Button

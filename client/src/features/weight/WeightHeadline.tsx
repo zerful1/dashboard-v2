@@ -1,4 +1,6 @@
 import type { CompositionLine, Goal } from "@dashboard/shared";
+import { NoFigure } from "@/components/ui/NoFigure";
+import { kg1 } from "@/lib/number";
 import type { WeightSummary } from "./deriveWeight";
 import { goalLine, latestText, rateLine } from "./weightText";
 
@@ -11,6 +13,8 @@ interface Props {
   goalsFailed: boolean;
   /** What the weight is made of (compositionLine), or null with too little to say. */
   composition: CompositionLine | null;
+  /** The lifts it is worked out from are still on their way. */
+  compositionPending?: boolean;
 }
 
 const TONE_CLASS = { good: "text-good", caution: "text-caution", neutral: "text-text" } as const;
@@ -19,14 +23,14 @@ const TONE_CLASS = { good: "text-good", caution: "text-caution", neutral: "text-
 export function WeightAverage({ average }: { average: number | null }) {
   return (
     <div>
-      <p className="text-[17px]">7-day average</p>
+      <p className="text-[1.0625rem]">7-day average</p>
       {/* Keyed on the value, so a new one arrives again. */}
-      <p key={average ?? "none"} className="figure arrive mt-3 -ml-[0.07em] text-[min(164px,42vw)] font-[250] tracking-[-0.05em] whitespace-nowrap lg:text-[min(230px,29vh)]">
+      <p key={average ?? "none"} className="figure arrive mt-3 -ml-[0.07em] text-[min(164px,42vw)] sideways:text-[26vh] font-[250] tracking-[-0.05em] whitespace-nowrap lg:text-[min(230px,29vh)] short:text-[20vh]">
         {average === null ? (
-          <span className="text-dim">—</span>
+          <NoFigure />
         ) : (
           <>
-            <span>{average.toFixed(1)}</span>
+            <span>{kg1(average)}</span>
             <span className="text-[34px] font-[350] tracking-normal text-muted"> kg</span>
           </>
         )}
@@ -36,16 +40,16 @@ export function WeightAverage({ average }: { average: number | null }) {
 }
 
 /** Where the weight is heading, in words: Insights' rate, the last weigh-in, the goal's projection, what it is made of. */
-export function WeightFacts({ summary, today, goal, goalsFailed, composition }: Props) {
+export function WeightFacts({ summary, today, goal, goalsFailed, composition, compositionPending = false }: Props) {
   const rate = rateLine(summary.fit, goal);
   const stale = summary.average7 === null;
-  const aim = goal && goalLine(goal, summary.points, today, stale);
+  const aim = goal && goalLine(goal, summary.points, today);
   return (
-    <div className="lg:text-[17px]">
-      <p className="tnum text-[19px] leading-tight font-bold font-stretch-[110%] lg:text-[21px]">
+    <div className="lg:text-[1.0625rem]">
+      <p className="tnum text-[1.1875rem] leading-tight font-bold font-stretch-[110%] lg:text-[1.3125rem]">
         {summary.latest === null ? (
           <span className="text-muted">No weigh-ins yet</span>
-        ) : stale ? (
+        ) : stale || rate.kind === "stale" ? (
           <span className="text-muted">No weigh-in in 7 days</span>
         ) : rate.kind === "rate" ? (
           <span data-tone={rate.tone} className={rate.tone === "good" ? "text-good" : "text-text"}>
@@ -54,8 +58,8 @@ export function WeightFacts({ summary, today, goal, goalsFailed, composition }: 
         ) : rate.kind === "flat" ? (
           <span>Flat</span>
         ) : (
-          <span className="text-[15px] font-medium text-muted lg:text-[17px]">
-            Not enough weigh-ins for a rate ({rate.have} of {rate.need})
+          <span className="text-[0.9375rem] font-medium text-muted lg:text-[1.0625rem]">
+            Not enough weigh-ins for a rate {`(${rate.have}\u00a0of\u00a0${rate.need})`}
           </span>
         )}
       </p>
@@ -78,6 +82,12 @@ export function WeightFacts({ summary, today, goal, goalsFailed, composition }: 
             {composition.verdict}
           </span>
           <span className="block text-sm text-muted">{composition.detail}</span>
+        </p>
+      )}
+      {/* Its room, so the chart below stays put when the lifts arrive. */}
+      {compositionPending && !stale && summary.fit.status === "fit" && (
+        <p aria-hidden="true" className="mt-3">
+          &nbsp;<span className="block text-sm">&nbsp;</span>
         </p>
       )}
     </div>

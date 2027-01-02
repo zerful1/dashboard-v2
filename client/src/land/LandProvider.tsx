@@ -16,11 +16,13 @@ export const StandInLand = ({ children }: { children: ReactNode }) => <LandConte
 /** Shapes the land once per visit: a new weigh-in shows in it the next time the app opens, so nothing moves while logging. */
 export function LandProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { entries, isPending } = useWeights();
+  const { entries, isPending, isError, hasData } = useWeights();
   const today = useToday();
   const id = user?.id ?? "anon";
   const [kept, setKept] = useState<{ user: string; land: Land } | null>(null);
+  // With nothing to shape it from, the invented land stands in, and is not kept.
+  const failed = isError && !hasData;
   // Set while rendering, so the first paint that has the weigh-ins has the land too.
-  if (!isPending && kept?.user !== id) setKept({ user: id, land: landFrom(entries, today) });
-  return <LandContext.Provider value={kept?.user === id ? kept.land : null}>{children}</LandContext.Provider>;
+  if (!isPending && !failed && kept?.user !== id) setKept({ user: id, land: landFrom(entries, today) });
+  return <LandContext.Provider value={kept?.user === id ? kept.land : failed ? STAND_IN : null}>{children}</LandContext.Provider>;
 }

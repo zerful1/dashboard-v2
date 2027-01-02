@@ -13,5 +13,8 @@ export const RESET_TTL_MINUTES = 30;
 /** Habits per user: enough for a routine, few enough to tick from Home. */
 export const MAX_HABITS = 12;
 
+/** Lift goals per user. */
+export const MAX_LIFT_GOALS = 5;
+
 /** The most days a week a habit can ask for: 7 would be every day, which is stored as null. */
 export const MAX_PER_WEEK = 6;

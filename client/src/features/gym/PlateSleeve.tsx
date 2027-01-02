@@ -1,4 +1,5 @@
-import { useWide } from "@/hooks/useWide";
+import type { CSSProperties } from "react";
+import { useShort, useWide } from "@/hooks/useWide";
 import { cn } from "@/lib/cn";
 
 export interface PlateSleeveProps {
@@ -6,6 +7,8 @@ export interface PlateSleeveProps {
   inner: number[];
   /** Plates that come on and off between lifters, heaviest first, kg. Drawn dashed. */
   outer?: number[];
+  /** One of two, which have to share the window's height on a desktop. */
+  paired?: boolean;
 }
 
 /** Height and thickness of each size before scaling: to scale, the three lightest would come out alike. */
@@ -42,14 +45,21 @@ function Collar({ k }: { k: number }) {
   );
 }
 
-export function PlateSleeve({ inner, outer = [] }: PlateSleeveProps) {
-  const k = useWide() ? 1.9 : 1.32;
+export function PlateSleeve({ inner, outer = [], paired = false }: PlateSleeveProps) {
+  const short = useShort();
+  const k = useWide() ? (paired ? (short ? 1.1 : 1.5) : 1.9) : 1.32;
   const plates = [
     ...inner.map((kg) => ({ kg, moves: false })),
     ...outer.map((kg) => ({ kg, moves: true })),
   ];
   return (
-    <div role="img" aria-label={sleeveLabel(inner, outer)} className="relative flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain">
+    <div
+      role="img"
+      aria-label={sleeveLabel(inner, outer)}
+      // As tall as the largest plate and the numbers over it, or on a desktop the whole answer moves with every plate.
+      style={{ "--sleeve": `${PLATE_PX[25]![0] * k + 48}px` } as CSSProperties}
+      className="relative flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain lg:min-h-(--sleeve)"
+    >
       <div aria-hidden="true" style={{ height: 9 * k }} className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-y border-dim" />
       <Collar k={k} />
       {plates.map(({ kg, moves }, i) => {

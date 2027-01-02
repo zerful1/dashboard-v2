@@ -1,4 +1,4 @@
-import type { FoodLogEntry } from "@dashboard/shared";
+import { rowSum, type FoodLogEntry } from "@dashboard/shared";
 
 export type Meal = "Breakfast" | "Lunch" | "Snacks" | "Dinner";
 
@@ -13,15 +13,16 @@ const STARTS: { meal: Meal; from: number }[] = [
 export interface MealGroup {
   meal: Meal;
   entries: FoodLogEntry[];
-  /** Unrounded: round it once, where it is shown. */
   kcal: number;
 }
 
+const mealOf = (hour: number): Meal => [...STARTS].reverse().find((s) => hour >= s.from)?.meal ?? "Breakfast";
+
 /** The meal an instant falls in, by the device's clock. */
-export function mealAt(iso: string): Meal {
-  const hour = new Date(iso).getHours();
-  return [...STARTS].reverse().find((s) => hour >= s.from)?.meal ?? "Breakfast";
-}
+export const mealAt = (iso: string): Meal => mealOf(new Date(iso).getHours());
+
+/** "Time, dinner": the clock decides the meal, so the box for one says which. */
+export const timeLabel = (time: string): string => (time ? `Time, ${mealOf(Number(time.slice(0, 2))).toLowerCase()}` : "Time");
 
 /** Milliseconds since local midnight, by the clock on the wall. */
 function clockMs(iso: string): number {
@@ -34,7 +35,7 @@ export function groupByMeal(entries: FoodLogEntry[]): MealGroup[] {
   const sorted = [...entries].sort((a, b) => clockMs(a.logged_at) - clockMs(b.logged_at));
   return STARTS.map(({ meal }) => {
     const own = sorted.filter((e) => mealAt(e.logged_at) === meal);
-    return { meal, entries: own, kcal: own.reduce((s, e) => s + e.calories, 0) };
+    return { meal, entries: own, kcal: rowSum(own.map((e) => e.calories)) };
   }).filter((g) => g.entries.length > 0);
 }
 

@@ -16,7 +16,7 @@ const goal = (target_kg: number, start_kg: number | null = 84): Goal => ({
 /** The goal, and what the trend says about it, as one line of words. */
 const goalText = () => screen.getByText(/^Goal /).textContent!.trim();
 
-function show(entries: BodyWeightEntry[], opts: { goal?: Goal | null; goalsFailed?: boolean; composition?: CompositionLine | null } = {}) {
+function show(entries: BodyWeightEntry[], opts: { goal?: Goal | null; goalsFailed?: boolean; composition?: CompositionLine | null; compositionPending?: boolean } = {}) {
   const summary = deriveWeightSummary(entries, TODAY);
   return render(
     <>
@@ -27,6 +27,7 @@ function show(entries: BodyWeightEntry[], opts: { goal?: Goal | null; goalsFaile
         goal={opts.goal ?? null}
         goalsFailed={opts.goalsFailed ?? false}
         composition={opts.composition ?? null}
+        compositionPending={opts.compositionPending}
       />
     </>,
   );
@@ -40,6 +41,14 @@ describe("Weight's average and facts", () => {
     expect(screen.getByText("80.2")).toBeInTheDocument();
   });
 
+  it("keeps the room of the line about the lifts until they are in, where there will be one", () => {
+    const rooms = (c: HTMLElement) => c.querySelectorAll("p[aria-hidden]").length;
+    expect(rooms(show(daily(14, 80, -0.5), { compositionPending: true }).container)).toBe(1);
+    expect(rooms(show(daily(14, 80, -0.5)).container)).toBe(0);
+    // Too few weigh-ins for a trend: no line will come.
+    expect(rooms(show(daily(3, 80, -0.5), { compositionPending: true }).container)).toBe(0);
+  });
+
   it("words the rate, green toward the goal", () => {
     show(daily(14, 80, -0.5), { goal: goal(78) });
     const rate = screen.getByText("−0.5 kg a week").closest("[data-tone]");
@@ -48,10 +57,18 @@ describe("Weight's average and facts", () => {
   });
 
   it("turns the rate white once the goal is reached, beside the goal line saying so", () => {
-    const { container } = show(daily(14, 77.9, -0.5), { goal: goal(78) });
+    const { container } = show(daily(14, 77.7, -0.5), { goal: goal(78) });
+    expect(screen.getByText("77.9")).toBeInTheDocument();
     expect(goalText()).toBe("Goal 78 kg reached");
     expect(screen.getByText("−0.5 kg a week")).toBeInTheDocument();
     expect(container.querySelector(".text-good")).toBeNull();
+  });
+
+  // It said "reached" as soon as the trend's line was there, under an average that wasn't.
+  it("never calls a goal reached over an average that is short of it", () => {
+    show(daily(14, 77.9, -0.5), { goal: goal(78) });
+    expect(screen.getByText("78.1")).toBeInTheDocument();
+    expect(goalText()).toBe("Goal 78 kg this week");
   });
 
   it("leaves the rate white without a goal", () => {

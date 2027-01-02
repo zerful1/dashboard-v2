@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ExerciseSheet } from "../src/features/gym/ExerciseSheet";
@@ -38,7 +38,7 @@ type Props = Parameters<typeof ExerciseSheet>[0];
 
 /** `update` re-renders with new props, as the page does when data arrives. */
 function renderSheet(props: Partial<Props> = {}) {
-  const onLogSet = vi.fn();
+  const onLogSet = vi.fn(async () => {});
   const onDeleteSet = vi.fn();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = (over: Partial<Props> = {}) => (
@@ -73,13 +73,111 @@ describe("ExerciseSheet, logging", () => {
     expect(onLogSet).toHaveBeenCalledWith(105, 5, false, 3);
   });
 
-  it("continues numbering from the highest existing set, not the count", async () => {
-    // Set 2 was deleted; the next must be 4, or it collides with set 3 on the server's upsert key.
+  it("puts a set logged again back in the place of the one deleted", async () => {
+    // Never set 3: the server upserts on the number, so that would overwrite it.
     mockCoaching(null);
     const { onLogSet } = renderSheet({ todaySets: [aSet(1), aSet(3)] });
     await userEvent.type(reps(), "5");
-    await userEvent.click(screen.getByRole("button", { name: /add set 4/i }));
-    expect(onLogSet).toHaveBeenCalledWith(100, 5, false, 4);
+    await userEvent.click(screen.getByRole("button", { name: /add set 2/i }));
+    expect(onLogSet).toHaveBeenCalledWith(100, 5, false, 2);
+  });
+
+  // The reps clear as a set is logged and last time's take their place, so the second half of a double tap logged another.
+  it("logs one set for a double tap, and another for a tap after it", async () => {
+    mockCoaching(null);
+    let now = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { onLogSet } = renderSheet({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
+    const add = screen.getByRole("button", { name: /add set 1/i });
+    await userEvent.click(add);
+    now += 200;
+    await userEvent.click(add);
+    expect(onLogSet).toHaveBeenCalledTimes(1);
+    now += 400;
+    await userEvent.click(add);
+    expect(onLogSet).toHaveBeenCalledTimes(2);
+  });
+
+  // With one row gone the rest grow, and the next cross came under the finger: set 3 went too, and Undo gave back only one.
+  it("deletes one set for a double tap on its cross", async () => {
+    mockCoaching(null);
+    let now = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { onDeleteSet } = renderSheet({ todaySets: [aSet(1), aSet(2)] });
+    await userEvent.click(screen.getByRole("button", { name: "Delete set 2" }));
+    now += 200;
+    await userEvent.click(screen.getByRole("button", { name: "Delete set 1" }));
+    expect(onDeleteSet.mock.calls).toEqual([["s2"]]);
+    now += 400;
+    await userEvent.click(screen.getByRole("button", { name: "Delete set 1" }));
+    expect(onDeleteSet).toHaveBeenLastCalledWith("s1");
+  });
+
+  it("logs one set while Enter is held down", async () => {
+    mockCoaching(null);
+    const { onLogSet } = renderSheet({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
+    fireEvent.keyDown(reps(), { key: "Enter", repeat: true });
+    expect(onLogSet).not.toHaveBeenCalled();
+    fireEvent.keyDown(reps(), { key: "Enter" });
+    expect(onLogSet).toHaveBeenCalledTimes(1);
+  });
+
+  it("says out loud that a set was logged", async () => {
+    mockCoaching(null);
+    renderSheet();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    await userEvent.type(weight(), "72.5");
+    await userEvent.type(reps(), "9");
+    await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
+    expect(screen.getByRole("status")).toHaveTextContent("Set 1 logged, 72.5 × 9");
+  });
+
+  // Offline it was read out as logged, beside a toast saying it wasn't saved.
+  it("says nothing of a set that wasn't saved", async () => {
+    mockCoaching(null);
+    const { onLogSet } = renderSheet();
+    onLogSet.mockRejectedValueOnce(new Error("offline"));
+    await userEvent.type(weight(), "72.5");
+    await userEvent.type(reps(), "9{Enter}");
+    expect(onLogSet).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  // Sent as they were, these came back as "Validation failed" with the number already gone.
+  it.each([
+    [weight, "5000", "Up to 500 kg"],
+    [weight, "80kg", "Numbers only"],
+    [reps, "201", "Up to 200"],
+    [reps, "8.5", "Whole numbers only"],
+  ])("says by the box why a number can't be logged (%#)", async (box, typed, why) => {
+    mockCoaching(null);
+    renderSheet({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
+    expect(screen.getByRole("button", { name: /add set 1/i })).toBeEnabled();
+    await userEvent.type(box(), typed);
+    expect(box()).toBeInvalid();
+    expect(box()).toHaveAccessibleDescription(why);
+    expect(screen.getByRole("button", { name: /add set 1/i })).toBeDisabled();
+  });
+
+  it("points a weight of 0 to Bodyweight, which logs it", async () => {
+    mockCoaching(null);
+    renderSheet();
+    await userEvent.type(weight(), "0");
+    await userEvent.type(reps(), "9");
+    expect(weight()).toHaveAccessibleDescription("For no weight, turn on Bodyweight");
+    expect(screen.getByRole("button", { name: /add set 1/i })).toBeDisabled();
+    await userEvent.click(bodyweight());
+    expect(screen.getByRole("button", { name: /add bw set 1/i })).toBeEnabled();
+  });
+
+  it("stops at the most sets the server takes, and says so", () => {
+    mockCoaching(null);
+    const sets = Array.from({ length: 20 }, (_, i) => aSet(i + 1));
+    const { update } = renderSheet({ todaySets: sets.slice(0, 19), last: lastTime([aSet(1)]) });
+    expect(screen.getByRole("button", { name: "Add set 20" })).toBeEnabled();
+    update({ todaySets: sets });
+    expect(screen.getByRole("button", { name: "Add set" })).toBeDisabled();
+    expect(screen.getByText("20 sets is the most for one exercise.")).toBeInTheDocument();
   });
 
   it("logs plain bodyweight when nothing is added", async () => {
@@ -121,9 +219,70 @@ describe("ExerciseSheet, logging", () => {
     await userEvent.type(reps(), "5");
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
     expect(weight()).toHaveValue("100");
-    expect(reps()).toHaveValue(null);
+    expect(reps()).toHaveValue("");
     // So a stray tap cannot log the same set twice.
     expect(screen.getByRole("button", { name: /add set/i })).toBeDisabled();
+  });
+
+  describe("a lift that goes up set by set", () => {
+    const last = lastTime([aSet(1, { weight_kg: 60, reps: 10 }), aSet(2, { weight_kg: 80, reps: 8 }), aSet(3, { weight_kg: 100, reps: 5 })]);
+    const log = async (kg: string) => {
+      await userEvent.clear(weight());
+      await userEvent.type(weight(), kg);
+      await userEvent.type(reps(), "9");
+      await userEvent.click(screen.getByRole("button", { name: /add set/i }));
+    };
+
+    // The weight stayed at 60 beside a hint of 8 reps, which were done at 80.
+    it("goes on to the weight that set had last time, while today repeats it", async () => {
+      mockCoaching(null);
+      const { onLogSet, update } = renderSheet({ last });
+      await log("60");
+      expect(weight()).toHaveValue("80");
+      update({ last, todaySets: [aSet(1, { weight_kg: 60, reps: 9 })] });
+      expect(weight()).toHaveValue("80");
+      expect(reps()).toHaveAttribute("placeholder", "8");
+      expect(onLogSet).toHaveBeenLastCalledWith(60, 9, false, 1);
+    });
+
+    it("stays at a weight of its own", async () => {
+      mockCoaching(null);
+      renderSheet({ last });
+      await log("65");
+      expect(weight()).toHaveValue("65");
+    });
+
+    it("gives the weight back with the reps when the set isn't saved", async () => {
+      mockCoaching(null);
+      const { update } = renderSheet({ last });
+      await log("60");
+      update({ last, failedSet: { exercise_name: "Squat", set_number: 1, weight_kg: 60, is_bodyweight: false, reps: 9 } });
+      expect(weight()).toHaveValue("60");
+      expect(reps()).toHaveValue("9");
+    });
+
+    it("starts from a deleted set's weight, to do it again, unless another is typed", async () => {
+      mockCoaching(null);
+      const todaySets = [aSet(1, { weight_kg: 60, reps: 9 })];
+      const { update } = renderSheet({ last, todaySets });
+      expect(weight()).toHaveValue("80");
+      await userEvent.click(screen.getByRole("button", { name: "Delete set 1" }));
+      expect(weight()).toHaveValue("60");
+      update({ last, todaySets: [] });
+      expect(weight()).toHaveValue("60");
+      update({ last, todaySets });
+      await userEvent.clear(weight());
+      await userEvent.type(weight(), "85");
+      await userEvent.click(screen.getByRole("button", { name: "Delete set 1" }));
+      expect(weight()).toHaveValue("85");
+    });
+  });
+
+  // The day's own sets would change the advice with every one logged.
+  it("asks for advice from before the day being logged", async () => {
+    mockCoaching(null);
+    renderSheet({ date: "2026-10-05" });
+    await waitFor(() => expect(apiModule.api).toHaveBeenCalledWith("/api/workouts/coaching?exercise_name=Squat&before=2026-10-05"));
   });
 
   it("renders coaching when the API returns a recommendation", async () => {
@@ -175,13 +334,80 @@ describe("ExerciseSheet, last time", () => {
     expect(row(4).getByText("—")).toBeInTheDocument();
   });
 
-  it("shows a deleted set as a gap, with no delete, and continues from the highest", () => {
+  // Past last time's sets the bright one was a dash, with nothing to beat.
+  it("lights last time's set to beat, and never a dash", () => {
     mockCoaching(null);
-    renderSheet({ todaySets: [aSet(1), aSet(3)], last: lastTime([aSet(1), aSet(2), aSet(3)]) });
-    expect(row(2).getByText("100 × 5")).toBeInTheDocument();
+    const { update } = renderSheet({ last: lastTime([aSet(1), aSet(2, { reps: 7 })]), todaySets: [aSet(1)] });
+    expect(row(2).getByText("100 × 7").closest("td")).toHaveClass("text-text");
+    update({ last: lastTime([aSet(1)]), todaySets: [aSet(1)] });
+    expect(row(2).getAllByText("—")[0]!.closest("td")).toHaveClass("text-muted");
+  });
+
+  // 210 × 9 stood larger than the 210 × 11 over it, as if it were the best of them.
+  it("writes every set in one size, the one its longest needs", () => {
+    mockCoaching(null);
+    const at = (n: number, r: number) => aSet(n, { weight_kg: 210, reps: r });
+    renderSheet({ last: lastTime([at(1, 11), at(2, 9)]), todaySets: [at(1, 9)] });
+    const cells = [...screen.getByRole("table").querySelectorAll("td.figure")];
+    expect(cells.map((td) => td.textContent!.replace(/\s/g, " "))).toEqual(["210 × 11", "210 × 9", "210 × 9", "—"]);
+    for (const td of cells) expect(td).toHaveClass("text-(length:--set)");
+    // Half the table beside the ridge and the cross, over the eight characters of "210 × 11".
+    expect(screen.getByRole("table").style.getPropertyValue("--set")).toBe("min(40px, (100cqw - 112px) / 2 / 3.28)");
+  });
+
+  // On a phone "32.5 × L10 R10" pushed its own cross off the screen.
+  it("writes the reps under the weight when a set is too long for its half, and only then", () => {
+    mockCoaching(null);
+    const sides = (n: number) => aSet(n, { weight_kg: 32.5, reps: 10, reps_left: 10, reps_right: 10 });
+    renderSheet({ last: lastTime([aSet(1, { weight_kg: 30, reps: 8 })]), todaySets: [sides(1)] });
+    const lines = (td: Element) => [...td.querySelectorAll("span.block")].map((s) => s.textContent);
+    const cells = [...screen.getByRole("table").querySelectorAll("td.figure")];
+    expect(cells.slice(0, 2).map(lines)).toEqual([["30 × 8"], ["32.5 ×", "L10\u00a0R10"]]);
+    // Read out as one set all the same.
+    expect(cells[1]).toHaveTextContent("32.5 × L10 R10");
+  });
+
+  // Written smaller, a longer number pulled Add set up by 50 px on a desktop while it was being typed.
+  it("keeps what is under the big numbers in its place, however long they are", async () => {
+    mockCoaching(null);
+    renderSheet({ last: lastTime([aSet(1, { weight_kg: 55, reps: 10 })]) });
+    const kg = screen.getByRole("textbox", { name: "Weight (kg)" });
+    const row = kg.parentElement!.parentElement!;
+    const [now, usual] = ["--now", "--usual"].map((v) => () => row.style.getPropertyValue(v)) as [() => string, () => string];
+    const set = usual();
+    // The row leaves above the numbers what they lose in height, so they stand on one line.
+    expect(row).toHaveClass("text-(length:--now)", "pt-[calc(0.84*var(--usual)-0.84em)]");
+    expect(now()).toBe(set);
+    await userEvent.clear(kg);
+    await userEvent.type(kg, "5");
+    expect([now(), usual()]).toEqual([set, set]);
+    await userEvent.type(kg, "02.5");
+    expect(usual()).toBe(set);
+    expect(now()).not.toBe(set);
+  });
+
+  it("shows a deleted set as a gap, to be filled next, with the sets after it still below", () => {
+    mockCoaching(null);
+    renderSheet({ todaySets: [aSet(1), aSet(3)], last: lastTime([aSet(1), aSet(2, { reps: 7 })]) });
+    expect(row(2).getByText("100 × 7")).toBeInTheDocument();
     expect(row(2).getByText("—")).toBeInTheDocument();
     expect(row(2).queryByRole("button", { name: /delete/i })).toBeNull();
-    expect(screen.getByRole("group", { name: "Set 4" })).toHaveTextContent("No set 4 last time");
+    expect(row(3).getByRole("button", { name: "Delete set 3" })).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Set 2" })).getByText("100 × 7")).toBeInTheDocument();
+  });
+
+  it("says when last time had no set of that number", () => {
+    mockCoaching(null);
+    renderSheet({ todaySets: [aSet(1)], last: lastTime([aSet(1)]) });
+    expect(screen.getByRole("group", { name: "Set 2" })).toHaveTextContent("No set 2 last time");
+  });
+
+  // The cross goes with its set, and the focus fell to the top of the page.
+  it("moves the focus from a deleted set to the one to log next", async () => {
+    mockCoaching(null);
+    renderSheet({ todaySets: [aSet(1)] });
+    await userEvent.click(row(1).getByRole("button", { name: "Delete set 1" }));
+    expect(screen.getByRole("group", { name: "Set 2" })).toHaveFocus();
   });
 
   it("deletes a set from its row", async () => {
@@ -216,20 +442,42 @@ describe("ExerciseSheet, last time", () => {
     await userEvent.type(weight(), "100");
     await userEvent.type(reps(), "5");
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
-    expect(reps()).toHaveValue(null);
-    update({ failedSet: { exercise_name: "Bench Press", reps: 5 } });
-    expect(reps()).toHaveValue(null);
-    update({ failedSet: { exercise_name: "Squat", reps: 5 } });
-    expect(reps()).toHaveValue(5);
+    expect(reps()).toHaveValue("");
+    update({ failedSet: { exercise_name: "Bench Press", set_number: 1, weight_kg: 60, is_bodyweight: false, reps: 5 } });
+    expect(reps()).toHaveValue("");
+    update({ failedSet: { exercise_name: "Squat", set_number: 1, weight_kg: 100, is_bodyweight: false, reps: 5 } });
+    expect(reps()).toHaveValue("5");
+  });
+
+  // The answer was lost on the way back. The set stood in its row and in the boxes, and Add set would have logged it again.
+  it("takes the reps away again when the set turns out to be saved", async () => {
+    mockCoaching(null);
+    const { update } = renderSheet();
+    const failedSet = { exercise_name: "Squat", set_number: 1, weight_kg: 100, is_bodyweight: false, reps: 5 };
+    update({ failedSet });
+    expect(reps()).toHaveValue("5");
+    update({ failedSet, todaySets: [aSet(1)] });
+    expect(reps()).toHaveValue("");
+    // Deleted after that, it doesn't come back into the boxes a second time.
+    update({ failedSet, todaySets: [] });
+    expect(reps()).toHaveValue("");
+  });
+
+  it("gives nothing back when the list already has the set", async () => {
+    mockCoaching(null);
+    const { update } = renderSheet();
+    await userEvent.type(reps(), "8");
+    update({ failedSet: { exercise_name: "Squat", set_number: 1, weight_kg: 100, is_bodyweight: false, reps: 5 }, todaySets: [aSet(1)] });
+    expect(reps()).toHaveValue("8");
   });
 
   it("refills both sides when a set logged per side fails", async () => {
     mockCoaching(null);
     const { update } = renderSheet();
     await userEvent.click(sidesToggle());
-    update({ failedSet: { exercise_name: "Squat", reps: { left: 7, right: 8 } } });
-    expect(screen.getByLabelText("Left")).toHaveValue(7);
-    expect(screen.getByLabelText("Right")).toHaveValue(8);
+    update({ failedSet: { exercise_name: "Squat", set_number: 1, weight_kg: 100, is_bodyweight: false, reps: { left: 7, right: 8 } } });
+    expect(screen.getByLabelText("Left")).toHaveValue("7");
+    expect(screen.getByLabelText("Right")).toHaveValue("8");
   });
 
   // 'Nothing last time' is not 'First time' while today's sets may still hold this exercise.
@@ -239,6 +487,15 @@ describe("ExerciseSheet, last time", () => {
     expect(screen.queryByText(/First time/)).toBeNull();
     update({ todayPending: false });
     expect(screen.getByText("First time on this one. Nothing to compare yet.")).toBeInTheDocument();
+  });
+
+  it("shows no times sign between two empty lines, and has it once a number is typed", async () => {
+    mockCoaching(null);
+    renderSheet();
+    const sign = screen.getByText("×").parentElement!;
+    expect(sign).toHaveClass("invisible");
+    await userEvent.type(weight(), "6");
+    expect(sign).not.toHaveClass("invisible");
   });
 
   it("shows only the set-1 block the first time", () => {
@@ -257,6 +514,13 @@ describe("ExerciseSheet, last time", () => {
     expect(screen.queryByText(/First time/)).toBeNull();
   });
 
+  it("heads the sets with the day they are for, when that isn't today", () => {
+    mockCoaching(null);
+    renderSheet({ todaySets: [aSet(1)], day: "Wed 7 Oct" });
+    expect(screen.getByRole("columnheader", { name: "Wed 7 Oct" })).toBeInTheDocument();
+    expect(screen.queryByText("Today")).toBeNull();
+  });
+
   it("starts from the previous set's weight, with last time's reps as the hint", () => {
     mockCoaching(null);
     renderSheet({
@@ -264,7 +528,7 @@ describe("ExerciseSheet, last time", () => {
       last: lastTime([aSet(1, { weight_kg: 80, reps: 8 }), aSet(2, { weight_kg: 80, reps: 7 })]),
     });
     expect(weight()).toHaveValue("82.5");
-    expect(reps()).toHaveValue(null);
+    expect(reps()).toHaveValue("");
     expect(reps()).toHaveAttribute("placeholder", "7");
   });
 
@@ -303,27 +567,27 @@ describe("ExerciseSheet, last time", () => {
     await userEvent.type(reps(), "6");
     update({ last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
     expect(weight()).toHaveValue("90");
-    expect(reps()).toHaveValue(6);
+    expect(reps()).toHaveValue("6");
   });
 
   // Until last time has loaded, the sheet must not claim there is none, nor rebuild the inputs on arrival.
   it("says nothing about last time while it loads", () => {
     mockCoaching(null);
-    const { update } = renderSheet({ lastPending: true });
+    const { update } = renderSheet({ lastUnknown: true });
     expect(screen.queryByText(/First time/)).toBeNull();
     expect(screen.getByRole("group", { name: "Set 1" })).not.toHaveTextContent(/last time/i);
     // The positive complement: once loaded and empty, it says so.
-    update({ lastPending: false });
+    update({ lastUnknown: false });
     expect(screen.getByText("First time on this one. Nothing to compare yet.")).toBeInTheDocument();
   });
 
   it("keeps the inputs, and the focus, when last time arrives", async () => {
     mockCoaching(null);
-    const { update } = renderSheet({ lastPending: true });
+    const { update } = renderSheet({ lastUnknown: true });
     const input = weight();
     await userEvent.type(input, "90");
     expect(input).toHaveFocus();
-    update({ lastPending: false, last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
+    update({ lastUnknown: false, last: lastTime([aSet(1, { weight_kg: 80, reps: 8 })]) });
     expect(weight()).toBe(input);
     expect(input).toHaveFocus();
     expect(input).toHaveValue("90");
@@ -331,9 +595,9 @@ describe("ExerciseSheet, last time", () => {
 
   it("keeps a typed weight when a bodyweight last time arrives late", async () => {
     mockCoaching(null);
-    const { update } = renderSheet({ lastPending: true });
+    const { update } = renderSheet({ lastUnknown: true });
     await userEvent.type(weight(), "90");
-    update({ lastPending: false, last: lastTime([aSet(1, { is_bodyweight: true, weight_kg: 0, reps: 10 })]) });
+    update({ lastUnknown: false, last: lastTime([aSet(1, { is_bodyweight: true, weight_kg: 0, reps: 10 })]) });
     expect(bodyweight()).toHaveAttribute("aria-pressed", "false");
     expect(weight()).toBeEnabled();
     expect(weight()).toHaveValue("90");
@@ -357,6 +621,32 @@ describe("ExerciseSheet, last time", () => {
   });
 });
 
+// On a laptop the fourth set landed under the window's edge, and nothing on the screen said it had.
+describe("ExerciseSheet, in a desktop's page", () => {
+  it("brings the panel up when the set just logged is out of sight, and not otherwise", async () => {
+    mockCoaching(null);
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    onTestFinished(() => void delete (Element.prototype as Partial<Element>).scrollIntoView);
+    let bottom = window.innerHeight + 30;
+    vi.spyOn(HTMLTableRowElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ bottom }) as DOMRect);
+    let now = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { update } = renderSheet({ panel: true, last: lastTime([aSet(1), aSet(2), aSet(3)]) });
+    const add = async (sets: number) => {
+      now += 1000;
+      await userEvent.click(screen.getByRole("button", { name: `Add set ${sets}` }));
+      update({ panel: true, todaySets: Array.from({ length: sets }, (_, i) => aSet(i + 1)) });
+    };
+    expect(scroll).not.toHaveBeenCalled();
+    await add(1);
+    expect(scroll.mock.contexts).toEqual([screen.getByRole("region", { name: "Squat" })]);
+    bottom = 400;
+    await add(2);
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+});
+
 // Deferred from #32: an empty field takes its hint, and a sheet opened before today's sets mustn't number 1.
 describe("ExerciseSheet, the hints count as values", () => {
   it("logs set 1 from last time's hints with nothing typed", async () => {
@@ -369,8 +659,11 @@ describe("ExerciseSheet, the hints count as values", () => {
   it("clicks through every set the same way, each from its own hint", async () => {
     mockCoaching(null);
     const last = lastTime([aSet(1, { weight_kg: 80, reps: 8 }), aSet(2, { weight_kg: 80, reps: 7 })]);
+    let now = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
     const { onLogSet, update } = renderSheet({ last });
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
+    now += 1000;
     update({ last, todaySets: [aSet(1, { weight_kg: 80, reps: 8 })] });
     await userEvent.click(screen.getByRole("button", { name: /add set 2/i }));
     expect(onLogSet).toHaveBeenLastCalledWith(80, 7, false, 2);
@@ -481,7 +774,7 @@ describe("ExerciseSheet, left / right", () => {
     await userEvent.type(screen.getByLabelText("Right"), "8");
     await userEvent.click(screen.getByRole("button", { name: /add set 1/i }));
     expect(onLogSet).toHaveBeenCalledWith(20, { left: 7, right: 8 }, false, 1);
-    expect(screen.getByLabelText("Left")).toHaveValue(null);
+    expect(screen.getByLabelText("Left")).toHaveValue("");
   });
 
   it("switches itself on for an exercise named Unilateral", () => {
@@ -528,7 +821,7 @@ describe("ExerciseSheet, left / right", () => {
   it("shows both sides of a set logged that way", () => {
     mockCoaching(null);
     renderSheet({ todaySets: [sidedSet()] });
-    expect(row(1).getByText("100 × L7 R8")).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /^Set 1/ })).toHaveTextContent("100 × L7 R8");
   });
 });
 
@@ -587,17 +880,17 @@ describe("ExerciseSheet, added weight", () => {
 
   it("fills in a last time that loads late, unless something was typed", async () => {
     mockCoaching(null);
-    const { update } = renderSheet({ lastPending: true });
-    update({ lastPending: false, last: lastTime([bw(1, 10)]) });
+    const { update } = renderSheet({ lastUnknown: true });
+    update({ lastUnknown: false, last: lastTime([bw(1, 10)]) });
     expect(added()).toHaveValue("10");
   });
 
   it("keeps a typed added weight, and bodyweight on, when last time loads late", async () => {
     mockCoaching(null);
-    const { update } = renderSheet({ lastPending: true, todaySets: [] });
+    const { update } = renderSheet({ lastUnknown: true, todaySets: [] });
     await userEvent.click(bwToggle());
     await userEvent.type(added(), "5");
-    update({ lastPending: false, last: lastTime([bw(1, 10)]) });
+    update({ lastUnknown: false, last: lastTime([bw(1, 10)]) });
     expect(added()).toHaveValue("5");
     update({ last: lastTime([aSet(1)]) });
     expect(added()).toHaveValue("5");
@@ -675,5 +968,12 @@ describe("ExerciseSheet, the weight box", () => {
     await userEvent.clear(weight());
     await userEvent.type(weight(), "{ArrowDown}");
     expect(weight()).toHaveValue("0");
+  });
+
+  it("leaves an arrow held with Alt to the browser", () => {
+    mockCoaching(null);
+    renderSheet({ todaySets: [aSet(1)] });
+    expect(fireEvent.keyDown(weight(), { key: "ArrowUp", altKey: true })).toBe(true);
+    expect(weight()).toHaveValue("100");
   });
 });

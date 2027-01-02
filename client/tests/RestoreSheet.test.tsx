@@ -8,7 +8,7 @@ import { createQueryClient } from "../src/lib/queryClient";
 import { ApiError } from "../src/lib/api";
 import { restoreApi } from "../src/api/restore";
 import { RestoreSheet } from "../src/features/settings/RestoreSheet";
-import { REQUEST_CAP_BYTES, packBody, type PackedBody } from "../src/features/settings/restoreFile";
+import { REQUEST_CAP_BYTES, packBody, staysLine, type PackedBody } from "../src/features/settings/restoreFile";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("../src/api/restore", () => ({ restoreApi: { preview: vi.fn(), restore: vi.fn() } }));
@@ -55,8 +55,8 @@ beforeEach(() => {
 describe("RestoreSheet", () => {
   it("lists what's missing and adds it back", async () => {
     const added = { ...zero, body_weight: 2, workout_sessions: 1 };
-    vi.mocked(restoreApi.preview).mockResolvedValue({ added });
-    vi.mocked(restoreApi.restore).mockResolvedValue({ added });
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added, kept: [] });
+    vi.mocked(restoreApi.restore).mockResolvedValue({ added, kept: [] });
     const { qc, onClose } = renderSheet();
     const invalidate = vi.spyOn(qc, "invalidateQueries");
 
@@ -77,7 +77,7 @@ describe("RestoreSheet", () => {
   });
 
   it("names the picked file, and puts the one white action in the sheet's bar", async () => {
-    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 } });
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 }, kept: [] });
     renderSheet();
     expect(screen.getByText("Choose a file")).toBeInTheDocument();
     await pick();
@@ -88,8 +88,8 @@ describe("RestoreSheet", () => {
 
   it("says 'Added back 1 thing' for one", async () => {
     const added = { ...zero, habits: 1 };
-    vi.mocked(restoreApi.preview).mockResolvedValue({ added });
-    vi.mocked(restoreApi.restore).mockResolvedValue({ added });
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added, kept: [] });
+    vi.mocked(restoreApi.restore).mockResolvedValue({ added, kept: [] });
     renderSheet();
     await pick();
     await userEvent.click(await screen.findByRole("button", { name: "Add them back" }));
@@ -97,11 +97,61 @@ describe("RestoreSheet", () => {
   });
 
   it("says everything's already here, with no button", async () => {
-    vi.mocked(restoreApi.preview).mockResolvedValue({ added: zero });
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: zero, kept: [] });
     renderSheet();
     await pick();
     expect(await screen.findByText("Everything in this file is already here.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add them back" })).toBeNull();
+  });
+
+  it("counts the split, the exercises and the body details, and adds them into the toast", async () => {
+    const added = { ...zero, profiles: 4, workout_split: 1, exercises: 25 };
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added, kept: [] });
+    vi.mocked(restoreApi.restore).mockResolvedValue({ added, kept: [] });
+    renderSheet();
+    await pick();
+    await screen.findByRole("button", { name: "Add them back" });
+    expect(rows()).toEqual(["4 body details", "1 split", "25 exercises"]);
+    await userEvent.click(screen.getByRole("button", { name: "Add them back" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Added back 30 things"));
+  });
+
+  it("says the account's own split and exercises stay, before saying the rest is here", async () => {
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: zero, kept: ["workout_split", "exercises"] });
+    renderSheet();
+    await pick();
+    expect(
+      await screen.findByText("Your split and exercises stay as they are now. Everything else in this file is already here."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Everything in this file is already here.")).toBeNull();
+  });
+
+  it.each([
+    [["profiles"], "Your body details stay as they are now"],
+    [["exercises", "profiles"], "Your exercises and body details stay as they are now"],
+    [["workout_split", "exercises", "profiles"], "Your split, exercises and body details stay as they are now"],
+  ] as const)("names what stays, %j", (kept, line) => {
+    expect(staysLine([...kept])).toBe(line);
+  });
+
+  it("says which one stays under the list too", async () => {
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 }, kept: ["workout_split"] });
+    renderSheet();
+    await pick();
+    expect(
+      await screen.findByText(
+        "Your split stays as it is now. Everything else in the file is already here. Nothing in your account will change or be removed.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("doesn't call it all here in the toast when the account's own stood in the way", async () => {
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 }, kept: ["exercises"] });
+    vi.mocked(restoreApi.restore).mockResolvedValue({ added: zero, kept: ["exercises"] });
+    renderSheet();
+    await pick();
+    await userEvent.click(await screen.findByRole("button", { name: "Add them back" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Your exercises stay as they are now"));
   });
 
   it("says it isn't a download, and sends nothing", async () => {
@@ -120,7 +170,7 @@ describe("RestoreSheet", () => {
   });
 
   it("shows a failed restore in the sheet too, and stays open", async () => {
-    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 } });
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 }, kept: [] });
     vi.mocked(restoreApi.restore).mockRejectedValue(new ApiError(400, "This file couldn't be restored. Nothing was changed."));
     const { onClose } = renderSheet();
     await pick();
@@ -136,12 +186,21 @@ describe("RestoreSheet", () => {
     vi.mocked(restoreApi.preview).mockRejectedValue(new TypeError("Failed to fetch"));
     renderSheet();
     await pick();
-    expect(await screen.findByRole("alert")).toHaveTextContent("You're offline — not saved");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^You're offline$/);
     vi.restoreAllMocks();
   });
 
+  // The browser says nothing when the file in the box is picked again, so the only way on was to close the sheet.
+  it("takes the same file again after a failure", async () => {
+    vi.mocked(restoreApi.preview).mockRejectedValue(new ApiError(500, "Something went wrong"));
+    renderSheet();
+    await pick();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+    expect((screen.getByLabelText(/Your download/) as HTMLInputElement).value).toBe("");
+  });
+
   it("says a timed-out restore may not have saved", async () => {
-    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 } });
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 }, kept: [] });
     vi.mocked(restoreApi.restore).mockRejectedValue(new ApiError(0, "Timed out", "timeout"));
     renderSheet();
     await pick();
@@ -157,7 +216,7 @@ describe("RestoreSheet", () => {
   });
 
   it("can't add twice while the first is saving", async () => {
-    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 } });
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 }, kept: [] });
     vi.mocked(restoreApi.restore).mockReturnValue(new Promise(() => {}));
     renderSheet();
     await pick();
@@ -170,8 +229,8 @@ describe("RestoreSheet", () => {
 
   // Another device restored the same file between the preview and the button.
   it("says everything's already here when the restore adds nothing", async () => {
-    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 } });
-    vi.mocked(restoreApi.restore).mockResolvedValue({ added: zero });
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 }, kept: [] });
+    vi.mocked(restoreApi.restore).mockResolvedValue({ added: zero, kept: [] });
     const { onClose } = renderSheet();
     await pick();
     await userEvent.click(await screen.findByRole("button", { name: "Add them back" }));
@@ -201,6 +260,7 @@ describe("RestoreSheet", () => {
     );
     vi.mocked(restoreApi.preview).mockImplementation(async ({ body }) => ({
       added: body === older ? { ...zero, body_weight: 5 } : { ...zero, habits: 1 },
+      kept: [],
     }));
     renderSheet();
     await pick(download(older));
@@ -214,7 +274,7 @@ describe("RestoreSheet", () => {
   });
 
   it("can't pick another file while a restore is running", async () => {
-    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 } });
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 }, kept: [] });
     vi.mocked(restoreApi.restore).mockReturnValue(new Promise(() => {}));
     renderSheet();
     await pick();
@@ -224,7 +284,7 @@ describe("RestoreSheet", () => {
   });
 
   it("starts clean when reopened", async () => {
-    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 } });
+    vi.mocked(restoreApi.preview).mockResolvedValue({ added: { ...zero, body_weight: 1 }, kept: [] });
     const { reopen } = renderSheet();
     await pick();
     await waitFor(() => expect(rows()).toEqual(["1 weigh-in"]));

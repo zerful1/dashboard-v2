@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
+import { Elbow } from "@/components/ui/Elbow";
 import { cn } from "@/lib/cn";
+import { n0 } from "@/lib/number";
 import { Macros } from "./Macros";
 import type { DaySummary } from "./deriveDay";
 
@@ -29,21 +31,20 @@ export function DayFigure({
         className={cn(
           // Its glyph box is far taller than its line, and would swallow taps meant for the words above.
           "figure pointer-events-none -ml-[0.07em] font-[250] tracking-[-0.05em]",
-          wide ? "text-[min(210px,27vh,14vw)]" : "text-[min(164px,42vw)]",
+          wide ? "mb-[0.08em] text-[min(210px,27vh,14vw)]" : "text-[min(164px,42vw)] sideways:text-[26vh]",
           over && "text-caution",
         )}
       >
-        {figure.toLocaleString("en-GB")}
+        {n0(figure)}
       </p>
-      <div className="mt-4 flex items-start justify-between gap-3">
-        <div className="relative min-w-0 pl-[34px]">
-          <svg aria-hidden="true" width="26" height="26" className="absolute -top-3.5 left-0 overflow-visible text-muted">
-            <path d="M3 -2V12L14 27H26" fill="none" stroke="currentColor" />
-          </svg>
+      {/* Clear of the comma, which hangs well under the figures. */}
+      <div className="mt-6 flex flex-wrap items-start justify-between gap-3 lg:mt-4">
+        <div className="relative min-w-0 flex-[1_0_7rem] pl-[34px]">
+          <Elbow up={6} />
           <p className="text-lg">{unit}</p>
           {target ? (
             <p className="tnum text-muted">
-              {kcal.toLocaleString("en-GB")} eaten of {target.calories.toLocaleString("en-GB")}
+              {n0(kcal)} eaten of {n0(target.calories)}
             </p>
           ) : (
             <Button variant="ghost" className="text-muted decoration-dim hover:text-text" onClick={onSetTargets}>

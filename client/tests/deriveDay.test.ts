@@ -29,6 +29,14 @@ describe("deriveDay", () => {
     expect(over).toEqual({ protein: false, carbs: true, fat: false });
   });
 
+  // Meals of 300.4 under a day of 601 read as a mistake.
+  it("is the sum of the figures its rows show", () => {
+    const d = deriveDay([entry({ calories: 300.4, carbs_g: 20.4 }), entry({ calories: 300.4, carbs_g: 20.4 })], [target("2026-06-09")], "2026-09-23");
+    expect(d.kcal).toBe(600);
+    expect(d.left).toBe(1802);
+    expect(d.bars.find((b) => b.key === "carbs")!.eaten).toBe(40);
+  });
+
   it("does not flag a fraction of a gram over", () => {
     const d = deriveDay([entry({ carbs_g: 210.3 })], [target("2026-06-09")], "2026-09-23");
     expect(d.bars.find((b) => b.key === "carbs")!.over).toBe(false);

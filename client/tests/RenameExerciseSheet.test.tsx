@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { EXERCISE_NAME_MAX } from "@dashboard/shared";
 import { RenameExerciseSheet } from "../src/features/gym/RenameExerciseSheet";
 import * as apiModule from "../src/lib/api";
+import { pressEnter } from "./pressEnter";
 
 vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }),
@@ -28,6 +30,10 @@ function renderSheet(names = NAMES, history: string[] = []) {
     if (path === "/api/split") return SPLIT;
     throw new Error(`unexpected ${path}`);
   });
+  return show();
+}
+
+function show() {
   const onRename = vi.fn();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -93,9 +99,35 @@ describe("RenameExerciseSheet", () => {
     await userEvent.clear(input);
     await userEvent.type(input, "bench press");
     await waitFor(() => expect(screen.getByText(/will merge with/i)).toBeInTheDocument());
-    await userEvent.type(input, "{Enter}");
+    pressEnter();
 
-    expect(onRename).toHaveBeenCalledWith("Bench Press");
+    expect(onRename).toHaveBeenCalledExactlyOnceWith("Bench Press");
+  });
+
+  // The sheet closed as the key went down, and the rest of the same press opened it again from the button behind it.
+  it("leaves the pressing of Enter to the form", async () => {
+    const { onRename } = renderSheet();
+    const input = await screen.findByLabelText("Name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Barbell Bench");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onRename).not.toHaveBeenCalled();
+    pressEnter();
+    expect(onRename).toHaveBeenCalledWith("Barbell Bench");
+  });
+
+  it("does nothing on Enter with a name it can't take", async () => {
+    const { onRename } = renderSheet();
+    const input = await screen.findByLabelText<HTMLInputElement>("Name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Squat");
+    fireEvent.submit(input.form!);
+    expect(onRename).not.toHaveBeenCalled();
+  });
+
+  it("takes a name no longer than can be saved", async () => {
+    renderSheet();
+    expect(await screen.findByLabelText("Name")).toHaveAttribute("maxlength", String(EXERCISE_NAME_MAX));
   });
 
   it("disables rename when the name is unchanged", async () => {
@@ -113,6 +145,37 @@ describe("RenameExerciseSheet", () => {
     await userEvent.click(screen.getByRole("button", { name: /^rename$/i }));
 
     expect(onRename).toHaveBeenCalledWith("Barbell Bench");
+  });
+});
+
+// A merge can't be undone, and only the other names can show that one is coming.
+describe("RenameExerciseSheet before the other names are in", () => {
+  it("waits for them", async () => {
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => (path === "/api/split" ? SPLIT : new Promise(() => {})) as never);
+    show();
+    const input = await screen.findByLabelText("Name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Bench Press");
+    expect(screen.getByRole("button", { name: /^rename$/i })).toBeDisabled();
+  });
+
+  it("says when they couldn't be loaded, and warns once they are", async () => {
+    let down = true;
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
+      if (path === "/api/split") return SPLIT;
+      if (down) throw new Error("down");
+      return path === "/api/exercises/names" ? NAMES : [];
+    });
+    show();
+    const input = await screen.findByLabelText("Name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Bench Press");
+    expect(await screen.findByText("Couldn't load your other lifts")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^rename$/i })).toBeDisabled();
+    down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(/will merge with/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^rename$/i })).toBeEnabled();
   });
 });
 

@@ -4,9 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
 import { GymPage } from "../src/features/gym/GymPage";
-import { DEFAULT_SPLIT } from "@dashboard/shared";
+import { DEFAULT_SPLIT, toLocalISO } from "@dashboard/shared";
 import * as apiModule from "../src/lib/api";
-import { prettyDate } from "../src/lib/dates";
 
 vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }),
@@ -25,7 +24,6 @@ const ROUTES: [string, unknown][] = [
   ["/api/workouts/day-names", ["Push"]],
   ["/api/workouts/exercise-names", []],
   ["/api/workouts/stats", []],
-  ["/api/cardio", []],
 ];
 
 function OLD_SESSION() {
@@ -63,10 +61,9 @@ function renderPage(state?: unknown) {
       </QueryClientProvider>
     </MemoryRouter>,
   );
-  // The visible date label is locale-formatted ("20 May" vs "May 20"), so assertions read the underlying input.
   const selectedDate = () =>
     (container.querySelector('input[type="date"]') as HTMLInputElement | null)?.value;
-  return { selectedDate, container };
+  return { selectedDate, container, qc };
 }
 
 
@@ -78,7 +75,7 @@ describe("GymPage sub-tabs and hand-off", () => {
     mockByPath();
     const { container } = renderPage();
     expect(await screen.findByRole("button", { name: /^Training day/ })).toBeInTheDocument();
-    for (const tab of ["Stats", "History", "Plates"]) {
+    for (const tab of ["Stats", "History", "Plates", "Muscles"]) {
       await userEvent.click(screen.getByRole("tab", { name: tab }));
       expect(screen.queryByRole("button", { name: /^Training day/ })).toBeNull();
       expect(container.querySelector('input[type="date"]')).toBeNull();
@@ -94,7 +91,7 @@ describe("GymPage sub-tabs and hand-off", () => {
     const { selectedDate } = renderPage();
 
     await userEvent.click(await screen.findByRole("tab", { name: "History" }));
-    await userEvent.click(await screen.findByText(prettyDate("2026-05-20")));
+    await userEvent.click(await screen.findByText("Wed 20 May"));
     await userEvent.click(await screen.findByRole("button", { name: /edit in log/i }));
 
     // Heading follows day_type 3 -> Push and the date follows the session, both from one jumpTo.
@@ -104,36 +101,28 @@ describe("GymPage sub-tabs and hand-off", () => {
     expect(selectedDate()).toBe("2026-05-20");
   });
 
-  it("the hand-off survives a late lastLoggedDay resolving", async () => {
-    // jumpTo latches, so the fallback cannot pull the user back to today's rotation slot.
-    let resolveLastLogged!: (v: unknown) => void;
-    const lastLoggedPromise = new Promise<unknown>((r) => {
-      resolveLastLogged = r;
-    });
+  it("the hand-off survives the sessions coming in again", async () => {
+    // jumpTo latches, so a workout begun elsewhere cannot pull the user back to today.
+    const latest = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([{ ...OLD_SESSION(), date: toLocalISO(), day_type: 1, day_name: "Legs" }]);
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
-      if (path.startsWith("/api/workouts/sessions?limit=1")) {
-        return lastLoggedPromise as never;
-      }
+      if (path === "/api/workouts/sessions?limit=20") return latest() as never;
       const hit = ROUTES.find(([p]) => path.startsWith(p));
       if (!hit) throw new Error(`unmocked path: ${path}`);
       return hit[1] as never;
     });
 
-    renderPage();
+    const { qc, selectedDate } = renderPage();
     await userEvent.click(await screen.findByRole("tab", { name: "History" }));
-    await userEvent.click(await screen.findByText(prettyDate("2026-05-20")));
+    await userEvent.click(await screen.findByText("Wed 20 May"));
     await userEvent.click(await screen.findByRole("button", { name: /edit in log/i }));
     await waitFor(() =>
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Push"),
     );
 
-    // The slow query lands only now, naming a different day.
-    resolveLastLogged([{ ...OLD_SESSION(), day_type: 1, day_name: "Legs" }]);
-
-    // Still Push. The latch held.
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Push"),
-    );
+    await act(() => qc.invalidateQueries({ queryKey: ["recentSessions"] }));
+    expect(latest).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Push");
+    expect(selectedDate()).toBe("2026-05-20");
   });
 });
 

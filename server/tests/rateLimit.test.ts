@@ -64,6 +64,15 @@ describe("the app's limits", () => {
     expect(res.body.message).toMatch(/too many/i);
   });
 
+  it("stops guesses at one account that come from many addresses", async () => {
+    const app = createApp({ rateLimits: true });
+    const from = (i: number, email: string) => request(app).post("/api/auth/login").set("X-Forwarded-For", `10.0.0.${i}`).send({ ...login, email });
+    for (let i = 0; i < 50; i++) await from(i, "Owner@example.com").expect(401);
+    await from(60, "owner@example.com").expect(429);
+    // Another account is still answered, from the same address too.
+    await from(60, "nobody@example.com").expect(401);
+  });
+
   it("never counts sign-out or a read", async () => {
     const app = createApp({ rateLimits: true });
     for (let i = 0; i < 30; i++) await request(app).post("/api/auth/login").send(login).expect(401);
@@ -92,6 +101,15 @@ describe("the app's limits", () => {
     await wrong().expect(429);
     // Reads and edits of the profile are not counted.
     await agent.get("/api/profile").expect(200);
+  });
+
+  // Each search can be a request to Open Food Facts, which has limits of its own.
+  it("stops a run of food searches", async () => {
+    const app = createApp({ rateLimits: true });
+    // Counted before anyone is asked who they are, so signed out will do.
+    for (let i = 0; i < 60; i++) await request(app).get("/api/food/search?q=oats").expect(401);
+    await request(app).get("/api/food/search?q=oats").expect(429);
+    await request(app).get("/api/food/barcode/5000157145529").expect(429);
   });
 
   it("is off for the rest of the suite, which shares one address", async () => {

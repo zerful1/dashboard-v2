@@ -18,11 +18,11 @@ export function AuthShell({
 }) {
   return (
     <Gate>
-      <div className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col px-6 pt-[max(46px,env(safe-area-inset-top))] pb-10 lg:justify-center lg:px-(--m) lg:py-[60px]">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col pr-[max(1.5rem,env(safe-area-inset-right))] pl-[max(1.5rem,env(safe-area-inset-left))] pt-[max(46px,env(safe-area-inset-top))] pb-10 lg:justify-center lg:px-(--m) lg:py-[60px]">
         <Beside rows={["Dash", "board"]}>
           <p className="sr-only">Dashboard</p>
           <div role={alert ? "alert" : undefined}>
-            <h1 className="place text-[21px] leading-[1.15] text-balance lg:text-[28px]">{title}</h1>
+            <h1 className="place text-[1.3125rem] leading-[1.15] text-balance lg:text-[1.75rem]">{title}</h1>
             {subtitle && <p className="mt-2 text-muted">{subtitle}</p>}
           </div>
           {children && <div className="mt-[22px]">{children}</div>}

@@ -1,7 +1,8 @@
 import { NAV_ITEMS } from "@/layout/navItems";
 
-/** Where each page stands on the map: three across and three down, reading in the trail's order. */
-const SPOTS = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]] as const;
+/** Where each page stands on the map, reading in the trail's order: three across and three down, or four and two on a phone on its side. */
+const UPRIGHT = { across: 3, down: 3, spots: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]] } as const;
+const SIDEWAYS = { across: 4, down: 2, spots: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1]] } as const;
 /** On a desktop the pages are stretches of one country, far enough apart to look different. */
 const DESK = [[0, 1500], [700, 700], [1400, 200], [200, 900], [900, 1700], [1300, 1100], [400, 300]] as const;
 export const DESK_WORLD = { w: 3024, h: 2970 };
@@ -31,6 +32,7 @@ export function boxOf(index: number, view: { w: number; h: number; wide: boolean
   if (view.wide) return DESK_BOXES[index]!;
   const px = view.w + GAP_X;
   const py = view.h + GAP_Y;
-  const [c, r] = SPOTS[index]!;
-  return { x: c * px + GAP_X / 2, y: r * py + GAP_Y / 2, world: { w: 3 * px, h: 3 * py } };
+  const { across, down, spots } = view.w > view.h ? SIDEWAYS : UPRIGHT;
+  const [c, r] = spots[index]!;
+  return { x: c * px + GAP_X / 2, y: r * py + GAP_Y / 2, world: { w: across * px, h: down * py } };
 }

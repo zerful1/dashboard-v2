@@ -5,11 +5,14 @@ import { exportApi } from "@/api/export";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Arrow } from "@/components/ui/Arrow";
+import { Spinner } from "@/components/ui/Spinner";
 import { Ticks } from "@/components/ui/Ticks";
 import { useDataSummary } from "@/hooks/useDataSummary";
 import { useSize } from "@/hooks/useSize";
 import { ApiError } from "@/lib/api";
 import { dayMonthYear } from "@/lib/dates";
+import { loadState } from "@/lib/loadState";
+import { n0, noun } from "@/lib/number";
 import { RestoreSheet } from "./RestoreSheet";
 
 /** Hands the browser a file to save, through a temporary link. */
@@ -25,7 +28,6 @@ function saveJson(filename: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 /** How many things one line stands for: 1 until the longest row would run out of room, and the same in every row. */
 const perTick = (biggest: number, width: number) =>
@@ -35,29 +37,31 @@ const perTick = (biggest: number, width: number) =>
 function Stored({ s }: { s: DataSummary }) {
   const [room, { w }] = useSize<HTMLSpanElement>({ w: 240, h: 0 });
   const rows = [
-    [s.weighIns, plural(s.weighIns, "weigh-in", "weigh-ins")],
-    [s.sessions, plural(s.sessions, "session", "sessions")],
-    [s.foodDays, plural(s.foodDays, "day of food", "days of food")],
-    [s.habits, plural(s.habits, "habit", "habits")],
+    [s.weighIns, noun(s.weighIns, "weigh-in")],
+    [s.sessions, noun(s.sessions, "session")],
+    [s.foodDays, noun(s.foodDays, "day of food", "days of food")],
+    [s.habits, noun(s.habits, "habit")],
   ].filter(([n]) => (n as number) > 0) as [number, string][];
-  if (rows.length === 0) return <p className="text-muted">Nothing logged yet.</p>;
+  if (rows.length === 0) return <p className="text-muted">Nothing logged yet</p>;
   const each = perTick(Math.max(...rows.map(([n]) => n)), w);
   return (
-    <div className="grid grid-cols-[minmax(78px,max-content)_minmax(0,1fr)] gap-x-4 gap-y-5 xl:grid-cols-[minmax(104px,max-content)_minmax(0,1fr)] xl:gap-x-[22px] xl:gap-y-[26px]">
+    // High contrast lays a box behind each figure, which cut the foot off the one above.
+    <div className="grid grid-cols-[minmax(78px,max-content)_minmax(0,1fr)] gap-x-4 gap-y-5 forced-colors:gap-y-9 xl:grid-cols-[minmax(104px,max-content)_minmax(0,1fr)] xl:gap-x-[22px] xl:gap-y-[26px]">
       <ul className="contents">
         {rows.map(([n, word], i) => (
           <li key={word} className="col-span-2 grid grid-cols-subgrid items-end">
-            <span className="figure text-right text-[78px] xl:text-[112px]">{n.toLocaleString("en-GB")}</span>{" "}
+            <span className="figure text-right text-[78px] xl:text-[112px]">{n0(n)}</span>{" "}
             <span ref={i === 0 ? room : undefined} className="min-w-0 leading-none">
-              <span className="block whitespace-nowrap xl:text-[17px]">{word}</span>
-              <span className="mt-[9px] block overflow-hidden">
-                <Ticks value={n} each={each} tall={10} height={14} />
+              <span className="block whitespace-nowrap large-text:whitespace-normal xl:text-[1.0625rem]">{word}</span>
+              {/* One or two strokes read as a cursor, not a ruler; the room stays, so every word stands level. */}
+              <span className="mt-[9px] block h-3.5 overflow-hidden">
+                {Math.round(n / each) >= 3 && <Ticks value={n} each={each} tall={10} height={14} />}
               </span>
             </span>
           </li>
         ))}
       </ul>
-      {s.since && <p className="col-start-2 text-muted">stored since {dayMonthYear(s.since)}</p>}
+      {s.since && <p className="col-start-2 text-muted large-text:col-span-2 large-text:col-start-1">stored since {dayMonthYear(s.since).replaceAll(" ", "\u00a0")}</p>}
     </div>
   );
 }
@@ -89,8 +93,8 @@ export function YourDataCard({ beside, children }: { beside?: ReactNode; childre
     <>
       <div className="mt-8 lg:mt-0">
         <h2 className="sr-only">Your data</h2>
-        {/* Absent while loading or failed: the download doesn't depend on it. */}
-        {summary.data && <Stored s={summary.data} />}
+        {/* Absent when it failed or there's no signal: the download doesn't depend on it. */}
+        {summary.data ? <Stored s={summary.data} /> : loadState(summary).isPending && <Spinner label="Counting" />}
       </div>
       <div className="mt-7 flex flex-col items-start lg:mt-0">
         <Button variant="ghost" loading={busy} onClick={() => void onDownload()}>

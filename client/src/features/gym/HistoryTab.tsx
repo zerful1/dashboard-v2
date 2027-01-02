@@ -9,17 +9,19 @@ import { useHistoryDayNames, useWorkoutHistory } from "@/hooks/useWorkoutHistory
 import { useTrainingGrid } from "@/hooks/useTrainingGrid";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Problem";
+import { SidePanel } from "@/components/ui/SidePanel";
 import { Spinner } from "@/components/ui/Spinner";
 import { Ticks } from "@/components/ui/Ticks";
+import { cn } from "@/lib/cn";
 import { listDate } from "@/lib/dates";
+import { n0, plural } from "@/lib/number";
 import { DayFilters } from "./DayFilters";
 import { TrainingGrid } from "./TrainingGrid";
+import { BESIDE_TABS } from "./besideTabs";
 import { SessionDetail, SessionDetailSheet } from "./SessionDetailSheet";
 
 /** Each tick of a session's volume. */
 const KG_PER_TICK = 250;
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Sets and total weight; a session with no weight to total (bodyweight only) counts its lifts instead. */
 function Counts({ session: s }: { session: SessionSummary }) {
@@ -28,7 +30,7 @@ function Counts({ session: s }: { session: SessionSummary }) {
   if (kg <= 0) return <span className="lbl tnum">{`${plural(s.lifts, "lift")}, ${plural(s.sets, "set")}`}</span>;
   return (
     <>
-      <span className="figure block text-[25px] leading-none font-normal">{kg.toLocaleString("en-GB")}</span>
+      <span className="figure block text-[1.5625rem] leading-none font-normal">{n0(kg)}</span>
       <span className="lbl tnum mt-1 block whitespace-nowrap">{`kg, ${plural(s.sets, "set")}`}</span>
     </>
   );
@@ -47,7 +49,7 @@ function SessionRow({ session: s, today, current, onOpen }: {
       type="button"
       onClick={onOpen}
       aria-current={current || undefined}
-      className="group grid min-h-[70px] w-full grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-3 border-t border-raised py-2.5 text-left aria-current:bg-raised aria-current:no-halo lg:-mx-3 lg:w-[calc(100%+24px)] lg:px-3"
+      className="group grid min-h-[70px] w-full grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-3 large-text:grid-cols-[62px_minmax(0,1fr)] large-text:gap-y-1 border-t border-raised py-2.5 text-left aria-current:bg-raised aria-current:no-halo lg:-mx-3 lg:w-[calc(100%+24px)] lg:px-3"
     >
       {/* The weekday over the date. */}
       <span className="lbl tnum">
@@ -56,14 +58,14 @@ function SessionRow({ session: s, today, current, onOpen }: {
         {date.slice(gap)}
       </span>
       <span className="min-w-0">
-        <span className="place block text-[19px] underline-offset-4 [overflow-wrap:anywhere] group-hover:lg:underline">{s.day_name}</span>
+        <span className="place block text-[1.1875rem] underline-offset-4 [overflow-wrap:anywhere] group-hover:lg:underline">{s.day_name}</span>
         {s.volume_kg > 0 && (
           <span className="mt-2 block overflow-hidden">
             <Ticks value={s.volume_kg} each={KG_PER_TICK} />
           </span>
         )}
       </span>
-      <span className="text-right">
+      <span className="text-right large-text:col-start-2">
         <Counts session={s} />
       </span>
     </button>
@@ -86,7 +88,7 @@ export function HistoryTab({ onEditInLog, open = null }: {
 
   const { split } = useSplit();
   const { data: historicalNames = [] } = useHistoryDayNames();
-  const { sessions, hasMore, loadMore, isPending, failed, isFetchingMore } = useWorkoutHistory(dayName);
+  const { sessions, hasMore, loadMore, isPending, failed, isFetchingMore, moreFailed } = useWorkoutHistory(dayName);
   const { grid, isPending: gridPending } = useTrainingGrid(today);
   const aim = split.week.filter((slot) => slot !== "rest").length;
 
@@ -116,16 +118,18 @@ export function HistoryTab({ onEditInLog, open = null }: {
           <section aria-label="Last 12 weeks">
             <div className="mb-5 flex items-end gap-3.5">
               <p className="figure -ml-1 text-[104px] font-[250] lg:text-[150px]">{grid.perWeek.toFixed(1)}</p>
-              <p className="pb-0.5">
+              {/* All the room there is: as wide as its words, Safari broke it in two for want of a hundredth of a pixel. */}
+              <p className="flex-1 pb-0.5">
                 a week
                 <br />
-                <span className="lbl">last 12 weeks, aim {aim}</span>
+                {/* One string: words in pieces each lay their halo over the end of the one before. */}
+                <span className="lbl">{`${grid.over === 1 ? "last 7 days" : `last ${grid.over} weeks`}, aim ${aim}`}</span>
               </p>
             </div>
             <TrainingGrid grid={grid} today={today} current={wide ? (chosen?.date ?? null) : null} onOpen={openDay} />
           </section>
         ) : (
-          <Problem onRetry={retry}>Couldn&apos;t load your training.</Problem>
+          <Problem onRetry={retry}>Couldn&apos;t load your training</Problem>
         )}
       </div>
 
@@ -142,7 +146,7 @@ export function HistoryTab({ onEditInLog, open = null }: {
         </div>
 
         {!onDay && isPending && <p className="py-4 text-muted">Loading…</p>}
-        {!onDay && failed && <Problem onRetry={retry}>Couldn&apos;t load your sessions.</Problem>}
+        {!onDay && failed && <Problem onRetry={retry}>Couldn&apos;t load your sessions</Problem>}
         {!onDay && !isPending && !failed && sessions.length === 0 && <p className="py-8 text-muted">No sessions logged yet</p>}
 
         {listed.map((s) => (
@@ -158,20 +162,27 @@ export function HistoryTab({ onEditInLog, open = null }: {
           </p>
         )}
         {!onDay && hasMore && (
-          <Button type="button" variant="subtle" onClick={() => void loadMore()} disabled={isFetchingMore} className="-ml-2.5">
-            {isFetchingMore ? "Loading…" : "Load more"}
+          <Button variant="quiet" onClick={() => void loadMore()} disabled={isFetchingMore}>
+            {isFetchingMore ? "Loading…" : moreFailed ? "Couldn't load more. Retry" : "Load more"}
           </Button>
         )}
       </div>
 
       {wide ? (
         chosen && (
-          // Its own scroll, so a long session never waits for the whole list to pass.
-          <div key={chosen.id} className="sticky top-14 col-start-2 row-span-2 row-start-1 max-h-[calc(100dvh-180px)] min-w-0 overflow-y-auto px-1 xl:col-start-3">
-            <p className="lbl">{listDate(chosen.date, today)}</p>
-            <h2 className="place pb-4 text-[40px] [overflow-wrap:anywhere]">{chosen.day_name}</h2>
+          <SidePanel
+            key={chosen.id}
+            label={`${chosen.day_name}, ${listDate(chosen.date, today)}`}
+            className={cn(BESIDE_TABS, "col-start-2 row-span-2 row-start-1 xl:col-start-3")}
+            name={
+              <>
+                <p className="lbl">{listDate(chosen.date, today)}</p>
+                <h2 className="place pb-3 text-[40px] [overflow-wrap:anywhere] short:text-[34px]">{chosen.day_name}</h2>
+              </>
+            }
+          >
             <SessionDetail session={chosen} onEditInLog={onEditInLog} />
-          </div>
+          </SidePanel>
         )
       ) : (
         <SessionDetailSheet session={chosen} onClose={() => setActive(null)} onEditInLog={onEditInLog} />

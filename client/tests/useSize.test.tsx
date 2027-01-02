@@ -28,7 +28,7 @@ describe("a chart that was not there at first", () => {
   it("is measured when a range with weigh-ins is chosen", () => {
     width = 800;
     const { container, rerender } = render(chart("2026-08-01"));
-    expect(screen.getByText("No weigh-ins in this range.")).toBeInTheDocument();
+    expect(screen.getByText("No weigh-ins in this range")).toBeInTheDocument();
     rerender(chart("2026-06-01"));
     expect(drawnWidth(container)).toBe("800");
   });

@@ -27,7 +27,7 @@ const numbers = (over: Partial<WeekNumbers> = {}): WeekNumbers => ({
 const review = (week: string, over: Partial<WeeklyReview> = {}): WeeklyReview => ({
   week, current: numbers(), trainingTarget: 5, foodTarget: { calories: 2402, proteinG: 180 },
   previous: numbers({ training: { days: 3, sets: 30, volume: 8600 }, weight: { average: 77.8, weighIns: 3 } }),
-  days: Array.from({ length: 7 }, (_, i) => ({ date: shiftISO(week, i), trained: i < 4, kcal: 2310, weightKg: 78.6 })),
+  days: Array.from({ length: 7 }, (_, i) => ({ date: shiftISO(week, i), trained: i < 4, kcal: 2310, target: 2402, weightKg: 78.6 })),
   habits: [],
   ...over,
 });
@@ -95,12 +95,35 @@ describe("Insights: the week", () => {
     const calls = mockApi();
     renderPage();
     const next = await screen.findByRole("button", { name: "Next week" });
-    expect(next).toBeDisabled();
+    expect(next).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("button", { name: "Previous week" }));
     expect(await screen.findByText("14–20 Sep")).toBeInTheDocument();
     expect(screen.getByText("Week")).toBeInTheDocument();
     expect(calls).toContain("/api/insights/review?week=2026-09-14");
-    expect(screen.getByRole("button", { name: "Next week" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Next week" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("has the week before ready, so stepping back shows it at once", async () => {
+    freeze();
+    const calls = mockApi({ review: (week) => review(week, { current: numbers({ training: { days: 4, sets: week === "2026-09-14" ? 41 : 38, volume: 9120 } }) }) });
+    renderPage();
+    await screen.findByText("38 sets, 9,120 kg");
+    await waitFor(() => expect(calls).toContain("/api/insights/review?week=2026-09-14"));
+    await act(async () => {});
+    act(() => screen.getByRole("button", { name: "Previous week" }).click());
+    // Now, not once something has loaded.
+    expect(screen.getByText("41 sets, 9,120 kg")).toBeInTheDocument();
+  });
+
+  // A spinner holds back what stands below it, so one that never ended would hide the goals for good.
+  it("says it couldn't load what isn't saved when there is no signal", async () => {
+    freeze();
+    mockApi();
+    onlineManager.setOnline(false);
+    renderPage();
+    expect(await screen.findByText("Couldn't load this week")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load records")).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: /Loading the week|Loading records/ })).toBeNull();
   });
 
   it("moves on to the new last full week when the app wakes on Monday", async () => {
@@ -114,6 +137,14 @@ describe("Insights: the week", () => {
     });
     expect(await screen.findByText("28 Sep – 4 Oct")).toBeInTheDocument();
     expect(calls).toContain("/api/insights/review?week=2026-09-28");
+  });
+
+  it("names no year for a week over the new year, just after it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2027, 0, 8, 12));
+    mockApi();
+    renderPage();
+    expect(await screen.findByText("28 Dec – 3 Jan")).toBeInTheDocument();
   });
 
   it("stays on an earlier week the user stepped back to", async () => {
@@ -177,7 +208,7 @@ describe("Insights: the week", () => {
     let fail = true;
     mockApi({ review: (w) => { if (fail) throw new ApiError(500, "Server error"); return review(w); } });
     renderPage();
-    expect(await screen.findByText("Could not load this week")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load this week")).toBeInTheDocument();
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("38 sets, 9,120 kg")).toBeInTheDocument();
@@ -191,8 +222,9 @@ describe("Insights: the week", () => {
     await screen.findByText("38 sets, 9,120 kg");
     fail = true;
     await act(() => client.refetchQueries({ queryKey: ["insightsReview"] }));
-    expect(await screen.findByText("Couldn't refresh — showing saved data.")).toBeInTheDocument();
+    expect(client.getQueryCache().find({ queryKey: ["insightsReview"], exact: false })!.state.status).toBe("error");
     expect(screen.getByText("38 sets, 9,120 kg")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load this week")).toBeNull();
   });
 });
 
@@ -238,8 +270,8 @@ describe("Insights: records", () => {
     freeze();
     mockApi();
     renderPage();
-    expect(await screen.findByText("No records that week.")).toBeInTheDocument();
-    expect(screen.getByText("None yet this week.")).toBeInTheDocument();
+    expect(await screen.findByText("No records that week")).toBeInTheDocument();
+    expect(screen.getByText("None yet this week")).toBeInTheDocument();
   });
 
   it("keeps the records on a failed refresh", async () => {
@@ -250,7 +282,7 @@ describe("Insights: records", () => {
     await screen.findByRole("list", { name: "Records that week" });
     fail = true;
     await act(() => client.refetchQueries({ queryKey: ["insightsRecords"] }));
-    expect(await screen.findByText("Couldn't refresh — showing saved data.")).toBeInTheDocument();
+    expect(client.getQueryCache().find({ queryKey: ["insightsRecords"], exact: false })!.state.status).toBe("error");
     expect(screen.getByRole("list", { name: "Records that week" })).toHaveTextContent("Bench");
     expect(screen.queryByText("Couldn't load records")).toBeNull();
   });

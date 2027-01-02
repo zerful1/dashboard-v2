@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { NOTE_MAX } from "@dashboard/shared";
+import { MACHINE_NOTE_MAX } from "@dashboard/shared";
 import { Input } from "@/components/ui/Input";
 import type { useExerciseNotes } from "@/hooks/useExerciseNotes";
+import { useRetryFailed } from "@/hooks/useRetryFailed";
 import { cn } from "@/lib/cn";
 
 const UNDERLINED = "underline decoration-1 underline-offset-[6px]";
@@ -13,6 +14,7 @@ export function MachineNote({ exercise, notes, isLoading, save }: { exercise: st
   const line = useRef<HTMLButtonElement>(null);
   const wrote = useRef(false);
   const id = useId();
+  const retry = useRetryFailed();
   const editing = text !== null;
 
   // Closing the field takes away what had focus, so it goes back to the line that opened it.
@@ -21,14 +23,32 @@ export function MachineNote({ exercise, notes, isLoading, save }: { exercise: st
     wrote.current = editing;
   }, [editing]);
 
+  // Closing, or going on to the next exercise, saves what was typed. An emptied box is let be: only Save takes a note away.
+  const leave = useRef(() => {});
+  useEffect(() => {
+    leave.current = () => {
+      const next = text?.trim();
+      if (next && next !== note && !save.isPending) save.mutate({ exercise_name: exercise, note: next });
+    };
+  });
+  useEffect(() => () => leave.current(), []);
+
   // Not known is not none: saying "Add" over a note that didn't load would invite writing over it.
-  if (!notes) return isLoading ? <div className="min-h-11" /> : null;
+  if (!notes) {
+    return isLoading ? (
+      <div className="min-h-11" />
+    ) : (
+      <button type="button" onClick={retry} className={cn("flex min-h-11 items-center text-left text-muted decoration-dim", UNDERLINED)}>
+        Couldn&apos;t load your note. Retry
+      </button>
+    );
+  }
 
   if (!editing) {
     return (
-      <button ref={line} type="button" onClick={() => setText(note)} className="flex min-h-11 max-w-full items-center py-1.5 text-left text-[17px] leading-snug font-semibold">
+      <button ref={line} type="button" onClick={() => setText(note)} className="group flex min-h-11 max-w-full items-center py-1.5 text-left text-[1.0625rem] leading-snug font-semibold">
         {note && <span className="sr-only">Machine note: </span>}
-        <span className={cn("min-w-0 decoration-dim [overflow-wrap:anywhere]", UNDERLINED, !note && "text-muted")}>{note || "Add a machine note"}</span>
+        <span className={cn("min-w-0 decoration-dim [overflow-wrap:anywhere] group-hover:text-text group-hover:decoration-text", UNDERLINED, !note && "text-muted")}>{note || "Add a machine note"}</span>
       </button>
     );
   }
@@ -48,7 +68,7 @@ export function MachineNote({ exercise, notes, isLoading, save }: { exercise: st
         <Input
           id={id}
           autoFocus
-          maxLength={NOTE_MAX}
+          maxLength={MACHINE_NOTE_MAX}
           placeholder="Seat 4, pin 7"
           enterKeyHint="done"
           autoComplete="off"
@@ -60,7 +80,7 @@ export function MachineNote({ exercise, notes, isLoading, save }: { exercise: st
             e.stopPropagation();
             setText(null);
           }}
-          className="min-w-0 flex-1 text-[17px]"
+          className="min-w-0 flex-1 text-[1.0625rem]"
         />
         <button type="submit" disabled={save.isPending} className={cn("min-h-12 shrink-0 px-1 font-bold disabled:text-dim", UNDERLINED)}>
           Save

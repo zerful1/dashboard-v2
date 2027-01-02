@@ -3,8 +3,8 @@ import { isRealDate, shiftISO, weekStrip } from "@dashboard/shared";
 import type { FoodLogEntry } from "@dashboard/shared";
 import { Button } from "@/components/ui/Button";
 import { Band } from "@/components/ui/Band";
+import { KeepRoom } from "@/components/ui/KeepRoom";
 import { Problem } from "@/components/ui/Problem";
-import { Spinner } from "@/components/ui/Spinner";
 import { useDiary } from "@/hooks/useDiary";
 import { useFoodDays } from "@/hooks/useFoodDays";
 import { useTargets } from "@/hooks/useTargets";
@@ -53,12 +53,11 @@ export function NutritionPage() {
     choose({ end: next, open: next });
   };
 
-  // The page renders its own failure below, so these do not also toast.
-  const diary = useDiary(open, { errorToast: false });
-  const targets = useTargets({ errorToast: false });
+  const diary = useDiary(open);
+  const targets = useTargets();
   const week = useFoodDays(from, end, today);
-  const failed = (diary.isError && !diary.hasData) || (targets.isError && !targets.hasData);
-  const stale = !failed && (diary.isError || targets.isError);
+  const targetsFailed = targets.isError && !targets.hasData;
+  const failed = (diary.isError && !diary.hasData) || targetsFailed;
 
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<FoodLogEntry | null>(null);
@@ -95,17 +94,11 @@ export function NutritionPage() {
         if (targets.isError) void targets.refetch();
       }}
     >
-      Could not load
-      <span className="mt-1 block text-[15px] font-normal font-stretch-normal text-muted">
-        Your diary could not be fetched. Check your connection and retry.
-      </span>
+      Couldn&apos;t load your food
     </Problem>
-  ) : loading ? (
-    // BOTH, not either: "2,402 left" from an unloaded diary would be a wrong, real-looking number (CLAUDE.md).
-    <Spinner label="Loading your day" />
   ) : (
-    <div>
-      {stale && <p className="mb-3 text-muted">Couldn't refresh — showing saved data.</p>}
+    // BOTH, not either: "2,402 left" from an unloaded diary would be a wrong, real-looking number (CLAUDE.md).
+    <KeepRoom waiting={loading} label="Loading your day">
       <DayFigure
         summary={summary}
         wide={wide}
@@ -119,7 +112,7 @@ export function NutritionPage() {
           )
         }
       />
-    </div>
+    </KeepRoom>
   );
 
   const weekStripView = (
@@ -128,7 +121,7 @@ export function NutritionPage() {
       today={today}
       open={open}
       strip={strip}
-      failed={week.failed || (targets.isError && !targets.hasData)}
+      failed={week.failed || targetsFailed}
       todayUnknown={week.isPlaceholder}
       onOpen={(d) => choose({ end, open: d })}
       onPrev={() => moveWeek(-7)}
@@ -136,11 +129,13 @@ export function NutritionPage() {
     />
   );
 
-  const meals = loaded && (
-    <div className="space-y-6">
-      <DiaryList entries={diary.entries} onSelect={setEditing} />
-      <LabelStrip labels={summary.labels} />
-    </div>
+  const meals = !failed && (
+    <KeepRoom waiting={loading}>
+      <div className="space-y-6">
+        <DiaryList entries={diary.entries} onSelect={setEditing} />
+        <LabelStrip labels={summary.labels} />
+      </div>
+    </KeepRoom>
   );
 
   return (
@@ -150,19 +145,19 @@ export function NutritionPage() {
         <>
           <Band>{header}</Band>
           <div className="grid grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)_minmax(0,1.04fr)] items-start gap-x-[clamp(32px,3.5vw,64px)]">
-            <div className="space-y-8">
+            <div className="fill-down space-y-8">
               {day}
               {weekStripView}
             </div>
             <div>{meals}</div>
-            {/* Scrolls inside itself, so a long list of recent foods doesn't run the page on. */}
-            <div className="sticky top-14 -mx-2 max-h-[max(440px,calc(100dvh-180px))] min-w-0 overflow-y-auto px-2">
-              <AddFood date={open} addEntry={diary.addEntry} />
+            {/* The rest of the screen from where it starts, so a long list of foods doesn't run the page on. */}
+            <div className="sticky top-14 flex max-h-[max(320px,calc(100dvh-var(--top)-85px-var(--end)))] min-w-0 flex-col">
+              <AddFood date={open} past={open < today} addEntry={diary.addEntry} />
             </div>
           </div>
         </>
       ) : (
-        <div className="space-y-6">
+        <div className="fill-down space-y-6">
           {header}
           {day}
           {weekStripView}
@@ -170,20 +165,21 @@ export function NutritionPage() {
         </div>
       )}
 
-      <AddFoodSheet open={adding && !wide} onClose={() => setAdding(false)} date={open} addEntry={diary.addEntry} />
+      <AddFoodSheet open={adding && !wide} onClose={() => setAdding(false)} date={open} today={today} addEntry={diary.addEntry} />
       <EditEntrySheet
         entry={editing}
         onClose={() => setEditing(null)}
         update={diary.updateEntry}
         remove={diary.removeEntry}
       />
-      <CopyDaySheet open={copying} onClose={() => setCopying(false)} to={open} copy={diary.copyDay} />
+      <CopyDaySheet open={copying} onClose={() => setCopying(false)} to={open} today={today} copy={diary.copyDay} />
       <TargetsSheet
         open={targeting}
         onClose={() => setTargeting(false)}
         today={today}
         targets={targets.targets}
         addTarget={targets.addTarget}
+        onRetry={targetsFailed ? () => void targets.refetch() : undefined}
       />
     </div>
   );

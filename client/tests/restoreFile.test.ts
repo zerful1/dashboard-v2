@@ -8,6 +8,7 @@ import {
   missingParts,
   packBody,
   readDownload,
+  staysLine,
   total,
 } from "../src/features/settings/restoreFile";
 
@@ -100,6 +101,9 @@ describe("missingParts", () => {
     const one = Object.fromEntries(RESTORED_TABLES.map((t) => [t, 1])) as RestoreCounts;
     expect(missingParts(one)).toEqual([
       "Weigh-ins 1",
+      "1 body detail",
+      "1 split",
+      "1 exercise",
       "Gym sessions 1",
       "1 set",
       "1 cardio entry",
@@ -111,6 +115,7 @@ describe("missingParts", () => {
       "1 tick",
       "Time off 1",
       "Machine notes 1",
+      "Muscle choices 1",
     ]);
   });
 
@@ -121,5 +126,14 @@ describe("missingParts", () => {
 
   it("totals every table", () => {
     expect(total({ ...zero, body_weight: 2, workout_sets: 18 })).toBe(20);
+  });
+});
+
+describe("staysLine", () => {
+  it("names what the account's own stood in the way of, or nothing", () => {
+    expect(staysLine([])).toBeNull();
+    expect(staysLine(["workout_split"])).toBe("Your split stays as it is now");
+    expect(staysLine(["exercises"])).toBe("Your exercises stay as they are now");
+    expect(staysLine(["workout_split", "exercises"])).toBe("Your split and exercises stay as they are now");
   });
 });

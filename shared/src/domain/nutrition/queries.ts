@@ -1,4 +1,4 @@
-import type { NutritionTarget } from '../../types'
+import type { NutritionTarget } from "../../types";
 
 export function latestActiveTarget(
   rows: NutritionTarget[],
@@ -8,5 +8,5 @@ export function latestActiveTarget(
     .filter(r => r.effective_from <= on)
     .sort((a, b) =>
       b.effective_from.localeCompare(a.effective_from) ||
-      b.created_at.localeCompare(a.created_at))[0] ?? null
+      b.created_at.localeCompare(a.created_at))[0] ?? null;
 }

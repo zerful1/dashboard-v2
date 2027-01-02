@@ -109,8 +109,10 @@ describe("GET /api/food/barcode/:code", () => {
 
   it("answers 502 when Open Food Facts can't be reached", async () => {
     stubProducts({ "5000112548167": new TypeError("fetch failed") });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const agent = await signedIn(alice);
     expect((await agent.get("/api/food/barcode/5000112548167").expect(502)).body.message).toBe("Product lookup is unavailable right now");
+    expect(logged.mock.calls).toEqual([["[food] Open Food Facts barcode failed:", "fetch failed"]]);
   });
 
   // OFF answers a 12-digit UPC-A under its 13-digit code, so a saved search food is updated, not duplicated.

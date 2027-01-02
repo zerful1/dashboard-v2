@@ -29,6 +29,18 @@ describe("cardio", () => {
     await request(app).post("/api/cardio").send(entry()).expect(401);
   });
 
+  it("keeps one entry when it is sent again under the same id", async () => {
+    const agent = await signedIn(alice);
+    const id = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+    const first = await agent.post("/api/cardio").send(entry({ id })).expect(201);
+    const again = await agent.post("/api/cardio").send(entry({ id })).expect(201);
+    expect(again.body).toEqual(first.body);
+    expect((await agent.get(`/api/cardio?session_id=${first.body.session_id}`)).body).toEqual([first.body]);
+    // Someone else's id is neither theirs to see nor to change.
+    const bobs = await signedIn(bob);
+    await bobs.post("/api/cardio").send(entry({ id })).expect(409);
+  });
+
   it("creates the session implicitly and returns numbers not strings", async () => {
     const agent = await signedIn(alice);
     const res = await agent.post("/api/cardio").send(entry()).expect(201);

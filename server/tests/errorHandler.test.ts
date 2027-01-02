@@ -17,7 +17,7 @@ describe("a body the JSON parser rejects", () => {
       .send('{"email":"a@example.com","password":"hunter2"');
 
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "bad_request", message: "Malformed request body" });
+    expect(res.body).toEqual({ error: "bad_request", message: "Malformed request" });
     expect(JSON.stringify(logged.mock.calls)).not.toContain("hunter2");
   });
 
@@ -31,6 +31,15 @@ describe("a body the JSON parser rejects", () => {
 
     expect(res.status).toBe(413);
     expect(res.body.error).toBe("payload_too_large");
+  });
+
+  it("answers an address with a broken % the same way", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const agent = request.agent(app);
+    await agent.post("/api/auth/register").send({ email: "a@example.com", password: "correct-horse-9" }).expect(201);
+    const res = await agent.delete("/api/weight/%E0%A4%A").expect(400);
+    expect(res.body).toEqual({ error: "bad_request", message: "Malformed request" });
+    expect(logged).not.toHaveBeenCalled();
   });
 
   it("leaves a well-formed request to the route", async () => {

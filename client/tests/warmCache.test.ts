@@ -32,39 +32,52 @@ const manifest = (allFiles: unknown) => () => new Response(JSON.stringify({ allF
 const HOME = "/static/js/async/1.home.js";
 const GYM = "/static/js/async/2.gym.js";
 const CSS = "/static/css/index.aaa.css";
+const FONT = "/static/font/mona-sans.aaa.woff2";
 
 describe("warmOfflineCache", () => {
   it("saves the pages not opened yet, and leaves alone what is already saved", async () => {
     const w = world([HOME], {
-      "/asset-manifest.json": manifest([HOME, GYM, CSS, "/index.html", "/favicon.svg"]),
+      "/asset-manifest.json": manifest([HOME, GYM, CSS, FONT, "/index.html", "/favicon.svg"]),
       [GYM]: () => js("gym"),
       [CSS]: () => new Response("body{}", { headers: { "content-type": "text/css" } }),
+      [FONT]: () => new Response("font", { headers: { "content-type": "font/woff2" } }),
     });
 
     await warmOfflineCache(w);
 
-    expect([...w.store.keys()].sort()).toEqual([CSS, HOME, GYM].sort());
+    // The font too: without it, the first day with no signal is drawn in the phone's own.
+    expect([...w.store.keys()].sort()).toEqual([CSS, FONT, HOME, GYM].sort());
     // Home was saved already: not fetched again.
     expect(w.fetch).not.toHaveBeenCalledWith(HOME);
     expect(w.opened).toHaveBeenCalledWith(OFFLINE_CACHE);
   });
 
-  it("drops the previous deploy's code, and nothing else", async () => {
-    const font = "/static/font/inter.abc.woff2";
+  it("drops the previous deploy's code and font, and nothing else", async () => {
     const wasm = "/static/wasm/zxing_reader-3.1.3.wasm";
-    const w = world(["/static/js/async/1.old.js", "/static/css/index.old.css", font, wasm, "/index.html", HOME], {
-      "/asset-manifest.json": manifest([HOME]),
+    const old = ["/static/js/async/1.old.js", "/static/css/index.old.css", "/static/font/mona-sans.old.woff2"];
+    const w = world([...old, wasm, "/index.html", HOME, FONT], {
+      "/asset-manifest.json": manifest([HOME, FONT]),
     });
 
     await warmOfflineCache(w);
 
-    // The shell, the fonts and the decoder are the worker's to keep.
-    expect([...w.store.keys()].sort()).toEqual([font, wasm, "/index.html", HOME].sort());
+    // The shell and the decoder are the worker's to keep.
+    expect([...w.store.keys()].sort()).toEqual([FONT, wasm, "/index.html", HOME].sort());
   });
 
-  it("skips fonts and the barcode decoder", async () => {
+  // The saved app opens when the new one is slow to come (sw.js), and goes on needing its own pages.
+  it("keeps this app's own code while a newer one is on the way", async () => {
+    const mine = ["/static/js/index.mine.js", "/static/js/async/2.mine.js"];
+    const w = world(mine, { "/asset-manifest.json": manifest([HOME]), [HOME]: () => js() });
+    await warmOfflineCache({ ...w, running: mine.slice(0, 1) });
+    expect([...w.store.keys()].sort()).toEqual([...mine, HOME].sort());
+    await warmOfflineCache({ ...w, running: [HOME] });
+    expect([...w.store.keys()]).toEqual([HOME]);
+  });
+
+  it("leaves the barcode decoder until it is wanted", async () => {
     const w = world([], {
-      "/asset-manifest.json": manifest(["/static/font/inter.abc.woff2", "/static/wasm/zxing_reader-3.1.3.wasm", HOME]),
+      "/asset-manifest.json": manifest(["/static/wasm/zxing_reader-3.1.3.wasm", HOME]),
       [HOME]: () => js(),
     });
 

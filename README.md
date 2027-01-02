@@ -15,12 +15,12 @@ A personal tracker for training, body weight, food and habits. Phone-first, blac
 ## What it does
 
 - **Home:** today at a glance, with the weigh-in, the workout, food left and habits.
-- **Gym:** log sets beside last time, see each lift as moving, stalled or going back, browse 12 weeks of history, work out which plates to load, and keep a note of how each machine is set up.
+- **Gym:** log sets beside last time, see each lift as moving, stalled or going back, see how many sets each muscle has had, browse 12 weeks of history, work out which plates to load, and keep a note of how each machine is set up.
 - **Weight:** the 7-day average, the rate per week and when you'll reach your goal, by week or by month.
 - **Food:** a diary against your targets, barcode scanning, and the last 7 days at a glance.
 - **Insights:** a weekly review, personal records and goal projections.
 - **Habits:** tick them off on Home or on their own page, aim for so many days a week, and keep a streak going.
-- **Map:** the last year as land, one row a week. Tap a day to see what you logged, or mark time off so a holiday doesn't break a streak.
+- **Map:** the last year as land, one row a week. Tap a day to see what you logged, mark time off so a holiday doesn't break a streak, or fly over the year as hills with your records standing on them.
 
 It installs to the home screen, reads offline from a saved cache, and exports everything you own as one JSON file.
 
@@ -34,6 +34,7 @@ You need Node 22.12 to 26 and Postgres 13 or later. Any Postgres works: locally 
 
 ```bash
 npm install
+npm run build -w @dashboard/shared   # again after any change in shared/src
 cp .env.example .env     # then set the database URLs and SESSION_SECRET
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # a SESSION_SECRET
 npm run migrate
@@ -43,6 +44,7 @@ npm run dev:web          # app on :5173, proxying /api to the API
 
 - **Sign-ups:** the example `.env` sets `SIGNUP_ALLOWLIST=*` so you can register locally. Unset, nobody new can register, which is how production runs. **Try the demo** works either way.
 - **Sample history:** `npm run seed-dev -w @dashboard/server -- --email <your address> --reset` fills an account you've registered.
+- **UK foods:** without the UK food table, Food's search finds only packaged products. Download CoFID's spreadsheet from [GOV.UK](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid), then run `npm run import-cofid -- <file.xlsx> --schema app_dev --apply`.
 
 ## Scripts
 
@@ -54,6 +56,8 @@ npm run dev:web          # app on :5173, proxying /api to the API
 | `npm run lint` | Lint every workspace; warnings fail |
 | `npm run build` | Build the shared package and the app |
 | `npm run migrate` | Apply pending migrations to `$DB_SCHEMA` |
+| `npm run import-cofid` | Load the UK food table, as above |
+| `npm run import-workouts` | The one-off import of workouts from a Google Sheets export |
 
 ## Layout
 

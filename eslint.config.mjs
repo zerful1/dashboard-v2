@@ -11,7 +11,7 @@ export default defineConfig(
     languageOptions: { parserOptions: { project: ["tsconfig.json", "client/tsconfig.json", "server/tsconfig.test.json", "shared/tsconfig.test.json"], tsconfigRootDir: import.meta.dirname } },
     rules: {
       "@typescript-eslint/no-floating-promises": "error",
-      // tsc's noUnusedLocals and noUnusedParameters already cover this.
+      // tsc's noUnusedLocals and noUnusedParameters, on in every package, cover this.
       "@typescript-eslint/no-unused-vars": "off",
     },
   },
@@ -21,6 +21,14 @@ export default defineConfig(
     rules: {
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "error",
+      // tsc thinks a scroll returns nothing. In newer Chrome it is a promise, which React calls as the effect's clean-up, and the page crashes.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.name=/^use(Layout|Insertion)?Effect$/] > ArrowFunctionExpression[expression=true] CallExpression[callee.property.name=/^scroll(To|By|IntoView)?$/]",
+          message: "Put the effect in braces: it must not return what a scroll returns.",
+        },
+      ],
     },
   },
 );

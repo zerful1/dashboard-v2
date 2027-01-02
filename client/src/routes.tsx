@@ -11,17 +11,25 @@ import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { AboutPage } from "@/pages/AboutPage";
 import { RouteErrorPage } from "@/pages/RouteErrorPage";
 
-const loads: (() => Promise<unknown>)[] = [];
+const loads = new Map<ComponentType, () => Promise<unknown>>();
 /** Pages are lazy chunks under AppLayout's Suspense so the nav stays up; the auth screens stay unsplit. */
 function page(load: () => Promise<{ default: ComponentType }>) {
-  loads.push(load);
-  return lazy(load);
+  const Page = lazy(load);
+  loads.set(Page, load);
+  return Page;
 }
 
 /** Loads every page's code, one after another, so the first visit to each is as quick as the second. */
 export async function loadPagesAhead(): Promise<void> {
   // A page that fails here is asked for again when it is opened.
-  for (const load of loads) await load().catch(() => undefined);
+  for (const load of loads.values()) await load().catch(() => undefined);
+}
+
+/** Asks for the code of the page at this address, if it is one of the seven. */
+export function loadPageAt(address: string): void {
+  const Page = Object.entries(PAGES).find(([to]) => to === address)?.[1];
+  // As above: a failure is met again, and shown, when the page is drawn.
+  if (Page) loads.get(Page)!().catch(() => undefined);
 }
 
 const HomePage = page(() => import("@/pages/HomePage").then((m) => ({ default: m.HomePage })));

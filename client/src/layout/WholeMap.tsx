@@ -8,7 +8,7 @@ import { LAND_WEEKS } from "@/land/field";
 import { sizeToFit } from "@/land/letters";
 import { useMotionSafe } from "@/lib/motion";
 import { useToday } from "@/hooks/useToday";
-import { prettyDate } from "@/lib/dates";
+import { listDate } from "@/lib/dates";
 import { useSize } from "@/hooks/useSize";
 import { cn } from "@/lib/cn";
 import { BETWEEN } from "./MapTabs";
@@ -34,7 +34,7 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
   useLayoutEffect(() => {
     if (!land || !drawing.current) return;
     const first = shiftISO(mondayOf(today), -7 * (LAND_WEEKS - 1));
-    const canvas = drawWholeMap(land, boxes, size, plan, (week) => prettyDate(shiftISO(first, week * 7)));
+    const canvas = drawWholeMap(land, boxes, size, plan, (week) => listDate(shiftISO(first, week * 7), today));
     if (canvas) drawing.current.replaceChildren(canvas);
   }, [land, boxes, size, plan, today]);
 
@@ -43,9 +43,10 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
     (i: number) => {
       const b = boxes[i]!;
       const s = 1 / plan.s;
-      return `translate(${-(plan.x * s + b.x)}px,${-(plan.y * s + b.y)}px) scale(${s})`;
+      // Held sideways, the map stands clear of the camera and so not at the screen's edge.
+      return `translate(${-(plan.x * s + b.x) - (root.current?.offsetLeft ?? 0)}px,${-(plan.y * s + b.y)}px) scale(${s})`;
     },
-    [boxes, plan],
+    [boxes, plan, root],
   );
 
   const opened = useRef(false);
@@ -78,7 +79,7 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
   }, [onClose]);
 
   return (
-    <section ref={root} aria-label="Whole map" className={cn("land-words z-10 origin-top-left overflow-clip bg-bg lg:hidden", BETWEEN)}>
+    <section ref={root} aria-label="Whole map" className={cn("land-words z-10 origin-top-left overflow-clip bg-bg lg:hidden", BETWEEN, "sideways:right-[env(safe-area-inset-right)] sideways:left-[env(safe-area-inset-left)]")}>
       <div ref={drawing} aria-hidden="true" />
       {NAV_ITEMS.map(({ to, label }, i) => {
         const b = boxes[i]!;
@@ -97,9 +98,10 @@ export function WholeMap({ index, view, onClose }: { index: number; view: Viewpo
               {label}
             </span>
             {f && (
-              <span className="absolute left-3 whitespace-nowrap" style={{ top: 22 + 92 * plan.s }}>
-                <span className={`figure block tracking-normal ${/^\d/.test(f.value) ? "text-[30px]" : "text-2xl"}`}>{f.value}</span>
-                <span className="mt-1 block text-sm leading-tight text-muted">{f.word}</span>
+              // Up to the next page's, or a day's name runs over the figure beside it.
+              <span className="absolute left-3 [overflow-wrap:anywhere]" style={{ top: 22 + 92 * plan.s, width: (boxes[1]!.x - boxes[0]!.x) * plan.s - 24 }}>
+                <span className={cn("figure block tracking-normal", /^\d/.test(f.value) ? "text-[30px] whitespace-nowrap" : "line-clamp-2 text-[min(1.5rem,6.4vw)] leading-[1.15]")}>{f.value}</span>
+                <span className="mt-1 line-clamp-2 text-[min(0.875rem,4.2vw)] leading-tight text-muted">{f.word}</span>
               </span>
             )}
           </button>

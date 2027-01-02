@@ -1,10 +1,14 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { readSavedUser } from "./auth/savedUser";
 import { savesData, scheduleWarmOfflineCache } from "./lib/warmCache";
-import { loadPagesAhead } from "./routes";
+import { loadPageAt, loadPagesAhead } from "./routes";
 import "@fontsource-variable/mona-sans/wdth.css";
 import "./styles.css";
+
+// The app opens on this page at once for whoever was here last, so its code is asked for before the app is drawn, not after.
+if (readSavedUser()) loadPageAt(window.location.pathname);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

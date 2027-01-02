@@ -8,11 +8,12 @@ import * as apiModule from "../src/lib/api";
 import { ApiError } from "../src/lib/api";
 import { createQueryClient } from "../src/lib/queryClient";
 import type { DiaryEntryInput, FoodLogEntry } from "@dashboard/shared";
+import { toast } from "sonner";
 
 vi.mock("@/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", email: "a@b.com" }, loading: false }),
 }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 const saved: FoodLogEntry = {
   id: "e1", user_id: "u1", date: "2026-09-21", logged_at: "2026-09-21T08:00:00.000Z", food_item_id: null,
@@ -95,6 +96,63 @@ describe("useDiary", () => {
     await waitFor(() => expect(result.current.addEntry.isError).toBe(true));
     expect(result.current.addEntry.isPaused).toBe(false);
     expect(result.current.entries.map((e) => e.name)).toEqual(["Oats"]);
+  });
+
+  // Twelve foods landed at once, and taking them out again was 24 taps.
+  it("offers to take a copied day back, and sends the rows it made", async () => {
+    vi.mocked(toast).mockClear();
+    const sent: unknown[] = [];
+    mockApi([
+      ["POST /api/nutrition/diary/undo-copy", (init) => void sent.push(JSON.parse(String(init!.body)))],
+      ["POST /api/nutrition/diary/copy", () => [{ ...saved, id: "c1" }, { ...saved, id: "c2" }]],
+      ["GET /api/nutrition/diary", () => []],
+    ]);
+    const { result } = renderHook(() => useDiary("2026-09-22"), { wrapper: wrapper(fresh()) });
+    act(() => result.current.copyDay.mutate({ from: "2026-09-21", to: "2026-09-22" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+    const [words, options] = vi.mocked(toast).mock.calls[0]! as unknown as [string, { action: { label: string; onClick: () => void } }];
+    expect([words, options.action.label]).toEqual(["2 foods copied", "Undo"]);
+    act(() => options.action.onClick());
+    await waitFor(() => expect(sent).toEqual([{ ids: ["c1", "c2"] }]));
+  });
+
+  // A whole day of food was there twice when only the answer to the first had been lost.
+  it("sends a food or a copied day under the same id after a failure, but not a later one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const sent: string[] = [];
+    let fails = 0;
+    const answer = (init?: RequestInit) => {
+      sent.push(JSON.parse(String(init!.body)).id);
+      if (fails-- > 0) throw new TypeError("Failed to fetch");
+      return [];
+    };
+    mockApi([["POST ", answer], ["GET /api/nutrition/diary", () => []]]);
+    const { result } = renderHook(() => useDiary("2026-09-22"), { wrapper: wrapper(fresh()) });
+    for (const write of [() => result.current.addEntry.mutateAsync(input), () => result.current.copyDay.mutateAsync({ from: "2026-09-21", to: "2026-09-22" })]) {
+      sent.length = 0;
+      fails = 2;
+      await act(async () => void (await write().catch(() => {})));
+      await act(async () => void (await write().catch(() => {})));
+      // Three minutes on, it is another of the same: a second coffee.
+      vi.setSystemTime(Date.now() + 3 * 60 * 1000);
+      await act(async () => void (await write().catch(() => {})));
+      expect(sent[0]).toBeTruthy();
+      expect(sent[1]).toBe(sent[0]);
+      expect(sent[2]).not.toBe(sent[0]);
+    }
+    vi.useRealTimers();
+  });
+
+  it("says nothing of a copy that found nothing", async () => {
+    vi.mocked(toast).mockClear();
+    mockApi([
+      ["POST /api/nutrition/diary/copy", () => []],
+      ["GET /api/nutrition/diary", () => []],
+    ]);
+    const { result } = renderHook(() => useDiary("2026-09-22"), { wrapper: wrapper(fresh()) });
+    act(() => result.current.copyDay.mutate({ from: "2026-09-21", to: "2026-09-22" }));
+    await waitFor(() => expect(result.current.copyDay.isSuccess).toBe(true));
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it("refreshes every nutrition reader after a write", async () => {

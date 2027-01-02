@@ -2,8 +2,10 @@ import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
 import { DEFAULT_SPLIT } from "@dashboard/shared";
+import { pool } from "../src/db/pool";
+import { T } from "../src/config";
 import { getOrCreateSession, findSession, listSessions } from "../src/repositories/sessions";
-import { findUserByEmail } from "../src/repositories/users";
+import { createUserWithProfile, findUserByEmail } from "../src/repositories/users";
 
 const app = createApp();
 const alice = { email: "alice@example.com", password: "correct-horse-9" };
@@ -62,6 +64,21 @@ describe("sessions", () => {
     expect(await findSession(id, "2026-08-16", 1)).toBeNull();
   });
 
+  it("GET /session holds the day's sets and cardio, and nobody else's", async () => {
+    const { agent } = await idFor(alice);
+    const other = (await idFor(bob)).agent;
+    const day = { date: "2026-08-16", day_type: 1 };
+    for (const [who, kg] of [[agent, 100], [other, 60]] as const) {
+      await who.post("/api/workouts/sets").send({ ...day, exercise_name: "Squat", set_number: 2, weight_kg: kg, reps: 5 }).expect(201);
+      await who.post("/api/workouts/sets").send({ ...day, exercise_name: "Squat", set_number: 1, weight_kg: kg, reps: 8 }).expect(201);
+      await who.post("/api/cardio").send({ ...day, exercise: `Bike ${kg}`, duration_minutes: 20 }).expect(201);
+    }
+    const { body } = await agent.get("/api/workouts/session?date=2026-08-16&day_type=1").expect(200);
+    expect(body).toMatchObject({ date: "2026-08-16", day_name: "Legs" });
+    expect(body.sets.map((s: { set_number: number; weight_kg: number }) => [s.set_number, s.weight_kg])).toEqual([[1, 100], [2, 100]]);
+    expect(body.cardio.map((c: { exercise: string }) => c.exercise)).toEqual(["Bike 100"]);
+  });
+
   it("lists newest first and filters by the snapshotted day_name", async () => {
     const { agent, id } = await idFor(alice);
     await getOrCreateSession(id, "2026-08-10", 1, DEFAULT_SPLIT); // Legs
@@ -89,8 +106,12 @@ describe("sessions", () => {
     await getOrCreateSession(id, "2026-08-14", 3, DEFAULT_SPLIT); // Push
     await getOrCreateSession(id, "2026-08-17", 3, DEFAULT_SPLIT); // Push again
 
+    const other = await idFor(bob);
+    await getOrCreateSession(other.id, "2026-08-14", 2, DEFAULT_SPLIT); // Pull
+
     const res = await agent.get("/api/workouts/day-names").expect(200);
     expect(res.body).toEqual(["Legs", "Push"]);
+    expect((await other.agent.get("/api/workouts/day-names").expect(200)).body).toEqual(["Pull"]);
   });
 
   it("lists each session's lifts and sets, and 0 for a session without sets", async () => {
@@ -126,6 +147,35 @@ describe("sessions", () => {
     const res = await agent.get("/api/workouts/sessions").expect(200);
     expect(res.body.map((s: { volume_kg: number }) => s.volume_kg)).toEqual([372.5, 0, 0]);
   });
+
+  it("lists at once for an account the database hasn't counted yet, as after a restore", async () => {
+    const withYears = async (email: string) => {
+      const { id } = await createUserWithProfile(email, "x");
+      await pool.query(
+        `WITH days AS (
+           INSERT INTO ${T.workoutSessions} (user_id, date, day_type, day_name)
+           SELECT $1::uuid, DATE '2023-01-01' + d, 1, 'Legs' FROM generate_series(0, 1199) d RETURNING id
+         )
+         INSERT INTO ${T.workoutSets} (user_id, session_id, exercise_name, set_number, weight_kg, reps)
+         SELECT $1::uuid, days.id, 'Lift ' || lift, n, 50, 8
+           FROM days, generate_series(1, 5) lift, generate_series(1, 3) n`,
+        [id],
+      );
+      return id;
+    };
+    // Counted while it held only the first account, so Postgres expects one row for the second.
+    await withYears(alice.email);
+    await pool.query(`ANALYZE ${T.workoutSets}`);
+    await pool.query(`ANALYZE ${T.workoutSessions}`);
+    const id = await withYears(bob.email);
+
+    const started = performance.now();
+    // As many as the year asks for: with a page's 100, far fewer lookups run.
+    const sessions = await listSessions(id, { limit: 1478, offset: 0 });
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(sessions).toHaveLength(1200);
+    expect(sessions[0]).toMatchObject({ date: "2026-04-14", lifts: 5, sets: 15, volume_kg: 6000 });
+  }, 60_000);
 
   it("keeps sessions on or after since", async () => {
     const { agent, id } = await idFor(alice);

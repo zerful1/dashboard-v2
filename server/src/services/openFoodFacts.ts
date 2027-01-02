@@ -1,4 +1,4 @@
-import type { FoodHit } from "@dashboard/shared";
+import { BARCODE, FOOD_ID_MAX, FOOD_NAME_MAX, LIMITS, type FoodHit } from "@dashboard/shared";
 
 export const OFF_SEARCH_URL = "https://search.openfoodfacts.org/search";
 export const OFF_TIMEOUT_MS = 4000;
@@ -35,10 +35,6 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-// The diary POST's limits (routes/nutrition.ts foodBody): a hit beyond them could never be logged.
-const MAX_NAME = 200;
-const MAX_EXTERNAL_ID = 100;
-
 /** A nutrient amount, or null when missing, unreadable or negative: unknown, never zero. */
 const amount = (v: unknown): number | null => {
   const n = num(v);
@@ -64,9 +60,9 @@ export function escapeLucene(text: string): string {
 export function mapSearchHit(p: OffProduct): FoodHit | null {
   const n = p.nutriments ?? {};
   const kcal = amount(n["energy-kcal_100g"]);
-  const name = p.product_name?.trim().slice(0, MAX_NAME);
+  const name = p.product_name?.trim().slice(0, FOOD_NAME_MAX);
   const externalId = String(p.code ?? p.product_name ?? "").trim();
-  if (!name || kcal === null || kcal > MAX_KCAL_PER_100G || !externalId || externalId.length > MAX_EXTERNAL_ID) return null;
+  if (!name || kcal === null || kcal > MAX_KCAL_PER_100G || !externalId || externalId.length > FOOD_ID_MAX) return null;
   const macros = [n.proteins_100g, n.fat_100g, n.carbohydrates_100g].map(amount);
   if (macros.some((g) => g !== null && g > MAX_GRAMS_PER_100G)) return null;
   const [protein, fat, carbs] = macros;
@@ -84,7 +80,7 @@ export function mapSearchHit(p: OffProduct): FoodHit | null {
     source: "off",
     externalId,
     name,
-    brand: brandOf(p.brands)?.slice(0, MAX_NAME),
+    brand: brandOf(p.brands)?.slice(0, FOOD_NAME_MAX),
     // Search-a-licious does not index serving sizes, so text hits offer 100 g only.
     servings: [{ label: "100 g", grams: 100, ...per100g }],
     per100g,
@@ -96,10 +92,10 @@ export function mapListing(p: OffProduct): FoodHit | null {
   const hit = mapSearchHit(p);
   // Nutrients present but unusable (impossible values) stay out: the product page would refuse them too.
   if (hit || Object.keys(p.nutriments ?? {}).length > 0) return hit;
-  const name = p.product_name?.trim().slice(0, MAX_NAME);
+  const name = p.product_name?.trim().slice(0, FOOD_NAME_MAX);
   const code = String(p.code ?? "");
-  if (!name || !/^\d{8,14}$/.test(code)) return null;
-  return { source: "off", externalId: code, name, brand: brandOf(p.brands)?.slice(0, MAX_NAME), barcode: code, servings: [], per100g: null };
+  if (!name || !BARCODE.test(code)) return null;
+  return { source: "off", externalId: code, name, brand: brandOf(p.brands)?.slice(0, FOOD_NAME_MAX), barcode: code, servings: [], per100g: null };
 }
 
 async function searchOnce(q: string, signal: AbortSignal): Promise<FoodHit[]> {
@@ -129,8 +125,6 @@ export async function searchOpenFoodFacts(q: string, timeoutMs = OFF_TIMEOUT_MS)
 
 export const OFF_PRODUCT_URL = "https://world.openfoodfacts.org/api/v2/product";
 const PRODUCT_FIELDS = "code,product_name,brands,nutriments,serving_size,serving_quantity";
-/** The diary POST's serving_grams limit (routes/nutrition.ts foodBody). */
-const MAX_SERVING_GRAMS = 5000;
 
 export interface OffProductPage extends OffProduct {
   serving_size?: string;
@@ -140,12 +134,12 @@ export interface OffProductPage extends OffProduct {
 /** A product page as a hit plus its label serving; the id is Open Food Facts' own, so a scan updates it. */
 export function mapProduct(p: OffProductPage, code: string): FoodHit | null {
   const own = p.code === undefined ? "" : String(p.code);
-  const canonical = /^\d{8,14}$/.test(own) ? own : code;
+  const canonical = BARCODE.test(own) ? own : code;
   const hit = mapSearchHit({ ...p, code: canonical });
   if (!hit || !hit.per100g) return null;
   const grams = num(p.serving_quantity);
   const servings = [...hit.servings];
-  if (grams !== null && grams > 0 && grams <= MAX_SERVING_GRAMS) {
+  if (grams !== null && grams > 0 && grams <= LIMITS.servingGrams.max) {
     const k = grams / 100;
     const v = hit.per100g;
     const scaled = (x: number | null | undefined) => (x === null || x === undefined ? null : x * k);

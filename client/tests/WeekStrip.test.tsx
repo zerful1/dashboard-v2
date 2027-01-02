@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { weekStrip, type DayTotal, type NutritionTarget } from "@dashboard/shared";
 import { WeekStrip, shortKcal } from "../src/features/nutrition/WeekStrip";
@@ -31,11 +31,21 @@ const summary = () => screen.getByText(/^Last 7 days$|–/).parentElement!;
 describe("WeekStrip", () => {
   it("shows the seven days ending today, with the open day pressed", () => {
     renderStrip();
-    const days = within(screen.getByRole("group", { name: "Last 7 days" })).getAllByRole("button");
+    const days = within(screen.getByRole("toolbar", { name: "Last 7 days" })).getAllByRole("button");
     expect(days).toHaveLength(7);
     expect(days[0]).toHaveAccessibleName("Thursday 1 October: nothing logged");
     expect(bar(/^Wednesday 7 October/)).toHaveAttribute("aria-pressed", "true");
     expect(bar(/^Tuesday 6 October/)).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("is one stop for Tab, at the open day, with the arrows between the days", async () => {
+    renderStrip({ open: "2026-10-05" });
+    await userEvent.tab();
+    expect(bar(/^Monday 5 October/)).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(bar(/^Tuesday 6 October/)).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Previous week" })).toHaveFocus();
   });
 
   it("labels each day in full", () => {
@@ -90,8 +100,25 @@ describe("WeekStrip", () => {
 
   it("names a past week by its range, and says none over", () => {
     renderStrip({ end: "2026-09-30", open: "2026-09-30", strip: weekStrip([], [cut], "2026-09-30", WED) });
-    expect(screen.getByRole("group", { name: "24–30 Sep" })).toBeInTheDocument();
+    expect(screen.getByRole("toolbar", { name: "24–30 Sep" })).toBeInTheDocument();
     expect(summary()).toHaveTextContent("24–30 Sep none over");
+  });
+
+  // Seven dashes over a tall empty space looked like a chart that had failed.
+  it("says so when the week has nothing logged, and tints only the foot of the open day", () => {
+    renderStrip({ strip: weekStrip([], [cut], WED, WED) });
+    expect(screen.getByText("No food logged")).toHaveAttribute("aria-hidden", "true");
+    expect(bar(/^Wednesday 7 October/)).toHaveClass("before:h-12", "halo-tint-10");
+    expect(bar(/^Wednesday 7 October/)).not.toHaveClass("bg-accent/10");
+  });
+
+  it("says nothing of the kind over a week with a bar, or while today isn't known", () => {
+    renderStrip();
+    expect(screen.queryByText("No food logged")).toBeNull();
+    expect(bar(/^Wednesday 7 October/)).toHaveClass("bg-accent/10");
+    cleanup();
+    renderStrip({ strip: weekStrip([], [cut], WED, WED), todayUnknown: true });
+    expect(screen.queryByText("No food logged")).toBeNull();
   });
 
   it("claims nothing while loading", () => {
@@ -104,7 +131,7 @@ describe("WeekStrip", () => {
 
   it("says when the week fails, and still moves by week", async () => {
     const props = renderStrip({ strip: null, failed: true });
-    expect(screen.getByText("Couldn't load the week.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load the week")).toBeInTheDocument();
     expect(screen.queryByRole("group")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Previous week" }));
     expect(props.onPrev).toHaveBeenCalled();
@@ -122,7 +149,7 @@ describe("WeekStrip", () => {
     const props = renderStrip();
     await userEvent.click(bar(/^Tuesday 6 October/));
     expect(props.onOpen).toHaveBeenCalledWith("2026-10-06");
-    expect(screen.getByRole("button", { name: "Next week" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next week" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("button", { name: "Previous week" }));
     expect(props.onPrev).toHaveBeenCalled();
   });
@@ -136,6 +163,7 @@ describe("WeekStrip", () => {
 
 describe("shortKcal", () => {
   it("is whole below 1,000 and one decimal of thousands from it", () => {
-    expect([999, 1000, 2979].map(shortKcal)).toEqual(["999", "1.0k", "3.0k"]);
+    // 2.55 alone is a hair under, and gave "2.5k".
+    expect([999, 1000, 2550, 2979].map(shortKcal)).toEqual(["999", "1.0k", "2.6k", "3.0k"]);
   });
 });

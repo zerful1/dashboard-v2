@@ -59,6 +59,10 @@ export function yearMap({ weights, sessions, peaks, timeOff, today }: {
   };
 }
 
+/** Enough to fly over: weigh-ins for the hills to be made of, three weeks of land, and a device that can draw them. */
+export const canFly = (map: YearMap, weights: readonly Pick<BodyWeightEntry, "date">[]): boolean =>
+  "WebGL2RenderingContext" in window && daysBetweenISO(map.first, map.today) >= 21 && weights.filter((w) => w.date >= map.start).length >= 5;
+
 /** The column (Monday 0) and row (this week 0) of a day. */
 export function spot(map: YearMap, date: string): { col: number; row: number } {
   const i = daysBetweenISO(map.start, date);
@@ -79,4 +83,12 @@ export function monthStarts(map: YearMap): { date: string; col: number; row: num
   const out: { date: string; col: number; row: number }[] = [];
   for (let d = map.first; d <= map.today; d = shiftISO(d, 1)) if (d.endsWith("-01")) out.push({ date: d, ...spot(map, d) });
   return out;
+}
+
+/** Where each month's name goes down a map this tall. The newest and the oldest are kept on it, clear of the line along its
+ *  top, and left out if that runs them into the one beside. */
+export function monthLabels(map: YearMap, h: number): { date: string; at: number }[] {
+  const labels = monthStarts(map).map(({ date, row }) => ({ date, at: Math.max(10, Math.min((row + 0.5) * (h / map.weeks), h - 8)) }));
+  const clear = (a?: { at: number }, b?: { at: number }) => !a || !b || a.at - b.at >= 14;
+  return labels.filter((l, i) => (i > 0 || clear(l, labels[1])) && (i < labels.length - 1 || clear(labels[i - 1], l)));
 }

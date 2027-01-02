@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditEntrySheet } from "../src/features/nutrition/EditEntrySheet";
 import type { FoodLogEntry } from "@dashboard/shared";
+import { pressEnter } from "./pressEnter";
 
 const oats: FoodLogEntry = {
   // Logged two days after its own date, with seconds the time field can't hold.
@@ -15,7 +16,7 @@ function renderSheet({ update = fake(), remove = fake(), onClose = vi.fn() } = {
   render(<EditEntrySheet entry={oats} onClose={onClose} update={update as never} remove={remove as never} />);
   return { update, remove, onClose };
 }
-const setTime = (value: string) => fireEvent.change(screen.getByLabelText("Time"), { target: { value } });
+const setTime = (value: string) => fireEvent.change(screen.getByLabelText(/^Time/), { target: { value } });
 
 describe("EditEntrySheet", () => {
   it("previews the new amount with its macros, and saves only the amount", async () => {
@@ -30,9 +31,19 @@ describe("EditEntrySheet", () => {
     expect(update.mutate.mock.calls[0]![0]).not.toHaveProperty("logged_at");
   });
 
+  it("saves on Enter", async () => {
+    const { update, onClose } = renderSheet();
+    await userEvent.clear(screen.getByLabelText("Amount (g)"));
+    await userEvent.type(screen.getByLabelText("Amount (g)"), "40");
+    pressEnter();
+    expect(update.mutate.mock.calls).toEqual([[{ id: "e1", quantity: 40 }]]);
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("saves a new time on the entry's own date, without its amount", async () => {
     const { update } = renderSheet();
-    expect(screen.getByLabelText("Time")).toHaveValue("07:10");
+    // The clock decides the meal, so the label says which.
+    expect(screen.getByLabelText("Time, breakfast")).toHaveValue("07:10");
     setTime("12:30");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(update.mutate.mock.calls[0]![0]).toEqual({ id: "e1", logged_at: new Date(2026, 8, 23, 12, 30).toISOString() });
@@ -53,6 +64,20 @@ describe("EditEntrySheet", () => {
     setTime("07:10");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     await userEvent.clear(screen.getByLabelText("Amount (g)"));
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("says why an amount can't be saved", async () => {
+    renderSheet();
+    const box = screen.getByLabelText("Amount (g)");
+    await userEvent.clear(box);
+    await userEvent.type(box, "8o");
+    expect(box).toHaveAccessibleDescription(/Numbers only$/);
+    await userEvent.clear(box);
+    // 3.8 kcal a gram.
+    await userEvent.type(box, "8000");
+    expect(box).toHaveAccessibleDescription(/Too much for one entry$/);
+    expect(box).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 

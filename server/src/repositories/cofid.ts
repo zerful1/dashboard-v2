@@ -1,12 +1,9 @@
 import { pool } from "../db/pool";
 import { T } from "../config";
 import type { FoodHit } from "@dashboard/shared";
+import { wordStarts } from "./sql";
 
 /* The one repository with no userId: cofid_foods is global reference data with no user_id column. */
-
-const MAX_TERMS = 6;
-// Postgres ARE metacharacters: the search text is user input, and it goes into a regex.
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 interface Row {
   food_code: string;
@@ -21,16 +18,15 @@ interface Row {
   salt: number | null;
 }
 
-/** Every word must start a word in the name (`\m`): "oat" must not find "coated"; first-word matches rank first. */
+/** Foods with every word typed in their name, those that start with the first one ranked first. */
 export async function searchCofid(q: string, limit = 20): Promise<FoodHit[]> {
-  const terms = q.trim().split(/\s+/).filter(Boolean).slice(0, MAX_TERMS).map(escapeRegex);
-  if (terms.length === 0) return [];
+  const words = wordStarts(q);
+  if (words.length === 0) return [];
 
-  const params: (string | number)[] = terms.map((t) => `\\m${t}`);
-  const where = terms.map((_, i) => `name ~* $${i + 1}`).join(" AND ");
-  params.push(`^${terms[0]}`, limit);
-  const rank = `$${terms.length + 1}`;
-  const lim = `$${terms.length + 2}`;
+  const where = words.map((_, i) => `name ~* $${i + 1}`).join(" AND ");
+  const params = [...words, `^${words[0]}`, limit];
+  const rank = `$${words.length + 1}`;
+  const lim = `$${words.length + 2}`;
 
   const { rows } = await pool.query<Row>(
     `SELECT food_code, name,

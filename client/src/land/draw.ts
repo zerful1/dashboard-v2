@@ -44,14 +44,17 @@ export function stroke(ctx: CanvasRenderingContext2D, lines: Lines, colour: stri
   ctx.stroke();
 }
 
+/** Which way a piece of line runs, as words are written along it: never upside down. */
+export function turnOf(l: readonly number[]): number {
+  const turn = Math.atan2(l[3]! - l[1]!, l[2]! - l[0]!);
+  return turn > Math.PI / 2 ? turn - Math.PI : turn < -Math.PI / 2 ? turn + Math.PI : turn;
+}
+
 /** A weight written along its own line, on a patch of black. */
 export function writeKilos(ctx: CanvasRenderingContext2D, kg: number, l: readonly number[], size = 12, places = 1): void {
-  let turn = Math.atan2(l[3]! - l[1]!, l[2]! - l[0]!);
-  if (turn > Math.PI / 2) turn -= Math.PI;
-  if (turn < -Math.PI / 2) turn += Math.PI;
   ctx.save();
   ctx.translate(l[0]!, l[1]!);
-  ctx.rotate(turn);
+  ctx.rotate(turnOf(l));
   ctx.fillStyle = "#000000";
   ctx.fillRect(-1.4 * size, -0.65 * size, 2.8 * size, 1.3 * size);
   ctx.fillStyle = HIGH;
@@ -182,18 +185,31 @@ function nearness({ w, h }: Size, solids: readonly Solid[]): (x: number, y: numb
   return (x, y) => out[Math.round(y / s) * cols + Math.round(x / s)]! as 0 | 1 | 2 | 3 | 4;
 }
 
-/** A canvas as a short address: a data URL is the whole picture in text, and the browser re-reads it for every letter that uses it. */
-function addressOf(canvas: HTMLCanvasElement): string {
-  const bytes = Uint8Array.from(atob(canvas.toDataURL().split(",")[1]!), (c) => c.charCodeAt(0));
-  return URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
-}
-
 export interface NameLines {
-  url: string;
+  /** The picture's address, or null until `made` settles. */
+  url: string | null;
   h: number;
   top: number;
   /** Held so the decoded picture stays in memory and a page's name never blinks in. */
   picture: HTMLImageElement;
+  made: Promise<void>;
+}
+
+/**
+ * A canvas as a picture with a short address: a data URL is the whole picture in text, and the browser re-reads it for
+ * every letter that uses it. Asked for rather than waited for, since `toDataURL` holds everything up until the graphics
+ * chip has handed the drawing back: 0.17 s for the first name on a slow phone.
+ */
+function pictureOf(canvas: HTMLCanvasElement, at: Pick<NameLines, "h" | "top">): NameLines {
+  const lines: NameLines = { ...at, url: null, picture: new Image(), made: Promise.resolve() };
+  lines.made = new Promise<Blob | null>((done) => canvas.toBlob(done)).then(async (blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    lines.picture.src = url;
+    await lines.picture.decode().catch(() => undefined);
+    lines.url = url;
+  });
+  return lines;
 }
 
 /** The lines a page's name is cut from: the same ground, surveyed many times closer. Null without a canvas. */
@@ -239,10 +255,7 @@ export function drawLetters(land: Land, name: Setting, at: { x: number; y: numbe
     ctx.stroke();
     ctx.restore();
   });
-  const picture = new Image();
-  picture.src = addressOf(canvas);
-  void picture.decode().catch(() => undefined);
-  return { url: picture.src, h, top, picture };
+  return pictureOf(canvas, { h, top });
 }
 
 
@@ -290,7 +303,8 @@ export function drawWholeMap(land: Land, boxes: readonly Box[], view: Size, plan
   const thin: Lines = [];
   const heavy: Lines = [];
   const marks: { kg: number; l: number[] }[] = [];
-  const names = boxes.map((b) => [b.x * s - 40, b.y * s - 10, b.x * s + 130, b.y * s + 120] as const);
+  // A tablet's page is wide enough for its whole name, longer than a phone's.
+  const names = boxes.map((b) => [b.x * s - 40, b.y * s - 10, b.x * s + Math.max(130, view.w * s), b.y * s + 120] as const);
   ctx.save();
   ctx.translate(ox, oy);
   ctx.save();
@@ -313,7 +327,7 @@ export function drawWholeMap(land: Land, boxes: readonly Box[], view: Size, plan
   stroke(ctx, thin, FAINT, 0.7);
   stroke(ctx, heavy, MID, 0.8);
   // The road, on a black bed so the lines stop short of it.
-  const spots = boxes.map((b) => [b.x - 100, b.y + 66] as [number, number]);
+  const spots = boxes.map((b) => [b.x - 80, b.y + 66] as [number, number]);
   ctx.save();
   ctx.scale(s, s);
   ctx.beginPath();
@@ -360,7 +374,8 @@ export function drawWholeMap(land: Land, boxes: readonly Box[], view: Size, plan
   ctx.textBaseline = "bottom";
   [..."MTWTFSS"].forEach((d, i) => ctx.fillText(d, ((i + 0.5) * W) / 7, -e * 1.7));
   ctx.textBaseline = "middle";
-  for (let i = 1; i < LAND_WEEKS; i += 4) {
+  // Every four weeks, or eight on a map so low that they would run into each other.
+  for (let i = 1; i < LAND_WEEKS; i += 4 * week < 75 ? 8 : 4) {
     ctx.save();
     ctx.translate(-15, H - i * week);
     ctx.rotate(-Math.PI / 2);

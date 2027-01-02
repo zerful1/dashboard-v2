@@ -76,7 +76,9 @@ describe("YourDataCard", () => {
 
   // One line each while they fit, then more to a line, and always the same in every row, so rows can be compared.
   it.each([
-    [{ weighIns: 41, sessions: 20, foodDays: 1, habits: 0 }, ["41 weigh-ins", "20 sessions", "1 day of food"], ["41", "20", "1"]],
+    [{ weighIns: 41, sessions: 20, foodDays: 1, habits: 0 }, ["41 weigh-ins", "20 sessions", "1 day of food"], ["41", "20", undefined]],
+    // One or two strokes make no ruler; three do.
+    [{ weighIns: 400, sessions: 15, foodDays: 10, habits: 4 }, ["400 weigh-ins", "15 sessions", "10 days of food", "4 habits"], ["80", "3", undefined, undefined]],
     [{ weighIns: 100, sessions: 60, foodDays: 1200, habits: 0 }, ["100 weigh-ins", "60 sessions", "1,200 days of food"], ["5", "3", "60"]],
   ])("shows what is stored, with ticks on one scale: %j", async (stored, words, ticks) => {
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {

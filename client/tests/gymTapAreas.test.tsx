@@ -22,23 +22,24 @@ const set: WorkoutSet = {
 };
 const cardio: CardioEntry = {
   id: "c1", user_id: "u1", session_id: "ws1", exercise: "Treadmill", distance_miles: 3, duration_minutes: 30,
-  speed: null, incline: null, calories_burned: null,
+  speed: null, incline: null, calories_burned: null, created_at: null,
 };
 const noop = () => {};
+const saved = async () => {};
 
 /** They were about 21px, and jsdom has no layout, so the size is read off the class: 11 is 44px. */
 describe("Gym's delete buttons are at least 44px", () => {
   it.each([
-    ["Delete set 1", ["size-11"], <ExerciseSheet key="s" exercise={exercise} todaySets={[set]} last={null} onClose={noop} onLogSet={noop} onDeleteSet={noop} />],
-    ["Delete Treadmill", ["h-11", "w-11"], <CardioSection key="c" sessionId="ws1" date="2026-08-16" dayType={1} />],
+    ["Delete set 1", ["size-11"], <ExerciseSheet key="s" exercise={exercise} todaySets={[set]} last={null} onClose={noop} onLogSet={saved} onDeleteSet={noop} />],
+    ["Delete Treadmill", ["h-11", "w-11"], <CardioSection key="c" date="2026-08-16" dayType={1} />],
     ["Delete Squat", ["h-11", "w-11"], (
       <DndContext key="e"><SortableContext items={["e1"]}>
-        <ExerciseRow exercise={exercise} lastSets={[]} todaySets={[]} editMode onOpen={noop} onDelete={noop} onRename={noop} />
+        <ExerciseRow exercise={exercise} lastSets={[]} todaySets={[]} editMode onOpen={noop} onDelete={noop} onRename={noop} first last={false} onMove={noop} />
       </SortableContext></DndContext>
     )],
   ] as const)("%s", async (name, size, ui) => {
     vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => {
-      if (path.startsWith("/api/cardio")) return [cardio] as never;
+      if (path.startsWith("/api/workouts/session?")) return { id: "ws1", sets: [], cardio: [cardio] } as never;
       if (path.startsWith("/api/workouts/coaching")) return null as never;
       throw new Error(`unexpected ${path}`);
     });

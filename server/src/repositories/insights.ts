@@ -1,13 +1,14 @@
 import { pool } from "../db/pool";
 import { T } from "../config";
+import { localDay } from "./sql";
 import { listTimeOff } from "./timeOff";
 import type { RecordSetRow, ReviewInputs } from "@dashboard/shared";
 
 /** Everything a weekly review reads between two dates inclusive, for one user. */
 export async function reviewInputs(userId: string, from: string, to: string): Promise<ReviewInputs> {
   const [sessions, sets, food, weights, habits, habitDays, timeOff] = await Promise.all([
-    pool.query<{ date: string }>(
-      `SELECT date::text AS date FROM ${T.workoutSessions} WHERE user_id = $1 AND date BETWEEN $2 AND $3`,
+    pool.query<ReviewInputs["sessions"][number]>(
+      `SELECT date::text AS date, day_name FROM ${T.workoutSessions} WHERE user_id = $1 AND date BETWEEN $2 AND $3`,
       [userId, from, to],
     ),
     pool.query<ReviewInputs["sets"][number]>(
@@ -27,10 +28,8 @@ export async function reviewInputs(userId: string, from: string, to: string): Pr
       [userId, from, to],
     ),
     pool.query<ReviewInputs["habits"][number]>(
-      // The local day it was added: in UTC, one added just after a BST midnight would belong to the week before.
-      `SELECT h.id, h.name, h.emoji, h.per_week, (h.created_at AT TIME ZONE coalesce(p.timezone, 'UTC'))::date::text AS created
-         FROM ${T.habits} h LEFT JOIN ${T.profiles} p ON p.user_id = h.user_id
-        WHERE h.user_id = $1 ORDER BY h.sort_order, h.created_at`,
+      `SELECT h.id, h.name, h.emoji, h.per_week, ${localDay("h.created_at")} AS created
+         FROM ${T.habits} h WHERE h.user_id = $1 ORDER BY h.sort_order, h.created_at`,
       [userId],
     ),
     pool.query<ReviewInputs["habitDays"][number]>(
@@ -41,7 +40,7 @@ export async function reviewInputs(userId: string, from: string, to: string): Pr
     listTimeOff(userId),
   ]);
   return {
-    sessionDates: sessions.rows.map((r) => r.date),
+    sessions: sessions.rows,
     sets: sets.rows,
     food: food.rows,
     weights: weights.rows,

@@ -1,4 +1,5 @@
 // Plate maths for plate-loaded machines. Pure: the Plates tab only draws it.
+import { round2 } from "./round";
 
 /** The standard sizes, heaviest first, kg. */
 export const STANDARD_PLATES_KG: readonly number[] = [25, 20, 15, 10, 5, 2.5, 1.25];
@@ -16,9 +17,6 @@ export type Load =
 
 // Counted in quarter-kilos so every standard plate is a whole number and the search meets no float drift.
 const UNIT = 4;
-
-// Rounds away float dust from halving and subtracting decimals.
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Fewest plates nearest `wantedKg`; a search, since greedy strands itself when sizes are missing. */
 function sideFor(wantedKg: number, available: readonly number[]): number[] {

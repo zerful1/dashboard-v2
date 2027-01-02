@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, waitFor } from "@testing-library/react";
+import { Announcer } from "../src/components/ui/Announcer";
 import { OfflineBanner } from "../src/components/ui/OfflineBanner";
 
 function setOnLine(value: boolean) {
@@ -25,39 +26,40 @@ describe("OfflineBanner", () => {
     // Opening the app already offline fires no 'offline' event.
     setOnLine(false);
     render(<OfflineBanner />);
-    expect(screen.getByRole("status")).toHaveTextContent(/offline/i);
+    expect(screen.getByText(/offline/i)).toBeInTheDocument();
   });
 
   it("appears when the connection drops and clears when it returns", () => {
     setOnLine(true);
     render(<OfflineBanner />);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/offline/i)).toBeNull();
 
     act(() => {
       setOnLine(false);
       window.dispatchEvent(new Event("offline"));
     });
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.getByText(/offline/i)).toBeInTheDocument();
 
     act(() => {
       setOnLine(true);
       window.dispatchEvent(new Event("online"));
     });
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/offline/i)).toBeNull();
   });
 
-  it("announces politely rather than interrupting", () => {
+  it("is read out from the place that is always on the page", async () => {
     setOnLine(false);
+    render(<Announcer />);
     render(<OfflineBanner />);
-    // assertive would cut across whatever is being read; being offline is worth knowing, not interrupting for.
-    expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
+    // Politely: being offline is worth knowing, not interrupting for.
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/offline.*won’t save/i));
   });
 
   it("says changes will not save, not merely that you are offline", () => {
     // The load-bearing half: writes are NOT queued, so a set logged offline is lost.
     setOnLine(false);
     render(<OfflineBanner />);
-    expect(screen.getByRole("status")).toHaveTextContent(/won’t save/i);
+    expect(screen.getByText(/won’t save/i)).toBeInTheDocument();
   });
 
   it("stops listening once unmounted", () => {

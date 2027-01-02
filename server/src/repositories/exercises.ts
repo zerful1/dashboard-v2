@@ -1,6 +1,6 @@
 import { pool, withTransaction } from "../db/pool";
 import { T } from "../config";
-import type { Exercise, ExerciseNameRow } from "@dashboard/shared";
+import { guessMuscles, type Exercise, type ExerciseNameRow } from "@dashboard/shared";
 import { Conflict } from "../errors";
 
 export async function listExercises(userId: string, dayType: number): Promise<Exercise[]> {
@@ -79,13 +79,12 @@ export async function reorderExercises(
   orderedIds: string[],
 ): Promise<Exercise[]> {
   return withTransaction(async (client) => {
-    for (const [index, id] of orderedIds.entries()) {
-      await client.query(
-        `UPDATE ${T.exercises} SET sort_order = $3
-          WHERE user_id = $1 AND id = $2 AND day_type = $4`,
-        [userId, id, index + 1, dayType],
-      );
-    }
+    await client.query(
+      `UPDATE ${T.exercises} e SET sort_order = o.n
+         FROM unnest($3::uuid[]) WITH ORDINALITY AS o(id, n)
+        WHERE e.id = o.id AND e.user_id = $1 AND e.day_type = $2`,
+      [userId, dayType, orderedIds],
+    );
     const { rows } = await client.query<Exercise>(
       `SELECT id, user_id, day_type, exercise_name, sort_order
          FROM ${T.exercises} WHERE user_id = $1 AND day_type = $2 ORDER BY sort_order`,
@@ -102,11 +101,12 @@ export interface RenameResult {
   finalName: string;
 }
 
-/** Renames by NAME across template and history in one transaction; Conflict if a workout holds both names. */
+/** Renames by NAME across template and history in one transaction; Conflict if a workout holds both names. `merging` into a name already in use. */
 export async function renameExercise(
   userId: string,
   oldName: string,
   newName: string,
+  merging: boolean,
 ): Promise<RenameResult> {
   const trimmed = newName.trim();
   return withTransaction(async (client) => {
@@ -153,17 +153,20 @@ export async function renameExercise(
         WHERE user_id = $1 AND kind = 'lift' AND exercise_name = $2`,
       [userId, oldName, trimmed],
     );
-    // So does the machine note, by the same rule.
-    await client.query(
-      `DELETE FROM ${T.exerciseNotes}
-        WHERE user_id = $1 AND exercise_name = $2 AND $2 <> $3
-          AND EXISTS (SELECT 1 FROM ${T.exerciseNotes} WHERE user_id = $1 AND exercise_name = $3)`,
-      [userId, oldName, trimmed],
-    );
-    await client.query(
-      `UPDATE ${T.exerciseNotes} SET exercise_name = $3 WHERE user_id = $1 AND exercise_name = $2`,
-      [userId, oldName, trimmed],
-    );
+    // So do the machine note and what it works, by the same rule. A name with no row for what it works has the guess for its answer.
+    const guessed = merging && guessMuscles(trimmed) !== null;
+    for (const [table, answered] of [[T.exerciseNotes, false], [T.exerciseMuscles, guessed]] as const) {
+      await client.query(
+        `DELETE FROM ${table}
+          WHERE user_id = $1 AND exercise_name = $2 AND $2 <> $3
+            AND ($4 OR EXISTS (SELECT 1 FROM ${table} WHERE user_id = $1 AND exercise_name = $3))`,
+        [userId, oldName, trimmed, answered],
+      );
+      await client.query(
+        `UPDATE ${table} SET exercise_name = $3 WHERE user_id = $1 AND exercise_name = $2`,
+        [userId, oldName, trimmed],
+      );
+    }
     return {
       exercisesUpdated: ex.rowCount ?? 0,
       setsUpdated: sets.rowCount ?? 0,

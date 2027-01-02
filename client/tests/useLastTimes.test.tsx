@@ -22,7 +22,7 @@ describe("useLastTimes", () => {
     const LAST = { "Row & Press": { date: "2026-10-02", sets: [] } };
     const api = vi.spyOn(apiModule, "api").mockResolvedValue(LAST as never);
     const { result } = run(["Squat", "Row & Press"], "2026-10-06");
-    await waitFor(() => expect(result.current.byName).toEqual(LAST));
+    await waitFor(() => expect([...result.current.byName]).toEqual(Object.entries(LAST)));
     expect(api).toHaveBeenCalledWith("/api/workouts/last-times?before=2026-10-06&name=Row%20%26%20Press&name=Squat");
   });
 
@@ -31,17 +31,44 @@ describe("useLastTimes", () => {
     const { result } = run([], "2026-10-06");
     await new Promise((r) => setTimeout(r, 20));
     expect(api).not.toHaveBeenCalled();
-    expect(result.current).toEqual({ byName: {}, isPending: false });
+    expect(result.current).toMatchObject({ byName: new Map(), unknown: false, failed: false });
   });
 
   // "Not loaded yet" must not read as "never done".
-  it("reports pending until last time arrives", async () => {
+  it("is unknown until last time arrives", async () => {
     let resolve!: (v: unknown) => void;
     vi.spyOn(apiModule, "api").mockReturnValue(new Promise((r) => { resolve = r; }) as never);
     const { result } = run(["Squat"], "2026-10-06");
-    expect(result.current.isPending).toBe(true);
+    expect(result.current).toMatchObject({ unknown: true, failed: false });
     resolve({});
-    await waitFor(() => expect(result.current.isPending).toBe(false));
+    await waitFor(() => expect(result.current.unknown).toBe(false));
+  });
+
+  // Nor "couldn't be loaded": every lift said "No history" with the server down.
+  it("is still unknown when it fails, and says that it failed", async () => {
+    vi.spyOn(apiModule, "api").mockRejectedValue(new Error("down"));
+    const { result } = run(["Squat"], "2026-10-06");
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.unknown).toBe(true);
+  });
+
+  it("keeps the others' figures while a lift that joined the list is asked about", async () => {
+    const SQUAT = { Squat: { date: "2026-10-02", sets: [] } };
+    const byName = new Map(Object.entries(SQUAT));
+    vi.spyOn(apiModule, "api").mockImplementation(async (path: string) => (path.includes("Curl") ? new Promise(() => {}) : SQUAT) as never);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { result, rerender } = renderHook(({ names, before }) => useLastTimes(names, before), {
+      wrapper,
+      initialProps: { names: ["Squat"], before: "2026-10-06" },
+    });
+    await waitFor(() => expect(result.current).toMatchObject({ byName, unknown: false }));
+    rerender({ names: ["Squat", "Curl"], before: "2026-10-06" });
+    // Not known yet, or the curl would read as never done.
+    expect(result.current).toMatchObject({ byName, unknown: true });
+    // Another day's figures are not this day's.
+    rerender({ names: ["Squat", "Curl"], before: "2026-10-01" });
+    expect(result.current).toMatchObject({ byName: new Map(), unknown: true });
   });
 
   it("is one cache entry for the same names in any order", () => {

@@ -100,7 +100,8 @@ describe("DiaryList", () => {
     );
     expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Breakfast", "Dinner"]);
     const breakfast = within(screen.getByRole("region", { name: "Breakfast" }));
-    expect(breakfast.getByText("1,201 kcal")).toBeInTheDocument();
+    // As its rows show them, 1,000 and 200, not the 1,201 their fractions come to.
+    expect(breakfast.getByText("1,200 kcal")).toBeInTheDocument();
     expect(breakfast.getAllByRole("button")).toHaveLength(2);
     expect(within(screen.getByRole("region", { name: "Dinner" })).getByText("Curry")).toBeInTheDocument();
   });
@@ -108,6 +109,16 @@ describe("DiaryList", () => {
   it("does not let an unsaved entry be opened", () => {
     render(<DiaryList entries={[entry({ id: "optimistic-1" })]} onSelect={() => {}} />);
     expect(screen.getByRole("button", { name: /Oats/ })).toBeDisabled();
+  });
+
+  // After a name of 90 letters it was cut off with the end of the name.
+  it("writes how much there was where a long name can't cut it off", () => {
+    const name = "Slow-cooked beef and ale stew with suet dumplings, buttered cabbage and mash";
+    render(<DiaryList entries={[entry({ id: "e1", name }), entry({ id: "e2" })]} onSelect={() => {}} />);
+    const [long, short] = [screen.getByText(name), screen.getByText("Oats")].map((n) => n.closest(".line-clamp-2")!);
+    expect(long).not.toHaveTextContent("60 g");
+    expect(long!.parentElement).toHaveTextContent(/60 g/);
+    expect(short).toHaveTextContent("Oats 60 g");
   });
 
   it("says so when nothing is logged", () => {

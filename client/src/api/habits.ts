@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, json } from "@/lib/api";
 import type { Habit, HabitMonth, HabitSummary } from "@dashboard/shared";
 
 export interface HabitPatch {
@@ -7,14 +7,12 @@ export interface HabitPatch {
   per_week?: number | null;
 }
 
-const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
-
 /** The only module that names the /api/habits paths. */
 export const habitsApi = {
   list: (today: string) => api<HabitSummary[]>(`/api/habits?today=${today}`),
   month: (id: string, month: string, today: string) =>
     api<HabitMonth>(`/api/habits/${id}/days?month=${month}&today=${today}`),
-  add: (habit: Required<HabitPatch>) => api<Habit>("/api/habits", json("POST", habit)),
+  add: (habit: Required<HabitPatch> & { id: string }) => api<Habit>("/api/habits", json("POST", habit)),
   update: (id: string, patch: HabitPatch) =>
     api<Habit>(`/api/habits/${id}`, json("PATCH", patch)),
   remove: (id: string) => api<void>(`/api/habits/${id}`, { method: "DELETE" }),
